@@ -8,6 +8,12 @@
 .bc-w .bc-row2 .bc-lg{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0}
 .bc-w .bc-row2 .bc-lg::-webkit-scrollbar{display:none}
 .bc-w .bc-row2 .bc-lg .bc-k{flex:0 0 auto}
+/* Live fixes 1 (28 Nov 2026): 5Y/10Y line view (trend-support + 200W MA
+   chips shown) — the chips and the Line/TA buttons wrap as one row set
+   instead of a side-scroller, so every chip is in view without a swipe
+   and nothing butts against Line. IDs so it also beats the clock rules. */
+#bcRow2.bc-row2-ltl{flex-wrap:wrap;row-gap:6px;column-gap:8px}
+#bcRow2.bc-row2-ltl #bcLg{display:contents!important}
 
 /* Clock inline: the row is the grid's row 2, spanning all columns. Margin 0
    here (the clock's legend row has no bottom margin) so the chart box keeps

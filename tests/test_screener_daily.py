@@ -525,9 +525,38 @@ class TestSparkPack(unittest.TestCase):
             syms, asof, skipped = sd.build_spark_pack(d)
             self.assertEqual(syms['TSLA'], list(range(103, 115)))
             self.assertEqual(syms['GOLD'], [3900.5, 3901.2])
-            self.assertEqual(asof, '2026-11-22')
+            # Live fixes 1: asOf is the last session covered (weekly asOf
+            # 2026-11-20), not the week-ending Sunday 2026-11-22.
+            self.assertEqual(asof, '2026-11-20')
             self.assertIn('WTI', skipped)   # 1 close is not a series
             self.assertIn('NVDA', skipped)  # no weekly file in the fixture dir
+
+    def test_spark_pack_asof_never_in_the_future(self):
+        # Live fixes 1 (28 Nov 2026): Friday 27 Nov data must not read
+        # asOf 2026-11-29 (the week-ending Sunday).
+        with tempfile.TemporaryDirectory() as d:
+            doc = self._weekly_doc(list(range(100, 115)), last_sunday='2026-11-29')
+            doc['asOf'] = '2026-11-27'
+            with open(os.path.join(d, 'stock-weekly-TSLA.json'), 'w') as f:
+                json.dump(doc, f)
+            ind = self._weekly_doc([3900.5, 3901.2], last_sunday='2026-11-29')
+            ind['asOf'] = '27 Nov 2026, 1:30 PM ET'   # indicator asOf format
+            with open(os.path.join(d, 'gold-weekly.json'), 'w') as f:
+                json.dump(ind, f)
+            syms, asof, skipped = sd.build_spark_pack(d)
+            self.assertEqual(asof, '2026-11-27')
+            noasof = self._weekly_doc([1.0, 2.0], last_sunday='2026-11-22')
+            del noasof['asOf']
+            with open(os.path.join(d, 'stock-weekly-TSLA.json'), 'w') as f:
+                json.dump(noasof, f)
+            os.remove(os.path.join(d, 'gold-weekly.json'))
+            syms, asof, skipped = sd.build_spark_pack(d)
+            self.assertEqual(asof, '2026-11-22')   # no asOf: falls back to the Sunday
+        root = os.path.join(os.path.dirname(__file__), '..', 'assets', 'data')
+        with open(os.path.join(root, 'spark-pack.json')) as f:
+            shipped = json.load(f)
+        with open(os.path.join(root, 'stock-weekly-TSLA.json')) as f:
+            self.assertLessEqual(shipped['asOf'], json.load(f)['asOf'])   # shipped pack: no future date
 
     def test_spark_keys_are_exactly_the_desk_symbols(self):
         root = os.path.join(os.path.dirname(__file__), '..', 'assets', 'data')
