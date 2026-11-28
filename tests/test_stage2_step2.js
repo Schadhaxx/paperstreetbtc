@@ -59,8 +59,8 @@ chk('draw-failure isolation records __BTC_DRAWERR', /window\.__BTC_DRAWERR=\{whe
 
 /* Chart.js fallback removed (20 Nov 2026) */
 chk('no Chart.js call sites left (draw1D + drawDaily)', !/new Chart\s*\(/.test(panel) && !/window\.Chart/.test(panel));
-chk('drawDaily has no Chart.js guard', /function drawDaily\(\)\{if\(!DATA\)return;clearCandState\(\);/.test(panel));
-chk('draw() still routes to draw1D/drawDaily', /function draw\(\)\{if\(rng==='1D'\)\{draw1D\(\);\}else/.test(panel));
+chk('drawDaily has no Chart.js guard', /function drawDaily\(\)\{if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}clearCandState\(\);/.test(panel));
+chk('draw() still routes to draw1D/drawDaily', /function draw\(\)\{maybeRefreshData\(\);if\(rng==='1D'\)\{draw1D\(\);\}/.test(panel));
 
 /* Flag F1 — the ch tangle resolved */
 chk('panel has clearLineChart helper', /function clearLineChart\(\)\{lineRetry=false;lineDrawn=false;lineHover=-1;linePts=null;lineGeom=null;window\.__BTC_LINE_LAYOUT=null;window\.__BTC_LINE_HOVER=-1;cancelNativeResize\(\);\}/.test(panel));
@@ -71,7 +71,7 @@ chk('no bare ch-destroy sites left outside clearLineChart (the native-branch one
   bareCh === 0, 'found ' + bareCh);
 chk('clearLineChart is called at all three former ch-destroy sites',
   (panel.match(/clearLineChart\(\);/g) || []).length === 3, 'found ' + (panel.match(/clearLineChart\(\);/g) || []).length);
-chk('drawDaily clears the native line state', /function drawDaily\(\)\{if\(!DATA\)return;clearCandState\(\);lineDrawn=false;lineHover=-1;linePts=null;lineGeom=null;/.test(panel));
+chk('drawDaily clears the native line state', /function drawDaily\(\)\{if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}clearCandState\(\);lineDrawn=false;lineHover=-1;linePts=null;lineGeom=null;/.test(panel));
 chk('morph-done handler redraws the native line', /dlg\.classList\.remove\('bc-morph'\);nativeResize\(\);\};/.test(panel));
 chk('onLive redraws when the native line is showing (or a failed draw awaits retry)', /if\(lineDrawn\|\|lineRetry\|\|candViewActive\(\)\)draw\(\);/.test(panel));
 chk('resize listener redraws the native line', /if\(candViewActive\(\)\)redrawCandles\(\);nativeResize\(\);\}\}\);/.test(panel));
@@ -107,8 +107,8 @@ chk('panel keeps open/close/place', /function open\(from\)/.test(panel) && /func
 chk('panel keeps getData + getIntraday', /function getData\(\)/.test(panel) && /function getIntraday\(\)/.test(panel));
 chk('needChart removed with Chart.js', !/needChart/.test(panel));
 
-/* Chart.js removal (20 Nov 2026): loader + panel et29 -> ta3 -> ta4 (Stage 4, 21 Nov 2026) -> ta5 (candle default, 21 Nov 2026) -> ta6 ($NaN label fix, 21 Nov 2026) -> wr1 (weekly rollover fix, 21 Nov 2026) -> wr2 (TA Beta label, 21 Nov 2026) -> wr3 (drawing fixes Stage 1, 21 Nov 2026) -> wr4 (drawing fixes Job 1, 21 Nov 2026) -> wr5 (drawing fixes Job 2, 21 Nov 2026) -> wr6 (drawing fixes Job 3, 22 Nov 2026) -> ta12/wr7 (drawing fixes Job 4, 22 Nov 2026) -> ta13/wr8 (drawing fixes Job 5, 22 Nov 2026) -> ta15/wr10 (drawing fixes Job 6, 22 Nov 2026) -> ta16/wr11 (drawing fixes Job 9, 22 Nov 2026) -> ta17/wr12 (drawing fixes Job 11, 22 Nov 2026) -> ta18/wr13 (drawing fixes Job 12, 22 Nov 2026) -> wr14 (drawing fixes Job 10, 22 Nov 2026) -> wr17/wr18 + ta19 (follow-ups, 28 Nov 2026) -> wr19 (TA 2.0 floor rebase, 28 Nov 2026) -> wr20 (TA 2.0 MA200 rebase, 28 Nov 2026) -> wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) */
-chk('stub loads the panel with wr23', /btcchart-panel\.js\?v=wr23/.test(stub));
+/* Chart.js removal (20 Nov 2026): loader + panel et29 -> ta3 -> ta4 (Stage 4, 21 Nov 2026) -> ta5 (candle default, 21 Nov 2026) -> ta6 ($NaN label fix, 21 Nov 2026) -> wr1 (weekly rollover fix, 21 Nov 2026) -> wr2 (TA Beta label, 21 Nov 2026) -> wr3 (drawing fixes Stage 1, 21 Nov 2026) -> wr4 (drawing fixes Job 1, 21 Nov 2026) -> wr5 (drawing fixes Job 2, 21 Nov 2026) -> wr6 (drawing fixes Job 3, 22 Nov 2026) -> ta12/wr7 (drawing fixes Job 4, 22 Nov 2026) -> ta13/wr8 (drawing fixes Job 5, 22 Nov 2026) -> ta15/wr10 (drawing fixes Job 6, 22 Nov 2026) -> ta16/wr11 (drawing fixes Job 9, 22 Nov 2026) -> ta17/wr12 (drawing fixes Job 11, 22 Nov 2026) -> ta18/wr13 (drawing fixes Job 12, 22 Nov 2026) -> wr14 (drawing fixes Job 10, 22 Nov 2026) -> wr17/wr18 + ta19 (follow-ups, 28 Nov 2026) -> wr19 (TA 2.0 floor rebase, 28 Nov 2026) -> wr20 (TA 2.0 MA200 rebase, 28 Nov 2026) -> wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) */
+chk('stub loads the panel with wr25', /btcchart-panel\.js\?v=wr25/.test(stub));
 chk('stub does not load the panel with et19', !/btcchart-panel\.js\?v=et19/.test(stub));
 const pages = ['index.html', 'screener.html', 'compare/index.html', 'clock/index.html', 'recap/index.html',
   'recap/2026-01/index.html', 'recap/2026-02/index.html', 'recap/2026-03/index.html', 'recap/2026-04/index.html',
@@ -118,9 +118,9 @@ let wr14 = 0, other = [];
 pages.forEach(function (p) {
   const html = fs.readFileSync(path.join(R, p), 'utf8');
   const m = html.match(/btcchart\.js\?v=([a-z0-9]+)/g) || [];
-  m.forEach(function (x) { if (x === 'btcchart.js?v=wr23') wr14++; else other.push(p + ':' + x); });
+  m.forEach(function (x) { if (x === 'btcchart.js?v=wr25') wr14++; else other.push(p + ':' + x); });
 });
-chk('all 16 callers pin wr23', wr14 === 16 && other.length === 0, 'wr23=' + wr14 + ' other=' + JSON.stringify(other));
+chk('all 16 callers pin wr25', wr14 === 16 && other.length === 0, 'wr25=' + wr14 + ' other=' + JSON.stringify(other));
 /* YTD hero: native only since the Chart.js removal (20 Nov 2026) */
 chk('s2.js has no Chart.js fallback', !/new Chart\s*\(/.test(s2) && !/typeof Chart/.test(s2));
 
