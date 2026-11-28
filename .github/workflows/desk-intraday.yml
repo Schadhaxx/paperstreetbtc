@@ -1,11 +1,15 @@
 name: desk-intraday
 # Desk weekly candles: refresh ONLY the in-progress week. GitHub cron is a
-# backup at :07/:37 (every 30 min) while NYSE is open; cron-job.org
-# dispatches the primary ticks. Intraday runs publish desk-live.json to
+# backup at :07/:37 (every 30 min) while NYSE is open, plus a :22 tick at
+# 17:22/18:22 UTC inside the early-close final window (1:15-1:30 PM ET:
+# 17:22 UTC is 1:22 PM EDT, 18:22 UTC is 1:22 PM EST, so one line covers
+# both -- early closes fall in both, Jul 2028 in EDT, the rest in EST).
+# Without that tick, Friday's weekly commit depended on cron-job.org
+# alone. On a normal day the :22 tick is a mid-session intraday tick
+# (final=0); the in-job gate is the real control. cron-job.org dispatches
+# the primary ticks. Intraday runs publish desk-live.json to
 # the data branch; the after-close final run (4:15-4:45 PM ET) also
-# commits the weekly files to main. Note: the backup cron does not hit
-# the early-close final window (1:15-1:30 PM ET); only cron-job.org does.
-# This file is separate from prices.yml so its cron cannot fire the prices
+# commits the weekly files to main. This file is separate from prices.yml so its cron cannot fire the prices
 # fetch job (a duplicate fetch run would queue in prices-data and
 # GitHub could cancel a real price/recap run).
 #
@@ -16,6 +20,7 @@ name: desk-intraday
 on:
   schedule:
     - cron: '7,37 13-21 * * 1-5'   # every 30 min at :07/:37, 13:00-21:59 UTC Mon-Fri; covers 9:30 AM-4:45 PM ET in EST and EDT (in-job gate is the real control). Sunil approved 1:00 PM ET Nov 9.
+    - cron: '22 17,18 * * 1-5'   # backup tick inside the early-close final window (1:15-1:30 PM ET); 1:22 PM ET in both EST and EDT. Grok Bot Desk review follow-up #3.
   workflow_dispatch:
 permissions: {}
 jobs:
