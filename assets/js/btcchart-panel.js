@@ -19,7 +19,7 @@ var INLINE=!!INLINEHOST;
    2026: the TA plan keeps every overlay off by default); the 200W MA
    toggle shows it. */
 var MA200=null,ma200P=null,MA200_ON=false,ma200FailAt=0;
-var DATA=null,PROV=false,dataP=null,SPX=null,SPXK=[],SHOWSPX=false,GOLD=null,GOLDK=[],SHOWGLD=false,MSTR=null,MSTRK=[],SHOWMSTR=false,CBDAILY=null;
+var DATA=null,PROV=false,dataP=null,dataFailed=false,DATA_AT_ISO=null,SPX=null,SPXK=[],SHOWSPX=false,GOLD=null,GOLDK=[],SHOWGLD=false,MSTR=null,MSTRK=[],SHOWMSTR=false,CBDAILY=null;
 /* Skunkworks floor prototype (test branch only): long-term price floor
    from tools/ta_floor.py (ta-floor.json, a generated artifact kept current
    by .github/workflows/ta-lines-refresh.yml). Drawn on 5Y/10Y line views
@@ -222,6 +222,37 @@ var CmpIntraMath = (function () {
   }
   return {etParts:etParts, sessionDateET:sessionDateET, sessionOpenMs:sessionOpenMs, sessionCloseEndMs:sessionCloseEndMs, isEarlyClose:isEarlyClose, trimToSession:trimToSession, alignToPts:alignToPts, firstValue:firstValue, holdFlat:holdFlat, rebaseTo100:rebaseTo100, isFresh:isFresh};
 })();
+/* BTC chart fixes (28 Nov 2026, Grok Bot review SHOULD 2): the live
+   price is stamped on arrival (live.at, set in btcchart.js on every
+   fresh tick); the header shows its age, and after two missed 60s polls
+   (>120s) it reads STALE and dims instead of looking live. A missing
+   stamp is never presented as fresh: isStale is true and no age is
+   shown. Pure block — tests/test_btc_chart_fixes.js extracts and
+   unit-tests it in Node, the same way CmpIntraMath is tested. */
+var LiveFresh = (function () {
+  var STALE_MS = 120000; /* two missed 60s polls */
+  function ageMs(at, nowMs){ if(typeof at!=='number'||!isFinite(at))return null; var a=nowMs-at; return a<0?0:a; }
+  function isStale(at, nowMs){ var a=ageMs(at,nowMs); return a==null?true:a>STALE_MS; }
+  function ageText(at, nowMs){ var a=ageMs(at,nowMs); if(a==null)return ''; if(a<60000)return Math.max(1,Math.round(a/1000))+'s ago'; var m=Math.floor(a/60000); return m+' min ago'; }
+  return {STALE_MS:STALE_MS, ageMs:ageMs, isStale:isStale, ageText:ageText};
+})();
+/* BTC chart fixes (28 Nov 2026, Grok Bot review SHOULD 5): a chart left
+   open past the UTC day close (7 PM ET in winter) must pick up the
+   completed day. DATA is refreshed once when the UTC date has rolled
+   past the date DATA was loaded AND the last DATA date is still before
+   today — the second clause also catches a provisional today close that
+   needs its final value. Pure block — tests/test_btc_chart_fixes.js
+   extracts and unit-tests it in Node. */
+var DataRollover = (function () {
+  function utcDateISO(ms){ return new Date(ms).toISOString().slice(0,10); }
+  function needsRefresh(loadedDateISO, lastDateISO, nowMs){
+    if(typeof loadedDateISO!=='string'||!/^\d{4}-\d\d-\d\d$/.test(loadedDateISO))return false;
+    if(typeof lastDateISO!=='string'||!/^\d{4}-\d\d-\d\d$/.test(lastDateISO))return false;
+    var today=utcDateISO(nowMs);
+    return loadedDateISO<today&&lastDateISO<today;
+  }
+  return {utcDateISO:utcDateISO, needsRefresh:needsRefresh};
+})();
 /* Job 10: the cmp-intraday.json fetch. Same data-branch read as
    history.json (RAW base); cached 5 min (the file ticks every 15 min).
    A failed fetch is remembered for 5 min (CMPINTRA_FAIL_AT) so a stale
@@ -242,14 +273,29 @@ function getCmpIntraday(){
   return cmpIntraP;
 }
 
+/* BTC chart fixes (28 Nov 2026, Grok Bot review SHOULD 1): 1D 1H/4H
+   candles are bucketed on real clock hours. Coinbase 15-min buckets are
+   UTC-aligned (:00/:15/:30/:45), so a 1H bucket is the UTC hour and a 4H
+   bucket is a UTC 00/04/08/12/16/20 block — the same alignment the 1W
+   4H view already uses (agg4hFromHourly floors to the UTC 4h boundary).
+   The old code grouped sequentially from the first point in the
+   trailing-24h window, so a "1H candle" could span e.g. 10:37–11:37.
+   A leading partial bucket is dropped (it is not a clock hour); the
+   trailing partial bucket is kept as the live in-progress candle. */
 function aggCandles(pts,per){
-  var out=[],i;
-  for(i=0;i<pts.length;i+=per){
-    var seg=pts.slice(i,i+per);if(!seg.length)continue;
-    var o=seg[0].o!=null?seg[0].o:seg[0].v, c=seg[seg.length-1].v;
-    var h=Math.max.apply(null,seg.map(function(p){return p.h!=null?p.h:p.v;})), l=Math.min.apply(null,seg.map(function(p){return p.l!=null?p.l:p.v;}));
-    out.push({t:seg[0].t,o:o,h:h,l:l,c:c});
+  var dur=per*900000, buckets={}, order=[], i, p, key, b;
+  for(i=0;i<pts.length;i++){
+    p=pts[i]; if(!p||!isFinite(p.t)||!isFinite(p.v))continue;
+    key=Math.floor(p.t/dur)*dur;
+    b=buckets[key];
+    if(!b){b=buckets[key]={t:key,o:(p.o!=null?p.o:p.v),h:(p.h!=null?p.h:p.v),l:(p.l!=null?p.l:p.v),c:p.v,n:0};order.push(key);}
+    if(p.h!=null&&p.h>b.h)b.h=p.h; if(p.l!=null&&p.l<b.l)b.l=p.l;
+    if(p.h==null&&p.v>b.h)b.h=p.v; if(p.l==null&&p.v<b.l)b.l=p.v;
+    b.c=p.v; b.n++;
   }
+  order.sort(function(a,b){return a-b;});
+  var out=order.map(function(k){var x=buckets[k];return {t:x.t,o:x.o,h:x.h,l:x.l,c:x.c};});
+  if(out.length>1&&buckets[order[0]].n<per)out.shift();
   return out;
 }
 /* Minimalist interactive candle chart (27 Oct 2026): same dark, clean canvas, plus an interaction layer.
@@ -825,12 +871,16 @@ function drawCandlesRange(){
    fetch in batched windows (<=250 days each, start/end params), deduped by
    timestamp and sorted oldest-first. If ANY window fails, the whole extended
    fetch fails and the view falls back to the line (never a partial window
-   silently presented as the full range). CBEXT_ERR is sticky for the session
-   so a failed fetch is not hammered on every redraw. */
-var CBEXT=null,CBEXT_P=null,CBEXT_P_DAYS=0,CBEXT_ERR=false,CBEXT_DAYS=0;
+   silently presented as the full range). A failed fetch is sticky for 5
+   minutes (CBEXT_ERR_AT, same window as the cmp-intraday failure cache),
+   not the session — a single failure no longer turns candles off for the
+   visit, and re-picking Candles retries at once (see the bcCg handler). */
+var CBEXT=null,CBEXT_P=null,CBEXT_P_DAYS=0,CBEXT_ERR=false,CBEXT_ERR_AT=0,CBEXT_DAYS=0;
 function fetchDailyWindow(startMs,endMs){
   var s=new Date(startMs).toISOString(),e=new Date(endMs).toISOString();
-  return fetch('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start='+s+'&end='+e,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
+  /* SHOULD 4: tf8 8s abort — a hung window used to hang the whole
+     extended fetch with no timeout (raw fetch). */
+  return tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start='+s+'&end='+e,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
     if(!Array.isArray(j))throw new Error('bad candles');
     return j.map(function(c){return {t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);});
   });
@@ -861,7 +911,7 @@ function loadExtendedDaily(days){
   CBEXT_P=Promise.all(parts).then(function(chunks){
     CBEXT=mergeDailyCandles(chunks);
     CBEXT_DAYS=days;CBEXT_P=null;CBEXT_P_DAYS=0;return CBEXT;
-  },function(e){CBEXT_P=null;CBEXT_P_DAYS=0;CBEXT_ERR=true;throw e;});
+  },function(e){CBEXT_P=null;CBEXT_P_DAYS=0;CBEXT_ERR=true;CBEXT_ERR_AT=Date.now();throw e;});
   return CBEXT_P;
 }
 /* Rollover fix (21 Nov 2026): the daily candle sets (CBDAILY, CBEXT) were
@@ -901,10 +951,11 @@ function rollRefetch(){
    limit) and aggregates them into UTC-aligned 4h buckets, keeping
    only complete buckets, last 42 (= 7 days). Same candle array
    shape as the daily fetch: [time, low, high, open, close, volume].
-   Cache is 5 minutes; a failed fetch is sticky for the session (CB4H_ERR)
-   so a dead feed falls back once to the line instead of being hammered
-   on every redraw — same pattern as the YTD extended fetch. */
-var CB4H=null,CB4H_AT=0,CB4H_ERR=false;
+   Cache is 5 minutes; a failed fetch is sticky for 5 minutes
+   (CB4H_ERR_AT), not the session — a single failure no longer turns
+   candles off for the visit, and re-picking Candles retries at once
+   (see the bcCg handler). */
+var CB4H=null,CB4H_AT=0,CB4H_ERR=false,CB4H_ERR_AT=0;
 function agg4hFromHourly(hourly){
   var buckets={},order=[];
   hourly.forEach(function(b){
@@ -922,13 +973,14 @@ function agg4hFromHourly(hourly){
 }
 function load4h(){
   var now=Date.now(),start=new Date(now-8*864e5).toISOString(),end=new Date(now).toISOString();
-  return fetch('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+start+'&end='+end,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
+  /* SHOULD 4: tf8 8s abort — a hung 1h fetch used to hang the 4H view with no timeout (raw fetch). */
+  return tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+start+'&end='+end,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
     if(!Array.isArray(j))throw new Error('bad candles');
     var hourly=j.map(function(c){return {t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);}).sort(function(a,b){return a.t-b.t;});
     var bars=agg4hFromHourly(hourly);
     if(bars.length<2)throw new Error('too few candles');
     CB4H=bars;CB4H_AT=Date.now();return bars;
-  }).catch(function(e){CB4H_ERR=true;throw e;});
+  }).catch(function(e){CB4H_ERR=true;CB4H_ERR_AT=Date.now();throw e;});
 }
 function syncCg(){
   var cg=$('bcCg');if(!cg)return;
@@ -984,7 +1036,11 @@ function drawRange(){
     FALLBACK_NOTE=msg;RGCT='line';drawDaily();syncCg();};
   if(rng==='1W'&&RGGRAN==='4h'){
     if(!CB4H||Date.now()-CB4H_AT>5*60*1000){
-      if(CB4H_ERR){RGGRAN='daily';clearCandState();fallback('Coinbase 4-hour candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
+      /* SHOULD 4: the 5-minute failure stickiness has expired (or the
+         viewer re-picked Candles, which clears the flags) — retry the
+         fetch instead of falling back for the rest of the visit. */
+      if(CB4H_ERR&&Date.now()-CB4H_ERR_AT<5*60*1000){RGGRAN='daily';clearCandState();fallback('Coinbase 4-hour candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
+      CB4H_ERR=false;
       $('bcRr').textContent='Loading 4-hour candles…';
       load4h().then(function(){if(dlg&&!dlg.hidden&&rng==='1W'&&RGCT==='candles')draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
       return;
@@ -1026,7 +1082,11 @@ function drawRange(){
     else if(rng==='Max'){var firstDay=(DATA&&DATA.length)?DATA[0][0]:'2010-08-18';need=Math.ceil((Date.now()-Date.parse(firstDay+'T00:00:00Z'))/864e5);}
     else need=DAYS[rng];
     if(!CBEXT||CBEXT_DAYS<need){
-      if(CBEXT_ERR){fallback('Extended Coinbase candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
+      /* SHOULD 4: the 5-minute failure stickiness has expired (or the
+         viewer re-picked Candles, which clears the flags) — retry the
+         fetch instead of falling back for the rest of the visit. */
+      if(CBEXT_ERR&&Date.now()-CBEXT_ERR_AT<5*60*1000){fallback('Extended Coinbase candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
+      CBEXT_ERR=false;
       loadExtendedDaily(need).then(function(){if(dlg&&!dlg.hidden&&(rng==='YTD'||rng==='1Y'||rng==='5Y'||rng==='10Y'||rng==='Max')&&RGCT==='candles')draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
       $('bcRr').textContent='Loading '+(rng==='YTD'?'year-to-date':rng==='1Y'?'1-year':rng==='5Y'?'5-year':rng==='10Y'?'10-year':'all-time')+' candles…';return;
     }
@@ -1053,7 +1113,9 @@ function drawRange(){
   // bucket are never extended and no new candle is invented (no rollover
   // candle). The 1D/4H candle views (complete buckets only) are unchanged.
   var disp=cand.slice(), RGLIVE2=false;
-  if(live.usd!=null&&disp.length){
+  /* SHOULD 2: the live extension follows a FRESH price only — a stale
+     price must not pose as the live close of the current bucket. */
+  if(live.usd!=null&&!LiveFresh.isStale(live.at,Date.now())&&disp.length){
     var lb=disp[disp.length-1], nd=new Date();
     var contains=false;
     if(RGGRAN==='daily'){
@@ -1159,7 +1221,7 @@ function draw1D(){
   var n=pts.length,a=pts[0].v,b=pts[n-1].v,pc=(b/a-1)*100;
   var fp=function(x){return (x>=0?'+':'')+(Math.abs(x)>=1e4?Math.round(x).toLocaleString('en-US'):x.toFixed(1))+'%';};
   $('bcRr').textContent='1D: BTC '+fp(pc)+' · last 24 hours, from '+etTime(pts[0].t)+' ET ('+fmt(a)+')'+cadTag();
-  $('bcNt').textContent='Intraday '+(INTRA.src==='coingecko'?'CoinGecko 1-day chart (Coinbase unavailable)':'Coinbase 15-minute candles')+', last 24 hours (ET); last point is the live price.'+((SHOWSPX||SHOWGLD||SHOWMSTR)?' Compare data unavailable — showing BTC only.':'');
+  $('bcNt').textContent='Intraday '+(INTRA.src==='coingecko'?'CoinGecko 1-day chart (Coinbase unavailable)':'Coinbase 15-minute candles')+', last 24 hours (ET); '+(live.usd!=null&&LiveFresh.isStale(live.at,Date.now())?'last point is the last known price (stale, '+LiveFresh.ageText(live.at,Date.now())+').':'last point is the live price.')+((SHOWSPX||SHOWGLD||SHOWMSTR)?' Compare data unavailable — showing BTC only.':'');
   /* Native 1D line (Chart.js removed 20 Nov 2026; no fallback library). */
   var nativeOK=draw1DNative(pts);lineDrawn=nativeOK;
   if(nativeOK)lineRetry=false;else lineFail();
@@ -1210,7 +1272,7 @@ function draw1DCmp(pts){
 
 /* Range-row scroll hint, 29 Oct 2026: tabs run shortest (1D) to longest (Max) left to right, so on a phone the longer ranges sit off-screen to the right and are reached by swiping left. The hint shows only while there is still more to the right. */
 function syncRgHint(){var rs=$('bcRgs'),h=$('bcRgHint');if(!rs||!h)return;var moreRight=rs.scrollWidth-rs.clientWidth-rs.scrollLeft>8;h.style.display=moreRight?'':'none';}
-function draw(){if(rng==='1D'){draw1D();}else if(CANDLE_RANGES.indexOf(rng)>=0&&RGCT==='candles'){drawRange();}else{drawDaily();}syncTypePill();syncRgHint();}
+function draw(){maybeRefreshData();if(rng==='1D'){draw1D();}else if(CANDLE_RANGES.indexOf(rng)>=0&&RGCT==='candles'){drawRange();}else{drawDaily();}syncTypePill();syncRgHint();}
 
 function onK(K,M,d){var lo=0,hi=K.length-1,a=-1;while(lo<=hi){var mid=(lo+hi)>>1;if(K[mid]<=d){a=mid;lo=mid+1;}else hi=mid-1;}return a<0?null:M[K[a]];}
 function spxOn(d){return onK(SPXK,SPX,d);}function gldOn(d){return onK(GOLDK,GOLD,d);}function mstrOn(d){return onK(MSTRK,MSTR,d);}
@@ -1243,8 +1305,10 @@ function getData(){if(dataP)return dataP;
       var hc3=r[1]&&r[1].closes;if(hc3){Object.keys(hc3).sort().forEach(function(d){if(d>me&&hc3[d].MSTR!=null)MSTR[d]=hc3[d].MSTR;});}
     }else if(r[1]&&r[1].closes){Object.keys(r[1].closes).sort().forEach(function(d){if(r[1].closes[d].MSTR!=null)MSTR[d]=r[1].closes[d].MSTR;});}
     MSTRK=Object.keys(MSTR).sort();
+    DATA_AT_ISO=DataRollover.utcDateISO(Date.now()); /* SHOULD 5: the UTC date DATA was loaded */
+    dataFailed=false;
     return DATA;});
-  dataP.catch(function(){dataP=null;});return dataP;}
+  dataP.catch(function(){dataP=null;if(!DATA)dataFailed=true;});return dataP;}
 /* Skunkworks floor: lazy fetch of the ta-floor.json generated artifact
    (cached; a failed fetch retries at most once a minute, and a missing or bad
    file means no floor is drawn -- never an error on the page). */
@@ -1688,7 +1752,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
      the clock, so it is skipped in inline mode. */
   if(pxEl&&!INLINE)pxEl.addEventListener('dblclick',function(e){e.preventDefault();window.open(U('../../clock/index.html'),'_blank','noopener');});
   dim.addEventListener('click',close);
-  $('bcSpx').addEventListener('click',function(){SHOWSPX=!SHOWSPX;draw();});$('bcGld').addEventListener('click',function(){SHOWGLD=!SHOWGLD;draw();});$('bcMstr').addEventListener('click',function(){SHOWMSTR=!SHOWMSTR;draw();});$('bcFloor').addEventListener('click',function(){FLOOR_ON=!FLOOR_ON;draw();});$('bcMA200').addEventListener('click',function(){MA200_ON=!MA200_ON;draw();});$('bcCt').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;CT=b.dataset.ct;if(CT==='1h'||CT==='4h')last1DCT=CT;draw();});  $('bcCg').addEventListener('click',function(e){var b=e.target.closest('[data-cg]');if(b){RGCT=b.dataset.cg;draw();return;}var g=e.target.closest('[data-cggran]');if(g){RGGRAN=g.dataset.cggran;draw();}});
+  $('bcSpx').addEventListener('click',function(){SHOWSPX=!SHOWSPX;draw();});$('bcGld').addEventListener('click',function(){SHOWGLD=!SHOWGLD;draw();});$('bcMstr').addEventListener('click',function(){SHOWMSTR=!SHOWMSTR;draw();});$('bcFloor').addEventListener('click',function(){FLOOR_ON=!FLOOR_ON;draw();});$('bcMA200').addEventListener('click',function(){MA200_ON=!MA200_ON;draw();});$('bcCt').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;CT=b.dataset.ct;if(CT==='1h'||CT==='4h')last1DCT=CT;draw();});  $('bcCg').addEventListener('click',function(e){var b=e.target.closest('[data-cg]');if(b){RGCT=b.dataset.cg;/* SHOULD 4: re-picking Candles is an explicit retry — clear the 5-minute candle-failure flags so the fetch runs again at once. */if(b.dataset.cg==='candles'){CBEXT_ERR=false;CB4H_ERR=false;}draw();return;}var g=e.target.closest('[data-cggran]');if(g){RGGRAN=g.dataset.cggran;draw();}});
   $('bcX').addEventListener('click',close);
   /* Tapping a non-interactive part of the popover (header, note, gaps) dismisses
      the candle pill — a way out of candle-select without closing the graph.
@@ -1761,14 +1825,44 @@ function place(){if(INLINE)return;var ph=isPhone();dlg.classList.toggle('sheet',
      wide when landscape and (width>=900 or height<500). */
   if(shortLand){dlg.style.top='12px';dlg.style.left=Math.max(16,(window.innerWidth-w)/2)+'px';}
   else{dlg.style.top=(r.bottom+10)+'px';dlg.style.left=Math.max(16,Math.min(r.left-20,window.innerWidth-w-16))+'px';}}}
-function head(){$('bcPx').textContent=live.usd!=null?fmt(live.usd):'—';var c=$('bcChg');c.textContent=typeof live.chg==='number'?(live.chg>=0?'+':'')+live.chg.toFixed(1)+'% 24h':'';c.className='hdr-chg '+(live.chg>=0?'up':'down');}
+function head(){$('bcPx').textContent=live.usd!=null?fmt(live.usd):'—';var c=$('bcChg');c.textContent=typeof live.chg==='number'?(live.chg>=0?'+':'')+live.chg.toFixed(1)+'% 24h':'';c.className='hdr-chg '+(live.chg>=0?'up':'down');
+  /* SHOULD 2: show the price age; a price older than two missed polls
+     reads STALE and dims, and the pill dot goes grey (markStale in the
+     loader). No stamp, no age claim — a price with no live.at is never
+     presented as fresh. */
+  var px=$('bcPx');
+  if(live.usd!=null&&live.at!=null){var st=LiveFresh.isStale(live.at,Date.now());c.textContent+=(st?' · STALE · ':' · ')+LiveFresh.ageText(live.at,Date.now());if(px)px.style.opacity=st?'0.55':'';}
+  else if(px)px.style.opacity='';}
 function series(){var d=DATA.slice(),today=new Date().toISOString().slice(0,10);
   if(live.usd!=null){if(d.length&&d[d.length-1][0]>=today)d.pop();d.push([today,live.usd]);}
   var last=new Date(d[d.length-1][0]+'T00:00:00Z'),st;
   if(rng==='Max')st='0000';else if(rng==='YTD')st=(last.getUTCFullYear()-1)+'-12-31';else st=new Date(last-DAYS[rng]*864e5).toISOString().slice(0,10);
   return d.filter(function(p){return p[0]>=st;});}
-function drawDaily(){if(!DATA)return;clearCandState();lineDrawn=false;lineHover=-1;linePts=null;lineGeom=null;head();var _cg=$('bcCg');if(_cg)syncCg();
-var d=series(),big=/^(5Y|10Y|Max)$/.test(rng),hasLive=live.usd!=null,sxo=SHOWSPX&&SPXK.length>0,gxo=SHOWGLD&&GOLDK.length>0,mxo=SHOWMSTR&&MSTRK.length>0,sx=sxo||gxo||mxo;
+/* BTC chart fixes (28 Nov 2026, SHOULD 3): a DATA failure is a dead
+   end no longer — the range line view shows a retry instead of a blank
+   "Loading…" that never resolves. Re-picking retries the load; a later
+   draw picks DATA up when it lands. */
+function showDataError(){
+  var rr=$('bcRr');if(!rr)return;
+  rr.innerHTML='Chart data unavailable right now. <button type="button" id="bcRetry" style="margin-left:6px;font:inherit;color:#22d3ee;background:transparent;border:0;text-decoration:underline;cursor:pointer;padding:0">try again</button>';
+  var b=$('bcRetry');if(b)b.onclick=function(){dataFailed=false;rr.textContent='Loading chart data…';getData().then(function(){if(dlg&&!dlg.hidden)draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});};
+}
+/* BTC chart fixes (28 Nov 2026, SHOULD 5): refresh DATA once after the
+   UTC day rolls, so a chart left open past 7 PM ET picks up the
+   completed day on line views (the candle sets already had rollRefetch;
+   the line series never re-fetched DATA). Throttled to one attempt per
+   10 minutes; a failed refresh keeps the old DATA and retries later. */
+var DATA_REFRESH_AT=0,dataRefreshP=false;
+function maybeRefreshData(){
+  if(!DATA||!DATA.length||dataRefreshP)return;
+  var now=Date.now();
+  if(now-DATA_REFRESH_AT<10*60*1000)return;
+  if(!DataRollover.needsRefresh(DATA_AT_ISO,DATA[DATA.length-1][0],now))return;
+  DATA_REFRESH_AT=now;dataRefreshP=true;dataP=null;
+  getData().then(function(){dataRefreshP=false;if(dlg&&!dlg.hidden)draw();}).catch(function(){dataRefreshP=false;});
+}
+function drawDaily(){if(!DATA){if(dataFailed)showDataError();else $('bcRr').textContent='Loading chart data…';return;}clearCandState();lineDrawn=false;lineHover=-1;linePts=null;lineGeom=null;head();var _cg=$('bcCg');if(_cg)syncCg();
+var d=series(),big=/^(5Y|10Y|Max)$/.test(rng),hasLive=live.usd!=null,stalePx=live.usd!=null&&LiveFresh.isStale(live.at,Date.now()),sxo=SHOWSPX&&SPXK.length>0,gxo=SHOWGLD&&GOLDK.length>0,mxo=SHOWMSTR&&MSTRK.length>0,sx=sxo||gxo||mxo;
   /* Skunkworks floor: the toggle shows on 5Y/10Y line views only, never
      with a comparison on (a price floor means nothing on an indexed %
      chart). The line draws once the fixture loads; a later draw picks it up. */
@@ -1846,7 +1940,7 @@ var d=series(),big=/^(5Y|10Y|Max)$/.test(rng),hasLive=live.usd!=null,sxo=SHOWSPX
      with no date or rule. Lows are close-based: lowest daily close in
      the week, never intraday. */
   var _flNote=(flShow&&FLOOR_ON&&FLOOR)?(function(){var _d=floorDisplay(FLOOR);return ' '+_d.label+', as of '+_d.asOf+'. '+_d.breakRule+' Lows are close-based — lowest daily close in the week.'+(_d.brokenNote?' '+_d.brokenNote:' Tags: Support = this week\'s trend-support level; Trigger = 2% under the last completed week\'s level. The dashed green line past today is a projection.');})():'';
-  $('bcNt').textContent=(sx?((((sxo?1:0)+(gxo?1:0)+(mxo?1:0))>1)?'All lines':'Both lines')+': % change from the first close in range (BTC daily UTC closes incl. weekends'+(sxo?'; S&P 500 ^GSPC session closes':'')+(gxo?'; Gold GC=F futures session closes':'')+(mxo?'; MSTR session closes':'')+', carried over weekends/holidays). '+(gLate?'Gold data starts '+gLate+'. ':''):'Daily closes (UTC day, weekends included)'+(hasLive?'; ':'. '))+(hasLive?(sx?'Last BTC point is the live price.':'last point is the live price.'):'')+(PROV?" Today's close is provisional until "+provCloseLabel()+".":'')+(effLog?' Log scale.':'')+(FALLBACK_NOTE?' '+FALLBACK_NOTE:'')+_flNote;
+  $('bcNt').textContent=(sx?((((sxo?1:0)+(gxo?1:0)+(mxo?1:0))>1)?'All lines':'Both lines')+': % change from the first close in range (BTC daily UTC closes incl. weekends'+(sxo?'; S&P 500 ^GSPC session closes':'')+(gxo?'; Gold GC=F futures session closes':'')+(mxo?'; MSTR session closes':'')+', carried over weekends/holidays). '+(gLate?'Gold data starts '+gLate+'. ':''):'Daily closes (UTC day, weekends included)'+(hasLive?'; ':'. '))+(hasLive?(stalePx?'last point is the last known price (stale, '+LiveFresh.ageText(live.at,Date.now())+').':(sx?'Last BTC point is the live price.':'last point is the live price.')):'')+(PROV?" Today's close is provisional until "+provCloseLabel()+".":'')+(effLog?' Log scale.':'')+(FALLBACK_NOTE?' '+FALLBACK_NOTE:'')+_flNote;
   if(maShow&&MA200_ON){var _nt=$('bcNt');if(_nt)_nt.textContent+=' In-progress week shown dashed; orange line is the 200-week MA. Red shading = completed weeks that closed below the 200-week MA.';}
   /* Live fixes 1 (28 Nov 2026): the note carries the as-of date, break
      rule and legend for the long-term lines, so it must stay visible
@@ -2836,7 +2930,13 @@ function open(from){if(INLINE)return;if(!dlg)build();opener=from||pill;if(menu&&
   } else {place();}
   head();[pill,mp,document.getElementById('btcLive')].forEach(function(e){e&&e.setAttribute('aria-expanded','true');});
   $('bcRr').textContent='Loading…';$('bcX').focus();
-  getData().then(draw).catch(function(){$('bcRr').textContent='Chart data unavailable right now.';});}
+  /* BTC chart fixes (28 Nov 2026, SHOULD 3): the 1D view needs only the
+     intraday feed, not the six daily files getData() waits on — so the
+     first draw happens at once and DATA loads in the background for the
+     range views. A DATA failure no longer blanks the open: 1D still
+     draws, and a range view shows a retry (drawDaily/showDataError). */
+  getData().then(function(){if(dlg&&!dlg.hidden)draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
+  draw();}
 function close(){if(INLINE)return;if(!dlg||dlg.hidden)return;
   var finish=function(){cancelNativeResize();dlg.hidden=true;dim.hidden=true;document.documentElement.classList.remove('bc-lock');dlg.classList.remove('bc-morph');dlg.style.transform='';dlg.style.borderRadius='';
     [pill,mp,document.getElementById('btcLive')].forEach(function(e){e&&e.setAttribute('aria-expanded','false');}); /* Batch B bug 2: open() sets btcLive true; close() must reset it */
@@ -2849,6 +2949,10 @@ function close(){if(INLINE)return;if(!dlg||dlg.hidden)return;
       var done=false,fin=function(){if(done)return;done=true;dlg.removeEventListener('transitionend',fin);finish();};
       dlg.addEventListener('transitionend',fin);setTimeout(fin,550);return;}}
   finish();}
+/* SHOULD 2: head-only refresh for the 30s staleness ticker in the loader
+   (markStale) — updates the age/STALE text without redrawing the chart,
+   so a tooltip the viewer is reading is never reset by the clock. */
+P.head=function(){if(dlg&&!dlg.hidden)head();};
 /* Wire live-price refresh + open/close into the eager pill bridge.
    onLive mirrors the old paint() tail: head + tick flash on the popover
    price, then redraw when a chart is showing. */
@@ -2869,7 +2973,9 @@ P.open=open;P.close=close;P.panelReady=true;
    chart once and show it there on page load — no pill, no dialog, no dim.
    Same data, same ranges (1D..Max), same candles, same compare toggles. */
 function mountInline(){if(!INLINE)return;if(!dlg)build();dlg.hidden=false;
-  getData().then(draw).catch(function(){$('bcRr').textContent='Chart data unavailable right now.';});}
+  /* SHOULD 3, as in open(): 1D draws at once; DATA loads in the background. */
+  getData().then(function(){if(dlg&&!dlg.hidden)draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
+  draw();}
 if(INLINE)mountInline();
 })();
 /* re-land on #section after async content shifts layout (e.g. /#benchmarks, /#rules from other pages) */

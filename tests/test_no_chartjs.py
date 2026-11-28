@@ -43,8 +43,10 @@ chk('no site file references Chart.js (chart.umd / window.Chart / new Chart / ty
 chk('assets/vendor/chart.umd.min.js deleted', not (R / 'assets/vendor/chart.umd.min.js').exists())
 chk('recap/assets/chart.umd.min.js deleted', not (R / 'recap/assets/chart.umd.min.js').exists())
 PANEL = (R / 'assets/js/btcchart-panel.js').read_text()
-chk('panel open()/mountInline() wait on getData() only',
-    PANEL.count("getData().then(draw).catch(") == 2 and 'Promise.all([getData()' not in PANEL)
+chk('panel open()/mountInline() draw 1D at once; getData() loads in the background + retry (BTC chart fixes SHOULD 3)',
+    PANEL.count("getData().then(draw).catch(") == 0 and 'Promise.all([getData()' not in PANEL
+    and PANEL.count("getData().then(function(){if(dlg&&!dlg.hidden)draw();})") == 3
+    and 'function showDataError' in PANEL and 'if(dataFailed)showDataError()' in PANEL)
 chk('panel has no NATIVE_LINE flag or Chart.js guard', 'NATIVE_LINE' not in PANEL and '!window.Chart' not in PANEL)
 chk('panel: failed native line draw leaves a retry (lineFail + redrawLine)',
     'function lineFail(){' in PANEL and 'function redrawLine(){if(lineDrawn||lineRetry)draw();}' in PANEL)

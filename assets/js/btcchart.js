@@ -17,7 +17,14 @@ var pill=$('hdrTick'),menu=$('mnavMenu');
 var INLINEHOST=document.getElementById('bcInline');
 if(!pill&&!INLINEHOST)return;
 var INLINE=!!INLINEHOST;
-var live={usd:null,chg:null};
+var live={usd:null,chg:null,at:null};
+/* BTC chart fixes (28 Nov 2026, SHOULD 2): live.at is the ms timestamp
+   of the last fresh price. paint() shows the pill; markStale() — also on
+   a 30s ticker, so staleness appears even when no tick arrives — greys
+   the pill dot and refreshes the panel header age via P.head (head only,
+   never a redraw, so a tooltip is never reset by the clock). Stale is
+   two missed 60s polls (>120s), the same threshold as LiveFresh in the
+   panel. */
 /* CAD display, 6 Nov 2026 (clock page only): the clock page sets
    window.BC_CUR={code:'CAD',rate:<CAD per USD>} before this script loads
    and calls window.BC_setCurrency(code,rate) on toggle. Every displayed
@@ -56,8 +63,17 @@ function paint(){if(live.usd==null)return;var cls='hdr-chg '+(live.chg>=0?'up':'
   if(mp){mp.querySelector('.mpPx').textContent=fmt(live.usd);var m=mp.querySelector('.mpChg');m.textContent=chgTxt(live.chg);m.className=cls+' mpChg';}
   /* Live-price refresh into an open panel (head + tick flash + redraw)
      lives in the panel's onLive; before it loads there is nothing to forward to. */
-  if(P.onLive)P.onLive();}
-window.addEventListener('btcprice',function(e){live.usd=e.detail.usd;live.chg=e.detail.chg;paint();});
+  if(P.onLive)P.onLive();
+  markStale();}
+function markStale(){
+  var stale=live.usd!=null&&live.at!=null&&(Date.now()-live.at>120000);
+  if(pill){var dot=pill.querySelector('.lp-dot');
+    if(dot){dot.style.background=stale?'#9aa6bc':'';dot.style.boxShadow=stale?'none':'';}
+    pill.setAttribute('aria-label',stale?'Live BTC price (stale — last update over 2 minutes ago). Open BTC chart':'Live BTC price. Open BTC chart');}
+  if(P.head)P.head();
+}
+setInterval(markStale,30000);
+window.addEventListener('btcprice',function(e){live.usd=e.detail.usd;live.chg=e.detail.chg;live.at=Date.now();paint();});
 /* pages without the homepage price widget fetch the same feed themselves */
 if(!$('btcLive')){
   /* Batch B finding 3: tf now has the same 8s abort as tfw, so a hung
@@ -83,7 +99,7 @@ if(!$('btcLive')){
     .then(function(w){if(typeof w.chg==='number')return w;return tfw('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true').then(function(d){var b=d.bitcoin;if(b&&typeof b.usd_24h_change==='number')w.chg=b.usd_24h_change;return w;},function(){return w;});})
     .catch(function(){return tf('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true').then(function(d){var b=d.bitcoin;if(!b||typeof b.usd!=='number')throw 0;return {usd:b.usd,chg:b.usd_24h_change};});})
     .catch(function(){return tf('https://api.coinbase.com/v2/prices/BTC-USD/spot').then(function(d){var a=parseFloat(d.data.amount);if(!(a>0))throw 0;return {usd:a,chg:null};});})
-    .then(function(b){live.usd=b.usd;live.chg=b.chg;paint();setTimeout(load,60000);},function(){setTimeout(load,90000);});};
+    .then(function(b){live.usd=b.usd;live.chg=b.chg;live.at=Date.now();paint();setTimeout(load,60000);},function(){setTimeout(load,90000);});};
   load();}
 
 /* Lazy panel loading (speed, 6 Nov 2026): the chart panel (~67 KB) is
@@ -117,7 +133,7 @@ function loadPanel(){
   if(P.panelP)return P.panelP;
   P.panelP=new Promise(function(ok,no){
     var s=document.createElement('script');
-    s.src=U('btcchart-panel.js?v=wr23');
+    s.src=U('btcchart-panel.js?v=wr25');
     s.onload=function(){ok();};
     s.onerror=function(){P.panelP=null;no(new Error('btc panel'));};
     document.head.appendChild(s);
