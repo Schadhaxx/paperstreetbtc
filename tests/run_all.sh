@@ -60,6 +60,7 @@ run desk_clock node tests/test_desk_clock.js                                  # 
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
 run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr24 loader, wr23 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
+run btc_chart_fixes node tests/test_btc_chart_fixes.js                     # BTC chart fixes: 1H/4H clock alignment, stale-price display, first-open gating + try again, 8s timeouts, line-view day rollover
 run ta_floor_py python3 tests/test_ta_floor.py                              # skunkworks floor: tools/ta_floor.py reproduces the verified floor numbers + break rule
 run ta_floor_js node tests/test_ta_floor.js                                 # skunkworks floor: panel floorAt/floorBroken (P._floor hook) vs the ta-floor.json fixture
 run ta_ma200_py python3 tests/test_ta_ma200.py                              # skunkworks 200W MA: tools/ta_ma200.py reproduces the verified MA numbers
