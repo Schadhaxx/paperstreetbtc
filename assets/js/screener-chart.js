@@ -134,7 +134,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     XYZ: psC('#e879f9','#a21caf'), GOOGL: psC('#f472b6','#0369a1'), NVDA: psC('#a3e635','#65a30d'),
     BTC: psC('#94a3b8','#475569'), SPY: psC('#64748b','#334155'), QQQ: psC('#cbd5e1','#64748b')
   };
-  var CMP_V = '20261128a';
+  var CMP_V = '20261128b';
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MN = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
 
@@ -320,11 +320,21 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (typeof e.close !== 'number' || !isFinite(e.close) || !(e.close > 0)) return null;
     return Math.round(e.close * 100) / 100;
   }
-  function fetchWorkerLive() {
+  function fetchWorkerDirect() {
     var c = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var t = c ? setTimeout(function () { c.abort(); }, 8000) : 0;
-    fetch(WORKER_URL, { cache: 'no-store', signal: c ? c.signal : undefined })
+    return fetch(WORKER_URL, { cache: 'no-store', signal: c ? c.signal : undefined })
       .then(function (res) { if (t) clearTimeout(t); if (!res.ok) throw new Error('no worker'); return res.json(); })
+      .catch(function (e) { if (t) clearTimeout(t); throw e; });
+  }
+  function fetchWorkerLive() {
+    // One shared Worker fetch (SHOULD #7): screener.js owns the shared
+    // promise (window.__psWorkerFetch, 55s memo) — on the Desk page
+    // this call reuses the fetch screener.js / btcchart.js already
+    // made instead of a third network fetch. Without screener.js
+    // (or if it failed to load) fall back to a direct fetch.
+    var p = (typeof window !== 'undefined' && window.__psWorkerFetch) ? window.__psWorkerFetch() : fetchWorkerDirect();
+    p
       .then(function (data) {
         var asOfMs = (data && typeof data.asOf === 'string') ? Date.parse(data.asOf) : NaN;
         var bySym = {};
@@ -349,7 +359,6 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         render();
       })
       .catch(function () {
-        if (t) clearTimeout(t);
         // Silent fallback: no Worker (or a bad one) just means the
         // desk-live point below stands. Re-render so the fallback is
         // visible instead of a stale Worker point.

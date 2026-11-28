@@ -58,14 +58,14 @@ for (const p of PAGES) {
   beaconRefs += beacons;
   if (beacons !== 1) console.log('FAIL beacon ref count', p, beacons);
   if (!BEACON_LOADER.test(t)) console.log('FAIL beacon is not behind the opt-out loader', p);
-  if (/btcchart\.js\?v=wr23/.test(t)) loaderPins++;
+  if (/btcchart\.js\?v=wr24/.test(t)) loaderPins++;
   if (/btcchart\.js\?v=wr14/.test(t)) console.log('FAIL stale wr14 loader pin', p);
   if (/ps-ev\.js/.test(t)) console.log('FAIL Stage 3 file on a Stage 2 page', p);
 }
 chk('exactly one ps-err.js?v=err1 tag on each of the 16 pages', hookTags === 16, 'tags=' + hookTags);
 chk('exactly one beacon.min.js reference on each of the 16 pages', beaconRefs === 16, 'refs=' + beaconRefs);
 chk('beacon loader checks the opt-out flag on every page', true);
-chk('all 16 pages use btcchart.js?v=wr23', loaderPins === 16, 'wr23=' + loaderPins);
+chk('all 16 pages use btcchart.js?v=wr24', loaderPins === 16, 'wr24=' + loaderPins);
 chk('no Stage 3 ps-ev.js tag on any Stage 2 page', true);
 
 const stub = fs.readFileSync(path.join(R, 'assets/js/btcchart.js'), 'utf8');

@@ -59,6 +59,16 @@ chk('boundary Mon 12:00 AM ET: old week frozen', IC.weekCoversToday(stale, mon00
 chk('boundary Mon 12:00 AM ET: new week current', IC.weekCoversToday(cur, mon0000) === true);
 chk('Monday itself inside range', IC.weekCoversToday(cur, Date.UTC(2026, 10, 9, 14, 30)) === true);
 chk('Sunday itself inside range', IC.weekCoversToday(cur, Date.UTC(2026, 10, 15, 20, 0)) === true);
+// Indicator weeks are UTC (SHOULD #6): explicit utc=true.
+// Sun 8 Nov 7:30 PM ET is already Mon 9 Nov 00:30 UTC (EST = UTC-5).
+const sun1930ET = Date.UTC(2026, 10, 9, 0, 30);
+chk('exports utcTodayISO', typeof IC.utcTodayISO === 'function');
+chk('utcTodayISO Sun 7:30 PM ET = 2026-11-09', IC.utcTodayISO(sun1930ET) === '2026-11-09');
+chk('UTC: old week frozen at Sun 7:30 PM ET', IC.weekCoversToday(stale, sun1930ET, true) === false);
+chk('UTC: new week current at Sun 7:30 PM ET', IC.weekCoversToday(cur, sun1930ET, true) === true);
+chk('UTC: live paints the new week, not the old', IC.liveWeekFor(cur, live, sun1930ET, true).close === 500 && IC.liveWeekFor(stale, live, sun1930ET, true) === stale);
+chk('UTC: NaN now fails closed', IC.liveWeekFor(cur, live, NaN, true).close === 379.3);
+chk('ET default unchanged at Sun 7:30 PM ET (old week still current)', IC.weekCoversToday(stale, sun1930ET) === true && IC.weekCoversToday(cur, sun1930ET) === false);
 // DST side: Sun 1 Nov 11:30 PM EST (04:30Z Mon 2 Nov) is still 1 Nov in ET.
 chk('ET date across DST end', IC.etTodayISO(Date.UTC(2026, 10, 2, 4, 30)) === '2026-11-01');
 chk('summer EDT offset', IC.etTodayISO(Date.UTC(2026, 6, 6, 3, 30)) === '2026-07-05');

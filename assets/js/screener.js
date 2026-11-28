@@ -231,8 +231,8 @@
     var p = etParts(d);
     return p.day + ' ' + p.month + ' ' + p.year;
   }
-  function marketOpenNow() {
-    var p = etParts(new Date());
+  function marketOpenNow(now) {
+    var p = etParts(now ? new Date(now) : new Date());
     var weekday = p.weekday;
     if (weekday === 'Sat' || weekday === 'Sun') return false;
     var mins = (+p.hour % 24) * 60 + (+p.minute);
@@ -240,43 +240,83 @@
     // NYSE holiday there is no session at all, and on an early-close day
     // (e.g. Fri 27 Nov 2026, 1:00 PM ET) the session ends at 780 min.
     // Without this, a stale holiday quote stamped fresh by the pipeline
-    // reads Live. Falls back to the plain 9:30-4:00 window if ET is
-    // unavailable (script load failure), so the page never breaks.
-    if (window.ET && window.ET.today && window.ET.closeMin) {
-      var close = window.ET.closeMin(window.ET.today());
-      if (!close) return false;
-      return mins >= 570 && mins < close;
-    }
-    return mins >= 570 && mins < 960;
+    // reads Live. FAILS CLOSED when et.js did not load: without the
+    // holiday calendar a weekday holiday could read Live, so no ET
+    // means not Live (the page still renders the dated close).
+    if (!window.ET || !window.ET.today || !window.ET.closeMin) return false;
+    var close = window.ET.closeMin(window.ET.today(now ? new Date(now) : new Date()));
+    if (!close) return false;
+    return mins >= 570 && mins < close;
   }
   // CME Globex full closures for energy/metals (WTI/GOLD): the Globex
-  // session is closed all day on New Year's Day, Good Friday,
-  // Thanksgiving and Christmas Day. On other NYSE holidays (e.g. MLK
-  // Day, Presidents Day) Globex energy/metals DO trade, so only these
-  // four dates per year close the futures window. Same dates as the
-  // NYSE list in et.js (HOL); keep in sync when that list extends.
+  // session is closed all day on New Year's Day, Good Friday and
+  // Christmas Day. On other NYSE holidays (e.g. MLK Day, Presidents
+  // Day) Globex energy/metals DO trade, so only these three dates per
+  // year close the futures window. Same dates as the NYSE list in
+  // et.js (HOL); keep in sync when that list extends.
+  // Thanksgiving is NOT a full closure: energy/metals halt at 2:30 PM
+  // ET Thursday, reopen 6:00 PM ET for the Friday session, and close
+  // early at 2:45 PM ET Friday (CME holiday schedule, verified Nov
+  // 2026) — see CME_HALT / CME_EARLY below. Treating Thanksgiving as
+  // closed all day hid the Thursday morning session and the Friday
+  // early close.
   // (2027-12-25 and 2028-01-01 are Saturdays, covered by the weekend
   // check; 2027-12-24 is a CME early close, not a full closure — the
   // 30-min freshness gate marks it dated after the last quote ages.)
   var CME_CLOSED = {
-    '2026-01-01': 1, '2026-04-03': 1, '2026-11-26': 1, '2026-12-25': 1,
-    '2027-01-01': 1, '2027-03-26': 1, '2027-11-25': 1, '2027-12-25': 1,
-    '2028-04-14': 1, '2028-11-23': 1, '2028-12-25': 1
+    '2026-01-01': 1, '2026-04-03': 1, '2026-12-25': 1,
+    '2027-01-01': 1, '2027-03-26': 1, '2027-12-25': 1,
+    '2028-04-14': 1, '2028-12-25': 1
   };
+  // Thanksgiving Thursday (energy/metals): halt 2:30 PM ET (870 min),
+  // reopen 6:00 PM ET (1080 min) for the Friday session.
+  var CME_HALT = { '2026-11-26': 1, '2027-11-25': 1, '2028-11-23': 1 };
+  var CME_HALT_MIN = 870, CME_REOPEN_MIN = 1080;
+  // Friday after Thanksgiving (energy/metals): early close 2:45 PM ET.
+  var CME_EARLY = { '2026-11-27': 885, '2027-11-26': 885, '2028-11-24': 885 };
   // CME Globex futures hours (ET): Sun 6:00 p.m. through Fri 5:00 p.m.,
   // excluding the daily 5:00-6:00 p.m. maintenance break. Saturday is
   // fully closed; Sunday daytime (before 6:00 p.m.) is closed.
-  function futuresOpenNow() {
-    var p = etParts(new Date());
+  function futuresOpenNow(now) {
+    var p = etParts(now ? new Date(now) : new Date());
     var weekday = p.weekday;
     var mins = (+p.hour % 24) * 60 + (+p.minute);
     if (weekday === 'Sat') return false;
+    // FAILS CLOSED when et.js did not load: the closure/halt/early
+    // dates below are keyed by the ET calendar date, so without ET a
+    // holiday quote could read Live. No ET means not Live.
+    if (!window.ET || !window.ET.today) return false;
+    var today = window.ET.today(now ? new Date(now) : new Date());
     // Globex is closed all day on the CME full closures (above) — a
     // holiday quote stamped fresh by the pipeline must not read Live.
-    if (window.ET && window.ET.today && CME_CLOSED[window.ET.today()]) return false;
+    if (CME_CLOSED[today]) return false;
+    // Thanksgiving Thursday: open until the 2:30 PM halt, closed
+    // 2:30-6:00 PM, open again from the 6:00 PM reopen.
+    if (CME_HALT[today]) return mins < CME_HALT_MIN || mins >= CME_REOPEN_MIN;
+    // Friday after Thanksgiving: the session that reopened Thursday
+    // evening closes early at 2:45 PM ET.
+    if (CME_EARLY[today]) return mins < CME_EARLY[today];
     if (weekday === 'Sun') return mins >= 1080;
     if (weekday === 'Fri') return mins < 1020;
     return !(mins >= 1020 && mins < 1080);
+  }
+
+  // FX / overnight rule (USDCAD, DXY): spot FX trades almost around
+  // the clock, and prices.json keeps updating these quotes overnight —
+  // NYSE stock hours (9:30-4:00) would label a live 2 AM quote dated.
+  // The FX week runs Sunday 5:00 PM ET through Friday 5:00 PM ET
+  // (no daily break in spot FX; Saturday is closed). No holiday
+  // calendar here — FX trades through US holidays — so the 30-min
+  // freshness gate in mergeList is what keeps a stale quote dated.
+  // DXY is an index of FX rates, so it shares the rule.
+  function fxOpenNow(now) {
+    var p = etParts(now ? new Date(now) : new Date());
+    var weekday = p.weekday;
+    var mins = (+p.hour % 24) * 60 + (+p.minute);
+    if (weekday === 'Sat') return false;
+    if (weekday === 'Sun') return mins >= 1020;
+    if (weekday === 'Fri') return mins < 1020;
+    return true;
   }
 
   // isLiveFn(r): clock rule for this list's rows. Stocks pass nothing
@@ -332,9 +372,16 @@
     });
     return out;
   }
-  function indicatorLiveFn(r) {
-    return (r.symbol === 'WTI' || r.symbol === 'GOLD') ? futuresOpenNow() : marketOpenNow();
+  function indicatorLiveFn(r, now) {
+    if (r.symbol === 'WTI' || r.symbol === 'GOLD') return futuresOpenNow(now);
+    if (r.symbol === 'USDCAD' || r.symbol === 'DXY') return fxOpenNow(now);
+    return marketOpenNow(now);
   }
+
+  // Test hook (same pattern as window.__psDeskSpark above): the clock
+  // rules are pure except for window.ET, so the node harness can drive
+  // them with explicit timestamps instead of the live clock.
+  window.__psDeskClock = { marketOpenNow: marketOpenNow, futuresOpenNow: futuresOpenNow, fxOpenNow: fxOpenNow, indicatorLiveFn: indicatorLiveFn, etParts: etParts };
 
   function notifyChart() {
     if (typeof window.ScreenerChartUpdate === 'function') {
@@ -501,12 +548,48 @@
   // CF-3: Worker fetch (same 8s abort as fetchPrices). Any failure —
   // network, HTTP error, bad JSON — is null; the caller falls back
   // to prices.json for every symbol.
-  function fetchWorker() {
+  function fetchWorkerDirect() {
     var c = window.AbortController ? new AbortController() : null;
     var t = c ? setTimeout(function () { c.abort(); }, 8000) : 0;
     return fetch(WORKER_URL, { cache: 'no-store', signal: c ? c.signal : undefined })
       .then(function (res) { if (t) clearTimeout(t); if (!res.ok) throw new Error(res.status); return res.json(); })
       .catch(function () { if (t) clearTimeout(t); return null; });
+  }
+  // One shared Worker fetch (SHOULD #7): screener.js, screener-chart.js
+  // and btcchart.js all read the same live-quote Worker. The first
+  // caller fetches; concurrent callers share the in-flight promise,
+  // and a settled answer is reused for 55s (the Worker's own
+  // server-side cache), so the three scripts' load-time calls collapse
+  // to one network fetch while the 5-min refresh still fetches fresh.
+  // A failed fetch is cached the same way — every caller falls back
+  // on null, and the next fetch is at most 55s away, so a down Worker
+  // is not hammered once per caller. Exposed as window.__psWorkerFetch
+  // so the other two scripts can use it without a new script tag; each
+  // falls back to its own direct fetch when the helper is absent (e.g.
+  // btcchart.js on a page without screener.js).
+  var WORKER_TTL_MS = 55 * 1000;
+  var workerSharedAt = 0, workerSharedPromise = null;
+  function fetchWorkerShared() {
+    var now = Date.now();
+    if (workerSharedPromise && (now - workerSharedAt) < WORKER_TTL_MS) return workerSharedPromise;
+    workerSharedAt = now;
+    workerSharedPromise = fetchWorkerDirect();
+    return workerSharedPromise;
+  }
+  if (!window.__psWorkerFetch) window.__psWorkerFetch = fetchWorkerShared;
+  function fetchWorker() { return fetchWorkerShared(); }
+
+  // Pack fetch (SHOULD #8): the screener-pack / spark-pack fetches had
+  // no timeout — a hung fetch left the page on its loading skeleton.
+  // Same 8s abort as the quote fetches, plus cache:'no-store' so a
+  // stale ?v= pin can never serve a stale pack (the pin stays in the
+  // URL; no-store makes freshness not depend on it).
+  function fetchPack(url) {
+    var c = window.AbortController ? new AbortController() : null;
+    var t = c ? setTimeout(function () { c.abort(); }, 8000) : 0;
+    return fetch(url, { cache: 'no-store', signal: c ? c.signal : undefined })
+      .then(function (res) { if (t) clearTimeout(t); if (!res.ok) throw new Error(res.status); return res.json(); })
+      .catch(function (e) { if (t) clearTimeout(t); throw e; });
   }
   // Build the effective prices-shaped object the merge below reads:
   // Worker entries win per symbol, but only when they carry a usable
@@ -568,8 +651,7 @@
     /* Sparklines (enhancements 6): one slim combined file, fetched in
        parallel with the pack; a missing or stale pack just means no
        sparklines — tiles render as before. */
-    fetch('assets/data/spark-pack.json?v=spk1')
-      .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+    fetchPack('assets/data/spark-pack.json?v=spk1')
       .then(function (data) {
         if (data && data.symbols && typeof data.symbols === 'object' && DeskSpark.isFresh(data.asOf, Date.now())) {
           sparkBySymbol = data.symbols;
@@ -577,8 +659,7 @@
         }
       })
       .catch(function () { /* no sparklines */ });
-    fetch('assets/data/screener-pack.json?v=dia3')
-      .then(function (res) { return res.json(); })
+    fetchPack('assets/data/screener-pack.json?v=dia3')
       .then(function (data) {
         packRows = data.rows || [];
         packIndicators = data.indicators || [];
@@ -611,12 +692,15 @@
         // already against the full height and this is a no-op.
         setTimeout(function () { if (!userMoved) restoreScrollY(); }, 2000);
         setInterval(refreshLive, 5 * 60 * 1000);
-        // Tab return: the chart's today-point goes stale after ~20 min
-        // (desk-live/Worker freshness), so re-fetch it when the tab
-        // becomes visible again instead of waiting for the next 5-min
-        // tick. The cards refresh on the interval; this covers the chart.
+        // Tab return (SHOULD #4): refresh the tiles too, not just the
+        // comparison chart — refreshLive() re-fetches the Worker +
+        // prices.json for the cards/tiles AND re-fetches the chart's
+        // today-point (ScreenerChartRefreshDeskLive inside refreshLive),
+        // so a tab left open overnight is current on return instead of
+        // waiting for the next 5-min tick. The shared Worker promise
+        // dedupes this with any in-flight fetch.
         document.addEventListener('visibilitychange', function () {
-          if (!document.hidden && typeof window.ScreenerChartRefreshDeskLive === 'function') window.ScreenerChartRefreshDeskLive();
+          if (!document.hidden) refreshLive();
         });
       })
       .catch(function () {
@@ -679,14 +763,29 @@
       var show = !pillScrollingDown && !pillOverlapsTile();
       clockFloat.classList.toggle('scroll-hide', !show);
     }
+    // Pill throttle (optional #2): the overlap check reads tile rects,
+    // so it runs at most once per frame — never on every scroll event.
+    // In-page scrolls (the modal's scrollable content, horizontal
+    // scrollers) are ignored: they arrive here via capture but move no
+    // tile in the viewport, so they must not re-run the check.
+    var pillRafQueued = false;
+    function queuePillRefresh() {
+      if (pillRafQueued) return;
+      pillRafQueued = true;
+      (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(function () {
+        pillRafQueued = false;
+        refreshPill();
+      });
+    }
     if (clockFloat) {
-      window.addEventListener('scroll', function () {
+      window.addEventListener('scroll', function (e) {
+        if (e.target !== document) return;
         var y = window.scrollY || window.pageYOffset || 0;
         if (pillHideTimer) { clearTimeout(pillHideTimer); pillHideTimer = null; }
         pillScrollingDown = (y > lastScrollY && y > 0);
         lastScrollY = y;
-        refreshPill();
-        pillHideTimer = setTimeout(refreshPill, 1000);
+        queuePillRefresh();
+        pillHideTimer = setTimeout(queuePillRefresh, 1000);
       }, true);
       window.addEventListener('resize', refreshPill);
       window.addEventListener('load', refreshPill);

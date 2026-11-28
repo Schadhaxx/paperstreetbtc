@@ -69,7 +69,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // "dailyUrl" is the daily-closes file for the Bollinger Weekly/Daily
   // switch (Nov 2026): 20 daily closes ending on each week's last
   // session. DAILY_V is bumped when the daily files are regenerated.
-  var DAILY_V = '20261107';
+  var DAILY_V = '20261127';
   var CONFIGS = {
     GOLD: {
       symbol: 'GOLD',
@@ -162,7 +162,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // weekly close ("Close $…"), never the live card price. "Current $…
   // YTD …" is drawn from the card's own merged row. Cache-bust STOCK_V
   // whenever the JSON is regenerated.
-  var STOCK_V = '20261109';
+  var STOCK_V = '20261127';
   function stockCfg(sym, basis) {
     var listing = basis === 'listing';
     return {
@@ -225,6 +225,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // DST-correct via nyOffsetHours) - market weeks and the live quote are
   // ET. The file's monday/sunday are plain YYYY-MM-DD dates (UTC-midnight
   // Dates once loaded), compared as dates.
+  // Indicator weeks are UTC Monday-Sunday, not ET (SHOULD #6): on
+  // Sunday evening ET the UTC date is already Monday, so an ET "today"
+  // would paint a new-week live WTI/Gold price onto last week's candle.
+  // When the open modal is an indicator, "today" is the UTC date
+  // (utcTodayISO); stocks keep ET. The utc argument overrides the
+  // modal-based default (the harness drives it explicitly).
   // Fails closed: unknown today or candle dates -> false (no live price).
   function isoDay(v) {
     if (v instanceof Date) { var tv = v.getTime(); return isFinite(tv) ? v.toISOString().slice(0, 10) : null; }
@@ -236,16 +242,24 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (typeof t !== 'number' || !isFinite(t)) return null;
     return new Date(t + nyOffsetHours(t) * 3600000).toISOString().slice(0, 10);
   }
-  function weekCoversToday(w, nowMs) {
+  function utcTodayISO(nowMs) {
+    var t = (nowMs === undefined) ? Date.now() : nowMs;
+    if (typeof t !== 'number' || !isFinite(t)) return null;
+    return new Date(t).toISOString().slice(0, 10);
+  }
+  function indWeeksUtc() { return !!(state.cfg && !state.cfg.stock); }
+  function weekCoversToday(w, nowMs, utc) {
     if (!w) return false;
-    var m = isoDay(w.monday), s = isoDay(w.sunday), t = etTodayISO(nowMs);
+    var m = isoDay(w.monday), s = isoDay(w.sunday);
+    var useUtc = (utc === undefined) ? indWeeksUtc() : !!utc;
+    var t = useUtc ? utcTodayISO(nowMs) : etTodayISO(nowMs);
     if (!m || !s || !t || m > s) return false;
     return t >= m && t <= s;
   }
   // The only way the live price reaches a candle: guarded copy, or the
   // week unchanged.
-  function liveWeekFor(w, price, nowMs) {
-    return weekCoversToday(w, nowMs) ? applyLiveWeek(w, price) : w;
+  function liveWeekFor(w, price, nowMs, utc) {
+    return weekCoversToday(w, nowMs, utc) ? applyLiveWeek(w, price) : w;
   }
   function displayWeeks() {
     if (!state.weeks.length) return [];
@@ -522,9 +536,14 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
          cash close — so show the tile's price here, not the weekly close.
          Falls back to the weekly close when no tile price is available
          (rows not loaded yet). The candle itself still uses the weekly
-         close; only this displayed value changes. */
+         close; only this displayed value changes. When the tile price
+         differs from the weekly close the label reads "Latest", not
+         "Last close" (optional #5) — the value is the tile's latest
+         price, not a close. */
       var closeVal = (typeof state.tilePrice === 'number' && isFinite(state.tilePrice)) ? state.tilePrice : last.close;
-      setStatus('Market closed · Last close ' + state.cfg.format(closeVal) + ' · ' + countdownText() + ' · Tap a candle for its week.');
+      var closeLabel = (typeof state.tilePrice === 'number' && isFinite(state.tilePrice)
+        && state.cfg.format(state.tilePrice) !== state.cfg.format(last.close)) ? 'Latest ' : 'Last close ';
+      setStatus('Market closed · ' + closeLabel + state.cfg.format(closeVal) + ' · ' + countdownText() + ' · Tap a candle for its week.');
     }
   }
   function refreshLive() {
@@ -1558,5 +1577,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   });
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhDrawdown: enhDrawdown, enhPattern: enhPattern, fmtVol: fmtVol };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhDrawdown: enhDrawdown, enhPattern: enhPattern, fmtVol: fmtVol };
 })();
