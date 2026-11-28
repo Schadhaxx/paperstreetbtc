@@ -138,8 +138,9 @@ try:
     chk('(b) asOf is the last bar', new['asOf'] == '2026-01-13', new)
 finally:
     shutil.rmtree(td, ignore_errors=True)
-# A past week that is already final (inProgress None) is byte-identical
-# on append — only an in-progress week is ever rewritten.
+# A past week that is already final (inProgress None) and has no settled
+# bars in the payload to re-verify against stays byte-identical on append
+# (live fixes 1: re-verify is best effort for a final week).
 td = tempfile.mkdtemp(prefix='di-')
 try:
     past = wk('2026-01-05', 5, 453.00, 462.50, 449.80, 460.50, 5000)
@@ -152,6 +153,42 @@ try:
     new = json.load(open(os.path.join(td, 'stock-weekly-TSLA.json')))
     chk('(b) final past week byte-identical', new['weeks'][0] == past, new['weeks'][0])
     chk('(b) final past week: new week appended', len(new['weeks']) == 2 and new['weeks'][1]['monday'] == '2026-01-12', new['weeks'])
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+
+# --- (q) live fixes 1: a FINAL past week is re-verified from settled bars on rollover ---
+# 27 Nov 2026: the 1:15 PM early-close final run stored BRK.B 582.73 (Yahoo's
+# unsettled bar) and marked the week final; the official close is 580.79.
+# The first run of the next week must rebuild the week from the settled bars.
+td = tempfile.mkdtemp(prefix='di-')
+try:
+    stale_final = wk('2026-01-05', 5, 453.00, 462.50, 449.80, 460.50, 5000)   # wrong close, marked final
+    doc = stock_doc([stale_final], asof='2026-01-09', last='2026-01-09', prog=False)
+    open(os.path.join(td, 'stock-weekly-TSLA.json'), 'w').write(json.dumps(doc, indent=2) + '\n')
+    fx = {'now': '2026-01-13T12:00:00-05:00', 'stocks': {'TSLA': PREV_WEEK_BARS + WEEK_BARS[:2]}}
+    fxp = os.path.join(td, 'fx.json'); json.dump(fx, open(fxp, 'w'))
+    code, out, err = run_cli(['--fixture', fxp, '--out-dir', td, '--symbol', 'TSLA'])
+    chk('(q) final past week re-verify: exit 0', code == 0, err)
+    new = json.load(open(os.path.join(td, 'stock-weekly-TSLA.json')))
+    w0 = new['weeks'][0]
+    chk('(q) wrong final close corrected from settled bars (460.5 -> 458.0)',
+        (w0['open'], w0['high'], w0['low'], w0['close'], w0['days']) == (453.0, 459.0, 451.0, 458.0, 5), w0)
+    chk('(q) correction is logged', 'corrected final previous week 2026-01-05' in out, out)
+    chk('(q) new week still appended', len(new['weeks']) == 2 and new['weeks'][1]['monday'] == '2026-01-12', new['weeks'])
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+# A final past week whose re-fetch has FEWER days keeps the shipped week and appends.
+td = tempfile.mkdtemp(prefix='di-')
+try:
+    past = wk('2026-01-05', 5, 453.00, 462.50, 449.80, 460.50, 5000)
+    doc = stock_doc([past], asof='2026-01-09', last='2026-01-09', prog=False)
+    open(os.path.join(td, 'stock-weekly-TSLA.json'), 'w').write(json.dumps(doc, indent=2) + '\n')
+    fx = {'now': '2026-01-13T12:00:00-05:00', 'stocks': {'TSLA': PREV_WEEK_BARS[:2] + WEEK_BARS[:2]}}
+    fxp = os.path.join(td, 'fx.json'); json.dump(fx, open(fxp, 'w'))
+    code, out, err = run_cli(['--fixture', fxp, '--out-dir', td, '--symbol', 'TSLA'])
+    new = json.load(open(os.path.join(td, 'stock-weekly-TSLA.json')))
+    chk('(q) partial re-fetch of a final week: shipped week kept, new week appended',
+        code == 0 and new['weeks'][0] == past and len(new['weeks']) == 2, (code, new['weeks'], out, err))
 finally:
     shutil.rmtree(td, ignore_errors=True)
 

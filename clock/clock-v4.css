@@ -167,6 +167,11 @@ body.ps-clock .v4-stage #bcC{
 }
 body.ps-clock .v4-stage .bc-nt,
 body.ps-clock .v4-stage .bc-cl{display:none !important;} /* caption lives in .v4-caption */
+/* Live fixes 1 (28 Nov 2026): on 5Y/10Y with the trend-support or 200W MA
+   line on, the panel tags the note .bc-nt-ltl — it carries the lines'
+   as-of date, break rule and shading legend, so it shows here too
+   (not in the full-screen view, which keeps the plot as tall as possible). */
+html:not(.v4-fs-on) body.ps-clock .v4-stage .bc-nt.bc-nt-ltl{display:block !important;flex:0 0 auto;margin-top:6px;grid-column:1 / -1;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 
 body.ps-clock .v4-caption{
   display:flex;

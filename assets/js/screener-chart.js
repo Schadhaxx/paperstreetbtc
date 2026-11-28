@@ -99,10 +99,28 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         return String(a.sym).localeCompare(String(b.sym));
       });
     }
+    // Live fixes 1 (28 Nov 2026): the last CLOSE the chart draws. base is
+    // the daily file's asOf; lastDates are the last plotted date of each
+    // drawn series (the rows add the latest session on top of the file).
+    // A point dated today (ET) is a close only once the session is over
+    // (afterClose); before that it is the live price, so the close date
+    // falls back to that series' previous date and live is set.
+    // Returns {date, live}.
+    function throughDate(base, series, today, afterClose) {
+      var last = base || null, live = false;
+      (series || []).forEach(function (ds) {
+        if (!ds || !ds.length) return;
+        var d = ds[ds.length - 1];
+        if (today && d === today && !afterClose) { live = true; d = ds.length > 1 ? ds[ds.length - 2] : null; }
+        if (d && (!last || d > last)) last = d;
+      });
+      return { date: last, live: live };
+    }
     return {
       YTD_BASE: YTD_BASE, LISTING: LISTING, isNum: isNum, fmtPct: fmtPct, sign: sign,
       cmpMoney: cmpMoney, shiftMonths: shiftMonths, lastOnOrBefore: lastOnOrBefore,
-      commonTarget: commonTarget, cmpRebase: cmpRebase, rankDesc: rankDesc
+      commonTarget: commonTarget, cmpRebase: cmpRebase, rankDesc: rankDesc,
+      throughDate: throughDate
     };
   })();
 
@@ -116,7 +134,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     XYZ: psC('#e879f9','#a21caf'), GOOGL: psC('#f472b6','#0369a1'), NVDA: psC('#a3e635','#65a30d'),
     BTC: psC('#94a3b8','#475569'), SPY: psC('#64748b','#334155'), QQQ: psC('#cbd5e1','#64748b')
   };
-  var CMP_V = '20261123a';
+  var CMP_V = '20261128a';
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MN = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
 
@@ -169,6 +187,27 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // is only used by lineModel, which runs only when daily exists.
   function asOf() { return (daily && daily.asOf) || null; }
   function asOfLabel() { return (daily && daily.asOfLabel) || 'date unknown'; }
+  // Live fixes 1 (28 Nov 2026): the caption names the last close actually
+  // drawn (it said 25 Nov while the lines ran to 27 Nov). BTC is left out:
+  // it trades every day, so its today point is never a session close.
+  function etMinutesNow() {
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+      var h = null, m = null;
+      parts.forEach(function (p) { if (p.type === 'hour') h = +p.value; if (p.type === 'minute') m = +p.value; });
+      return (h === null || m === null) ? null : h * 60 + m;
+    } catch (e) { return null; }
+  }
+  function closesThrough() {
+    if (!daily || !asOf()) return asOfLabel();
+    var names = selectedStocks().concat(BENCH.filter(function (s) { return benchOn[s] && s !== 'BTC'; }));
+    var series = [];
+    names.forEach(function (sym) { var ser = seriesFor(sym); if (ser && ser.dates) series.push(ser.dates); });
+    var mins = etMinutesNow();
+    var r = CmpMath.throughDate(asOf(), series, todayET(), mins !== null && mins >= 960);
+    var lab = (!r.date || r.date === asOf()) ? asOfLabel() : (+r.date.slice(8, 10) + ' ' + MONTHS[+r.date.slice(5, 7) - 1] + ' ' + r.date.slice(0, 4));
+    return lab + (r.live ? ' (last point is the live price)' : '');
+  }
   function todayET() {
     try {
       return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -982,20 +1021,20 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var line;
     if (view !== 'lines') {
       line = barMetric === 'ytd'
-        ? 'YTD vs 31 Dec 2025. SPCX is since 12 Jun 2026, not YTD. Closes through ' + asOfLabel() + '.'
-        : 'Day change vs the prior close. Closes through ' + asOfLabel() + '.';
+        ? 'YTD vs 31 Dec 2025. SPCX is since 12 Jun 2026, not YTD. Closes through ' + closesThrough() + '.'
+        : 'Day change vs the prior close. Closes through ' + closesThrough() + '.';
     } else if (otherOut.length) {
       line = 'No daily history for ' + otherOut.join(', ') + ' — left off this view.'
         + (spcxOut ? ' SPCX listed 12 Jun 2026, after this window starts, so it is left off too.' : '')
-        + ' Closes through ' + asOfLabel() + '.';
+        + ' Closes through ' + closesThrough() + '.';
     } else if (range === 'ytd' && spcxOut) {
-      line = 'SPCX is off this YTD view (since 12 Jun 2026, not 31 Dec 2025). Closes through ' + asOfLabel() + '.';
+      line = 'SPCX is off this YTD view (since 12 Jun 2026, not 31 Dec 2025). Closes through ' + closesThrough() + '.';
     } else if (range === 'listing') {
-      line = 'Every line starts at 0% on 12 Jun 2026, the day SPCX first traded. Closes through ' + asOfLabel() + '.';
+      line = 'Every line starts at 0% on 12 Jun 2026, the day SPCX first traded. Closes through ' + closesThrough() + '.';
     } else if (spcxOut) {
-      line = 'SPCX listed 12 Jun 2026, after this window starts, so it is left off. Closes through ' + asOfLabel() + '.';
+      line = 'SPCX listed 12 Jun 2026, after this window starts, so it is left off. Closes through ' + closesThrough() + '.';
     } else {
-      line = 'Rebased to 0% at the start of this window. Closes through ' + asOfLabel() + '.';
+      line = 'Rebased to 0% at the start of this window. Closes through ' + closesThrough() + '.';
     }
     note.textContent = line;
   }
@@ -1006,11 +1045,11 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var stocks = model ? model.models.filter(function (m) { return m.kind !== 'benchmark' && CmpMath.isNum(m.pct); }) : [];
     var ranked = CmpMath.rankDesc(stocks);
     if (!ranked.length) {
-      el.textContent = 'Comparison chart, as of ' + asOfLabel() + '.';
+      el.textContent = 'Comparison chart, closes through ' + closesThrough() + '.';
       return;
     }
     var best = ranked[0], worst = ranked[ranked.length - 1];
-    el.textContent = 'Best: ' + best.sym + ' ' + CmpMath.fmtPct(best.pct) + ', worst: ' + worst.sym + ' ' + CmpMath.fmtPct(worst.pct) + ', as of ' + asOfLabel() + '.';
+    el.textContent = 'Best: ' + best.sym + ' ' + CmpMath.fmtPct(best.pct) + ', worst: ' + worst.sym + ' ' + CmpMath.fmtPct(worst.pct) + ', closes through ' + closesThrough() + '.';
   }
 
   function renderFail() {

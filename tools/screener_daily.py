@@ -198,8 +198,9 @@ ALL = {**STOCKS, **INDICATORS}
 # --weekly-dir (the same files the daily consistency check reads), so
 # it needs no new fetch. Closes are shipped raw (unrounded): USDCAD
 # moves in the 4th decimal (0.7134), and rounding to cents would flatline
-# its spark. asOf is the week-ending Sunday of the latest week — the
-# honest "through the week ending" date, up to 2 days ahead on a Friday.
+# its spark. asOf is the last session the closes cover (live fixes 1,
+# 28 Nov 2026): the latest week's last data date, never a future date —
+# it used to be the week-ending Sunday, 2 days ahead on a Friday.
 SPARK_WEEKS = 12
 SPARK_FILE = 'spark-pack.json'
 SPARK_KEYS = ['TSLA', 'PLTR', 'MSTR', 'IBIT', 'MU', 'SPCX', 'META', 'BRK.B',
@@ -545,16 +546,34 @@ def load_weekly(weekly_dir, key):
     return weeks, doc.get('asOf')
 
 
+def _weekly_asof_date(v):
+    """A weekly file's asOf as a date: ISO ('2026-11-27') for stocks,
+    '27 Nov 2026, 1:30 PM ET' for indicators. None when unreadable."""
+    if not isinstance(v, str) or not v:
+        return None
+    try:
+        return dt.date.fromisoformat(v[:10])
+    except Exception:
+        pass
+    try:
+        return dt.datetime.strptime(v, '%d %b %Y, %I:%M %p ET').date()
+    except Exception:
+        return None
+
+
 def build_spark_pack(weekly_dir):
     """(symbols, asOf, skipped): last SPARK_WEEKS weekly closes per Desk
     symbol, from the shipped weekly files. A symbol whose weekly file
     is unreadable, or with fewer than 2 usable closes, is skipped —
-    never invented. asOf is the latest week-ending Sunday across the
-    symbols that made it in."""
+    never invented. asOf is the latest last-session date across the
+    symbols that made it in: each weekly file's asOf (ISO date for stocks,
+    "27 Nov 2026, 1:30 PM ET" for indicators), capped at the latest week's
+    Sunday; a file with no readable asOf falls back to that Sunday. Never
+    a future week-ending date (live fixes 1, 28 Nov 2026)."""
     symbols, skipped, asof = {}, [], None
     for k in SPARK_KEYS:
         try:
-            weeks, _ = load_weekly(weekly_dir, k)
+            weeks, wasof = load_weekly(weekly_dir, k)
         except Exception:
             skipped.append(k)
             continue
@@ -572,8 +591,10 @@ def build_spark_pack(weekly_dir):
             sun = dt.date.fromisoformat(weeks[-1]['sunday'])
         except Exception:
             continue
-        if asof is None or sun > asof:
-            asof = sun
+        last = _weekly_asof_date(wasof)
+        last = sun if last is None else min(last, sun)
+        if asof is None or last > asof:
+            asof = last
     return symbols, asof.isoformat() if asof else None, skipped
 
 

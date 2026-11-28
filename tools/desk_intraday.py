@@ -607,7 +607,22 @@ def refresh_stock(sym, out_dir, now, fixture_bars, check_only):
     # stale in-progress values would freeze as a final week (the 2 Nov
     # week was stuck at Thursday's close). Fetch from its Monday so its
     # bars are in the payload too.
-    finalize_last = last_mon < cur_mon and bool(old.get('inProgress'))
+    # Live fixes 1 (28 Nov 2026): re-verify the previous week on EVERY
+    # rollover, not only when it was still flagged in progress. The
+    # after-close final run can read a bar Yahoo has not settled yet — on
+    # the 27 Nov 2026 early close the 1:15-1:30 PM ET runs stored BRK.B
+    # 582.73, SPOT 619.43 and XYZ 77.37 while the official closes are
+    # 580.79, 620.38 and 77.68 — and marked the week final, so nothing
+    # ever re-fetched it and the wrong close froze into the weekly file
+    # and the spark pack. The first run of the new week now rebuilds the
+    # previous week from the settled daily bars (same payload, fetched
+    # from its Monday) before appending.
+    finalize_last = last_mon < cur_mon
+    # A week already marked final is only re-verified: if its settled bars
+    # cannot be rebuilt (no bars, invalid, fewer days), the shipped week
+    # stands and the new week still appends. A week still in progress keeps
+    # the old hard rule (no append until it can be finalised).
+    verify_only = finalize_last and not bool(old.get('inProgress'))
     # A missed week (or weeks) between the last shipped week and the
     # current week: backfill them from the same Yahoo payload instead
     # of leaving a permanent gap in the file. The chart plots
@@ -650,16 +665,27 @@ def refresh_stock(sym, out_dir, now, fixture_bars, check_only):
     # the next 15-min tick retries, rather than freezing stale values.
     if finalize_last:
         prev = candle_for_week(bars, last_mon, vols, last.get('volume'))
-        prev_bad = validate_candle(prev)
+        prev_bad = validate_candle(prev) if prev is not None else ['no bars']
         if prev is None or prev_bad:
             why = 'no bars' if prev is None else '; '.join(prev_bad)
-            print(f'{sym}: cannot finalise previous week {last_mon} ({why}) — keeping last good file, not appending', file=sys.stderr)
-            return 'failed', False
-        if prev['days'] < last['days']:
-            print(f'{sym}: re-fetched previous week {last_mon} has fewer days ({prev["days"]}) than shipped ({last["days"]}) — keeping last good file, not appending', file=sys.stderr)
-            return 'failed', False
-        weeks = weeks[:-1] + [prev]
-        print(f'{sym}: finalised previous week {last_mon} (close {prev["close"]}, {prev["days"]} days) before appending')
+            if verify_only:
+                print(f'{sym}: WARNING cannot re-verify final previous week {last_mon} ({why}) — keeping the shipped week, appending')
+                prev = None
+            else:
+                print(f'{sym}: cannot finalise previous week {last_mon} ({why}) — keeping last good file, not appending', file=sys.stderr)
+                return 'failed', False
+        elif prev['days'] < last['days']:
+            if verify_only:
+                print(f'{sym}: WARNING re-fetched final previous week {last_mon} has fewer days ({prev["days"]}) than shipped ({last["days"]}) — keeping the shipped week, appending')
+                prev = None
+            else:
+                print(f'{sym}: re-fetched previous week {last_mon} has fewer days ({prev["days"]}) than shipped ({last["days"]}) — keeping last good file, not appending', file=sys.stderr)
+                return 'failed', False
+        if prev is not None:
+            if verify_only and prev != last:
+                print(f'{sym}: corrected final previous week {last_mon} from settled bars (close {last.get("close")} -> {prev["close"]})')
+            weeks = weeks[:-1] + [prev]
+            print(f'{sym}: finalised previous week {last_mon} (close {prev["close"]}, {prev["days"]} days) before appending')
     # Backfill any missed weeks from the same payload. A week that cannot
     # be built (no bars, or an invalid candle) does NOT block the current
     # week — the file still appends it and the gap is named in the note

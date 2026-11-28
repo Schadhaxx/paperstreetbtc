@@ -136,5 +136,24 @@ chk('page has no $- money', page.indexOf('$-') === -1);
   chk('compare section hides ' + w, page.split('Comparison chart')[1].indexOf(w) === -1);
 });
 
+/* Live fixes 1 (28 Nov 2026): the caption names the last close actually drawn. */
+const { throughDate } = CmpMath;
+chk('throughDate exported', typeof throughDate === 'function');
+let td = throughDate('2026-11-25', [['2026-11-24', '2026-11-25', '2026-11-27'], ['2026-11-25', '2026-11-27']], '2026-11-28', false);
+chk('rows add 27 Nov on top of a 25 Nov file -> closes through 27 Nov', td.date === '2026-11-27' && td.live === false, td);
+td = throughDate('2026-11-25', [['2026-11-25']], '2026-11-28', false);
+chk('no newer point -> the file asOf', td.date === '2026-11-25' && !td.live, td);
+td = throughDate('2026-11-27', [['2026-11-25', '2026-11-27', '2026-11-30']], '2026-11-30', false);
+chk('a today point before 4 PM ET is live, not a close', td.date === '2026-11-27' && td.live === true, td);
+td = throughDate('2026-11-27', [['2026-11-25', '2026-11-27', '2026-11-30']], '2026-11-30', true);
+chk('a today point after 4 PM ET is the close', td.date === '2026-11-30' && td.live === false, td);
+td = throughDate('2026-11-25', [], '2026-11-28', false);
+chk('nothing drawn -> the file asOf', td.date === '2026-11-25' && !td.live, td);
+chk('every caption uses closesThrough(), never the bare file asOf', (src.match(/Closes through ' \+ closesThrough\(\)/g) || []).length === 7 && src.indexOf("Closes through ' + asOfLabel()") === -1);
+chk('summary uses closesThrough()', /closes through ' \+ closesThrough\(\) \+ '\.'/.test(src) && src.indexOf("as of ' + asOfLabel() + '.'") === -1);
+chk('CMP_V bumped to 20261128a', /var CMP_V = '20261128a';/.test(src));
+chk('screener.html loads screener-chart.js cmp15', fs.readFileSync(path.join(R, 'screener.html'), 'utf8').indexOf('assets/js/screener-chart.js?v=cmp15') !== -1);
+chk('BTC never sets the closes-through date', /benchOn\[s\] && s !== 'BTC'/.test(src));
+
 console.log('cmp js checks', n, 'fail', f);
 process.exit(f ? 1 : 0);
