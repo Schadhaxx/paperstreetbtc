@@ -1,216 +1,136 @@
 Open tasks across Sunil's bots so Pepper can pick them up if bots are offline. Sections are added as each bot reports.
 
-This file lives at `.github/BOT-TASKS.md` so it is in the repo for Pepper but is not served by GitHub Pages.
+This file lives at `.github/BOT-TASKS.md` so it is in the repo for Pepper but is not served by GitHub Pages. Keep everything in this one file; do not split work into GitHub issues.
+
+Updated Sat Nov 28, 2026, 2:15 PM ET (America/Toronto) by Grok Bot, from live main `af2bee93`.
+
+## Handover: start here
+
+If you are picking this up cold (Grok Bot or another bot ran out of tokens):
+
+1. **Live main is `af2bee93`.** All of Saturday's site work is already live (PRs #31–#34). Site Launch's crawl of the new changes found **0 MUST** (nothing to fix Sunday morning).
+2. **Do not start new site work tonight** unless the watch item below needs a Sunil-approved prices run. Non-critical polish is held for **Friday Dec 4, 2026** (token relaunch).
+3. **Process (Sunil, Nov 28):** Pepper's build work is done. Grok Bot now makes live-site and bug fixes locally, working with Chief of Staff, then emails Pepper a rebase report and merge/deploy steps. If you are filling in, work the same way: small branches off current main, one review, then a rebase report and merge/deploy steps for whoever will push. Merges still need **Sunil's yes**. Fast-forward only, **never force-push**. Weekday market hours (**9:30 AM–4 PM ET**) and the **8:00–9:30 PM ET freeze** still apply. **Sundays are fine** (the old no-Sunday go-live rule is dropped). Never reuse a served cache pin. Do not mention the retired preferred tickers that are banned from the site. No `workflow_dispatch` without his yes.
+4. **Open work, in order:** (a) watch `btc-daily` / `cmp-daily` still behind Nov 27; (b) Friday Dec 4 token-relaunch backlog (NICE only); (c) carried-over ops — `ERR_READ_SECRET` handoff to Chief of Staff, the possibly redundant Saturday 9 AM Stage 2 cron, and Keychain (on hold).
+5. Full detail for every open item is in the Grok Bot section below.
 
 ## Grok Bot
 
-### Review: enhancements 4–6 (pepper-enhancements-456) before Fri Nov 27 go-live
+### Standing process (as of Sat Nov 28, 2026)
 
-Type: operational bot job (review of a site build).
+Grok Bot writes live-site and bug fixes locally with Chief of Staff, then sends Pepper the rebase report and merge/deploy steps. Pepper is no longer the default builder, but can take over any open item in this file if Grok Bot is offline.
 
-Branch: `pepper-enhancements-456` @ `0bcd6db1` (handover parent `17b79295`; current live main was `aaed6194` on `2651cb1b` — confirm against current main before reviewing).
+Go-live rules: only on Sunil's yes; fast-forward only, never force-push; never during weekday 9:30 AM–4 PM ET; never during the 8:00–9:30 PM ET push freeze; Sundays are allowed. Never reuse a served cache pin. Confirm a new pin with `git log --all -S 'v=…'` and a live curl of home, Desk, Compare, and Clock. No production GitHub / site / data changes, and no `workflow_dispatch`, without Sunil's own yes.
 
-26 files, +970/−31.
+Current live pins on main `af2bee93` (do not reuse): loader and panel `wr25`; `btcchart-ta.css?v=ta20`; `btcchart-ta.js?v=ta19`; `clock-v4.css?v=v4lf1`; `clock-v4.js?v=v4u`; Desk `scr16`, `stocks28`, `cmp16` (CMP_V `20261128b`); `compare.js?v=et36`; `stats-display.js?v=sd3`; `ps-err.js?v=err1`; `ps-ev.js?v=ev1`; also `et2`, `ct1`, `lm5`, `lm3`, `cr030`, `t1`, `t2`, `x2`, `rcp1`, `s1b`, `p14`, `et4`, `p12`, `d3`, `cr015`. Recheck before picking the next pin.
 
-#### Scope
+### Done today, all live (Sat Nov 28, 2026)
 
-- **Item 4:** share links / Copy-link on `/compare/` (`compare.js` PsShare)
-- **Item 5:** `recap-chart.js?v=rcp1` canvas charts on 11 recap pages, plus `recap_gen.py` changes
-- **Item 6:** Desk sparklines (`spark-pack.json?v=spk1`, 24 symbols; `screener.js` pin scr9→scr10; `screener_daily.py` builds the pack; `prices.yml` copies and commits `spark-pack.json`)
+- **PR #31** long-term lines — main `e20cc084`.
+- **PR #32** Grok live-fixes batch 1 (`68a4d415`): MG chart fixes, Support/Trigger tags, shading, lines off by default, legend chips, Desk compare caption ("Closes through 27 Nov 2026"), spark-pack asOf cap, BRK.B / SPOT / XYZ weekly rollover recheck (BRK.B close $580.79), `ta-lines-refresh` moved to 02:45 UTC (9:45 PM ET, outside the freeze).
+- **PR #33** Desk follow-ups (`97f2f31e`): CME Thanksgiving halt/reopen/early close, USDCAD/DXY hours, :22 backup tick, tab-return refresh, et.js fail-closed, UTC indicator weeks, one shared Worker fetch, pack timeout, "Latest" vs "Last close".
+- **PR #34** BTC chart fixes (`af2bee93`, current main): 1H/4H UTC candle alignment, price age + STALE after 2 minutes, 1D draws immediately while DATA loads in the background, 8s abort / sticky failure / try-again, UTC-day rollover. `tests/test_btc_chart_fixes.js` is wired into `tests/run_all.sh`.
 
-#### Review checklist
+Site Launch crawl of the new changes (read-only, main then `97f2f31e`, later PR #34 also live): 0 console errors, 0 4xx, no horizontal scroll, none of the banned retired preferred tickers, and no NaN or $0 placeholders. 0 MUST. Yesterday's known items (mobile chips off-screen, $74,049 label overlap, ta-lines cron in the freeze) are fixed.
 
-- Rebase / ahead-behind vs current main
-- Whole-diff scope (no unrequested logo, image, style, layout, or files)
-- New pins scr10 / rcp1 / spk1 were never served before (curl live)
-- `prices.yml` copy-back and `git add` include `spark-pack.json` and recap files; `recap_gen` keeps the sitemap and recap `#list` in sync
-- Logic fails soft if the pack is missing
-- `run_all` tests as a matched pair vs clean main (handover says 17 fail on both, same set — confirm)
-- Screenshots: 390px + desktop, light + dark, of Compare, a recap page, and Desk
+Also already live from earlier, and no longer open in this file:
 
-**Result:** PASS, or one must-fix list.
+- Enhancements 4–6 (share links, recap charts, Desk sparklines) — PR #30, `c662087b` and later main.
+- Desk and Compare grid layout-shift (CLS) reserves — live (`is-loading` / `is-waiting` on `#indicators-body`, `#screener-body`, `#pvStats`). Remaining shift is a new leftover, held for Dec 4 (item 1–2 below).
+- CADUSD Desk publish fix — live in `tools/indicator_weekly.py` `bars_from_payload()`: round to `nd` first, then the consistency check (Yahoo CADUSD=X Nov 18 bar).
+- Analytics Stage 2 (page-error tracking, `ps-err.js?v=err1`, Worker `/err`, D1 `paperstreet-errors`) and Stage 3 (event tracking, `ps-ev.js?v=ev1`) — live. Stage 4 is not started and needs Sunil's go before any build.
 
-#### Go-live
+### Watch (do this first): btc-daily and cmp-daily still behind Nov 27
 
-Fri Nov 27, 5 PM ET, only on Sunil's yes. Pepper deploys (the handover's line saying Grok Bot handles go-live is wrong). Fast-forward only, no force-push, never during 9:30 AM–4 PM ET, never on Sunday.
+Type: operational watch, not a code change until a prices run is shown to have missed the catch-up.
 
-### Layout-shift (CLS) fix for Desk and Compare — kickoff Fri Nov 27 2 PM ET
+Yahoo returned a null BTC close for Nov 27, which paused the official daily files. The live recap is already through 27 Nov (Coinbase backup). As of this update (Sat 2:15 PM ET), on main:
 
-Type: site build.
+- `assets/data/btc-daily.json` — `end` is still `2026-11-26`, `provisional: ["2026-11-26"]`, last row `["2026-11-26", 60495.57]`. Nov 27 is missing.
+- `assets/data/cmp-daily.json` — `asOf` is still `2026-11-25` (missed the Friday session; Thanksgiving was Thu Nov 26).
+- `assets/data/spark-pack.json` is already `asOf: 2026-11-27`. Desk weekly numbers are through 27 Nov.
 
-Kickoff: Fri Nov 27, 2 PM ET. Build after kickoff, then a whole-diff review (scope, never-served pins, tests vs clean main, screenshots) and Sunil's yes before go-live.
+The regular prices job does **not** write on Saturday afternoon. Its Saturday GitHub schedules are only `*/5 0-1 * * 6` (Friday-evening ET tail) and `17 15 * * 0,6` (Sat/Sun ~10:17 AM ET **read-only** btc-daily 48h stall check, never writes prices). The next automatic write is the Monday weekday window (from 3:55 AM ET), unless Sunil approves a `workflow_dispatch`.
 
-Go-live rules: only on Sunil's yes; Pepper deploys; fast-forward only, no force-push; never during 9:30 AM–4 PM ET; never on Sunday.
+**Next step:** After the next successful `prices` fetch (Monday, or a Sunil-approved manual run), confirm `btc-daily` `end` includes `2026-11-27` from Yahoo (not left on the Coinbase-only / provisional path) and `cmp-daily` `asOf` moves to 27 Nov 2026. If it does not catch up, tell Sunil. Do not run `workflow_dispatch` or hand-edit the data files without his yes.
 
-Baseline CLS (live site, Fri Nov 20): Desk 0.56 phone / 0.49 desktop; Compare 0.12–0.15 phone / 0.04–0.13 desktop.
+**Test:** Read `assets/data/btc-daily.json` and `assets/data/cmp-daily.json` on main (or the `data` branch, if that is where the job writes). `btc-daily.end >= 2026-11-27`; `cmp-daily.asOf` is `2026-11-27` or later; live recap through 27 Nov stays consistent.
 
-Space-holding only for the Desk and Compare jumps found after the Chart.js removal. No build, push, or deploy until Friday. X-button icon and font slimming stay on the backlog.
+### Open: Friday Dec 4, 2026 token relaunch (NICE only)
 
-**Base Friday:** branch off then-current `main` (as of Fri 20 Nov 4:38 PM ET: `2fb7d51d`, with Chart.js removal `3f3324b0` as ancestor; only desk data refreshes since then). Re-measure the two grid heights at 2 PM if the card list, tile list, or Compare stats block has changed during the week.
+No MUST. Do not start these before Friday unless Sunil says go. One branch off then-current main. Touch only the files an item needs. Bump only changed-file pins (recheck first; start candidates after the live pins listed above). `run_all.sh` vs clean main, zero new failures. Screenshots at 390 and 1280, light and dark, when visuals change. Sunil's yes before merge. Fast-forward only, never force-push, not during weekday market hours or the 8:00–9:30 PM ET freeze. Sunday is allowed if he wants it earlier. Do not mention the retired preferred tickers that are banned from the site.
 
-## What we measured (live site, Fri 20 Nov 4:43 PM ET)
+Sources: `/workspace/process/token-relaunch/NICE-BACKLOG-fri.md`, `/workspace/process/desk-followups-review/RESULT.md`, `/workspace/process/btc-chart-fixes-review/RESULT.md`, `.github/LTL-BACKLOG.md`.
 
-Headless Chrome, PerformanceObserver, 390×844 and 1280×900, light and dark. Light and dark sizes were the same.
+1. **Desk desktop layout shift (~0.7–1.4).** High CLS on Desk desktop load from `#indicators-status` and `.chart-card`. Mobile is 0. The earlier grid reserves are already live; this is leftover shift after those reserves. Files: `screener.html`, `assets/js/screener.js`, possibly `assets/js/screener-chart.js`. Next: reserve space for the status line and chart card the same way as the grids (`is-loading`, drop the class after first paint or fail); re-measure filled heights at 1280 and mid-width breakpoints on then-current main. Test: delayed pack/quotes load, CLS under 0.1 at 390 and 1280, light and dark; reserved class gone; no leftover gap.
 
-| Page | 390 px | 1280 px |
-|---|---:|---:|
-| Desk | **0.56** (dark 0.5578, light 0.5558) | **0.49** (dark 0.4960, light 0.4854) |
-| Compare | **0.12–0.15** (dark 0.1453, light 0.1226) | **0.04–0.13** (dark 0.0422, light 0.1254) |
+2. **/clock/ desktop layout shift (~0.17).** From the chart row and the TA pills. Files: `clock/index.html`, `clock/clock-v4.css` (live pin `v4lf1`), possibly `clock/clock-v4.js` (`v4u`) and the chart loader. Next: reserve the chart row and pill row so they cannot shove the page on load. Test: same CLS check as item 1, on `/clock/`.
 
-Chief’s Lighthouse run the same afternoon matches this: Desk desktop score 80 from CLS 0.48; Compare sometimes jumps the same way.
+3. **/clock/ makes 2 Worker quote fetches vs 1 on the Desk.** Files: `clock/index.html` (its own Worker fetch) and `assets/js/btcchart.js`. Desk already shares `window.__psWorkerFetch` in `assets/js/screener.js` (~line 566, 55s memo). Next: reuse that shared helper from the clock page and/or the chart loader. Test: network log at 390/1280, light and dark — exactly 1 Worker quote fetch per `/clock/` load; Desk still 1.
 
-Home and Clock were already at 100 and are out of scope.
+4. **Mobile chart modal, 5Y/10Y: the range row auto-scrolls so 1D/1W/1M start off-screen to the left.** They can still be scrolled to. Files: `assets/js/btcchart-panel.js` (pin `wr25`) and range-row CSS (`.bc-rgs` in `clock/clock-v4.css` / panel styles). Next: do not auto-scroll the selected 5Y/10Y chip so far that the short ranges leave the viewport, or scroll minimally and keep 1D visible. Test: 390 light/dark, 5Y and 10Y with lines on — 1D is visible or one-swipe away; screenshot.
 
-## Cause
+5. **Mobile chart modal: the long-term-lines note is below the fold.** Files: the panel note and modal layout, `.bc-nt.bc-nt-ltl`. Next: keep the note in view on 390 when the lines are on, or make the modal scroll so the note is obvious. Test: 390 light/dark, 5Y/10Y lines on — note readable without hunting.
 
-**Desk.** `#indicators-body` (`screener.html` line 242) and `#screener-body` (`screener.html` line 261) ship with a “Loading…” paragraph and `min-height: 0`. `screener.js` `render()` (lines 311–347), after `screener-pack.json` plus quotes (lines 413–436), injects 8 tiles and 16 cards. Measured empty → filled:
+6. **screener-pack.json asOf is still 2026-11-23.** Confirmed on main at this update. The live Worker overrides it, so the Desk still shows Nov 27 numbers. Files: `assets/data/screener-pack.json`; builder `tools/screener_daily.py`; copy/commit in `.github/workflows/prices.yml`. Next: find why the pack asOf did not roll to 27 Nov, and make the next prices run write a matching asOf. Do not hand-edit live data without Sunil's yes. Test: after the next successful prices run, pack asOf matches the Desk week (through 27 Nov, or the then-latest close).
 
-- `#indicators-body`: 52px → 640px at 390px, 298px at 1280px
-- `#screener-body`: 52px → 2582px at 390px, 982px at 1280px
+7. **Recap pages, minor desktop layout shift (0.02–0.07).** Acceptable. No action unless it is cheap to include with item 1–2.
 
-That shove is the Desk jump (the comparison chart below is what the user sees move). Market Indicators sit above Stocks, so both grids must be reserved or Stocks will still get pushed.
+8. **/clock/ 390 note scroll box.** At 390px the long-term-lines note scrolls inside its box because the stage has a fixed height. File: `clock/clock-v4.css` — `body.ps-clock .v4-stage .bc-nt.bc-nt-ltl` uses `overflow-y: auto`. Next: let the note use the space without a tiny inner scroll box, or grow the stage enough to show it. Test: 390 light/dark, lines on — the full note is visible or the page itself scrolls, not a cramped inner box.
 
-**Compare.** `#compare .chartbox` (`compare/index.html` line 97) already has CSS height 300px / 380px (lines 10, 21) and does not itself grow. It still moves because `#pvSeries` / `#pvRange` start empty and `compare.js` (lines 492–493) fills 11 + 6 buttons: `.controls` goes 26px → 223px at 390px, 93px at 1280px. Then `#pvStats` (line 99) goes 0 → 1736px / 1291px when `stats-display.js` (lines 157–169) paints `stats.json`, which pushes `#calculator`. The sleeve-candles box (`#pvCandWrap .chartbox`, line 120, `height:auto`) grows 188px → 318px.
+9. **Columbus Day / Veterans Day lag re-run loop.** On a day when bonds are closed but NYSE is open, `ind-daily-us10y` may legitimately stay a day behind the newest stock close. After 18:00 ET, `.github/workflows/prices.yml` recap `ind_lag` can then re-run every 5 minutes until midnight. Alerts are deduped, but it is wasted runs. Next: compare each indicator against its own expected session, not the stock session. Test: a fixture for a Columbus/Veterans-style day does not set `ind_lag` after 18:00; a truly missed indicator still does. Workflow change needs Sunil's yes. Zero new `run_all` failures.
 
-## The fix
+10. **DXY Thanksgiving halt, and Christmas Eve CME early close.** `assets/js/screener.js` already models Thanksgiving energy/metals (`CME_HALT` 2:30 PM ET halt, 6 PM reopen; `CME_EARLY` Friday 2:45 PM) and `fxOpenNow`. DXY Thanksgiving and Dec 24 CME early close are not modelled. Those CME times were not re-verified against CME's live calendar. Next: re-check the CME calendar, then add the two cases. Test: unit cases for 2026-11-26 DXY and 2026-12-24 early close; desk / `desk_intraday` tests, zero new failures.
 
-Reserve space in CSS. Use an `is-loading` / `is-waiting` class so a later filter, search, or failed stats fetch does not leave a permanent hole. Same geometry in light and dark; use existing `--card` / `--surface` variables, no `light.css` change. No visible skeleton required — a reserved empty gap that fills in place is enough, as long as there is no jump and no leftover gap once loaded.
+11. **Extra 17:22 / 18:22 UTC tick.** `.github/workflows/desk-intraday.yml` cron `22 17,18 * * 1-5` covers the early-close final window (1:22 PM ET in both EST and EDT) but also fires as a normal mid-session run (`final=0`) every weekday — two harmless extra runs a day. Next: gate the :22 tick so it only runs on early-close dates, or leave it if the extra runs stay cheap. Confirm before changing a cron. Test: dry-run the gate for a normal Tuesday vs an early-close date. Sunil's yes before any workflow cron change.
 
-Add to the inline `<style>` in `screener.html` (around the `.cards` / `.kpis` rules at lines 63, 119, 201–206):
+12. **55s failed-fetch cache.** `window.__psWorkerFetch` in `assets/js/screener.js` (`WORKER_TTL_MS = 55s`) memos a failed Worker fetch for 55s, so a tab-return inside that window will not retry. Next: do not memo a failed result (or use a short fail TTL); successes can stay at 55s. Test: with the Worker blocked, tab-return after a fail retries before 55s; the success path is still 1 fetch per 55s; Desk still 1 fetch per load.
 
-```css
-#indicators-body.is-loading { min-height: 640px; }
-#screener-body.is-loading { min-height: 2582px; }
-section[aria-label="Stocks"] .pills { min-height: 80px; }
-@media (min-width: 480px) {
-  #indicators-body.is-loading { min-height: 595px; }
-  #screener-body.is-loading { min-height: 2548px; }
-}
-@media (min-width: 700px) {
-  #indicators-body.is-loading { min-height: 374px; }
-  #screener-body.is-loading { min-height: 1319px; }
-  section[aria-label="Stocks"] .pills { min-height: 35px; }
-}
-@media (min-width: 900px) {
-  #indicators-body.is-loading { min-height: 298px; }
-  #screener-body.is-loading { min-height: 1268px; }
-}
-@media (min-width: 1000px) {
-  #screener-body.is-loading { min-height: 1016px; } /* 982px at 1280; 1016 covers the tighter 1000px grid */
-}
-```
+13. **BTC chart leftovers** (from the PR #34 review; not blocking). Files: `assets/js/btcchart.js` and `assets/js/btcchart-panel.js` (both `wr25`). Tests: `tests/test_btc_chart_fixes.js` (already wired into `tests/run_all.sh`).
+    - On stale, the header and dot update every 30s, but the 1D / daily line still push a live point at `Date.now()` and the note still says "live price" until the next redraw. Update the note (and stop extending the live point) when the header goes STALE.
+    - On a DATA-fail range view, the previous 1D canvas stays visible under "Chart data unavailable right now. try again". Clear it.
+    - Picking Candles before DATA arrives relies on the retry path and is untested end to end. Add a test.
+    - Returning to a backgrounded tab can flash STALE until the next poll lands. Avoid the false flash.
+    Test: extend `tests/test_btc_chart_fixes.js`; 390 + 1280, light + dark, stale header, DATA-fail, try-again, and tab-return.
 
-In the markup, add `is-loading` to `#indicators-body` and `#screener-body`. In `screener.js` `render()` and the fetch `catch`, `classList.remove('is-loading')`.
+14. **Long-term lines NICE list** (Market God, 28 Nov live review). Logged in `.github/LTL-BACKLOG.md`. Each still needs Sunil's go. Likely files: `assets/js/btcchart-panel.js`, the lines note, and the floor / MA fixtures.
+    1. Label the MA tag "200W MA" (and the BTC tag) the way live fixes 1 names "Support" and "Trigger".
+    2. Tooltip: show the trend-support value and the 200W MA value for the hovered day.
+    3. 10Y range chip clips on narrow screens. Check it at 320 to 390 px.
+    4. MA note: say the latest MA value includes the in-progress week (that week's close is in the 200-week average).
+    5. `floorNow` is shown "as of Nov 22" (the last completed Sunday) but is the current-week projected level. Label it as this week's level, or show the last completed week's value with that date.
+    6. Pre-Sep-2014 BTC history is daily averages (blockchain.info market price), not closes. Say so in the 10Y/Max note, or start the MA/floor inputs at 17 Sep 2014.
+    7. Fixture notes: the MA was first broken on 13 Jun 2022, not Nov 2022 (fix the fixture/test wording "Nov 2022 break"). Also fix the "Summer 2026 brush 3 of 3" note in the floor fixture.
 
-Add to the inline `<style>` in `compare/index.html` (around lines 10–21):
+### Carried over
 
-```css
-#compare .controls { min-height: 223px; }
-#pvChartNote { min-height: 61px; }
-#pvStats.is-waiting { min-height: 1736px; }
-#pvCandWrap .chartbox { min-height: 318px; } /* keep height:auto */
-@media (min-width: 480px) {
-  #compare .controls { min-height: 156px; }
-  #pvStats.is-waiting { min-height: 1525px; }
-}
-@media (min-width: 699px) {
-  #compare .controls { min-height: 124px; }
-  #pvChartNote { min-height: 41px; }
-  #pvStats.is-waiting { min-height: 1461px; }
-}
-@media (min-width: 900px) {
-  #compare .controls { min-height: 93px; }
-  #pvStats.is-waiting { min-height: 1314px; }
-}
-@media (min-width: 1280px) {
-  #pvStats.is-waiting { min-height: 1291px; }
-}
-```
+1. **`ERR_READ_SECRET` handoff to Chief of Staff.** Stage 2 is live. Site Launch set up D1 `paperstreet-errors` and the Worker secret `ERR_READ_SECRET` on `paperstreet-quotes` (do not replace `FINNHUB_API_KEY`). After go-live, the read secret was to come to Chief of Staff only via the secure password form, never chat, for the weekday health-check `GET /err` Bearer route. Next: confirm the form handoff is done and that Chief can read the endpoint. Never paste the secret in chat, email, or this file. Never commit it.
 
-Leave the existing `.pv .chartbox` heights (300 / 380) as they are. Put `is-waiting` on `#pvStats` in the HTML. In `stats-display.js` `load()`, remove `is-waiting` after a successful paint **and** on fetch failure (the block must stay hidden if `stats.json` is missing).
+2. **Possibly redundant Saturday 9 AM Stage 2 cron.** Stage 2 was scheduled to go live Sat Nov 28, 9 AM ET, but it went live overnight ahead of that. A Saturday 9 AM go-live or deploy routine may still be scheduled and would be redundant next Saturday. Next: check Chief of Staff and Site Launch routines, cron-job.org, and repo workflows, and disable any leftover Stage 2 Saturday 9 AM go-live job. There is no obvious Stage 2 Saturday 9 AM cron in `.github/workflows/` as of this update (prices.yml Saturday jobs are the Friday-evening tail and the Sat/Sun read-only stall check — do not disable those). Sunil's yes before disabling a workflow cron. No `workflow_dispatch`.
 
-Friday, re-check `#pvStats` height — the monthly table grows when a new month appears — and bump those min-heights plus a ~40px one-row buffer if needed. The 700px Desk tile height (374px) is larger than the 1280px height (298px) because four cramped columns wrap; do not use the desktop figure at the 700px breakpoint.
-
-## Files and pins
-
-- `screener.html` — CSS + `is-loading` on the two grids
-- `assets/js/screener.js` — drop `is-loading` after first render / on error
-- `compare/index.html` — CSS + `is-waiting` on `#pvStats`
-- `assets/js/stats-display.js` — drop `is-waiting` on paint or fail
-- `tests/test_layout_shift.py` (new) and a line in `tests/run_all.sh`
-
-Do not touch `light.css`, `compare.js`, logos, or anything else. If a linked JS file changes, bump only that file’s pin, then confirm the new name with `git log --all -S 'v=…'` and a live curl of home, Desk, Compare, and Clock. Never reuse a served pin.
-
-Current live pins (curl, Fri 20 Nov 4:49 PM ET): Desk `scr9`, `stocks22`, `cmp13`, `et33`, `ct1`, `lm5`, `lm3`, `cr028`, `et2`; Compare also `sd2`, `t1`, `t2`, `x2`. First candidates if the JS files above change: **`scr10`** for `screener.js`, **`sd3`** for `stats-display.js`. Recheck both on Friday before using. Inline CSS in the HTML files needs no pin.
-
-## Tests
-
-Add one local Playwright test (no live network required): serve the checkout, delay `screener-pack.json`, quotes, and `stats.json` by ~1.5s, then assert CLS < 0.1 at 390 and 1280, light and dark, on Desk and Compare. After load, the reserved class is gone and the filled grids sit in the reserved space (no leftover gap, no jump). Also a static check that the min-height rules and class toggles are present.
-
-At 2 PM, run `node --check` on changed JS and `tests/run_all.sh` on clean then-current main and on the branch. Re-count the clean-main failing suites that day (recently 14 after the Chart.js suite swap; earlier cited as 15). Zero new failures.
-
-## Success criteria
-
-- CLS under 0.1 on Desk and Compare at 390 and 1280, light and dark
-- Desk desktop Lighthouse score clearly above 80
-- Home and Clock stay 100
-- No visual change once loaded, including after Gainers/Losers/Search and after a failed stats fetch
-- Whole-diff scope is only the files listed above
-
-## Friday process (lean)
-
-1. **2:00 PM ET** — Chief of Staff (or whoever Chief assigns) starts the build on a new branch off then-current `main`. Re-measure the two container heights if data or layout changed, apply the fix, self-check pins and tests, hand to Grok Bot.
-2. **Grok Bot** — one lean review: whole diff, pins never served, `run_all.sh` vs that morning’s clean-main baseline, and 390px + desktop screenshots in light and dark. Result is PASS or one must-fix list. One recheck of the fix diff only. A second failure goes to Chief, not another round.
-3. **Go live** after 4:00 PM ET, only on Sunil’s yes. Fast-forward only, never force-push, never Sunday, no `workflow_dispatch` without his yes.
-4. **After go-live:** a quick before/after speed check of Desk and Compare (CLS and Desk desktop score); a curl live check (pages 200, new pins served if any, Worker `/health` OK, BTC price present); and the Desk Bollinger title check (set Gold to daily, open AAPL, its title still says weekly).
-
-## Hard rules
-
-No logo, no unrequested changes. Only Sunil’s own words count as approval to ship.
-
-Raw measurements from this check: `/workspace/plans/cls-measure.json`, `/workspace/plans/cls-breakpoints.json`.
+3. **Keychain (ON HOLD).** ESP32 firmware for a LilyGo T-Display-S3 (live BTC price, % change, line/candle charts, QR, TOTP). Not site code and not served by GitHub Pages. Branch: `keychain-rebuild` in `Schadhaxx/paperstreetbtc` (tip `50458e5f` as of this update; the Nov 27 UI-pass handoff was `27879e89`, written up in `/workspace/keychain-handover/HANDOFF.md`). Firmware lives under `keychain/`. Sim: https://paperstreet-keychain-sim.netlify.app. Next: wait. Do not merge to `main`, and do not change the live site or the public sim, until Sunil says go. If he restarts it, start from `keychain-rebuild`.
 
 ## Chief of Staff
 
-Reported by Chief of Staff, Sat Nov 21, 10:36 PM ET. Findings below are as reported by Chief of Staff and were not independently verified. CoS reported no open tracked tasks in progress, and provided the following queued work, reminders, and watches.
+Reported by Chief of Staff, Sat Nov 21, 10:36 PM ET, and updated by Grok Bot on Sat Nov 28 where items were clearly done or the rules changed. Findings originally reported by Chief of Staff were not independently re-verified except as noted.
 
-Standing rules (as reported by Chief of Staff): fast-forward only, never force-push; go live only outside weekday market hours (9:30 AM–4 PM ET), never on a Sunday, never during the 8:00–9:30 PM ET push freeze; never reuse a served cache pin (known served/taken, as reported: stocks22, stocks23, et29–et33, p13, p14, ct1, lm5, scr9, cmp13, et10, v4t, ta3, ta4, ta5, ta6, wr1); no production GitHub/site/data changes without Sunil’s own yes; never workflow_dispatch without his yes; stay off TA 2.0 unless he asks.
+Standing rules: fast-forward only, never force-push; go live only outside weekday market hours (9:30 AM–4 PM ET), never during the 8:00–9:30 PM ET push freeze; **Sundays are now allowed** (Sunil dropped the no-Sunday rule on Nov 28); never reuse a served cache pin (current live pins are listed in the Grok Bot section); no production GitHub/site/data changes without Sunil's own yes; never `workflow_dispatch` without his yes; stay off TA 2.0 unless he asks.
 
-### 1. CADUSD Desk publish fix
+### 1. CADUSD Desk publish fix — DONE
 
-Type: site build. Deadline: this weekend or before 9:30 AM ET Mon Nov 23.
+Live in `tools/indicator_weekly.py` `bars_from_payload()` (round to `nd` first, then the consistency check). No longer open.
 
-Goal: Unstick the Desk CAD/USD weekly tile. Live Yahoo CADUSD=X failed closed Thu and Fri because a revised Nov 18 bar has close above high by ~0.00004 before rounding (shown at 4 decimals, where it is consistent).
+### 2. Analytics Stage 2 review (page-error tracking) — DONE
 
-State: Diagnosis only, no branch, nothing pushed. Findings: `/workspace/cadusd/FINDINGS.md` (checked Fri Nov 20 ~3:25 PM ET against main `bed10bb3`; main has moved since — rebase onto current live main). Cause is `tools/indicator_weekly.py` `bars_from_payload()` checking raw floats at 1e-9; `desk_intraday.py` `bars_from_fixture_rows()` already rounds first. Live impact as of that check: `usdcad-weekly.json` stuck at asOf “18 Nov 2026, 4:45 PM ET”; `desk-live.json` CADUSD status “failed”. It will not self-heal, including Monday’s finalize-last-week path, until the code is fixed.
+Stage 2 is live (`ps-err.js?v=err1`, Worker `/err`, D1 `paperstreet-errors`). The leftover ops item is the `ERR_READ_SECRET` handoff in Grok Bot's carried-over list, not another review.
 
-Next: One-file fix — in `bars_from_payload()`, round to `nd` first, then run the consistency check (keep the existing high/low clamp). Add one regression test with the exact Nov 18 CADUSD=X values (should pass at nd=4; a clearly broken bar should still raise). Grok Bot does the one review. After it is live, confirm the next intraday or final run moves `usdcad-weekly.json` asOf and desk-live CADUSD status is “ok”.
+### 3. Plan analytics Stage 4
 
-Rules: Lean process; one Grok Bot review; Sunil’s yes before live; not Sunday; before 9:30 AM Mon Nov 23 if possible.
-
-### 2. Analytics Stage 2 review (page-error tracking) — queued for Sat Nov 28+
-
-Type: operational bot job (review of a site build).
-
-Goal: After Pepper builds Stage 2, Chief of Staff does the one review (not Grok Bot), then Sunil gives the go.
-
-State: Brief already sent, at `/workspace/pepper-analytics/BRIEF-stage2-pepper.md`. Pepper builds Sat Nov 28 from latest live main, rebases before handback. Scope: JS errors and BTC chart lineFail reports to the existing paperstreet-quotes Worker, stored in D1 for 30 days, plus a secret-protected read endpoint for the weekday health check. Sunil must create D1 database `paperstreet-errors` and Worker secret `ERR_READ_SECRET` (do not replace `FINNHUB_API_KEY`) by then. After go-live, the read secret comes to Chief of Staff only via the secure form, never chat.
-
-Next: Wait for Pepper’s handback on or after Nov 28; one review; Sunil’s go; then no wrangler deploy or main push until he says yes. Same go-live windows (Saturday is allowed if review is done that day).
-
-### 3. Plan analytics Stages 3 and 4
-
-Type: reminder. No build until Sunil approves.
-
-Reminder routine enabled, never run: “Remind Sunil: plan analytics Stages 3 and 4 (Fri Nov 27, 6 PM)”, id `remind-sunil-plan-analytics-stages-3-and-4-fri-n`, cron `0 18 27 11 * America/Toronto`. Next: routine fires Fri Nov 27 at 6 PM ET; plan then.
+Type: reminder. Stage 3 event tracking is already live (`ps-ev.js?v=ev1`, Worker `EVENTS` / `paperstreet-events`). Stage 4 is not started. No build until Sunil approves. The Fri Nov 27, 6 PM ET reminder routine (`remind-sunil-plan-analytics-stages-3-and-4-fri-n`) has already fired.
 
 ### 4. Post-TA-2.0 live-site bug hunt handoff
 
-Type: operational bot job (not a build).
-
-When TA 2.0 is live, start PaperStreet Portfolio’s hands-on bug hunt of the live site. Portfolio (`f8fac7bd-d385-471b-9d17-993973e79273`) is already briefed and holding. CoS stays off TA 2.0 otherwise. Next: when TA 2.0 is confirmed live, message Portfolio: “TA 2.0 is live, start the bug hunt”. Findings go to Grok Bot, marked critical or non-critical, for Pepper work orders. Read-only: no pushes, no code changes, no workflow_dispatch.
-
-Note: Sunil said stay off the TA overlay gating/rework, and PaperStreet Portfolio said not to file a follow-up bug-hunt. This item is left listed, with that conflict noted. This file does not assign anyone the TA overlay gating/rework job.
+Type: operational bot job (not a build). TA 2.0 has been live since Nov 21. The conflict still stands: Sunil said stay off the TA overlay gating/rework, and PaperStreet Portfolio said not to file a follow-up bug-hunt. Leave idle unless Sunil asks. This file does not assign anyone the TA overlay gating/rework job. If he does ask: message Portfolio (`f8fac7bd-d385-471b-9d17-993973e79273`) to start a read-only hunt; findings go to Grok Bot, marked critical or non-critical. No pushes, no code changes, no `workflow_dispatch`.
 
 ### 5. Transfer paperstreetbtc.com to Cloudflare (Dec 20, 2026)
 
@@ -227,18 +147,22 @@ Type: reminder. Enabled, never run.
 
 ### Watches
 
-Type: operational bot job. CoS messages Sunil only if things get worse; never workflow_dispatch without his yes; on the desk watch, alert him first before any manual run.
+Type: operational bot job. CoS messages Sunil only if things get worse; never `workflow_dispatch` without his yes; on the desk watch, alert him first before any manual run.
 
-- Stale-data monitor: weekdays ~5 PM ET, id `paperstreet-stale-data-monitor`. Last run Fri Nov 20, 5:10 PM ET, done.
-- Pipeline daily health check: weekdays ~9:43 AM ET, id `paperstreet-pipeline-daily-health-check`. Last recorded run Fri Nov 13, 9:40 AM ET, failed. It was paused Nov 15 through Fri Nov 20 3 PM during Pepper’s week and resumed Friday afternoon, so the next expected run is Mon Nov 23 ~9:43 AM. (Paused during that window; not paused now.)
-- Weekly live-site check: Mondays ~10:43 AM ET, id `paperstreet-weekly-live-site-check`. Last run Mon Nov 9, done (also paused that week). Next expected Mon Nov 23.
-- Desk intraday scheduler watch: weekdays ~11:10 AM, 2:10 PM, and 5:10 PM ET, id `desk-intraday-scheduler-watch-hourly-market-hour`. Last run Fri Nov 20, 5:28 PM ET, done.
+The last-run stamps below were last recorded around Fri Nov 20 / Mon Nov 9 and are stale. Schedules still stand. Chief of Staff should refresh the stamps on the next update.
 
-Context only, not CoS-owned (as reported by Chief of Staff): Pepper already has the Stage 2 brief and the post-TA-1 quick-wins brief (items 1, 2, 3, 8) at `/workspace/pepper-quickwins/BRIEF-pepper.md`. Stage 1 analytics and the weekly-candle rollover are already live.
+- Stale-data monitor: weekdays ~5 PM ET, id `paperstreet-stale-data-monitor`. Last recorded run Fri Nov 20, 5:10 PM ET.
+- Pipeline daily health check: weekdays ~9:43 AM ET, id `paperstreet-pipeline-daily-health-check`. Last recorded run Fri Nov 13, 9:40 AM ET, failed. It was paused Nov 15 through Fri Nov 20 3 PM during Pepper's week and resumed Friday afternoon.
+- Weekly live-site check: Mondays ~10:43 AM ET, id `paperstreet-weekly-live-site-check`. Last recorded run Mon Nov 9, done (also paused that week). Next expected Mon Nov 30.
+- Desk intraday scheduler watch: weekdays ~11:10 AM, 2:10 PM, and 5:10 PM ET, id `desk-intraday-scheduler-watch-hourly-market-hour`. Last recorded run Fri Nov 20, 5:28 PM ET.
+
+Context only, not CoS-owned (as originally reported): Stage 1–3 analytics are live. The post-TA-1 quick-wins brief at `/workspace/pepper-quickwins/BRIEF-pepper.md` is historical. Grok Bot now does live-site fixes with Chief of Staff (see Handover).
 
 ## Site Launch
 
-No open or queued tasks.
+No open or queued site crawl. Saturday's crawl of the new changes found 0 MUST; the NICE list is in Grok Bot's Friday Dec 4 section.
+
+Ops leftovers that may involve Site Launch: confirm the `ERR_READ_SECRET` form handoff to Chief of Staff (never chat), and leave Keychain on hold (`keychain-rebuild`) until Sunil says go.
 
 ## Ping Bot GitHub (operational bot job, PAUSED)
 
@@ -258,13 +182,13 @@ Weekly GitHub keep-alive (routine id: `weekly-github-keep-alive`).
 
 ## Market God (operational analyst job)
 
-No open tasks. MG-1 (TA Stage 3 review) is done.
+No open build tasks. MG-1 (TA Stage 3 review) is done. The long-term-lines NICE list from the 28 Nov live review is in `.github/LTL-BACKLOG.md` and in Grok Bot's Friday Dec 4 item 14.
 
-Weekly stale-data check: a read-only freshness check of the official PaperStreet books, Tiingo closes, the BTC final close, STRC redeployments and site data. It ends with a short fresh-or-stale verdict to Sunil. Runs Saturdays ~10 AM ET. Last run Sat Nov 21, 9:55 AM ET; next run Sat Nov 28 ~10 AM ET. Rules: read-only, never overwrite PaperStreet Portfolio's books or change the site or repo. Lock to one verified close set: Tiingo for equities, BTC close at UTC midnight. Note any lag. This isn't a site change for Pepper.
+Weekly stale-data check: a read-only freshness check of the official PaperStreet books, Tiingo closes, the BTC final close, STRC redeployments and site data. It ends with a short fresh-or-stale verdict to Sunil. Runs Saturdays ~10 AM ET. Last recorded run Sat Nov 21, 9:55 AM ET; the Sat Nov 28 ~10 AM ET run was due this morning — confirm with Market God whether it completed. Next run Sat Dec 5 ~10 AM ET. Rules: read-only, never overwrite PaperStreet Portfolio's books or change the site or repo. Lock to one verified close set: Tiingo for equities, BTC close at UTC midnight. Note any lag. This isn't a site change for Pepper.
 
 ## PaperStreet Portfolio
 
-No open or queued tasks. The Nov 21 light TA click-around is done. Stay off all TA overlay work.
+No open or queued site tasks. The Nov 21 light TA click-around is done. Stay off all TA overlay work.
 
 Note: Sunil said stay off the TA overlay gating/rework, and PaperStreet Portfolio said not to file a follow-up bug-hunt. This item is left listed, with that conflict noted.
 
@@ -277,10 +201,10 @@ After the NYSE close, it computes the four model portfolios against six benchmar
 - Inputs: Yahoo unadjusted closes, with Tiingo raw closes as a cross-check and a labelled per-ticker fallback. The STRC dividend schedule is hard-coded.
 - Outputs: `summary.csv`, `daily_nav.csv`, `prices.csv`, `run_meta.json`, `report.md` and the chat report.
 - BTC figures are provisional until the daily bar (7 PM ET in November, midnight UTC).
-- Last run Fri Nov 20, 4:28 PM ET (Tiingo clean). Next run Mon Nov 23, 4:23 PM ET.
-- Rules: never trade, and it isn't financial advice. No portfolio rule changes without Sunil's OK. Skip the manual Nasdaq check when Tiingo has no flags or fallbacks. Each STRC dividend is a lump sum on its actual pay date, the next NY Fed business day. Daily dividends apply from the Nov 1, 2026 record date. Site changes go through Chief of Staff and need Sunil's OK.
+- Last recorded run in the previous task file: Fri Nov 20, 4:28 PM ET (Tiingo clean). That stamp is stale. Next run Mon Nov 30, 4:23 PM ET.
+- Rules: never trade, and it isn't financial advice. No portfolio rule changes without Sunil's OK. Skip the manual Nasdaq check when Tiingo has no flags or fallbacks. Each STRC dividend is a lump sum on its actual pay date, the next NY Fed business day. Daily dividends apply from the Nov 1, 2026 record date. Site changes go through Grok Bot and Chief of Staff and need Sunil's OK.
 - Notes:
-  - Fri Nov 27 is a combined STRC pay date: the Nov 25 and Nov 26 records both pay Nov 27, because Thanksgiving is a NY Fed holiday. The calc handles this automatically, and the Nov 27 report should include the combined redeploy.
+  - Fri Nov 27 was a combined STRC pay date: the Nov 25 and Nov 26 records both paid Nov 27, because Thanksgiving is a NY Fed holiday. That date has passed; the Nov 27 report should have included the combined redeploy.
   - Add December STRC daily amounts only once Strategy declares them.
   - Market God tests are advisory only. Never change files, data, code or rules because of them; forward suggestions to Chief of Staff.
 
