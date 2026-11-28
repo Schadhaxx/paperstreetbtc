@@ -362,6 +362,55 @@ chk('(f) --gate CLI prints run=0 outside hours', code == 0 and 'run=0' in out, o
 code, out, err = run_cli(['--gate', '--now', '2026-11-09T22:00:00-05:00'])
 chk('(f) --gate CLI prints run=0 at 10 PM ET', code == 0 and 'run=0' in out, out + err)
 
+# --- (f2) backup cron covers the early-close final window (1:15-1:30 PM ET) ---
+# Grok Bot Desk review follow-up #3: the :07/:37 backup cron had no tick
+# inside the early-close final window, so Friday's weekly commit depended
+# on cron-job.org alone. A :22 tick at 17:22/18:22 UTC lands at 1:22 PM ET
+# in EDT/EST respectively; early closes fall in both (3 Jul 2028 is EDT,
+# the rest EST). The gate must also call a 1:22 PM tick on an early-close
+# day final.
+def _expand_cron_field(field, lo, hi):
+    out = set()
+    for part in field.split(','):
+        if '/' in part:
+            base, step = part.split('/', 1)
+            step = int(step)
+        else:
+            base, step = part, 1
+        if base == '*':
+            a, b = lo, hi
+        elif '-' in base:
+            a, b = (int(x) for x in base.split('-', 1))
+        else:
+            a = b = int(base)
+        out.update(range(a, b + 1, step))
+    return sorted(out)
+
+_yml = open(os.path.join(R, '.github/workflows/desk-intraday.yml')).read()
+_crons = [l.split("'")[1] for l in _yml.split('\n') if l.strip().startswith('- cron:')]
+chk('(f2) desk-intraday.yml has a backup cron schedule', len(_crons) >= 2, _crons)
+_ET = ZoneInfo('America/New_York')
+for _d in sorted(D.EARLY_CLOSES):
+    _date = dt.date.fromisoformat(_d)
+    _hit = False
+    for _c in _crons:
+        _min, _hr, _dom, _mon, _dow = _c.split()
+        if (_date.weekday() + 1) % 7 not in _expand_cron_field(_dow, 0, 6):
+            continue
+        for _h in _expand_cron_field(_hr, 0, 23):
+            for _m in _expand_cron_field(_min, 0, 59):
+                _et = dt.datetime(_date.year, _date.month, _date.day, _h, _m,
+                                  tzinfo=dt.timezone.utc).astimezone(_ET)
+                if _et.date() == _date and 795 <= _et.hour * 60 + _et.minute <= 810:
+                    _hit = True
+    chk(f'(f2) backup cron ticks inside the early-close final window on {_d}', _hit)
+chk('(f2) 1:22 PM ET on early-close 27 Nov 2026 (EST) is final', D.final_run(SW.parse_now('2026-11-27T13:22:00-05:00')) is True)
+chk('(f2) 1:22 PM ET on early-close 3 Jul 2028 (EDT) is final', D.final_run(SW.parse_now('2028-07-03T13:22:00-04:00')) is True)
+code, out, err = run_cli(['--gate', '--now', '2026-11-27T13:22:00-05:00'])
+chk('(f2) --gate CLI prints run=1 final=1 at 1:22 PM on an early-close day', code == 0 and 'run=1' in out and 'final=1' in out, out + err)
+code, out, err = run_cli(['--gate', '--now', '2026-11-27T13:10:00-05:00'])
+chk('(f2) --gate CLI prints final=0 at 1:10 PM (before the final window)', code == 0 and 'final=0' in out, out + err)
+
 # --- (g) check-only writes nothing ---
 td = tempfile.mkdtemp(prefix='di-')
 try:

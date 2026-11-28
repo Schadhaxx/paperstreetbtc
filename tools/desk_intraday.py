@@ -356,8 +356,9 @@ def final_run(now_et):
     Inside the existing gate window (in_window) AND at/after the settle,
     15 minutes past the close: 4:15 PM ET (1:15 PM on an early-close
     day). So the final window is 4:15-4:45 PM ET Mon-Fri and 1:15-1:30 PM
-    on an early-close day. Note: the GitHub backup cron (:07/:37) does not
-    hit the 1:15-1:30 PM early-close final window; only cron-job.org does. Weekends, holidays,
+    on an early-close day. The GitHub backup cron covers it with a :22
+    tick at 17:22/18:22 UTC (1:22 PM ET in EDT/EST); cron-job.org also
+    dispatches ticks there. Weekends, holidays,
     out-of-hours and a bad time zone are never final (in_window is
     False). Only a final run commits the weekly files to main and
     requests a Pages build; every other run publishes desk-live.json only.

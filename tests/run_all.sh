@@ -49,15 +49,17 @@ run stock_weekly_py python3 tests/test_stock_weekly.py                       # s
 run stock_weekly_js node tests/test_stock_weekly.js                          # screener stock candles: shipped JSON invariants (brief 4.6)
 run screener_daily_py python3 tests/test_screener_daily.py                   # screener daily closes: Yahoo null-close fallback (history, then shipped daily)
 run screener_alert_py python3 tests/test_screener_alert.py                   # recap fail-loud step: quiet when published, alert once per incident
+run prices_screener_wiring python3 tests/test_prices_screener_wiring.py      # Desk follow-ups: recap fail-loud failed=unknown + ind-lag recap re-run bound
 run sparkline node tests/test_sparkline.js                                  # Desk sparklines (enhancements 6): SVG geometry, colour, pack freshness
 run desk_intraday python3 tests/test_desk_intraday.py                        # Desk intraday refresh: 15-min current-week candles (offline fixtures, no network)
 run desk_live python3 tests/test_desk_live.py                              # 5-min Desk (option b): desk-live.json builder + validator (offline fixtures)
 run ta_lines python3 tests/test_ta_lines.py                                # TA Stage 3: trendline job (tools/ta_lines.py) unit tests + replay gate (offline fixtures, no network)
 run ta_lines_fix2 python3 tests/test_ta_lines_fix2.py                      # TA Stage 3 fix 2: sloped-line validity (rule A) live cases + B/C numbers (offline fixture, no network)
 run candle_date_guardrail node tests/test_candle_date_guardrail.js             # Desk chart: live price only on the candle whose Mon-Sun range contains today (ET)
+run desk_clock node tests/test_desk_clock.js                                  # Desk follow-ups: CME halt/early-close, FX hours, UTC indicator weeks, et.js fail-closed
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
-run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr22): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
+run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr24 loader, wr23 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
 run ta_floor_py python3 tests/test_ta_floor.py                              # skunkworks floor: tools/ta_floor.py reproduces the verified floor numbers + break rule
 run ta_floor_js node tests/test_ta_floor.js                                 # skunkworks floor: panel floorAt/floorBroken (P._floor hook) vs the ta-floor.json fixture
 run ta_ma200_py python3 tests/test_ta_ma200.py                              # skunkworks 200W MA: tools/ta_ma200.py reproduces the verified MA numbers

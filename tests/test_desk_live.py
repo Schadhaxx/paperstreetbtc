@@ -281,7 +281,7 @@ chk('(h) order: refresh < live publish < main commit', ref_i < li < pi)
 chk('(h) main commit has no dependency on the live step outcome', 'steps.live' not in (push_st.get('if') or '') and 'steps.live' not in push_st['run'])
 pages_st = by_id['pages'][1]
 chk('(h) Pages build only after a main push', pages_st.get('if') == "steps.push.outputs.pushed == '1'", pages_st.get('if'))
-chk('(h) schedule unchanged', wf[True]['schedule'] == [{'cron': '7,37 13-21 * * 1-5'}] if True in wf else wf['on']['schedule'] == [{'cron': '7,37 13-21 * * 1-5'}])
+chk('(h) schedule unchanged', wf[True]['schedule'] == [{'cron': '7,37 13-21 * * 1-5'}, {'cron': '22 17,18 * * 1-5'}] if True in wf else wf['on']['schedule'] == [{'cron': '7,37 13-21 * * 1-5'}, {'cron': '22 17,18 * * 1-5'}])  # Desk follow-ups SHOULD #3 (28 Nov 2026): backup tick inside the early-close final window
 
 print(f'DESK_LIVE TESTS {n} FAIL {f}')
 sys.exit(1 if f else 0)

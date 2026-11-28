@@ -354,6 +354,46 @@ class TestDecide(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn('repeat', msg)
 
+    def test_red_when_failed_unknown_files_behind(self):
+        # Follow-up #1: the recap step records failed=unknown when the
+        # screener gen wrote nothing (or the post-write check failed) and
+        # the log has no FAILED line. "unknown" matches no published
+        # file, so check (b) can never cover it -- a real miss alerts.
+        with tempfile.TemporaryDirectory() as tmp:
+            write_daily(tmp, 'TSLA', '2026-11-25')
+            log = write_log(tmp, LOG_FETCH_FAIL)
+            code, msg = sa.decide('unknown', '', log, tmp, now=NOW)
+            self.assertEqual(code, 1)
+            self.assertIn('::error::', msg)
+            self.assertIn('unknown', msg)
+
+    def test_red_when_failed_unknown_files_current(self):
+        # "unknown" stays a real miss even when every published file is
+        # current: there is no file to check it against, so it must fail
+        # open rather than go quiet.
+        with tempfile.TemporaryDirectory() as tmp:
+            write_daily(tmp, 'TSLA', '2026-11-27')
+            log = write_log(tmp, LOG_FETCH_FAIL)
+            code, _ = sa.decide('unknown', '', log, tmp, now=NOW)
+            self.assertEqual(code, 1)
+
+    def test_quiet_on_identical_repeat_of_unknown(self):
+        # The dedupe still limits noise for the unknown case: the
+        # previous run alerted on the identical signature.
+        with tempfile.TemporaryDirectory() as tmp:
+            write_daily(tmp, 'TSLA', '2026-11-25')
+            log = write_log(tmp, LOG_FETCH_FAIL)
+            fake = stub_gh_api_factory(
+                [{'id': 99, 'status': 'completed'}],
+                {99: ([{'id': 7, 'name': 'recap'}],
+                      alert_ann(failed='unknown',
+                                session='2026-11-27'))})
+            code, msg = sa.decide('unknown', '', log, tmp,
+                                  repo='o/r', run_id=100, token='t',
+                                  _gh_api=fake, now=NOW)
+            self.assertEqual(code, 0)
+            self.assertIn('repeat', msg)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)

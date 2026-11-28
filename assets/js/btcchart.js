@@ -69,7 +69,12 @@ if(!$('btcLive')){
   var WORKER='https://paperstreet-quotes.schadha08.workers.dev/';
   var tfw=function(u){var c=window.AbortController?new AbortController():null,t=c?setTimeout(function(){c.abort();},8000):0;
     return fetch(u,{cache:'no-store',signal:c?c.signal:undefined}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error(r.status);return r.json();},function(e){clearTimeout(t);throw e;});};
-  var load=function(){tfw(WORKER).then(function(d){var b=d&&d.btc;if(!b||typeof b.usd!=='number')throw 0;return {usd:b.usd,chg:typeof b.chg24h==='number'?b.chg24h:null};})
+  /* One shared Worker fetch (SHOULD #7): on the Desk page screener.js
+     owns window.__psWorkerFetch, so this poll reuses its fetch instead
+     of a third network fetch; on pages without screener.js it falls
+     back to tfw exactly as before. The shared answer is memoised 55s,
+     so the 60s poll below still fetches fresh. */
+  var load=function(){(window.__psWorkerFetch?window.__psWorkerFetch():tfw(WORKER)).then(function(d){var b=d&&d.btc;if(!b||typeof b.usd!=='number')throw 0;return {usd:b.usd,chg:typeof b.chg24h==='number'?b.chg24h:null};})
     /* Nov 15: the Worker can return a price with a null 24h change (both
        of its change sources failed). Keep the Worker price and fetch only
        the change from CoinGecko — do not re-fetch the price, do not treat
