@@ -11,11 +11,15 @@ function pathStartYear(iso){
   const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7);
   return m === 12 ? y + 1 : y;
 }
-function setPathYear(iso){
+function setPathYear(year){
   const el = document.getElementById('pathYear');
-  if (el) el.textContent = String(pathStartYear(iso));
+  if (el) el.textContent = String(year);
 }
-setPathYear();
+function setYtdHeading(year){
+  const el = document.getElementById('ytdHeading');
+  if (el) el.textContent = 'Year to Date — ' + year;
+}
+setPathYear(pathStartYear());
 
 // Everything below is computed on page load by PSBook (book.js) from the site's ledger (ledger.js) and its own daily closes (history.json):
 // points = January 1st, 2026 start (2025-12-31 close), each completed month-end session close, and the latest close. No stored NAVs.
@@ -29,13 +33,25 @@ const isBtcFb = (fs, d) => { const base = String((fs[d] && fs[d].BTC) || 'yahoo'
 const PROVNOTE = () => BTCFB ? (' · BTC close ' + BTCFB + ' from backup source until Yahoo\'s final bar') : (BTCPROV ? (' · BTC close provisional until ' + ET.btcCloseLabel(B_LAST)) : '');
 let B_LAST = null;
 const MN3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-function buildFromBook(B){
-  ISO = B.points();
-  setPathYear(ISO[0] || (window.PSLEDGER && PSLEDGER.base));
+/* Displayed year (future-proofing §2): the year the hero chart and stats
+   are showing. Default = the current year (the year of the latest session
+   in the data, never the wall clock). A month-end view into a past year
+   switches it (see applyLive). */
+let dispYear = null;
+function buildFromBook(B, year){
+  dispYear = year || (B.curYear ? B.curYear() : +String(B.last).slice(0, 4));
+  const yb = B.yearBase ? B.yearBase(dispYear) : (window.PSLEDGER && PSLEDGER.base);
+  ISO = B.points(dispYear);
+  setPathYear(dispYear); setYtdHeading(dispYear);
   labels = ISO.map((d, i) => i === 0 ? '1 Jan' : (+d.slice(8)) + ' ' + MN3[+d.slice(5, 7) - 1]);
-  Object.keys(sleeves).forEach(k => { vals[k] = ISO.map(d => (vehicle !== 'SPOT' && vehLoaded && B.tlV && B.tlV[vehicle]) ? B.navV(k, d, vehicle) : B.nav(k, d)); paths[k] = vals[k].map(v => Math.round(v / 10) / 100);
-    sleeves[k].now = vals[k].at(-1); sleeves[k].ytd = (sleeves[k].now / 100000 - 1) * 100; });
-  Object.keys(B.BM).forEach(k => { benchmarks[k] = ISO.map(d => Math.round(B.bench(k, d) * 100) / 100); });
+  Object.keys(sleeves).forEach(k => { vals[k] = ISO.map(d => (vehicle !== 'SPOT' && vehLoaded && B.tlV && B.tlV[vehicle]) ? B.navV(k, d, vehicle) : B.nav(k, d));
+    /* Year view: the path is indexed to 100 at the year base — vals[0] is
+       the NAV at yearBase, since ISO[0] is the year base — not at the
+       $100k launch. Dollars stay continuous, the return is the year's. */
+    const ybNav = vals[k][0];
+    paths[k] = vals[k].map(v => Math.round(v / ybNav * 10000) / 100);
+    sleeves[k].now = vals[k].at(-1); sleeves[k].ytdBase = ybNav; sleeves[k].ytd = (sleeves[k].now / ybNav - 1) * 100; });
+  Object.keys(B.BM).forEach(k => { benchmarks[k] = ISO.map(d => Math.round(B.bench(k, d, yb) * 100) / 100); });
   LASTC = B.close(B.last);
   // OI-001: backup-source label keyed on fallback_sources (not time-window alone). Missing entry = Yahoo.
   const fs = B.H.fallback_sources || {};
@@ -58,6 +74,10 @@ function applyLive(st){
   if(!st || !ISO.length) return;
   meView = null;
   if (st.mode === 'me' && st.me) {
+    /* A month-end in a past year (e.g. Dec 2026, viewed in Jan 2027)
+       switches the displayed year, so the stat is that year's return. */
+    const meYear = +String(st.meDate).slice(0, 4);
+    if (BKREF && meYear !== dispYear) buildFromBook(BKREF, meYear);
     const i = ISO.indexOf(st.meDate);
     if (i >= 0) meView = { n: i + 1 };
     else { const bench = {}; const m = { btc: 'BTC', spy: 'SPY', qqq: 'QQQ', brk: 'BRK.B', gold: 'GLD', mstr: 'MSTR' };
@@ -68,6 +88,8 @@ function applyLive(st){
     render();
     return;
   }
+  /* Back to live: the displayed year follows the latest session again. */
+  if (BKREF && dispYear !== null) { const cy = BKREF.curYear ? BKREF.curYear() : +String(BKREF.last).slice(0, 4); if (cy !== dispYear) buildFromBook(BKREF, cy); }
   const anyLive = st.btc || st.stocksLive || st.spy || st.qqq || st.brk || st.gold || st.mstr;
   if(!anyLive){ liveNow = null; }
   else {
@@ -84,13 +106,13 @@ window.addEventListener('pslive', e => applyLive(e.detail));
 window.addEventListener('psvehicle', e => {
   vehicle = e.detail.vehicle || 'SPOT'; vehLoaded = !!e.detail.loaded;
   if (!BKREF) return;
-  buildFromBook(BKREF); render();
+  buildFromBook(BKREF, dispYear); render();
   /* s6 re-renders synchronously on the same event, but its listener was
      registered after s2's, so refresh the live Now/YTD stats on the
      next tick, once PSLive.state() is vehicle-aware. */
   setTimeout(() => { if (window.PSLive) applyLive(window.PSLive.state()); }, 0);
 });
-function ytdLbl(){ const l = document.getElementById('ytdLbl'); if (l) l.textContent = (liveNow && !meView && window.PSLiveLabel && PSLiveLabel()) ? (window.PSMktOpen && PSMktOpen() ? 'YTD (live)' : 'YTD (BTC live)') : 'YTD'; }
+function ytdLbl(){ const l = document.getElementById('ytdLbl'); if (l) l.textContent = (dispYear || new Date().getFullYear()) + ' YTD'; /* the "(live)" suffix is dropped from the year label (§2) — liveness is in the as-of line */ }
 
 let selected = new Set(['berkshire']);
 let currentBench = 'btc';
@@ -505,8 +527,12 @@ function render() {
   const s0 = sleeves[first];
   let nowV = liveNow ? liveNow.sleeves[first] : s0.now;
   if (meView) nowV = meView.extra ? meView.extra.sleeves[first] : vals[first][meView.n - 1];
-  const s = { now: nowV, ytd: (nowV / 100000 - 100 / 100) * 100 };
-  if (!liveNow && !meView) s.ytd = s0.ytd;
+  const s = { now: nowV, ytd: (nowV / s0.ytdBase - 1) * 100 }; /* the year's return: value vs the NAV at the year base (s0.ytdBase), not vs $100k */
+  /* Early January: before the first month-end the current-year line has
+     only two points (year base + latest close) — say so, so the chart
+     is not a near-empty line (§2 item 4). */
+  const ysNote = document.getElementById('yearStartNote');
+  if (ysNote) { const justStarted = !meView && !liveNow && ISO.length <= 2 && dispYear; ysNote.style.display = justStarted ? '' : 'none'; if (justStarted) ysNote.textContent = dispYear + ' has just started — the chart fills in as the year goes on.'; }
   document.getElementById('stat-start').textContent = '$100,000';
   document.getElementById('stat-now').textContent = '$' + Math.round(s.now).toLocaleString('en-US');
   const ytdEl = document.getElementById('stat-ytd');

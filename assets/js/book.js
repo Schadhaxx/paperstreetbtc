@@ -108,16 +108,40 @@
     if(pxFn)return valueFrom(t,k,d,pxFn);
     var c=B.H.closes[d],m=B.vehicleMaps[vehicle];
     return valueFrom(t,k,d,function(a){return a==='BTC'?m[d]:c[a];});};
-  /* benchmarks: index (100 = base close). SPY/QQQ total return (distributions reinvested at the ex-date close). Gold = GLD ETF close (price return). */
+  /* Year helpers (future-proofing, Rev 6 report §2/§4): the current year is
+     the year of the latest session in the data, never the wall clock.
+     yearBase(year) = the last session on or before 31 Dec of (year-1) —
+     the base a year view's return is measured against. For 2026 that is
+     the launch base 2025-12-31; for 2027 it is the last 2026 session. */
+  B.yearBase=function(year){var cut=(+year-1)+'-12-31',out=L.base;
+    for(var i=0;i<B.dates.length;i++){if(B.dates[i]<=cut)out=B.dates[i];else break;}
+    return out;};
+  B.curYear=function(){return +B.last.slice(0,4);};
+  /* benchmarks: index (100 = base close). SPY/QQQ total return (distributions reinvested at the ex-date close). Gold = GLD ETF close (price return).
+     baseDate (optional) re-indexes to 100 at that session's close instead
+     of the launch base — the year view passes yearBase(year). */
   var BM={btc:'BTC',spy:'SPY',qqq:'QQQ',brk:'BRK.B',mstr:'MSTR',gold:'GLD'};
   B.BM=BM;
-  B.bench=function(k,d){var C=B.H.closes,b=C[L.base][BM[k]];
-    if(k==='spy'||k==='qqq'){var sh=1/b,dv=(B.H.divs||{})[BM[k]]||{};B.dates.forEach(function(x){if(x>L.base&&x<=d&&dv[x])sh+=sh*dv[x]/C[x][BM[k]];});return 100*sh*C[d][BM[k]];}
+  B.bench=function(k,d,baseDate){var bd=baseDate||L.base;var C=B.H.closes,b=C[bd][BM[k]];
+    if(k==='spy'||k==='qqq'){var sh=1/b,dv=(B.H.divs||{})[BM[k]]||{};B.dates.forEach(function(x){if(x>bd&&x<=d&&dv[x])sh+=sh*dv[x]/C[x][BM[k]];});return 100*sh*C[d][BM[k]];}
     return 100*C[d][BM[k]]/b;};
-  /* chart points: base, last session of each completed month, latest close */
-  B.points=function(){var out=[L.base],lm=B.last.slice(0,7);
-    for(var i=1;i<B.dates.length;i++){var d=B.dates[i],nx=B.dates[i+1];if(d.slice(0,7)<lm&&(!nx||nx.slice(0,7)!==d.slice(0,7)))out.push(d);}
-    if(out[out.length-1]!==B.last)out.push(B.last);return out;};
+  /* chart points: base, last session of each completed month, latest close.
+     With a year: year-base + that year's month-end sessions + the year's
+     latest session (the current year's latest close, or the year's last
+     session for a past year). No year = the original since-launch set. */
+  B.points=function(year){
+    if(year==null){var out=[L.base],lm=B.last.slice(0,7);
+      for(var i=1;i<B.dates.length;i++){var d=B.dates[i],nx=B.dates[i+1];if(d.slice(0,7)<lm&&(!nx||nx.slice(0,7)!==d.slice(0,7)))out.push(d);}
+      if(out[out.length-1]!==B.last)out.push(B.last);return out;}
+    var yb=B.yearBase(year),ystr=String(year);
+    var inYear=B.dates.filter(function(d){return d.slice(0,4)===ystr;});
+    if(!inYear.length)return [yb];
+    var lmY=inYear[inYear.length-1].slice(0,7),outY=[yb];
+    for(var i=0;i<B.dates.length;i++){var d=B.dates[i],nx=B.dates[i+1];
+      if(d>yb&&d.slice(0,4)===ystr&&d.slice(0,7)<lmY&&(!nx||nx.slice(0,7)!==d.slice(0,7)))outY.push(d);}
+    var lastInYear=inYear[inYear.length-1];
+    if(outY[outY.length-1]!==lastInYear)outY.push(lastInYear);
+    return outY;};
   B.ready=fetch(DATA+'history.json?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
     .then(function(h){B.H=h;build();return B;});
   window.PSBook=B;

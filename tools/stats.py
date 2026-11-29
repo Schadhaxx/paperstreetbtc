@@ -155,6 +155,23 @@ def sess_on_or_after(dates, d):
     return None
 
 
+def year_base_for(dates):
+    """Last session on or before 31 Dec of the year before the latest
+    session's year — the base a year view's return is measured against.
+    The current year is the year of the latest session, never the wall
+    clock. For 2026 that is the launch base (2025-12-31); for 2027 it
+    is the last 2026 session."""
+    last = dates[-1]
+    cut = "%d-12-31" % (int(last[:4]) - 1)
+    out = dates[0]
+    for d in dates:
+        if d <= cut:
+            out = d
+        else:
+            break
+    return out
+
+
 def build_sleeve_navs(dates, closes, base, start, sleeves, strc):
     """Daily NAV per sleeve, replicating assets/js/book.js.
 
@@ -291,12 +308,19 @@ def series_stats(dates, series, base, start_value):
         mean = sum(rs) / len(rs)
         var = sum((x - mean) ** 2 for x in rs) / (len(rs) - 1)
         vol = math.sqrt(var) * math.sqrt(SESSIONS_PER_YEAR)
-    ytd = (value / series[base] - 1.0) * 100.0
+    # Year return vs the year base, plus the since-launch return.
+    # (The old "ytd_pct" was value vs the launch base — the since-launch
+    # return wearing a YTD label. It is now "since_launch_pct".)
+    yb = year_base_for(dates)
+    year_pct = (value / series[yb] - 1.0) * 100.0
+    since_launch = (value / series[base] - 1.0) * 100.0
     cur_mo = last[:7]
     mtd = monthly.get(cur_mo)
     return {
         "value": round(value, 2),
-        "ytd_pct": round(ytd, 2),
+        "year_pct": round(year_pct, 2),
+        "year_base": yb,
+        "since_launch_pct": round(since_launch, 2),
         "mtd_pct": round(mtd, 2) if mtd is not None else None,
         "mtd_month": cur_mo,
         "monthly": {mo: round(p, 2) for mo, p in monthly.items()},
@@ -464,7 +488,7 @@ def main(argv=None):
         pulse[key] = {
             "value": st["value"],
             "above_start": round(st["value"] - start, 2),
-            "above_start_pct": st["ytd_pct"],
+            "above_start_pct": st["since_launch_pct"],
             "below_peak": round(st["peak_value"] - st["value"], 2),
             "peak_value": st["peak_value"],
             "peak_date": st["peak_date"],
@@ -479,6 +503,7 @@ def main(argv=None):
         "generated": now,
         "as_of": dates[-1],
         "base": base,
+        "year_base": year_base_for(dates),
         "start_value": start,
         "source": "history.json (data branch) + ledger.js (STRC dividends)",
         # Generate-after-validation: this run must be fed a history that

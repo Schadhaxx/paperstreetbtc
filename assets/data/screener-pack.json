@@ -101,7 +101,8 @@
       "prevClose": 345.82,
       "price": 385.46,
       "symbol": "TSLA",
-      "ytdPct": -14.29
+      "ytdPct": -14.29,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 177.75,
@@ -111,7 +112,8 @@
       "prevClose": 143.49,
       "price": 159.36,
       "symbol": "PLTR",
-      "ytdPct": -10.35
+      "ytdPct": -10.35,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 151.95,
@@ -121,7 +123,8 @@
       "prevClose": 77.8,
       "price": 84.4,
       "symbol": "MSTR",
-      "ytdPct": -44.46
+      "ytdPct": -44.46,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 49.65,
@@ -131,7 +134,8 @@
       "prevClose": 33.02,
       "price": 34.62,
       "symbol": "IBIT",
-      "ytdPct": -30.27
+      "ytdPct": -30.27,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 285.41,
@@ -141,7 +145,8 @@
       "prevClose": 594.51,
       "price": 707.7,
       "symbol": "MU",
-      "ytdPct": 147.96
+      "ytdPct": 147.96,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 160.95,
@@ -151,7 +156,8 @@
       "prevClose": 127.79,
       "price": 133.35,
       "symbol": "SPCX",
-      "ytdPct": -17.15
+      "ytdPct": -17.15,
+      "ytdBasis": "listing"
     },
     {
       "baseClose": 660.09,
@@ -161,7 +167,8 @@
       "prevClose": 560.84,
       "price": 597.6,
       "symbol": "META",
-      "ytdPct": -9.47
+      "ytdPct": -9.47,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 502.65,
@@ -171,7 +178,8 @@
       "prevClose": 570.0,
       "price": 572.36,
       "symbol": "BRK.B",
-      "ytdPct": 13.87
+      "ytdPct": 13.87,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 271.86,
@@ -181,7 +189,8 @@
       "prevClose": 342.56,
       "price": 349.08,
       "symbol": "AAPL",
-      "ytdPct": 28.4
+      "ytdPct": 28.4,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 230.82,
@@ -191,7 +200,8 @@
       "prevClose": 246.82,
       "price": 255.39,
       "symbol": "AMZN",
-      "ytdPct": 10.64
+      "ytdPct": 10.64,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 483.62,
@@ -201,7 +211,8 @@
       "prevClose": 484.52,
       "price": 492.5,
       "symbol": "MSFT",
-      "ytdPct": 1.84
+      "ytdPct": 1.84,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 93.76,
@@ -211,7 +222,8 @@
       "prevClose": 56.73,
       "price": 58.1,
       "symbol": "NFLX",
-      "ytdPct": -38.03
+      "ytdPct": -38.03,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 580.71,
@@ -221,7 +233,8 @@
       "prevClose": 577.03,
       "price": 585.74,
       "symbol": "SPOT",
-      "ytdPct": 0.87
+      "ytdPct": 0.87,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 65.09,
@@ -231,7 +244,8 @@
       "prevClose": 69.66,
       "price": 73.24,
       "symbol": "XYZ",
-      "ytdPct": 12.52
+      "ytdPct": 12.52,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 313.0,
@@ -241,7 +255,8 @@
       "prevClose": 265.29,
       "price": 282.1,
       "symbol": "GOOGL",
-      "ytdPct": -9.87
+      "ytdPct": -9.87,
+      "ytdBasis": "ytd"
     },
     {
       "baseClose": 186.5,
@@ -251,7 +266,8 @@
       "prevClose": 125.53,
       "price": 165.05,
       "symbol": "NVDA",
-      "ytdPct": -11.5
+      "ytdPct": -11.5,
+      "ytdBasis": "ytd"
     }
   ],
   "sources": "23 Nov 2026 closes (latest completed session; prev close 20 Nov 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from Yahoo (CL=F, GC=F, ^TNX, ^VIX, DIA) and CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 23 Nov 2026 for the Desk fixes (was 20 Nov 2026 closes).",

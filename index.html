@@ -198,7 +198,8 @@
 
 <section id="tracker" class="section">
   <div class="container">
-    <h2>Year to Date</h2>
+    <h2 id="ytdHeading">Year to Date</h2>
+    <p class="section-lead">Launched January 2026 with $100,000 (priced at the 31 Dec 2025 close). Sleeves run continuously.</p>
     <div class="btc-live" id="btcLive" aria-live="polite" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-label="Open live Bitcoin chart">
       <span class="btc-live-dot"></span><span class="btc-live-label">BTC live</span>
       <span class="btc-live-price" id="btcUsd">Loading…</span>
@@ -255,11 +256,12 @@
       <div class="chart-wrap">
         <canvas id="ytdChart" height="220"></canvas>
       </div>
+      <p class="note-small" id="yearStartNote" style="display:none"></p>
     </div>
     </div>
 
     <p><a href="compare/index.html" class="lab-pill">There's a better chart in the Portfolio Lab →</a></p>
-    <p class="note-small">Source: Paperstreet model NAV, $100k start January 1st, 2026; values are computed from the site's own ledger and daily closes through the latest close, plus a live last point priced from CoinGecko (BTC) and Finnhub (stocks); buy-and-hold with STRC dividends reinvested on issue day. Benchmarks are buy-and-hold total return from the same model data; BRK.B and Gold (GLD) from Finnhub live, daily closes from the site's own history (Yahoo).</p>
+    <p class="note-small">Source: Paperstreet model NAV; values are computed from the site's own ledger and daily closes through the latest close, plus a live last point priced from CoinGecko (BTC) and Finnhub (stocks); buy-and-hold with STRC dividends reinvested on issue day. Benchmarks are buy-and-hold total return from the same model data; BRK.B and Gold (GLD) from Finnhub live, daily closes from the site's own history (Yahoo).</p>
   </div>
 </section>
 
@@ -502,8 +504,8 @@
 
 
 <script src="assets/js/ledger.js" defer></script>
-<script src="assets/js/book.js" defer></script>
-<script src="assets/js/s2.js?v=p14" defer></script>
+<script src="assets/js/book.js?v=bk1" defer></script>
+<script src="assets/js/s2.js?v=p15" defer></script>
 
 <script src="assets/js/s3.js" defer></script>
 <script src="assets/js/theme-pill.js?v=lm3" defer></script>
@@ -512,11 +514,11 @@
 <script>if(location.hash==="#copy-weights")location.replace("compare/index.html#weights");</script>
 
 <script src="assets/js/s5.js?v=et4" defer></script>
-<script src="assets/js/s6.js?v=p12" defer></script>
+<script src="assets/js/s6.js?v=p13" defer></script>
 <script src="assets/js/vehicle.js?v=d3" defer></script>
 <script src="assets/js/s7.js" defer></script><script src="assets/js/ps-tabs.js?v=t1" defer></script>
 <script src="assets/js/s8.js" defer></script>
-<script src="assets/js/btcchart.js?v=wr25" defer></script>
+<script src="assets/js/btcchart.js?v=wr26" defer></script>
 <script src="assets/js/ui5.js?v=cr015" defer></script>
 <script src="assets/js/xfollow.js?v=x2" defer></script>
 <script src="assets/js/maple-screener.js" defer></script>

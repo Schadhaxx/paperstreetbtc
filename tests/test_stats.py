@@ -112,7 +112,8 @@ def synthetic():
     st = S.series_stats(dates, nav, base, start)
     check("monthly Jan +9.08%", abs(st["monthly"]["2026-01"] - 9.08) < 0.01,
           st["monthly"])
-    check("ytd +9.08%", abs(st["ytd_pct"] - 9.08) < 0.01, st["ytd_pct"])
+    check("year +9.08% (vs the year base)", abs(st["year_pct"] - 9.08) < 0.01, st["year_pct"])
+    check("since launch +9.08% (same base in this fixture)", abs(st["since_launch_pct"] - 9.08) < 0.01, st["since_launch_pct"])
     check("best day Jan 6 +11.11%", st["best_day"] == {"date": "2026-01-06", "pct": 11.11},
           st["best_day"])
     check("worst day Jan 5 -5.21%", st["worst_day"] == {"date": "2026-01-05", "pct": -5.21},
@@ -192,15 +193,17 @@ def real():
     btc = S.series_stats(dates, benches["btc"], base, 100.0)
     hand = (hist["closes"]["2026-11-06"]["BTC"]
             / hist["closes"]["2025-12-31"]["BTC"] - 1) * 100
-    check("BTC YTD matches hand calc (%.2f%%)" % hand,
-          abs(btc["ytd_pct"] - hand) < 0.01, btc["ytd_pct"])
+    check("BTC year matches hand calc (%.2f%%)" % hand,
+          abs(btc["year_pct"] - hand) < 0.01, btc["year_pct"])
+    check("BTC since launch matches hand calc (%.2f%%)" % hand,
+          abs(btc["since_launch_pct"] - hand) < 0.01, btc["since_launch_pct"])
     # monthly returns compound to the YTD (within rounding)
     prod = 1.0
     for p in btc["monthly"].values():
         prod *= 1 + p / 100.0
-    check("BTC monthly returns compound to YTD",
-          abs((prod - 1) * 100 - btc["ytd_pct"]) < 0.05,
-          ((prod - 1) * 100, btc["ytd_pct"]))
+    check("BTC monthly returns compound to the year return",
+          abs((prod - 1) * 100 - btc["year_pct"]) < 0.05,
+          ((prod - 1) * 100, btc["year_pct"]))
     # SPY total return beats its price return (distributions reinvested)
     spy_tr = benches["spy"]["2026-11-06"]
     spy_pr = 100.0 * hist["closes"]["2026-11-06"]["SPY"] / hist["closes"]["2025-12-31"]["SPY"]
@@ -319,7 +322,7 @@ def real():
                     ok = False
         check("CSV values match history.json", ok, "")
         # display contract: every field stats-display.js reads is present
-        need_series = ["name", "kind", "value", "ytd_pct", "mtd_pct",
+        need_series = ["name", "kind", "value", "year_pct", "year_base", "since_launch_pct", "mtd_pct",
                        "mtd_month", "monthly", "best_day", "worst_day",
                        "drawdown_pct", "peak_value", "peak_date",
                        "max_drawdown_pct", "max_drawdown_date", "vol_ann_pct"]

@@ -1,7 +1,7 @@
 (function(){ if(!window.PSBook) return; PSBook.ready.then(function(BK){
   /* Stock quotes come from a cached prices.json written every 5 min by a GitHub Action; visitors never call the quote API. */
   /* No stored values: holdings + receivable cash come from the ledger (ledger.js) via PSBook; ASOF = latest close in the site's own history.json */
-  var ASOF=BK.last, START=PSLEDGER.start;
+  var ASOF=BK.last;
   var CLOSE=BK.close(ASOF);
   var PRIOR=(ASOF===todayET()&&BK.dates.length>1)?BK.dates[BK.dates.length-2]:ASOF; /* yesterday's close once today's row exists */
   function todayET(){return ET.today();}
@@ -23,6 +23,11 @@
   function vehPx(d){var pd=vehPriceDate(d);if(pd==null)return null;return BK.vehicleMaps[vehicle][pd];}
   function vehPrevPx(d){var pd=vehPriceDate(d);if(pd==null)return null;var ds=BK.vehicleDates[vehicle],i=ds.indexOf(pd);if(i>0)return BK.vehicleMaps[vehicle][ds[i-1]];return BK.vehicleMaps[vehicle][pd];}
   function navPrior(p){var d=mode==='me'?mePrior():PRIOR;return (vehicle!=='SPOT'&&vehLoaded)?BK.navV(p.key,d,vehicle):BK.nav(p.key,d);}
+  /* Year view (§2): the displayed year is the latest session's year in
+     live mode, the month-end's year in month-end mode. The card's YTD is
+     the value vs the NAV at that year's base (not vs the $100k start). */
+  function dispYear(){return mode==='me'?+ME_D.slice(0,4):+ASOF.slice(0,4);}
+  function navYearBase(p){var yb=BK.yearBase(dispYear());return (vehicle!=='SPOT'&&vehLoaded)?BK.navV(p.key,yb,vehicle):BK.nav(p.key,yb);}
 
   var btcSrc='CoinGecko',live={BTC:null}, src={}, prev={}, open={}, btcTime=null, btcChg=null, stkTime=null, lastTs=0;
   function anyLive(){return !!live.BTC||['MSTR','STRC','TSLA','PLTR'].some(function(k){return !!live[k];});}
@@ -45,7 +50,7 @@
   /* one rule for every label: stock quotes count as live only while the market is open AND prices.json is < 30 min old */
   function stocksFresh(){return mktOpen()&&cacheUpd>0&&Date.now()-cacheUpd<30*60*1000&&Object.keys(src).some(function(k){return src[k];});}
   function isLive(){return mode!=='me'&&(stocksFresh()||(live.BTC&&lastTs&&Date.now()-lastTs<180000));}
-  function ytdLabel(){return !isLive()?'YTD':stocksFresh()?'YTD (live)':'YTD (BTC live)';}
+  function ytdLabel(){return dispYear()+' YTD';} /* the "(live)" suffix is dropped from the year label (§2) */
   window.PSLiveLabel=function(){return isLive();};window.PSMktOpen=function(){return stocksFresh();};
   function asOfLabelOrig(){if(mode==='me')return 'Month-end close · '+meLabel();
     if(!anyLive()||!(cacheUpd||lastTs))return 'Last close · '+fmtD(ASOF);
@@ -156,11 +161,12 @@
         rows+='<tr><td>'+an+'</td><td>'+mp(px(a))+' <em>'+lbl(a)+'</em>'+'</td><td>'+m(val)+'</td><td>'+(ow[a]!=null?ow[a]+'%':'')+'</td><td>'+(val/v*100).toFixed(1)+'%</td></tr>';});
       rows+='<tr><td>STRC div receivable (cash)</td><td></td><td>'+m(q.cash)+'</td><td></td><td>'+(q.cash/v*100).toFixed(1)+'%</td></tr>';
       html+='<div class="pf-card'+(open[i]?' open':'')+'" data-i="'+i+'" role="button" tabindex="0" aria-expanded="'+(open[i]?'true':'false')+'"><div class="pf-head"><span class="pf-name">'+p.name+'</span><span class="pf-val">'+m(v)+'</span>'+
-        '<span class="pf-sub">'+chgLabel()+' '+pct(v/navPrior(p)-1)+' &middot; '+ytdLabel()+' '+pct(v/START-1)+'</span></div>'+
-        '<div class="pf-tbl-wrap"><table class="pf-tbl"><tr><th>Asset</th><th>Price</th><th>Value</th><th>Original</th><th>Live</th></tr>'+rows+'</table></div><p class="pf-start">Started with $100k on January 1st, 2026: '+p.start+'.</p><span class="pf-toggle" aria-hidden="true"><svg class="pf-chev" viewBox="0 0 16 16" width="16" height="16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div>';
+        '<span class="pf-sub">'+chgLabel()+' '+pct(v/navPrior(p)-1)+' &middot; '+ytdLabel()+' '+pct(v/navYearBase(p)-1)+'</span></div>'+
+        '<div class="pf-tbl-wrap"><table class="pf-tbl"><tr><th>Asset</th><th>Price</th><th>Value</th><th>Original</th><th>Live</th></tr>'+rows+'</table></div><p class="pf-start">Launched January 2026 with $100,000 (priced at the 31 Dec 2025 close): '+p.start+'.</p><span class="pf-toggle" aria-hidden="true"><svg class="pf-chev" viewBox="0 0 16 16" width="16" height="16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div>';
     });
     patch(root.querySelector('.pf-grid'),html,'.pf-card','i',['.pf-val','.pf-sub','.pf-tbl-wrap','.pf-start']);
-    root.querySelector('.pf-note').textContent=mode==='me'?asOfLabel()+'. All prices at the month-end close; switch to Live for current prices. Holdings computed from the ledger as of the date shown. YTD vs $100,000 start on January 1st, 2026. Tap a portfolio for holdings.':asOfLabel()+'. BTC: '+(live.BTC?btcSrc+', refreshed every 60s':'last close '+fmtD(ASOF))+'. '+(Object.keys(src).some(function(k){return src[k];})?(cacheLabel()||'Stocks: cached'):'Stocks: last close '+fmtD(ASOF))+'. Holdings computed from the ledger as of the date shown. YTD vs $100,000 start on January 1st, 2026. Tap a portfolio for holdings.';
+    var ytdNote=dispYear()+' YTD vs the 31 Dec '+(dispYear()-1)+' close.';
+    root.querySelector('.pf-note').textContent=mode==='me'?asOfLabel()+'. All prices at the month-end close; switch to Live for current prices. Holdings computed from the ledger as of the date shown. '+ytdNote+' Tap a portfolio for holdings.':asOfLabel()+'. BTC: '+(live.BTC?btcSrc+', refreshed every 60s':'last close '+fmtD(ASOF))+'. '+(Object.keys(src).some(function(k){return src[k];})?(cacheLabel()||'Stocks: cached'):'Stocks: last close '+fmtD(ASOF))+'. Holdings computed from the ledger as of the date shown. '+ytdNote+' Tap a portfolio for holdings.';
   }
   root.addEventListener('click',function(e){
     var c=e.target.closest('.pf-card'); if(c)toggle(c);

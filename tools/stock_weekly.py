@@ -54,25 +54,25 @@ SYMS = ['TSLA', 'PLTR', 'MSTR', 'IBIT', 'MU', 'META', 'SPCX',
 # (tools/desk_intraday.py) fetches all 16 Desk stocks through it, BRK.B included.
 YAHOO_MAP = {'BRK.B': 'BRK-B'}
 SPECS = {
-    'TSLA': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'PLTR': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'MSTR': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'IBIT': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'MU': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'META': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'TSLA': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'PLTR': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'MSTR': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'IBIT': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'MU': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'META': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
     'SPCX': {'basis': 'listing', 'base_session': '2026-06-12', 'first_session': '2026-06-12', 'base_label': 'Listing close'},
-    'AAPL': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'AMZN': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'MSFT': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'NFLX': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'SPOT': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'XYZ': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'GOOGL': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
-    'NVDA': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'AAPL': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'AMZN': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'MSFT': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'NFLX': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'SPOT': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'XYZ': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'GOOGL': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'NVDA': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
     # BRK.B is in SPECS (same YTD baseline as the other stocks) so the
     # intraday refresh can build/validate its candle; it stays out of
     # SYMS, so this file's full-rebuild loop is unchanged.
-    'BRK.B': {'basis': 'ytd', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
+    'BRK.B': {'basis': 'launch', 'base_session': '2025-12-31', 'first_session': '2026-01-02', 'base_label': '31 Dec close'},
 }
 
 def cents(x):
@@ -198,6 +198,22 @@ def bars_from_fixture_rows(sym, rows):
         out[day] = bar_from_raw(sym, day, row['open'], row['high'], row['low'], row['close'])
     return out
 
+def pack_base_date(sym, cutoff):
+    """The date whose close the pack's baseClose must equal (the MUST
+    in report §4): the last close of the prior year for the year of
+    the latest session (cutoff), or the listing date for a symbol
+    listed after that date. Same rule as tools/cmp_daily.py
+    pack_base_date (this file's SPECS use base_session). The pack's
+    baseClose is the tile-YTD base — it rolls every January — while
+    the weekly file keeps the launch base (2025-12-31)."""
+    spec = SPECS[sym]
+    year_base = dt.date(cutoff.year - 1, 12, 31)
+    if spec['basis'] == 'listing':
+        listing = dt.date.fromisoformat(spec['base_session'])
+        return max(year_base, listing)
+    return year_base
+
+
 def build_doc(sym, bars, now, pack_row):
     spec = SPECS[sym]
     now = parse_now(now)
@@ -217,8 +233,14 @@ def build_doc(sym, bars, now, pack_row):
     pack_base = pack_row.get('baseClose')
     if not isinstance(pack_base, (int, float)) or isinstance(pack_base, bool):
         raise RuntimeError(f'{sym}: pack baseClose missing')
-    if abs(base_close - float(pack_base)) > 0.01:
-        raise RuntimeError(f'{sym}: baseline {base_day} close {base_close} != pack baseClose {pack_base} — not writing')
+    # MUST (§4): the pack's baseClose is the tile-YTD base — the
+    # current year's base-date close — not the launch close the
+    # weekly file keeps in its own baseClose.
+    pbd = pack_base_date(sym, cutoff)
+    if pbd not in bars:
+        raise RuntimeError(f'{sym}: missing pack base session {pbd} — not writing')
+    if abs(bars[pbd]['close'] - float(pack_base)) > 0.01:
+        raise RuntimeError(f'{sym}: pack base {pbd} close {bars[pbd]["close"]} != pack baseClose {pack_base} — not writing')
     groups = {}
     for d in sorted(bars):
         if first <= d <= cutoff:
@@ -252,8 +274,18 @@ def build_doc(sym, bars, now, pack_row):
                 'Nothing before listing is included. The baseline is the first trading close, not an IPO print. '
                 'The first candle open is the first trade and is not that baseline.')
     else:
-        head = ('Weekly candles, UTC Monday-Sunday weeks, YTD 2026. '
-                'First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. '
+        # Year-derived (§4 item 4): the year of the latest session,
+        # with the first-week sentence computed from that year's
+        # first session. The baseline stays the launch base
+        # (31 Dec 2025) — the weekly file keeps it by design.
+        yr = cutoff.year
+        first_y = min((d for d in bars if d.year == yr), default=None)
+        if first_y is None:
+            first_y = first
+        fmon = week_monday(first_y)
+        fdays = sum(1 for d in bars if week_monday(d) == fmon and d.year == yr)
+        head = (f'Weekly candles, UTC Monday-Sunday weeks, YTD {yr}. '
+                f'First week is partial: {fdays} trading day{"s" if fdays != 1 else ""} ({dlabel(first_y)}), week starting Mon {dlabel(fmon)}. '
                 'The 31 Dec 2025 close is the baseline, not a candle.')
     tail = (f' Latest week is in progress as of {dlabel(cutoff)}.' if in_progress
             else f' Latest week is a final close through {dlabel(cutoff)}.')
@@ -282,7 +314,7 @@ def validate_doc(doc, pack_row):
     if doc.get('unit') != 'usd':
         err(f'unit {doc.get("unit")!r}')
     basis = doc.get('basis')
-    if basis not in ('ytd', 'listing'):
+    if basis not in ('launch', 'listing'):
         err(f'basis {basis!r}')
     weeks = doc.get('weeks')
     if not isinstance(weeks, list) or not weeks:
@@ -316,7 +348,7 @@ def validate_doc(doc, pack_row):
         expect = f'{dlabel(mon)} \u2013 {dlabel(sun)}'
         if w.get('label') != expect:
             err(f'{w["monday"]} label {w.get("label")!r} != {expect!r}')
-    if basis == 'ytd':
+    if basis == 'launch':
         if weeks[0]['monday'] != '2025-12-29' or weeks[0].get('days') != 1:
             err(f'YTD first week {weeks[0].get("monday")} days {weeks[0].get("days")} (want 2025-12-29 x1)')
         if doc.get('baseSession') != '2025-12-31':
@@ -331,11 +363,14 @@ def validate_doc(doc, pack_row):
         if abs(weeks[0]['close'] - doc.get('baseClose', 0)) > 0.01:
             err('first candle close is not the listing-close baseline')
     pb = pack_row.get('baseClose') if pack_row else None
-    if isinstance(pb, (int, float)) and not isinstance(pb, bool):
-        if abs(doc.get('baseClose', 0) - float(pb)) > 0.01:
-            err(f'baseClose {doc.get("baseClose")} != pack {pb}')
-    else:
+    if not (isinstance(pb, (int, float)) and not isinstance(pb, bool)):
         err('pack baseClose missing')
+    # No value comparison here: the weekly file keeps the launch base
+    # in its own baseClose while the pack holds the current year's
+    # base-date close, so they legitimately differ from 2027. The
+    # exact pack check (against the year-base close from the daily
+    # bars) lives in build_doc, which has the bars; cmp_daily.py
+    # validate_doc does the same check from its daily closes.
     last = weeks[-1]['close']
     if doc.get('lastSession') != doc.get('asOf'):
         err('lastSession != asOf')

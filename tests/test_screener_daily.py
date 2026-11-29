@@ -43,7 +43,7 @@ class TestStockBuild(unittest.TestCase):
         self.assertEqual(mism, [])
         self.assertEqual(doc['asOf'], '2026-01-30')
         self.assertEqual(doc['unit'], 'usd')
-        self.assertEqual(doc['basis'], 'ytd')
+        self.assertEqual(doc['basis'], 'launch')
         self.assertEqual(doc['firstSession'], '2026-01-02')
         self.assertEqual(len(doc['days']), 20)
         self.assertEqual(doc['days'][0], {'date': '2026-01-02', 'close': 438.07})
@@ -337,7 +337,7 @@ class TestNewDeskStockCoverage(unittest.TestCase):
             ysym, nd, unit, basis, first, fname = sd.STOCKS[k]
             self.assertEqual(nd, 2)
             self.assertEqual(unit, 'usd')
-            self.assertEqual(basis, 'ytd' if k != 'SPCX' else 'listing')
+            self.assertEqual(basis, 'launch' if k != 'SPCX' else 'listing')
             self.assertEqual(first, '2026-01-02')
             self.assertEqual(fname, f'stock-daily-{k}.json')
             self.assertEqual(sd.WEEKLY_FILES[k], f'stock-weekly-{k}.json')
@@ -356,7 +356,7 @@ class TestNewDeskStockCoverage(unittest.TestCase):
         # DIA (SPDR Dow Jones Industrial Average ETF) replaced the DJIA
         # index tile on 13 Nov 2026 and gets daily closes for the
         # Bollinger Daily switch, same pipeline as the other tiles.
-        self.assertEqual(sd.INDICATORS['DIA'], ('DIA', 2, 'usd', 'ytd', '2026-01-02', 'ind-daily-dia.json'))
+        self.assertEqual(sd.INDICATORS['DIA'], ('DIA', 2, 'usd', 'launch', '2026-01-02', 'ind-daily-dia.json'))
         self.assertEqual(sd.WEEKLY_FILES['DIA'], 'dia-weekly.json')
         root = os.path.join(os.path.dirname(__file__), '..', 'assets', 'data')
         with open(os.path.join(root, 'ind-daily-dia.json')) as f:
@@ -379,7 +379,7 @@ class TestNewDeskStockCoverage(unittest.TestCase):
                 doc = json.load(f)
             self.assertEqual(doc['asOf'], tsla['asOf'])
             self.assertEqual(doc['firstSession'], '2026-01-02')
-            self.assertEqual(doc['basis'], 'ytd')
+            self.assertEqual(doc['basis'], 'launch')
             self.assertEqual([r['date'] for r in doc['days']], tsla_dates)
             self.assertTrue(all(isinstance(r['close'], float) and r['close'] > 0 for r in doc['days']))
         with open(os.path.join(root, 'stock-daily-BRK.B.json')) as f:

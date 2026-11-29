@@ -40,7 +40,7 @@ def run_cli(args):
 def stock_doc(weeks, asof='2026-01-14', last='2026-01-14', prog=True):
     return {
         'source': 'Yahoo TSLA unadjusted daily OHLC', 'asOf': asof,
-        'asOfLabel': '14 Jan 2026', 'unit': 'usd', 'basis': 'ytd',
+        'asOfLabel': '14 Jan 2026', 'unit': 'usd', 'basis': 'launch',
         'baseClose': 449.72, 'baseSession': '2025-12-31', 'baseLabel': '31 Dec close',
         'lastSession': last,
         'inProgress': 'in progress, through last completed session 14 Jan 2026 — week not finished' if prog else None,
@@ -104,6 +104,7 @@ try:
     chk('(a) asOf/lastSession moved to last bar', new['asOf'] == '2026-01-15' and new['lastSession'] == '2026-01-15', new)
     chk('(a) still in progress', isinstance(new['inProgress'], str) and 'not finished' in new['inProgress'], new.get('inProgress'))
     chk('(a) note has exactly one Latest-week sentence', new['note'].count('Latest week') == 1, new['note'])
+    chk('(a) note is year-derived (YTD 2026)', 'YTD 2026' in new['note'], new['note'])
     chk('(a) note keeps the dated-snapshot line', 'Dated snapshot shipped with the screener' in new['note'], new['note'])
     # Second run, same fixture + same --now: nothing changes, file untouched.
     before = open(os.path.join(td, 'stock-weekly-TSLA.json'), 'rb').read()

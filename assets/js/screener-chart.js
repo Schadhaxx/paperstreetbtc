@@ -17,8 +17,20 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
 // card, so the closest visible neutral is used. See screener.html .flat.
 (function () {
   var CmpMath = (function () {
-    var YTD_BASE = '2025-12-31';
+    var LAUNCH_BASE = '2025-12-31';
     var LISTING = '2026-06-12';
+    /* Year base (§4): the prior year-end close for the year of asOf
+       (the latest session in the daily file). The daily file keeps the
+       launch base in its own baseClose, but the YTD view anchors at
+       the year base — 31 Dec 2025 in 2026, 31 Dec 2026 in 2027 — so
+       the line view is the year's return, not since launch. Derive
+       from asOf, never the wall clock: before the first session of a
+       new year lands, the data is still the old year. */
+    function yearBase(asOf) {
+      var y = asOf ? +String(asOf).slice(0, 4) : 2026;
+      if (!isFinite(y) || y < 2026) y = 2026;
+      return (y - 1) + '-12-31';
+    }
     function isNum(v) { return typeof v === 'number' && isFinite(v); }
     function pad(n) { return (n < 10 ? '0' : '') + n; }
     function fmtPct(v) {
@@ -52,10 +64,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       return found;
     }
     function commonTarget(range, asOf) {
-      if (range === 'ytd') return YTD_BASE;
+      if (range === 'ytd') return yearBase(asOf);
       if (range === 'listing') return LISTING;
       var months = range === '1M' ? -1 : range === '3M' ? -3 : range === '6M' ? -6 : null;
-      if (months === null) return YTD_BASE;
+      if (months === null) return yearBase(asOf);
       return shiftMonths(asOf, months);
     }
     // anchorDate is the common start. explicitBase is the 31 Dec close for
@@ -117,7 +129,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       return { date: last, live: live };
     }
     return {
-      YTD_BASE: YTD_BASE, LISTING: LISTING, isNum: isNum, fmtPct: fmtPct, sign: sign,
+      YTD_BASE: LAUNCH_BASE, LAUNCH_BASE: LAUNCH_BASE, LISTING: LISTING, yearBase: yearBase, isNum: isNum, fmtPct: fmtPct, sign: sign,
       cmpMoney: cmpMoney, shiftMonths: shiftMonths, lastOnOrBefore: lastOnOrBefore,
       commonTarget: commonTarget, cmpRebase: cmpRebase, rankDesc: rankDesc,
       throughDate: throughDate
@@ -187,6 +199,11 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // is only used by lineModel, which runs only when daily exists.
   function asOf() { return (daily && daily.asOf) || null; }
   function asOfLabel() { return (daily && daily.asOfLabel) || 'date unknown'; }
+  /* Year labels for the YTD view (§4): the year of the latest session
+     in the daily file, never the wall clock. */
+  function ytdYear() { var a = asOf(); return a ? +a.slice(0, 4) : null; }
+  function ytdLbl() { var y = ytdYear(); return y ? y + ' YTD' : 'YTD'; }
+  function ytdBaseLbl() { var y = ytdYear(); return y ? '31 Dec ' + (y - 1) : '31 Dec 2025'; }
   // Live fixes 1 (28 Nov 2026): the caption names the last close actually
   // drawn (it said 25 Nov while the lines ran to 27 Nov). BTC is left out:
   // it trades every day, so its today point is never a session close.
@@ -429,7 +446,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       if (!ser) { excluded.push(sym); return; }
       var anchor = target, explicit = null;
       if (range === 'ytd') {
-        if (ser.basis === 'listing') { excluded.push(sym); return; }
+        /* SPCX (basis 'listing') is off the YTD view only while the
+           year base predates its listing (2026: base 31 Dec 2025 <
+           12 Jun 2026). From the first 2027 session the base is
+           31 Dec 2026, after its listing, so it joins the view. Any
+           symbol whose first close is after the year base is excluded
+           the same way. */
+        if (ser.dates[0] > target) { excluded.push(sym); return; }
         explicit = ser.baseClose;
       } else {
         var hit = CmpMath.lastOnOrBefore(ser.dates, target);
@@ -875,7 +898,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // it would run off the canvas edge).
     if (native.hoverBar !== null && native.hoverBar !== undefined && rows[native.hoverBar]) {
       var hr = rows[native.hoverBar], hsl = slots[native.hoverBar];
-      var text = (native.metric === 'ytd' ? 'YTD ' : 'Day ') + CmpMath.fmtPct(hr.pct);
+      var text = (native.metric === 'ytd' ? ytdLbl() + ' ' : 'Day ') + CmpMath.fmtPct(hr.pct);
       ctx.font = '700 12px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
       ctx.textBaseline = 'middle';
       var tw = ctx.measureText(text).width;
@@ -903,7 +926,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var list = [];
     selectedStocks().forEach(function (sym) {
       var v = barMetric === 'ytd' ? ytdPct(sym) : dayPct(sym);
-      if (barMetric === 'ytd' && sym === 'SPCX') return;
+      /* No explicit SPCX skip: ytdPct returns null while its pack
+         basis is 'listing' (2026), so the isNum check below drops it;
+         once the pack rolls it to 'ytd' (2027) it joins the bars. */
       if (!CmpMath.isNum(v)) return;
       list.push({ sym: sym, pct: v });
     });
@@ -929,9 +954,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (!box) return;
     box.hidden = false;
     box.innerHTML = selectedStocks().map(function (sym) {
-      var listing = sym === 'SPCX';
+      /* 'Since listing' is 2026-only: SPCX is a listing-basis row
+         until the pack rolls it to 'ytd' (first 2027 session), after
+         which it shows the year YTD like every other stock. */
+      var r = rowBy(sym);
+      var listing = sym === 'SPCX' && r && r.ytdBasis === 'listing';
       var v = barMetric === 'ytd' ? (listing ? listingPct(sym) : ytdPct(sym)) : dayPct(sym);
-      var cap = barMetric === 'day' ? 'Day' : (listing ? 'Since listing' : 'YTD');
+      var cap = barMetric === 'day' ? 'Day' : (listing ? 'Since listing' : ytdLbl());
       var cls = 'cmp-tile' + (sym === hi ? ' is-hi' : '');
       return '<button type="button" class="' + cls + '" data-cmp-hit="' + sym + '" style="background:' + heatColor(v, barMetric) + '">' +
         '<span class="cmp-sym">' + sym + '</span>' +
@@ -1029,15 +1058,21 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var otherOut = (model ? model.excluded.filter(function (s) { return s !== 'SPCX'; }) : []);
     var line;
     if (view !== 'lines') {
-      line = barMetric === 'ytd'
-        ? 'YTD vs 31 Dec 2025. SPCX is since 12 Jun 2026, not YTD. Closes through ' + closesThrough() + '.'
-        : 'Day change vs the prior close. Closes through ' + closesThrough() + '.';
+      if (barMetric === 'ytd') {
+        /* SPCX exception is 2026-only: from the first 2027 session it
+           uses the 31 Dec 2026 base, so the clause drops out. */
+        line = ytdLbl() + ' vs ' + ytdBaseLbl() + '.';
+        if (!ytdYear() || ytdYear() <= 2026) line += ' SPCX is since 12 Jun 2026, not YTD.';
+        line += ' Closes through ' + closesThrough() + '.';
+      } else {
+        line = 'Day change vs the prior close. Closes through ' + closesThrough() + '.';
+      }
     } else if (otherOut.length) {
       line = 'No daily history for ' + otherOut.join(', ') + ' — left off this view.'
         + (spcxOut ? ' SPCX listed 12 Jun 2026, after this window starts, so it is left off too.' : '')
         + ' Closes through ' + closesThrough() + '.';
     } else if (range === 'ytd' && spcxOut) {
-      line = 'SPCX is off this YTD view (since 12 Jun 2026, not 31 Dec 2025). Closes through ' + closesThrough() + '.';
+      line = 'SPCX is off this ' + ytdLbl() + ' view (since 12 Jun 2026, not ' + ytdBaseLbl() + '). Closes through ' + closesThrough() + '.';
     } else if (range === 'listing') {
       line = 'Every line starts at 0% on 12 Jun 2026, the day SPCX first traded. Closes through ' + closesThrough() + '.';
     } else if (spcxOut) {
@@ -1099,7 +1134,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     } else if (view === 'bars') {
       var heat = document.getElementById('cmp-heat');
       if (heat) heat.hidden = true;
-      if (canvasLabel) canvasLabel.setAttribute('aria-label', (barMetric === 'ytd' ? 'YTD' : 'Day change') + ' comparison bars');
+      if (canvasLabel) canvasLabel.setAttribute('aria-label', (barMetric === 'ytd' ? ytdLbl() : 'Day change') + ' comparison bars');
       renderBars();
     } else {
       var heat2 = document.getElementById('cmp-heat');
@@ -1114,6 +1149,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   }
 
   function paintChips() {
+    /* Year in the YTD chips (§4): the range and metric chips read the
+       year's label once the daily file lands (asOf); before that they
+       keep the shipped "YTD". */
+    var ytdChip = document.querySelector('[data-cmp-range="ytd"]');
+    if (ytdChip) ytdChip.textContent = ytdLbl();
+    var ytdMetric = document.querySelector('[data-cmp-metric="ytd"]');
+    if (ytdMetric) ytdMetric.textContent = ytdLbl();
     document.querySelectorAll('[data-cmp-range]').forEach(function (b) {
       var onR = b.getAttribute('data-cmp-range') === range;
       b.classList.toggle('is-on', onR);

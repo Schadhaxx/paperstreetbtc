@@ -121,12 +121,16 @@ for(const k in L.sleeves){const s=L.sleeves[k],h={},b=CL[L.base];for(const a in 
 const SER={...Object.fromEntries(Object.keys(L.sleeves).map(k=>[k,{n:L.sleeves[k].n,v:VAL[k]}])),BTC:{n:'Spot BTC',v:Object.fromEntries(D.map(d=>[d,CL[d].BTC]))},GLD:{n:'Gold (GLD)',v:Object.fromEntries(D.map(d=>[d,CL[d].GLD]))},MSTR:{n:'MSTR',v:Object.fromEntries(D.map(d=>[d,CL[d].MSTR]))}};
 const pct=(a,b)=>(b/a-1)*100,fp=x=>(x>=0?'+':'')+x.toFixed(2)+'%',cls=x=>x>=0?'pos':'neg',usd=(x,m=0)=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:m,maximumFractionDigits:m});
 const ME='2026-11-27',PM='2026-10-30';
-// cards
+// cards — YTD is the year's return (§6): the year base is the last
+// session on or before 31 Dec of the prior year, derived from ME.
+// In 2026 that is the launch base (2025-12-31); from 2027 it is the
+// prior year-end. The dollar value stays continuous from launch.
 const MEN=ET.day(ME,false);
-const btcM=pct(CL[PM].BTC,CL[ME].BTC),btcY=pct(CL[L.base].BTC,CL[ME].BTC);
-document.getElementById('cards').innerHTML=Object.keys(L.sleeves).map(k=>{const v=VAL[k],m=pct(v[PM],v[ME]),y=pct(L.start,v[ME]);
- return `<div class="card sl"><h3>${L.sleeves[k].n}</h3><div class="big">${usd(v[ME])}</div><div class="row"><span>November MTD</span><span class="${cls(m)}">${fp(m)}</span></div><div class="row"><span>YTD (as of ${MEN} close)</span><span class="${cls(y)}">${fp(y)}</span></div><div class="row"><span>vs spot BTC (YTD)</span><span class="${cls(y-btcY)}">${(y-btcY>=0?'+':'')+(y-btcY).toFixed(2)} pts</span></div></div>`}).join('')+
- `<div class="card sl" style="border-color:var(--orange)"><h3>Spot BTC (hurdle)</h3><div class="big">${usd(CL[ME].BTC)}</div><div class="row"><span>November MTD</span><span class="${cls(btcM)}">${fp(btcM)}</span></div><div class="row"><span>YTD (as of ${MEN} close)</span><span class="${cls(btcY)}">${fp(btcY)}</span></div></div>`;
+const YR=+ME.slice(0,4), YB=lastOn((YR-1)+'-12-31')||L.base;
+const btcM=pct(CL[PM].BTC,CL[ME].BTC),btcY=pct(CL[YB].BTC,CL[ME].BTC);
+document.getElementById('cards').innerHTML=Object.keys(L.sleeves).map(k=>{const v=VAL[k],m=pct(v[PM],v[ME]),y=pct(v[YB],v[ME]);
+ return `<div class="card sl"><h3>${L.sleeves[k].n}</h3><div class="big">${usd(v[ME])}</div><div class="row"><span>November MTD</span><span class="${cls(m)}">${fp(m)}</span></div><div class="row"><span>${YR} YTD (as of ${MEN} close)</span><span class="${cls(y)}">${fp(y)}</span></div><div class="row"><span>vs spot BTC (${YR} YTD)</span><span class="${cls(y-btcY)}">${(y-btcY>=0?'+':'')+(y-btcY).toFixed(2)} pts</span></div></div>`}).join('')+
+ `<div class="card sl" style="border-color:var(--orange)"><h3>Spot BTC (hurdle)</h3><div class="big">${usd(CL[ME].BTC)}</div><div class="row"><span>November MTD</span><span class="${cls(btcM)}">${fp(btcM)}</span></div><div class="row"><span>${YR} YTD (as of ${MEN} close)</span><span class="${cls(btcY)}">${fp(btcY)}</span></div></div>`;
 const sepEv=EV.filter(e=>e.payD>='2026-11-01'&&e.payD<=ME);
 /* one row per sleeve per pay date (daily STRC records from Nov 2026 are grouped; a single-record group renders exactly as before) */
 const grpEv=[];for(const e of sepEv){let g=grpEv.find(x=>x.k===e.k&&x.payD===e.payD);if(!g){g={k:e.k,payD:e.payD,ex0:e.ex,ex1:e.ex,n:0,amt:0,cash:0,buys:{}};grpEv.push(g)}g.n++;g.amt+=e.amt;g.cash+=e.cash;if(e.ex<g.ex0)g.ex0=e.ex;if(e.ex>g.ex1)g.ex1=e.ex;for(const a in e.buys)g.buys[a]=(g.buys[a]||0)+e.buys[a]}
@@ -146,5 +150,5 @@ let live=null,lastT='';rT(null);pollPX();setInterval(pollPX,300000);
 async function poll(){try{const r=await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot');const j=await r.json();live=+j.data.amount;rT(live,lastT=ET.time(new Date(),true))}catch(e){rT(null)}}
 poll();setInterval(poll,15000);
 </script><script src="../../assets/js/recap-chart.js?v=rcp1"></script><a href="../../index.html" style="position:fixed;bottom:18px;z-index:50;padding:10px 16px;border-radius:999px;font:600 14px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25);left:18px;background:#f7931a;color:#111">&larr; Home</a><a href="../index.html" style="position:fixed;bottom:18px;z-index:50;padding:10px 16px;border-radius:999px;font:600 14px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25);left:120px;background:#22d3ee;color:#04121a">All recaps</a>
-<script src="../../assets/js/s7.js"></script><script src="../../assets/js/ps-tabs.js?v=t1"></script><script src="../../assets/js/btcchart.js?v=wr25"></script><!-- Cloudflare Web Analytics --><script>try{if(localStorage.getItem('ps-no-count')!=='1'){var s=document.createElement('script');s.type='module';s.src='https://static.cloudflareinsights.com/beacon.min.js';s.setAttribute('data-cf-beacon','{"token": "fe85a8ffb309453da6b9f3518d2dd97e"}');(document.body||document.documentElement).appendChild(s);}}catch(e){}</script><!-- End Cloudflare Web Analytics -->
+<script src="../../assets/js/s7.js"></script><script src="../../assets/js/ps-tabs.js?v=t1"></script><script src="../../assets/js/btcchart.js?v=wr26"></script><!-- Cloudflare Web Analytics --><script>try{if(localStorage.getItem('ps-no-count')!=='1'){var s=document.createElement('script');s.type='module';s.src='https://static.cloudflareinsights.com/beacon.min.js';s.setAttribute('data-cf-beacon','{"token": "fe85a8ffb309453da6b9f3518d2dd97e"}');(document.body||document.documentElement).appendChild(s);}}catch(e){}</script><!-- End Cloudflare Web Analytics -->
 </body></html>

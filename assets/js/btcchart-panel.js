@@ -352,10 +352,10 @@ var CANDLE_RANGES=['1W','1M','3M','6M','YTD','1Y','5Y','10Y','Max'];
    Rule from now on: switching chart type ALWAYS clears pill + selection +
    guide; dismissing a pill NEVER changes the chart type and NEVER touches
    the canvas unless a candle view is currently active. */
-function candViewActive(){return (rng==='1D'&&CT!=='line')||(CANDLE_RANGES.indexOf(rng)>=0&&RGCT==='candles');}
+function candViewActive(){return (rng==='1D'&&CT!=='line')||(isCandleRng(rng)&&RGCT==='candles');}
 function hideCandPill(){var el=$('bcSel');if(el)el.style.display='none';}
 function clearCandState(){CANDSEL=-1;CANDHOV=-1;hideCandPill();}
-function dismissCandInfo(){clearCandState();if(candViewActive()&&((rng==='1D'&&CAND&&CAND.length)||(CANDLE_RANGES.indexOf(rng)>=0&&RGCAND&&RGCAND.length)))redrawCandles();}
+function dismissCandInfo(){clearCandState();if(candViewActive()&&((rng==='1D'&&CAND&&CAND.length)||(isCandleRng(rng)&&RGCAND&&RGCAND.length)))redrawCandles();}
 function redrawCandles(){if(!candViewActive()){hideCandPill();return;}if(CANDRANGE)drawCandlesRange();else drawCandles1D(CAND,CANDLBL,CANDPER);}
 /* True pill bubble for a selected candle (v5, user: "more like a pill"):
    fully rounded ends (999px radius), centred text, compact, no arrow — the white outline + dashed guide
@@ -938,11 +938,11 @@ function rollRefetch(){
     if(!Array.isArray(j))return;
     var fresh=j.map(function(c){return {t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);});
     if(!fresh.length)return;
-    var cur=(rng==='YTD'||rng==='1Y'||rng==='5Y'||rng==='10Y'||rng==='Max')?CBEXT:CBDAILY,before=cur&&cur.length?cur[cur.length-1].t:0;
+    var cur=(isExtRange(rng))?CBEXT:CBDAILY,before=cur&&cur.length?cur[cur.length-1].t:0;
     if(CBDAILY)CBDAILY=mergeDailyCandles([CBDAILY,fresh]);
     if(CBEXT)CBEXT=mergeDailyCandles([CBEXT,fresh]);
-    cur=(rng==='YTD'||rng==='1Y'||rng==='5Y'||rng==='10Y'||rng==='Max')?CBEXT:CBDAILY;
-    if(dlg&&!dlg.hidden&&CANDLE_RANGES.indexOf(rng)>=0&&RGCT==='candles'&&!(rng==='1W'&&RGGRAN==='4h')&&cur&&cur.length&&cur[cur.length-1].t>before)draw();
+    cur=(isExtRange(rng))?CBEXT:CBDAILY;
+    if(dlg&&!dlg.hidden&&isCandleRng(rng)&&RGCT==='candles'&&!(rng==='1W'&&RGGRAN==='4h')&&cur&&cur.length&&cur[cur.length-1].t>before)draw();
   }).catch(function(){ROLL_P=false;});
 }
 /* 4-hour candles for 1W (4 Nov 2026): Coinbase does NOT offer a 4h
@@ -984,9 +984,9 @@ function load4h(){
 }
 function syncCg(){
   var cg=$('bcCg');if(!cg)return;
-  var candlesOn=CANDLE_RANGES.indexOf(rng)>=0&&RGCT==='candles';
+  var candlesOn=isCandleRng(rng)&&RGCT==='candles';
   [].forEach.call(cg.querySelectorAll('[data-cg]'),function(b){b.classList.toggle('on',b.dataset.cg===RGCT);b.setAttribute('aria-pressed',b.dataset.cg===RGCT);});
-  var granAllowed=rng==='1M'?['weekly','daily']:(rng==='3M'||rng==='6M'||rng==='YTD')?['monthly','weekly','daily']:(rng==='1Y')?['monthly','weekly']:(rng==='1W'?['daily','4h']:(rng==='5Y'?['yearly','monthly','weekly','daily']:(rng==='10Y'?['yearly','monthly','daily']:(rng==='Max'?['yearly','monthly','weekly','daily']:[]))));
+  var granAllowed=rng==='1M'?['weekly','daily']:(rng==='3M'||rng==='6M'||rng==='YTD'||isYearRng(rng))?['monthly','weekly','daily']:(rng==='1Y')?['monthly','weekly']:(rng==='1W'?['daily','4h']:(rng==='5Y'?['yearly','monthly','weekly','daily']:(rng==='10Y'?['yearly','monthly','daily']:(rng==='Max'?['yearly','monthly','weekly','daily']:[]))));
   var gl=$('bcCgGranLab');if(gl)gl.style.display=candlesOn&&granAllowed.length?'':'none';
   [].forEach.call(cg.querySelectorAll('[data-cggran]'),function(b){var show=candlesOn&&granAllowed.indexOf(b.dataset.cggran)>=0;b.style.display=show?'':'none';b.classList.toggle('on',b.dataset.cggran===RGGRAN);b.setAttribute('aria-pressed',b.dataset.cggran===RGGRAN);});
 }
@@ -1020,7 +1020,7 @@ function drawRange(){
      was before. After that first draw RGSEEN[rng] is set, so a
      user-picked valid size is preserved across Line<->Candles switches;
      range-tab clicks reset to the default independently. */
-  var allowed=rng==='1M'?['weekly','daily']:(rng==='3M'||rng==='6M'||rng==='YTD')?['monthly','weekly','daily']:(rng==='1Y')?['monthly','weekly']:(rng==='1W'?['daily','4h']:(rng==='5Y'?['yearly','monthly','weekly','daily']:(rng==='10Y'?['yearly','monthly','daily']:(rng==='Max'?['yearly','monthly','weekly','daily']:[]))));
+  var allowed=rng==='1M'?['weekly','daily']:(rng==='3M'||rng==='6M'||rng==='YTD'||isYearRng(rng))?['monthly','weekly','daily']:(rng==='1Y')?['monthly','weekly']:(rng==='1W'?['daily','4h']:(rng==='5Y'?['yearly','monthly','weekly','daily']:(rng==='10Y'?['yearly','monthly','daily']:(rng==='Max'?['yearly','monthly','weekly','daily']:[]))));
   if(!RGSEEN[rng]){RGGRAN=defaultGran(rng);RGSEEN[rng]=true;}
   if(allowed.length&&allowed.indexOf(RGGRAN)<0)RGGRAN=defaultGran(rng);
   syncCg();
@@ -1056,7 +1056,7 @@ function drawRange(){
   }
 
   var win,cut;
-  if(rng==='YTD'||rng==='1Y'||rng==='5Y'||rng==='10Y'||rng==='Max'){
+  if(isExtRange(rng)){
     /* Day 2: these ranges need MORE than Coinbase's ~300-candle default
        window (YTD late in the year needs up to 365 days, 1Y needs 366), so
        they use the batched extended fetch, not CBDAILY. Job 9 (22 Nov
@@ -1077,8 +1077,18 @@ function drawRange(){
     /* Job 11 (22 Nov 2026): Max needs days back to the first daily
        close in DATA (2010-08-18), not a DAYS entry — and no cut, so
        the window is the whole extended set. */
-    var need;
-    if(rng==='YTD')need=Math.ceil((Date.now()-Date.UTC(new Date().getUTCFullYear(),0,1))/864e5);
+    /* YTD / year pills are derived from the series' last date, not the
+       wall clock (§3): before the first session of a new year lands, the
+       wall-clock year is the new year but the data is still the old one.
+       need is days from 1 Jan of the last-data year to NOW, so the
+       extended fetch reaches Jan 1 even if the last close is a day or
+       two stale; cut is 1 Jan of the last-data year. A year pill uses
+       its own year, with the window cut off at that year's Dec 31. */
+    var lastD=(DATA&&DATA.length)?DATA[DATA.length-1][0]:null;
+    var lastY=lastD?+lastD.slice(0,4):new Date().getUTCFullYear();
+    var need,cutEnd=null;
+    if(rng==='YTD')need=Math.ceil((Date.now()-Date.UTC(lastY,0,1))/864e5);
+    else if(isYearRng(rng)){need=Math.ceil((Date.now()-Date.UTC(+rng,0,1))/864e5);cutEnd=Date.UTC(+rng,11,31);}
     else if(rng==='Max'){var firstDay=(DATA&&DATA.length)?DATA[0][0]:'2010-08-18';need=Math.ceil((Date.now()-Date.parse(firstDay+'T00:00:00Z'))/864e5);}
     else need=DAYS[rng];
     if(!CBEXT||CBEXT_DAYS<need){
@@ -1087,11 +1097,11 @@ function drawRange(){
          fetch instead of falling back for the rest of the visit. */
       if(CBEXT_ERR&&Date.now()-CBEXT_ERR_AT<5*60*1000){fallback('Extended Coinbase candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
       CBEXT_ERR=false;
-      loadExtendedDaily(need).then(function(){if(dlg&&!dlg.hidden&&(rng==='YTD'||rng==='1Y'||rng==='5Y'||rng==='10Y'||rng==='Max')&&RGCT==='candles')draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
-      $('bcRr').textContent='Loading '+(rng==='YTD'?'year-to-date':rng==='1Y'?'1-year':rng==='5Y'?'5-year':rng==='10Y'?'10-year':'all-time')+' candles…';return;
+      loadExtendedDaily(need).then(function(){if(dlg&&!dlg.hidden&&(isExtRange(rng))&&RGCT==='candles')draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
+      $('bcRr').textContent='Loading '+(rng==='YTD'?'year-to-date':isYearRng(rng)?rng+' year':rng==='1Y'?'1-year':rng==='5Y'?'5-year':rng==='10Y'?'10-year':'all-time')+' candles…';return;
     }
-    cut=rng==='YTD'?Date.UTC(new Date().getUTCFullYear(),0,1):rng==='Max'?0:Date.now()-need*864e5;
-    win=CBEXT.filter(function(p){return p.t>=cut;});
+    cut=rng==='YTD'?Date.UTC(lastY,0,1):isYearRng(rng)?Date.UTC(+rng,0,1):rng==='Max'?0:Date.now()-need*864e5;
+    win=CBEXT.filter(function(p){return p.t>=cut&&(cutEnd===null||p.t<=cutEnd);});
   }else{
     if(!CBDAILY||CBDAILY.length<2){fallback('Coinbase daily candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
     var days=rng==='1W'?7:(rng==='1M'?31:(rng==='3M'?92:183));
@@ -1099,7 +1109,7 @@ function drawRange(){
     win=CBDAILY.filter(function(p){return p.t>=cut;});
   }
   /* Rollover fix: page open past UTC midnight -> fetch the new day(s). */
-  if(rollStale((rng==='YTD'||rng==='1Y'||rng==='5Y'||rng==='10Y'||rng==='Max')?CBEXT:CBDAILY))rollRefetch();
+  if(rollStale((isExtRange(rng))?CBEXT:CBDAILY))rollRefetch();
   var cand=aggDailyCandles(win,RGGRAN);
   if(cand.length<2){fallback('Not enough daily candles — showing daily closes. Re-pick Candles to retry.');return;}
   // EXPERIMENTAL LIVE FEEL: when the last bucket IS the current calendar
@@ -1272,7 +1282,7 @@ function draw1DCmp(pts){
 
 /* Range-row scroll hint, 29 Oct 2026: tabs run shortest (1D) to longest (Max) left to right, so on a phone the longer ranges sit off-screen to the right and are reached by swiping left. The hint shows only while there is still more to the right. */
 function syncRgHint(){var rs=$('bcRgs'),h=$('bcRgHint');if(!rs||!h)return;var moreRight=rs.scrollWidth-rs.clientWidth-rs.scrollLeft>8;h.style.display=moreRight?'':'none';}
-function draw(){maybeRefreshData();if(rng==='1D'){draw1D();}else if(CANDLE_RANGES.indexOf(rng)>=0&&RGCT==='candles'){drawRange();}else{drawDaily();}syncTypePill();syncRgHint();}
+function draw(){maybeRefreshData();if(rng==='1D'){draw1D();}else if(isCandleRng(rng)&&RGCT==='candles'){drawRange();}else{drawDaily();}syncTypePill();syncRgHint();}
 
 function onK(K,M,d){var lo=0,hi=K.length-1,a=-1;while(lo<=hi){var mid=(lo+hi)>>1;if(K[mid]<=d){a=mid;lo=mid+1;}else hi=mid-1;}return a<0?null:M[K[a]];}
 function spxOn(d){return onK(SPXK,SPX,d);}function gldOn(d){return onK(GOLDK,GOLD,d);}function mstrOn(d){return onK(MSTRK,MSTR,d);}
@@ -1288,6 +1298,7 @@ function getData(){if(dataP)return dataP;
     if(Array.isArray(r[2]))r[2].forEach(function(c){var d=new Date(c[0]*1000).toISOString().slice(0,10);if(d>end&&d<today)m[d]=c[4];});
     if(r[1]&&r[1].closes){for(var d in r[1].closes){var v=r[1].closes[d].BTC;if(d>end&&v!=null)m[d]=v;}PROV=(r[1].btc_provisional||[]).length>0;}
     DATA=Object.keys(m).sort().map(function(d){return [d,m[d]];});
+    syncRangePills(); /* year pills appear once the data's years are known */
     /* Candle ranges, Day 1: keep the Coinbase daily OHLC this time, not just the
        close — getData already fetched it, and the range candle view needs it.
        Coinbase returns [time, low, high, open, close, volume]; sorted oldest first. */
@@ -1536,6 +1547,23 @@ function ltlSpreadTags(ys,gap,top,bottom){
 }
 /* dialog */
 var RANGES=['1D','1W','1M','3M','6M','YTD','1Y','5Y','10Y','Max'],DAYS={'1D':1,'1W':7,'1M':31,'3M':92,'6M':183,'1Y':366,'5Y':1827,'10Y':3653};
+/* Year pills (future-proofing §3): past-year views, generated from the
+   data. The current year is the existing YTD pill (no separate pill);
+   a past year gets its own pill (e.g. '2026' once 2027 data exists).
+   A year pill is YTD-with-a-year: the series starts at (year-1)-12-31
+   and ends at that year's last session. Years come from DATA
+   (btc-daily.json, back to 2010), most recent first, right after YTD.
+   The pill row is built once in build(); syncRangePills() rebuilds it
+   once DATA lands (build can run before the first load). */
+function isYearRng(r){return /^\d{4}$/.test(r);}
+function yearPills(){if(!DATA||!DATA.length)return [];var ys=[],cur=DATA[DATA.length-1][0].slice(0,4);DATA.forEach(function(p){var y=p[0].slice(0,4);if(y!==cur&&ys.indexOf(y)<0)ys.push(y);});return ys.sort().reverse();}
+function allRanges(){return RANGES.slice(0,6).concat(yearPills(),RANGES.slice(6));}
+function syncRangePills(){var rs=$('bcRgs');if(!rs)return;var want=allRanges(),have=[].map.call(rs.querySelectorAll('[data-r]'),function(b){return b.dataset.r;});if(want.join('|')===have.join('|'))return;rs.innerHTML=want.map(function(r){return '<button type="button" data-r="'+r+'">'+r+'</button>';}).join('');[].forEach.call(rs.querySelectorAll('[data-r]'),function(b){b.classList.toggle('on',b.dataset.r===rng);b.setAttribute('aria-pressed',b.dataset.r===rng);});syncRgHint();}
+function isCandleRng(r){return CANDLE_RANGES.indexOf(r)>=0||isYearRng(r);}
+/* The extended-candle ranges (CBEXT, not the ~300-candle CBDAILY set):
+   YTD/1Y/5Y/10Y/Max plus any year pill. */
+function isExtRange(r){return r==='YTD'||r==='1Y'||r==='5Y'||r==='10Y'||r==='Max'||isYearRng(r);}
+function humanDate(iso){var p=String(iso).split('-'),M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return (+p[2])+' '+M[+p[1]-1]+' '+p[0];}
 var rng='1D',LOG=false,dlg=null,dim=null,opener=null;
 function isPhone(){return window.innerWidth<=640;}
 /* Popover chart is Spot BTC only (owner decision 29 Oct 2026):
@@ -1570,7 +1598,7 @@ window.__BCTA={
        loads the chart is BTC-only this pass, so cmp() is false until
        the compare actually draws (a sub-second loading state). */
     if(rng==='1D')return CT==='line'&&(SHOWSPX||SHOWGLD||SHOWMSTR)&&!!(CMPINTRA&&CmpIntraMath.isFresh(CMPINTRA,Date.now()).ok);
-    if(CANDLE_RANGES.indexOf(rng)>=0&&RGCT==='candles')return false;
+    if(isCandleRng(rng)&&RGCT==='candles')return false;
     return SHOWSPX||SHOWGLD||SHOWMSTR;
   },
   warmSync:taWarmSync,
@@ -1594,7 +1622,7 @@ function taWarmSync(){
   if(!DATA||!DATA.length)return [];
   if(rng==='1D')return [];
   var cut=null,gran=null;
-  if(CANDLE_RANGES.indexOf(rng)>=0&&RGCT==='candles'){
+  if(isCandleRng(rng)&&RGCT==='candles'){
     if(RGGRAN==='4h')return [];
     if(!RGCAND||!RGCAND.length)return [];
     cut=RGCAND[0].t;gran=RGGRAN;
@@ -1739,7 +1767,7 @@ function loadTA(){
 function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hidden=true;
   dlg=document.createElement('div');dlg.className=INLINE?'bc-w bc-inline':'bc-w';dlg.hidden=true;dlg.setAttribute('role','dialog');if(!INLINE)dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','bcTitle');
   dlg.innerHTML='<div class="bc-grab" aria-hidden="true"></div><div class="bc-h"><div><span class="lp-lab" id="bcTitle"><span class="lp-dot" aria-hidden="true"></span>Live BTC · BTC/'+CUR.code+'</span><div class="bc-px"><span id="bcPx">—</span><span id="bcChg" class="hdr-chg"></span></div><div class="bc-rr" id="bcRr"></div></div><button type="button" class="bc-x" id="bcX" aria-label="Close BTC chart">✕</button></div>'
-   +'<div class="bc-rg" id="bcRg"><div class="bc-rgs" id="bcRgs" role="group" aria-label="Chart range">'+RANGES.map(function(r){return '<button type="button" data-r="'+r+'">'+r+'</button>';}).join('')+'</div><span class="bc-rg-hint" id="bcRgHint" aria-hidden="true">\u2190 Swipe for longer ranges</span><span class="bc-sc" id="bcSc" role="group" aria-label="Scale"><button type="button" data-s="lin">Linear</button><button type="button" data-s="log">Log</button></span></div>'
+   +'<div class="bc-rg" id="bcRg"><div class="bc-rgs" id="bcRgs" role="group" aria-label="Chart range">'+allRanges().map(function(r){return '<button type="button" data-r="'+r+'">'+r+'</button>';}).join('')+'</div><span class="bc-rg-hint" id="bcRgHint" aria-hidden="true">\u2190 Swipe for longer ranges</span><span class="bc-sc" id="bcSc" role="group" aria-label="Scale"><button type="button" data-s="lin">Linear</button><button type="button" data-s="log">Log</button></span></div>'
    +'<div class="bc-row2" id="bcRow2"><div class="bc-lg" id="bcLg"><span class="bc-k bc-k-btc"><i aria-hidden="true"></i>BTC</span><button type="button" class="bc-k bc-k-spx" id="bcSpx" aria-pressed="false"><i aria-hidden="true"></i><span id="bcSpxT">+ S&amp;P 500</span></button><button type="button" class="bc-k bc-k-spx bc-k-gld" id="bcGld" aria-pressed="false"><i aria-hidden="true"></i><span id="bcGldT">+ Gold</span></button><button type="button" class="bc-k bc-k-spx bc-k-mstr" id="bcMstr" aria-pressed="false"><i aria-hidden="true"></i><span id="bcMstrT">+ MSTR</span></button><button type="button" class="bc-k" id="bcFloor" aria-pressed="true" style="display:none"><i aria-hidden="true"></i><span id="bcFloorT">Trend support (weekly closes) ✕</span></button><button type="button" class="bc-k" id="bcMA200" aria-pressed="true" style="display:none"><i aria-hidden="true"></i><span id="bcMA200T">200W MA ✕</span></button></div><button type="button" class="ta-typ" id="taTyp" aria-haspopup="true" aria-expanded="false" aria-label="Chart type: Line"><span>Line</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ta-pill" id="taPill" aria-haspopup="dialog" aria-expanded="false" aria-label="Technical analysis"><span>TA</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="bc-ct" id="bcCt" role="group" aria-label="1D chart type" style="display:none"><span class="bc-ct-lab">Chart</span><button type="button" data-ct="line">Line</button><button type="button" data-ct="1h">1H</button><button type="button" data-ct="4h">4H</button></div>'   +'<div class="bc-ct" id="bcCg" role="group" aria-label="Range chart type" style="display:none"><span class="bc-ct-lab">Chart</span><button type="button" data-cg="line">Line</button><button type="button" data-cg="candles">Candles</button><span class="bc-ct-lab" id="bcCgGranLab" style="display:none">Size</span><button type="button" data-cggran="4h" style="display:none">4H</button><button type="button" data-cggran="daily" style="display:none">Daily</button><button type="button" data-cggran="weekly" style="display:none">Weekly</button><button type="button" data-cggran="monthly" style="display:none">Monthly</button><button type="button" data-cggran="yearly" style="display:none">Yearly</button></div>'
    +'<div class="bc-box"><canvas id="bcC" aria-label="BTC price chart" role="img"></canvas></div><div class="ta-rsi" id="taRsi" hidden><button type="button" class="ta-rsi-t" aria-expanded="true">RSI 14 <b>—</b><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><canvas></canvas></div><div class="bc-nt" id="bcNt"></div><a class="bc-cl" href="'+U('../../clock/index.html')+'">Live BTC chart →</a><a class="bc-cl" href="'+U('../../screener.html')+'">The Desk →</a>';
   if(INLINE)INLINEHOST.appendChild(dlg);else{document.body.appendChild(dim);document.body.appendChild(dlg);}
@@ -1793,7 +1821,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
          1H. The old code forced CT='1h' here, which dropped a 1W 4H view
          to 1H on the way back to 1D. */
       if(rng==='1D'){if(CT==='line')CT=(wasGran==='4h')?'4h':last1DCT;}
-      else if(CANDLE_RANGES.indexOf(rng)>=0){RGCT='candles';RGGRAN=finestGran(rng);RGSEEN[rng]=true;}
+      else if(isCandleRng(rng)){RGCT='candles';RGGRAN=finestGran(rng);RGSEEN[rng]=true;}
       /* 5Y/10Y/Max: no candles — draw() routes to line. RGCT/CT are left
          alone here (they belong to the range/1D views), but the next
          switch re-tests candViewActive(), so the 5Y line view itself
@@ -1807,7 +1835,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
          above ("a trip through a no-candle range ... does not restore
          candles") would not hold. */
       if(rng==='1D')CT='line';
-      if(CANDLE_RANGES.indexOf(rng)>=0){RGCT='line';}
+      if(isCandleRng(rng)){RGCT='line';}
       RGGRAN=defaultGran(rng);
     }
   }else if(b.dataset.s){LOG=b.dataset.s==='log';}draw();});
@@ -1835,9 +1863,9 @@ function head(){$('bcPx').textContent=live.usd!=null?fmt(live.usd):'—';var c=$
   else if(px)px.style.opacity='';}
 function series(){var d=DATA.slice(),today=new Date().toISOString().slice(0,10);
   if(live.usd!=null){if(d.length&&d[d.length-1][0]>=today)d.pop();d.push([today,live.usd]);}
-  var last=new Date(d[d.length-1][0]+'T00:00:00Z'),st;
-  if(rng==='Max')st='0000';else if(rng==='YTD')st=(last.getUTCFullYear()-1)+'-12-31';else st=new Date(last-DAYS[rng]*864e5).toISOString().slice(0,10);
-  return d.filter(function(p){return p[0]>=st;});}
+  var last=new Date(d[d.length-1][0]+'T00:00:00Z'),st,en=null;
+  if(rng==='Max')st='0000';else if(rng==='YTD')st=(last.getUTCFullYear()-1)+'-12-31';else if(isYearRng(rng)){st=(+rng-1)+'-12-31';en=rng+'-12-31';}else st=new Date(last-DAYS[rng]*864e5).toISOString().slice(0,10);
+  return d.filter(function(p){return p[0]>=st&&(en===null||p[0]<=en);});}
 /* BTC chart fixes (28 Nov 2026, SHOULD 3): a DATA failure is a dead
    end no longer — the range line view shows a retry instead of a blank
    "Loading…" that never resolves. Re-picking retries the load; a later
@@ -1934,7 +1962,7 @@ var d=series(),big=/^(5Y|10Y|Max)$/.test(rng),hasLive=live.usd!=null,stalePx=liv
     maBtn.style.borderStyle=MA200_ON?'':'dashed';
   }
   if(maShow&&MA200_ON&&!MA200)getMA200().then(function(){if(/^(5Y|10Y)$/.test(rng)&&MA200_ON&&MA200)draw();});
-  $('bcRr').textContent=rng==='Max'?'Max · from '+d[0][0]+' ('+pa+')':rng+': BTC '+fp(pc)+(spc!=null?' · S&P 500 '+fp(spc):'')+(gpc!=null?' · Gold '+fp(gpc):'')+(mpc!=null?' · MSTR '+fp(mpc):'')+' · from '+d[0][0]+' ('+pa+')'+cadTag()+(FALLBACK_NOTE?' · '+FALLBACK_NOTE:'');
+  $('bcRr').textContent=rng==='Max'?'Max · from '+humanDate(d[0][0])+' ('+pa+')':rng+': BTC '+fp(pc)+(spc!=null?' · S&P 500 '+fp(spc):'')+(gpc!=null?' · Gold '+fp(gpc):'')+(mpc!=null?' · MSTR '+fp(mpc):'')+' · from '+d[0][0]+' ('+pa+')'+cadTag()+(FALLBACK_NOTE?' · '+FALLBACK_NOTE:'');
   /* Skunkworks floor: the note names the line, its as-of date (Sunday of
      the last completed week) and the break rule — never a bare "Floor"
      with no date or rule. Lows are close-based: lowest daily close in

@@ -24,6 +24,7 @@ for m in months:
     if not os.path.exists(f): chk(f'{m} page exists', False); continue
     s = open(f).read(); ME, PM, mtd = page_dates(s)
     y, mo = map(int, m.split('-')); mend = f'{m}-{calendar.monthrange(y, mo)[1]:02d}'
+    YB = max(d for d in D if d <= f'{y - 1}-12-31')  # §6: the year's return is vs the prior year-end, not the launch base
     pend = (dt.date(y, mo, 1) - dt.timedelta(days=1)).isoformat()
     chk(f'{m} through date {ME} is a history close', ME in C)
     chk(f'{m} through date inside month', ME.startswith(m))
@@ -58,7 +59,8 @@ for m in months:
     for k, (n, _, _) in SL.items():
         mm = re.search(r"\{n:'%s',m:(-?[\d.]+),y:(-?[\d.]+)\}" % re.escape(n), e)
         chk(f'{m} index card {n} month %', mm and abs(float(mm.group(1)) - pc(VAL[k][PM], VAL[k][ME])) <= 0.006)
-        chk(f'{m} index card {n} YTD %', mm and abs(float(mm.group(2)) - pc(VAL[k]['2025-12-31'], VAL[k][ME])) <= 0.006)
+        chk(f'{m} index card {n} year %', mm and abs(float(mm.group(2)) - pc(VAL[k][YB], VAL[k][ME])) <= 0.006)
+    chk(f'{m} note states the year base (Dec 31, {y - 1})', f'YTD = Dec 31, {y - 1} → ' in s)
     chk(f'{m} no NaN/undefined', 'NaN' not in s and 'NaN' not in e)
 fails = [r for r in R if not r[1]]
 for r in R: print('PASS' if r[1] else 'FAIL', r[0], '' if r[1] else r[2])
