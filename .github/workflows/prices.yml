@@ -832,6 +832,8 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+          persist-credentials: true
       - name: Build in a staging copy, validate and test, then move into place
         id: gen
         run: |
