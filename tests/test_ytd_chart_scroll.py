@@ -10,7 +10,11 @@ import os, sys
 from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get('PS_BASE', 'https://paperstreetbtc.com')).rstrip('/') + '/'
-CHROME = '/usr/bin/google-chrome'
+# INFRA: CHROME_PATH overrides; otherwise use the system Chrome if it
+# exists, else Playwright's bundled Chromium (the sandbox has no
+# /usr/bin/google-chrome — the old hard default made the test fail
+# before it even launched). Same fix as test_oi001_compare_scope.py.
+CHROME = os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
 VIEWS = [
     ('iphone_390', 390, 844),
     ('ipad_820', 820, 1180),
@@ -40,7 +44,7 @@ def main():
             ok('s2.js setPointerCapture requires pan-y touch-action (no none)', not bad_none)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-gpu'])
+        browser = p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox', '--disable-gpu'])
         for name, w, h in VIEWS:
             page = browser.new_page(viewport={'width': w, 'height': h}, has_touch=True, is_mobile=True)
             page.goto(BASE, wait_until='domcontentloaded', timeout=60000)
