@@ -202,7 +202,7 @@ chk('fonts redraw keeps the hover index (still 5)',
 chk('fonts redraw keeps the tooltip open', !!sandbox.__S2_NATIVE_TOOLTIP, sandbox.__S2_NATIVE_TOOLTIP);
 
 /* ---- pin is p14 (p9 hero, p11/p12 served; p13 Batch B; p14 Chart.js removal) ---- */
-chk('index.html pins s2.js at p14', /s2\.js\?v=p14/.test(indexHtml));
+chk('index.html pins s2.js at p15', /s2\.js\?v=p15/.test(indexHtml));
 chk('no stale p10/p11/p12 pin for s2.js', !/s2\.js\?v=p1[012]\b/.test(indexHtml));
 chk('no stale p9 pin for s2.js', !/s2\.js\?v=p9/.test(indexHtml));
 
