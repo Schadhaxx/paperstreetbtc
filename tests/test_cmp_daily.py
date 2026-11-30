@@ -170,6 +170,49 @@ got3 = cd.closes_from_yahoo_payload('TSLA', _payload_tsla_null_jan6(), 'nyse',
                                     history={'2026-01-06': {'TSLA': 103.456}}, shipped={}, fallbacks=fb3)
 chk('history value rounded to cents', got3[dt.date(2026, 1, 6)] == 103.46, str(got3.get(dt.date(2026, 1, 6))))
 
+# Daily-file fallback (third tier): a null Yahoo close is filled from
+# the published per-symbol daily files. This is what unblocks IBIT —
+# history has no IBIT entry and the shipped cmp-daily ends Nov 25,
+# but stock-daily-IBIT.json already published Nov 27 = 33.86.
+def _payload_ibit_null_nov27():
+    sess = ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27']
+    ts, cl = [], []
+    for i, d in enumerate(sess):
+        y, m, dd = map(int, d.split('-'))
+        ts.append(int(dt.datetime(y, m, dd, 12, tzinfo=sw.NY).timestamp()))
+        cl.append(34.0 + i * 0.1)
+    cl[3] = None  # Nov 27 null (the Yahoo gap that stuck cmp-daily at Nov 25)
+    return {'meta': {'currency': 'USD'}, 'indicators': {'quote': [{'close': cl}]}, 'timestamp': ts}
+
+fb_d = []
+got_d = cd.closes_from_yahoo_payload('IBIT', _payload_ibit_null_nov27(), 'nyse',
+                                     history={}, shipped={}, fallbacks=fb_d,
+                                     daily={'IBIT': {dt.date(2026, 11, 27): 33.86}})
+chk('IBIT null close filled from stock-daily file', got_d[dt.date(2026, 11, 27)] == 33.86)
+chk('daily fallback recorded with source', len(fb_d) == 1 and fb_d[0][0] == 'IBIT' and fb_d[0][3] == 'shipped stock-daily file', str(fb_d))
+fb_d2 = []
+got_d2 = cd.closes_from_yahoo_payload('IBIT', _payload_ibit_null_nov27(), 'nyse',
+                                      history={}, shipped={'IBIT': {dt.date(2026, 11, 27): 33.90}}, fallbacks=fb_d2,
+                                      daily={'IBIT': {dt.date(2026, 11, 27): 33.86}})
+chk('shipped file beats daily file', got_d2[dt.date(2026, 11, 27)] == 33.90 and fb_d2[0][3] == 'shipped cmp-daily file', str(fb_d2))
+try:
+    cd.closes_from_yahoo_payload('IBIT', _payload_ibit_null_nov27(), 'nyse',
+                                 history={}, shipped={}, fallbacks=[], daily={})
+    chk('IBIT null close with no daily value fails loud', False)
+except RuntimeError as e:
+    chk('IBIT null close with no daily value fails loud', 'null close' in str(e), str(e))
+# Loader: the real published daily files in this tree.
+_real_daily = cd.load_shipped_daily(os.path.join(ROOT, 'assets', 'data'))
+chk('daily loader reads stock-daily-IBIT.json (Nov 27 = 33.86)',
+    _real_daily.get('IBIT', {}).get(dt.date(2026, 11, 27)) == 33.86,
+    _real_daily.get('IBIT', {}).get(dt.date(2026, 11, 27)))
+chk('daily loader covers all sixteen stocks',
+    all(s in _real_daily for s in ('TSLA', 'PLTR', 'MSTR', 'IBIT', 'MU', 'META', 'SPCX', 'BRK.B', 'AAPL', 'AMZN', 'MSFT', 'NFLX', 'SPOT', 'XYZ', 'GOOGL', 'NVDA')),
+    sorted(_real_daily.keys()))
+chk('daily loader maps ind-daily-gold to GOLD',
+    _real_daily.get('GOLD', {}).get(dt.date(2026, 11, 27)) == 3668.5,
+    _real_daily.get('GOLD', {}).get(dt.date(2026, 11, 27)))
+
 # Yahoo-symbol mapping: the fallback sources are keyed by the SITE
 # symbol, but the Yahoo path passes the Yahoo symbol. BTC-USD and
 # BRK-B must be looked up as BTC and BRK.B, or the fallback silently
@@ -258,7 +301,7 @@ try:
     e2e_ship_missing = os.path.join(td5, 'nonesuch.json')
     e2e_out = os.path.join(td5, 'cmp-daily.json')
 
-    def _stub_fetch(spec, history=None, shipped=None, fallbacks=None):
+    def _stub_fetch(spec, history=None, shipped=None, fallbacks=None, daily=None):
         pairs = []
         base_day = dt.date.fromisoformat(spec['base'])
         if spec['calendar'] == 'utc':
@@ -275,7 +318,7 @@ try:
                 if spec['yahoo'] == 'TSLA' and d == dt.date(2026, 1, 6):
                     close = None
                 pairs.append((stamp, close))
-        return cd.closes_from_pairs(spec['yahoo'], pairs, spec['calendar'], history, shipped, fallbacks)
+        return cd.closes_from_pairs(spec['yahoo'], pairs, spec['calendar'], history, shipped, fallbacks, daily)
 
     _real_fetch = cd.fetch_yahoo
     cd.fetch_yahoo = _stub_fetch

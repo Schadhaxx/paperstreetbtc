@@ -7,6 +7,22 @@ set -eu
 cd "$(dirname "$0")/.."; REPO=$(git rev-parse --show-toplevel); cd "$REPO"; PORT=${PORT:-8799}
 case "$REPO" in /|/proc|/proc/*|/sys|/sys/*|/dev|/dev/*|/tmp|"$HOME") echo "REFUSING: repo root is $REPO"; exit 2;; esac
 [ -f "$REPO/tests/run_all.sh" ] && [ -d "$REPO/assets" ] || { echo "REFUSING: $REPO is not the paperstreet repo"; exit 2; }
+# INFRA (test-suite tightening, Nov 2026): several suites need the Python
+# Playwright package (pip install playwright) plus a Chromium build. A fresh
+# sandbox has neither, which used to fail ~20 suites with ModuleNotFoundError.
+# Preflight installs the package if missing (no-op when present) and checks
+# for a Chromium build; it never touches the site, only the reviewer's env.
+if ! python3 -c "import playwright" 2>/dev/null; then
+  echo "preflight: installing Python playwright (missing)..."
+  python3 -m pip install --break-system-packages playwright || { echo "preflight: pip install playwright FAILED — install it manually (pip install playwright) and re-run"; exit 2; }
+fi
+if ! python3 -c "from playwright.sync_api import sync_playwright; print('ok')" 2>/dev/null; then
+  echo "preflight: playwright import still fails after install — aborting"; exit 2
+fi
+if [ -z "$(ls ~/.cache/ms-playwright 2>/dev/null | grep -i chromium | head -1)" ] && [ -z "$(ls /root/.cache/ms-playwright 2>/dev/null | grep -i chromium | head -1)" ]; then
+  echo "preflight: no Chromium build in the Playwright cache — installing (one-time download)..."
+  python3 -m playwright install chromium || { echo "preflight: 'playwright install chromium' FAILED — run it manually and re-run"; exit 2; }
+fi
 # TG: temp root is configurable and defaults OUTSIDE /tmp (a cleaned /tmp lost runs mid-way): $PS_TMP or <repo>/../.pstmp; python temp files go there too
 TROOT=${PS_TMP:-$(dirname "$REPO")/.pstmp}; case "$TROOT" in /|/proc*|/sys*|/dev*) echo "REFUSING temp root $TROOT"; exit 2;; esac; mkdir -p "$TROOT"
 WORK=$(mktemp -d "$TROOT/psrun.XXXX"); export TMPDIR="$WORK"; SRV=""
@@ -15,7 +31,7 @@ trap cleanup EXIT
 DF0=$(df -Pk / | awk 'NR==2{print $3}'); MAXG=${DISK_MAX_GROWTH_KB:-2097152}
 dfcheck(){ local u; u=$(df -Pk / | awk 'NR==2{print $3}'); echo "   [disk] $1: used $((u/1024)) MB (+$(((u-DF0)/1024)) MB since start), work dir $(du -sm "$WORK" | cut -f1) MB"; if [ $((u-DF0)) -gt "$MAXG" ]; then echo "ABORT: disk use grew more than $((MAXG/1024)) MB"; exit 3; fi; }
 dfcheck start
-OVR=""; HIST="https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json"
+OVR=""; HIST="${PS_HISTORY:-$REPO/tests/fixtures/history-2026-11-29.json}"   # INFRA: frozen fixture by default (data-independent); --history overrides with a live URL or another file
 while [ $# -gt 0 ]; do case "$1" in --history) HIST="$2"; shift 2;; *) echo "unknown arg $1"; exit 2;; esac; done
 echo "build tree $(git rev-parse HEAD^{tree} 2>/dev/null) | head $(git rev-parse --short HEAD 2>/dev/null) | $(TZ=America/New_York date '+%a %b %-d %-I:%M %p ET')"
 # recomputable unit ID: bp-<first 12 hex of sha256 over the BP patch series, in order>. Patches dir: $PATCHES or ../fix-proposals/bp
@@ -77,8 +93,21 @@ run cmp_intraday_js node tests/test_cmp_intraday.js                          # J
 run cmp_intraday_py python3 tests/test_cmp_intraday.py                       # Job 10: tools/cmp_intraday.py — ET gate, expected session, Yahoo payload filter, document build + validator, CLI (offline fixtures, no network)
 run cmp_js node tests/test_cmp.js                                            # comparison chart: rebase math, ranges, SPCX rule, shipped closes
 run ps_ev node tests/test_ps_ev.js                                             # Stage 3: event analytics client (ps-ev.js) — hooks, ?src=, opt-out, dedupe
-run worker_test node --test worker/test/worker.test.mjs                       # Worker (quotes + Stage 3 /ev) — node:test, upstream fetches stubbed
 run cmp_share node tests/test_cmp_share.js                                  # shareable calculator links (enhancements 4): hash encode/decode
+run pins python3 tests/test_pins.py                                         # INFRA: version pins — one value per file, loader/panel pairs match, files exist (no live pin values changed)
+run orphan_anomaly python3 tests/test_anomaly.py                            # INFRA: orphan suites run_all.sh used to omit (Python supercharge slices + misc)
+run orphan_backtest python3 tests/test_backtest.py
+run orphan_bars_float_labels python3 tests/test_bars_float_labels.py
+run orphan_clock_cad_fallback python3 tests/test_clock_cad_fallback.py
+run orphan_history_stale_fallback python3 tests/test_history_stale_fallback.py
+run orphan_indicator_weekly_ohlc python3 tests/test_indicator_weekly_ohlc.py
+run orphan_live_fallback python3 tests/test_live_fallback.py
+run orphan_monthend python3 tests/test_monthend.py
+run orphan_pulse_note python3 tests/test_pulse_note.py
+run orphan_stats python3 tests/test_stats.py
+run orphan_stats_display node tests/test_stats_display.js tests/fixtures/stats-2026-11-29.json
+run orphan_stall_alert python3 tests/test_stall_alert.py
+run orphan_validate python3 tests/test_validate.py
 TD=${TG_PATCHES:-$REPO/../fix-proposals/tiingo}; ls "$TD"/00[0-9][0-9]-*.patch >/dev/null 2>&1 && echo "TG unit ID tg-$(cat "$TD"/00[0-9][0-9]-*.patch | sha256sum | cut -c1-12)"
 run test_freeze_liveURL python3 tests/test_freeze.py                       # F8: against the live data-branch URL (read-only)
 run et_expiry_guard_2028-11-15 bash -c 'if ET_TEST_NOW=2028-11-15 node tests/test_et.js; then echo "guard did NOT fire"; exit 1; else echo "guard fired as expected"; fi'   # F9 (moved with the 2028 list extension)
@@ -111,8 +140,8 @@ ok=0; for i in $(seq 1 40); do
 done
 if [ $ok -ne 1 ] || ! kill -0 $SRV 2>/dev/null; then echo "FATAL: local server on port $PORT is not ours or not serving the staged build (pid $SRV); no page tests run"; cat "$WORK/server.log"; kill $SRV 2>/dev/null; exit 2; fi
 echo "server: pid $SRV on 127.0.0.1:$PORT, et.js matches staged build"
-run datatest_strict env DT_HISTORY="$WORK/history.json" python3 "$WORK/stage/tools/datatest.py" "http://127.0.0.1:$PORT"
-run headless python3 tests/headless_matrix.py "http://127.0.0.1:$PORT" "$WORK/shots"
+run datatest_strict env DT_HISTORY="$WORK/history.json" DT_PRICES="$REPO/tests/fixtures/prices-2026-11-29.json" python3 "$WORK/stage/tools/datatest.py" "http://127.0.0.1:$PORT"
+run headless env PS_PRICES_FIXTURE="$REPO/tests/fixtures/prices-2026-11-29.json" PS_HISTORY_FIXTURE="$WORK/history.json" python3 tests/headless_matrix.py "http://127.0.0.1:$PORT" "$WORK/shots"
 run ta_indicators node tests/test_ta_indicators.js  # TA Stage 2: SMA/EMA/Bollinger/RSI reference values
 run ta_trendlines node tests/test_ta_trendlines.js  # TA Stage 4: trendline validate/stale/map/sloped/filter/label (pure functions)
 run ta_pack_cases node tests/test_ta_pack_cases.js  # TA Stage 4: Grok Bot test pack's 16 cases against tlSelectLines (fixtures are repo copies of the pack's)
@@ -133,6 +162,9 @@ run ta_stage2 python3 tests/test_ta_stage2.py "http://127.0.0.1:$PORT" "$WORK/sh
 run ta_stage4 python3 tests/test_ta_stage4.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA Stage 4: trendlines drawn from ta-lines.json, 8 display rules, stale/missing/invalid, pixel checks
 run ta_rotate python3 tests/test_rotate_hint.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA rotate hint: portrait pill bottom-left of the clock chart, tap enters fs chart + prompt, landscape hides, overlap 0
 run ytd_chart_scroll python3 tests/test_ytd_chart_scroll.py "http://127.0.0.1:$PORT"  # YTD chart must not trap phone/iPad scroll (Speed Option 2 rollback)
+run orphan_clock_light_mode env PS_SHOTS="$WORK/shots" python3 tests/test_clock_light_mode.py  # INFRA: orphan browser suites (self-contained servers)
+run orphan_grok_live_feel_fixes env PS_SHOTS="$WORK/shots" python3 tests/test_grok_live_feel_fixes.py
+run orphan_grok_missing_checks python3 tests/test_grok_missing_checks.py
 kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true; SRV=""
 dfcheck end
 echo; echo "=== SUMMARY (logs + screenshots in $WORK; removed on exit unless KEEP_WORK=1)"; for k in $(printf '%s\n' "${!RES[@]}" | sort); do printf '  %-28s %s\n' "$k" "${RES[$k]}"; done

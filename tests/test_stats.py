@@ -34,10 +34,13 @@ REAL_LEDGER = os.path.join(ROOT, "assets", "js", "ledger.js")
 def real_history_path():
     """Today's data-branch history.json, if reachable, else None.
 
-    Prefers the repo's fetched origin/data ref (no network), then a
-    local copy, then a fresh fetch. Returns None if none works.
+    Prefers the frozen fixture (data-independent), then the repo's
+    fetched origin/data ref (no network), then a local copy, then a
+    fresh fetch. Returns None if none works.
     """
-    for cand in ("/tmp/ps-py-s3-history.json",
+    for cand in (os.path.join(ROOT, "tests", "fixtures",
+                              "history-2026-11-29.json"),
+                 "/tmp/ps-py-s3-history.json",
                  os.path.join(ROOT, "history.json")):
         if os.path.exists(cand):
             return cand
@@ -182,15 +185,19 @@ def real():
           list(sleeves) == ["berkshire", "hodlr", "hf", "saylor"]
           and len(strc) == 44, (list(sleeves), len(strc)))
     dates = sorted(hist["closes"])
-    check("real history: 215 closes, 2025-12-31..2026-11-06",
-          len(dates) == 215 and dates[0] == "2025-12-31"
-          and dates[-1] == "2026-11-06", (len(dates), dates[0], dates[-1]))
+    # INFRA: every expectation below is derived from the history actually
+    # read (last session / session count), not the 2026-11-06 snapshot
+    # the checks were written against — the data advances daily.
+    first, last, n = dates[0], dates[-1], len(dates)
+    check("real history: starts 2025-12-31, %d closes through %s" % (n, last),
+          first == "2025-12-31" and n >= 215 and last >= "2026-11-06"
+          and dates == sorted(set(dates)), (n, first, last))
     navs, evs, sev = S.build_sleeve_navs(
         dates, hist["closes"], base, start, sleeves, strc)
     benches = S.build_benchmarks(dates, hist["closes"], hist.get("divs") or {}, base)
     # BTC YTD by hand from the raw closes
     btc = S.series_stats(dates, benches["btc"], base, 100.0)
-    hand = (hist["closes"]["2026-11-06"]["BTC"]
+    hand = (hist["closes"][last]["BTC"]
             / hist["closes"]["2025-12-31"]["BTC"] - 1) * 100
     check("BTC YTD matches hand calc (%.2f%%)" % hand,
           abs(btc["ytd_pct"] - hand) < 0.01, btc["ytd_pct"])
@@ -202,8 +209,8 @@ def real():
           abs((prod - 1) * 100 - btc["ytd_pct"]) < 0.05,
           ((prod - 1) * 100, btc["ytd_pct"]))
     # SPY total return beats its price return (distributions reinvested)
-    spy_tr = benches["spy"]["2026-11-06"]
-    spy_pr = 100.0 * hist["closes"]["2026-11-06"]["SPY"] / hist["closes"]["2025-12-31"]["SPY"]
+    spy_tr = benches["spy"][last]
+    spy_pr = 100.0 * hist["closes"][last]["SPY"] / hist["closes"]["2025-12-31"]["SPY"]
     check("SPY total return > price return (divs reinvested)",
           spy_tr > spy_pr, (spy_tr, spy_pr))
     # sanity bounds on every series
@@ -232,13 +239,24 @@ def real():
                       - pulse["peak_value"]) < 0.01, pulse)
     # dividend calendar: November declared aggregate is $1.00/share
     cal = S.build_calendar(dates, sleeves, evs, sev)
-    check("Nov month total is the declared $1.00/share",
-          cal["month_totals"]["2026-11"]["per_share"] == 1.0,
-          cal["month_totals"])
-    check("25 upcoming Nov payments (Nov 6-30)",
-          len(cal["upcoming"]) == 25, len(cal["upcoming"]))
-    check("next payment pays Mon Nov 9",
-          cal["upcoming"][0]["pay"] == "2026-11-09", cal["upcoming"][0])
+    if "2026-11" in cal["month_totals"]:
+        check("Nov month total is the declared $1.00/share",
+              cal["month_totals"]["2026-11"]["per_share"] == 1.0,
+              cal["month_totals"])
+    # upcoming = pay session after the last close (or pay date after the
+    # last close when its session is not yet known). Derived from the raw
+    # ledger with the tool's own session helper — the calendar's
+    # filtering/sorting is still what's under test.
+    def _pay_td(pay):
+        return S.sess_on_or_after(dates, pay)
+    want_up = [e for e in strc
+               if not _pay_td(e[2]) or _pay_td(e[2]) > last]
+    want_up.sort(key=lambda e: _pay_td(e[2]) or "9999-99-99")
+    check("upcoming payments after %s (%d)" % (last, len(want_up)),
+          len(cal["upcoming"]) == len(want_up)
+          and [u["pay"] for u in cal["upcoming"]]
+          == [e[2] for e in want_up],
+          [u["pay"] for u in cal["upcoming"]])
     check("no other preferreds in the calendar",
           all("STRF" not in json.dumps(e) and "STRK" not in json.dumps(e)
               for e in cal["upcoming"]), "")
@@ -259,7 +277,7 @@ def real():
                             os.path.join(ROOT, "tools", "stats.py"),
                             "--history", REAL_HISTORY, "--ledger", REAL_LEDGER,
                             "--out-stats", out_s, "--out-csv", out_c,
-                            "--now", "2026-11-06T23:45:00Z"],
+                            "--now", last + "T23:45:00Z"],
                            capture_output=True, text=True)
         check("tool exits 0 on real data", r.returncode == 0, r.stderr)
         st = json.load(open(out_s))
@@ -277,13 +295,13 @@ def real():
         real_sha = hashlib.sha256(open(REAL_HISTORY, "rb").read()).hexdigest()
         check("stats.json: history_sha256 pins the input history",
               st.get("history_sha256") == real_sha, st.get("history_sha256"))
-        check("stats.json: as-of/source info (215 sessions, "
-              "2025-12-31..2026-11-06)",
-              st.get("as_of") == "2026-11-06"
+        check("stats.json: as-of/source info (%d sessions, "
+              "2025-12-31..%s)" % (n, last),
+              st.get("as_of") == last
               and st.get("history_first") == "2025-12-31"
-              and st.get("history_last") == "2026-11-06"
-              and st.get("history_sessions") == 215
-              and st.get("generated") == "2026-11-06T23:45:00Z"
+              and st.get("history_last") == last
+              and st.get("history_sessions") == n
+              and st.get("generated") == last + "T23:45:00Z"
               and "validate gate" in (st.get("validation") or ""),
               (st.get("as_of"), st.get("history_sessions"),
                st.get("generated")))
@@ -303,7 +321,7 @@ def real():
               st["dividends"]["month_totals"]["2026-11"])
         # CSV round-trips history.json exactly
         rows = list(csv.reader(open(out_c)))
-        check("CSV: 215 rows + header", len(rows) == 216, len(rows))
+        check("CSV: %d rows + header" % n, len(rows) == n + 1, len(rows))
         check("CSV: header is date + 9 closes in fixed order "
               "(BTC, MSTR, STRC, TSLA, PLTR, SPY, QQQ, BRK.B, GLD)",
               rows[0] == ["date", "BTC", "MSTR", "STRC", "TSLA", "PLTR",

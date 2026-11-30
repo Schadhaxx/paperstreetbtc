@@ -30,7 +30,7 @@ from playwright.sync_api import sync_playwright
 PORT = 8942
 BASE = f"http://127.0.0.1:{PORT}"
 CHROME = "/home/hatch/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome"
-SHOTS = "/home/hatch/workspace/your_files/live-feel-grok-fixes-shots"
+SHOTS = os.environ.get('PS_SHOTS') or "/home/hatch/workspace/your_files/live-feel-grok-fixes-shots"
 # Repo checkout to serve + run `git ls-tree` in. Override with
 # LF_REPO to run against a different checkout of the same branch.
 REPO = os.environ.get("LF_REPO", "/home/hatch/workspace/ps-live-feel-grok")

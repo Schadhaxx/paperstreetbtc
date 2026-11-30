@@ -31,7 +31,17 @@ with sync_playwright() as p:
                 if w == 390 and tz in ('America/New_York', 'Asia/Tokyo'): pg.screenshot(path=f'{OUT}/home-{name}-{w}-{tz.split("/")[1]}.png')
                 c.close()
     vals = {}; import urllib.request, time as _t
-    SNAP = {k: urllib.request.urlopen(f'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/{k}?t={int(_t.time())}', timeout=30).read() for k in ('prices.json', 'history.json')}
+    # INFRA: PS_PRICES_FIXTURE / PS_HISTORY_FIXTURE (set by run_all.sh)
+    # replace the live fetch — the snapshot must be frozen, not live, so
+    # zones can't differ just because prices.json refreshed mid-run.
+    # Without the env vars the live fetch is kept (old behaviour).
+    def _snap(k, env):
+        p = os.environ.get(env)
+        if p and os.path.exists(p):
+            return open(p, 'rb').read()
+        return urllib.request.urlopen(f'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/{k}?t={int(_t.time())}', timeout=30).read()
+    SNAP = {'prices.json': _snap('prices.json', 'PS_PRICES_FIXTURE'),
+            'history.json': _snap('history.json', 'PS_HISTORY_FIXTURE')}
     def frozen(route):   # identical data for every zone: the 5-min prices.json refresh must not make zones differ
         u = route.request.url
         for k, body in SNAP.items():
@@ -78,7 +88,13 @@ with sync_playwright() as p:
     if miss: bad('ET missing', miss)
     c.close()
     for w in (390, 1280):
-        n += 1; c = b.new_context(reduced_motion='reduce', viewport={'width': w, 'height': 900}); pg = c.new_page(); pg.goto(B + '/'); pg.wait_for_timeout(6000)
+        n += 1; c = b.new_context(reduced_motion='reduce', viewport={'width': w, 'height': 900}); pg = c.new_page()
+        # INFRA: same frozen route as the zone sections — without it the
+        # home page fetches prices/history live, the sandbox browser
+        # cannot reach raw.githubusercontent.com, no .pf-card renders,
+        # and the click below crashes on a null card.
+        pg.route(re.compile(r'.*(coinbase|coingecko|prices\.json|history\.json).*'), frozen)
+        pg.goto(B + '/'); pg.wait_for_timeout(6000)
         r = pg.evaluate("""(async()=>{const c=document.querySelector('.pf-card');c.click();await new Promise(r=>setTimeout(r,300));
           window.dispatchEvent(new CustomEvent('btcprice',{detail:{usd:12345,chg:0,src:'t',time:'x'}}));await new Promise(r=>setTimeout(r,400));
           const n=document.querySelector('.pf-card[data-i="'+c.dataset.i+'"]');return {same:n===c,open:c.classList.contains('open')}})()""")

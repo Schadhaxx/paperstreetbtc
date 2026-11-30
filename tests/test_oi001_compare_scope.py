@@ -8,15 +8,31 @@ from playwright.sync_api import sync_playwright
 REPO = Path(__file__).resolve().parents[1]
 DAY = '2026-10-23'
 BACKUP_NOTE = f'BTC close {DAY} from backup source'
-BACKUP_LBL = "Spot BTC (close from backup source until Yahoo's final bar)"
-CHROME = os.environ.get('CHROME_PATH', '/usr/bin/google-chrome')
+# INFRA: the shipped dataset label is the short form (compare.js:405,
+# s2.js:27) — 'Spot BTC (backup close)'. The old long form below was the
+# label when this test was written; the full "from backup source until
+# Yahoo's final bar" wording still lives in the #pvChartNote sentence,
+# checked separately at line ~117.
+BACKUP_LBL = 'Spot BTC (backup close)'
+# INFRA: CHROME_PATH overrides; otherwise use the system Chrome if it
+# exists, else Playwright's bundled Chromium (the sandbox has no
+# /usr/bin/google-chrome — the old hard default made the test fail
+# before it even launched).
+CHROME = os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
 PORT = int(os.environ.get('OI001_SCOPE_PORT', '8777'))
 
-# Prefer a frozen live history if present; else minimal stub with enough closes for Compare to boot.
+# INFRA: frozen fixture first (data-independent), then the old
+# candidates; --history / PS_HISTORY override. The live data-branch
+# fetch is the last resort, kept for a caller that really wants it.
 HIST_CANDIDATES = [
+    Path(os.environ.get('PS_HISTORY', '')) if os.environ.get('PS_HISTORY') else None,
+    REPO / 'tests' / 'fixtures' / 'history-2026-11-29.json',
     Path('/workspace/oi001-review/history.live.json'),
     REPO / 'assets/data/history.json',
 ]
+HIST_CANDIDATES = [p for p in HIST_CANDIDATES if p is not None]
+if '--history' in sys.argv:
+    HIST_CANDIDATES.insert(0, Path(sys.argv[sys.argv.index('--history') + 1]))
 
 def load_history():
     for p in HIST_CANDIDATES:
@@ -65,7 +81,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(
-                executable_path=CHROME,
+                **({'executable_path': CHROME} if CHROME else {}),
                 args=['--no-sandbox', '--disable-gpu', '--font-render-hinting=none'],
             )
             page = browser.new_context(

@@ -23,6 +23,12 @@ from datetime import date, timedelta
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import backtest  # noqa: E402
 
+# INFRA: the CLI tests used to run with cwd=/tmp/ps-py-s4 (the author's
+# work dir). All CLI inputs are absolute temp paths, so the repo root is
+# the correct cwd; PS_PY_S4 still overrides it if a caller needs the old dir.
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CLI_CWD = os.environ.get("PS_PY_S4", ROOT)
+
 PASS = 0
 FAIL = 0
 
@@ -373,7 +379,7 @@ def test_cli_compare():
              "--vehicle-daily", vp, "--sleeve", "test",
              "--dca", "monthly:1000:1:2026-01-01:2026-01-07",
              "--compare", "--out", outp],
-            capture_output=True, text=True, cwd="/tmp/ps-py-s4")
+            capture_output=True, text=True, cwd=CLI_CWD)
         check("cli compare exit 0", r.returncode == 0, r.stderr[-300:])
         res = json.load(open(outp))
         check("cli has three scenarios",
@@ -404,12 +410,12 @@ def test_cli_compare():
         r2 = subprocess.run(
             [sys.executable, "tools/backtest.py", "--history", hp,
              "--ledger", lp, "--sleeve", "nope"],
-            capture_output=True, text=True, cwd="/tmp/ps-py-s4")
+            capture_output=True, text=True, cwd=CLI_CWD)
         check("cli unknown sleeve exit 1", r2.returncode == 1)
         r3 = subprocess.run(
             [sys.executable, "tools/backtest.py", "--history", hp,
              "--ledger", lp, "--vehicle", "IBIT"],
-            capture_output=True, text=True, cwd="/tmp/ps-py-s4")
+            capture_output=True, text=True, cwd=CLI_CWD)
         check("cli IBIT without file exit 1", r3.returncode == 1)
 
 

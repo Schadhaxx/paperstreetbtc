@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = '/usr/bin/google-chrome'
 if not os.path.exists(CHROME):
     CHROME = os.path.expanduser('~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome')
-SHOTS = os.path.expanduser('~/workspace/your_files/clock-light-shots')
+SHOTS = os.environ.get('PS_SHOTS') or os.path.expanduser('~/workspace/your_files/clock-light-shots')
 os.makedirs(SHOTS, exist_ok=True)
 fails = []
 

@@ -243,9 +243,26 @@ function fmtPrice(n,code){if(n==null)return '—';var s=code==='CAD'?'C$':'$';re
 function effCur(){return cur==='CAD'&&lastCad!=null?'CAD':'USD';}
 function etNow(){try{return new Date().toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})+' ET';}catch(e){return new Date().toLocaleString();}}
 /* CF-2: Cloudflare live-quote Worker — single configurable URL. */
+/* One shared Worker fetch (INFRA item 3, Desk pattern SHOULD #7):
+   the clock page used to fetch the Worker twice per 60s cycle — once
+   here for the hero price (fetchWorkerBtc) and once in btcchart.js
+   load() for the pill — because btcchart.js falls back to its own
+   fetch when window.__psWorkerFetch is absent. The shared fetch below
+   owns window.__psWorkerFetch (memoised 55s, in-flight promise
+   shared, returns the RAW Worker JSON btcchart.js expects), and
+   fetchWorkerBtc now maps that same answer to {usd, chg, src}, so
+   both callers collapse to one network fetch per cycle while the 60s
+   poll still fetches fresh. A failed fetch is cached the same way —
+   callers fall back, and the next fetch is at most 55s away. */
 var WORKER='https://paperstreet-quotes.schadha08.workers.dev/';
-function fetchWorkerBtc(){var c=window.AbortController?new AbortController():null,t=c?setTimeout(function(){c.abort();},8000):0;
-return fetch(WORKER,{cache:'no-store',signal:c?c.signal:undefined}).then(function(r){clearTimeout(t);if(!r.ok)throw 0;return r.json();},function(e){clearTimeout(t);throw e;}).then(function(d){var b=d&&d.btc;if(!b||typeof b.usd!=='number')throw 0;return {usd:b.usd,chg:typeof b.chg24h==='number'?b.chg24h:null,src:b.src||'Cloudflare'};});}
+var WORKER_TTL_MS=55*1000,workerSharedAt=0,workerSharedPromise=null;
+function fetchWorkerDirect(){var c=window.AbortController?new AbortController():null,t=c?setTimeout(function(){c.abort();},8000):0;
+return fetch(WORKER,{cache:'no-store',signal:c?c.signal:undefined}).then(function(r){clearTimeout(t);if(!r.ok)throw 0;return r.json();},function(e){clearTimeout(t);throw e;});}
+function fetchWorkerShared(){var now=Date.now();
+if(workerSharedPromise&&(now-workerSharedAt)<WORKER_TTL_MS)return workerSharedPromise;
+workerSharedAt=now;workerSharedPromise=fetchWorkerDirect();return workerSharedPromise;}
+if(!window.__psWorkerFetch)window.__psWorkerFetch=fetchWorkerShared;
+function fetchWorkerBtc(){return fetchWorkerShared().then(function(d){var b=d&&d.btc;if(!b||typeof b.usd!=='number')throw 0;return {usd:b.usd,chg:typeof b.chg24h==='number'?b.chg24h:null,src:b.src||'Cloudflare'};});}
 function fetchPrice(){
 /* USD from the Worker (primary), CAD from CoinGecko (the Worker is USD-only).
    The two fetches run in parallel; if the Worker fails, CoinGecko's USD is used
