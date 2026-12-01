@@ -1,7 +1,7 @@
 {
   "source": "Yahoo DIA (SPDR Dow Jones Industrial Average ETF Trust), USD",
-  "asOf": "1 Dec 2026, 4:15 PM ET",
-  "note": "Weekly candles, UTC Monday-Sunday weeks, YTD 2026. First week is partial: week starting Mon 29 Dec 2025. Weekly snapshot \u2014 the latest week is in progress until it closes. DIA (SPDR Dow Jones Industrial Average ETF) replaced the Dow index (^DJI, points) on the Desk on 13 Nov 2026. Latest week (30 Nov 2026 \u2013 6 Dec 2026) refreshed in progress as of 1 Dec 2026, 4:15 PM ET; its close is not a final close.",
+  "asOf": "1 Dec 2026, 4:20 PM ET",
+  "note": "Weekly candles, UTC Monday-Sunday weeks, YTD 2026. First week is partial: week starting Mon 29 Dec 2025. Weekly snapshot \u2014 the latest week is in progress until it closes. DIA (SPDR Dow Jones Industrial Average ETF) replaced the Dow index (^DJI, points) on the Desk on 13 Nov 2026. Latest week (30 Nov 2026 \u2013 6 Dec 2026) refreshed in progress as of 1 Dec 2026, 4:20 PM ET; its close is not a final close.",
   "weeks": [
     {
       "monday": "2025-12-29",
@@ -495,8 +495,8 @@
       "high": 510.33,
       "low": 506.61,
       "close": 509.16,
-      "volume": 4081346
+      "volume": 4087989
     }
   ],
-  "inProgress": "in progress, as of 1 Dec 2026, 4:15 PM ET"
+  "inProgress": "in progress, as of 1 Dec 2026, 4:20 PM ET"
 }
