@@ -278,7 +278,10 @@ def part_z(b, shots, light=False):
         pg.screenshot(path=str(shots / ('pinch-Z1-zoomed-in-%s.png' % tag)))
         pinch(pg, cdp, cx, cy, 30, 700); pinch(pg, cdp, cx, cy, 30, 700); z = zst(pg)
         chk('Z2 %s huge spreads clamp at ZOOM_MINPTS=5 points (span 4)' % tag, z['span'] is not None and abs(z['span'] - 4) < 1e-6, z)
-        chk('Z2 %s readout shows 5/n' % tag, (z['ro'] or '').find('5/' + str(z['n'])) >= 0, z)
+        # the window is fractional, so a 4-unit span can touch 5 or 6 whole points; never fewer than 5
+        import re as _re
+        _m = _re.search(r'(\d+)/(\d+)', z['ro'] or '')
+        chk('Z2 %s readout: never fewer than 5 visible points (5 or 6 at the clamp)' % tag, bool(_m) and 5 <= int(_m.group(1)) <= 6, z)
         pg.screenshot(path=str(shots / ('pinch-Z2-min-points-clamp-%s.png' % tag)))
         for _ in range(4):
             pinch(pg, cdp, cx, cy, 600, 40)
