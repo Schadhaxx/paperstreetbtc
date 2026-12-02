@@ -51,6 +51,8 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+          persist-credentials: true
       - name: Regenerate ta-floor.json + ta-ma200.json from btc-daily.json
         run: |
           set -e

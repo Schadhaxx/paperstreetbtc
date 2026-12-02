@@ -9,7 +9,8 @@ Exit 0 = ok (changed or not), 1 = fetch/validation failed (file untouched),
 BP HEAL (generic, no hard-coded dates/values): every EXISTING date is re-synced to history.json's final BTC close when history.json's provenance for it is
     Yahoo (the single source of truth), e.g. a date the pre-v5 code wrote from Coinbase/an early Yahoo bar. A date whose history.json
     provenance is a fallback (coinbase/coingecko/...) keeps its value but is listed in "provisional" (not final) until Yahoo's final bar replaces it.
-    Without history.json, provisional dates heal from Yahoo's own final bar. A date this script fills from Coinbase is provisional too.
+    Without history.json, provisional dates heal from Yahoo's own final bar. With history.json, a provisional date history.json never covers
+    (e.g. a market holiday) heals the same way, before the stall check runs.
 R-s: a FINAL (non-provisional) row is rewritten only if ALL hold: (1) the date is on record as fallback-sourced: history.json revisions_ignored has a
     'fallback (...) replaced by primary' BTC entry for it, or it is in the one-time heal list kept in DATA (--heal-list PATH: a JSON list of dates,
     no values; data branch btc-heal-once.json); (2) a revision-log record counts only if src starts with 'fallback (', date and symbol match and kept == today's history value, and
@@ -87,6 +88,16 @@ try:
                     PROV.discard(d_); t_ = round(float(r_['BTC']), 2)
                     if Bd[d_] != t_: HEAL[d_] = t_
                 elif base_ != 'ffill': PROV.add(d_)                                  # fallback in history.json: not final here either
+            # Yahoo heal (Nov 26 stall): a provisional date history.json never
+            # covers (e.g. a market holiday, so no closes row exists for it)
+            # heals from Yahoo's own final bar, the same way the no-history
+            # path does. Runs before the stall loop below, so a healed date
+            # never lands in STALL. Provisional rows heal outside R-s (R-q
+            # band only, like the no-history path).
+            for d_ in sorted(PROV):
+                if d_ <= last and d_ in YB:
+                    PROV.discard(d_)
+                    if dict(j['d']).get(d_) != YB[d_]: HEAL[d_] = YB[d_]
             for d_ in sorted(PROV - tf):   # S2: a Tiingo-confirmed date is still provisional (waiting for Yahoo) but is confirmed, so it does not stall
                 if d_ <= last and now - (dt.datetime.fromisoformat(d_).replace(tzinfo=dt.timezone.utc) + dt.timedelta(days=1)) > dt.timedelta(hours=STALL_H): STALL.append(d_)
             HC = {d_: r_.get('BTC') for d_, r_ in H['closes'].items()}
