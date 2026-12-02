@@ -6,7 +6,8 @@ published fallback value, Yahoo's final bar is still pending, and the date is st
 provisional in the recap note / btc-daily.json so it is never presented as Yahoo-final).
 
 - Only the month of the newest final close is written. Completed months are never rewritten
-  (the one exception: when a new month starts, the previous page's "All recaps ->" link becomes "<Month> 2026 ->").
+  (exceptions: when a new month starts, the previous page's "All recaps ->" link becomes "<Month> 2026 ->";
+  and a completed month whose closes were healed after it was finalized is rebuilt on the healed values).
 - The month's page is "month to date" until its last NYSE trading day has a final close; then it is finalized.
   A month MAY finalize on a Tiingo-confirmed close (Sunil's decision, Nov 2026): the page then says so
   explicitly — the month is final on a Tiingo-confirmed close and Yahoo's final bar is still pending.
@@ -15,7 +16,7 @@ provisional in the recap note / btc-daily.json so it is never presented as Yahoo
 
 usage: recap_gen.py [--history PATH_OR_URL] [--repo DIR] [--dry-run]
 """
-import argparse, calendar, datetime as dt, html as _html, json, os, re, sys, urllib.request
+import argparse, calendar, datetime as dt, glob, html as _html, json, os, re, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from recap_lib import SL, ledger as _ledger
 
@@ -74,10 +75,40 @@ def sitemap_update(cur, month, me, archive_changed):
         s = pat2.sub(lambda mm: mm.group(1) + me + mm.group(2), s, count=1)
     return s
 
+def stale_finalized(H):
+    """Finalized month pages whose embedded closes no longer match history.json's
+    FINAL closes (or whose BTC differs from btc-daily.json) through the page's own
+    through date, e.g. after a provisional (fallback) close was healed to Yahoo's
+    final bar AFTER the month was finalized (Nov 30 2026: 59539.50 -> 59535.66).
+    Returns [(month, ME, first bad dates)]."""
+    prov = set(H.get('btc_provisional') or []); tf = set(H.get('tiingo_final') or {})
+    C = {d: v for d, v in H['closes'].items() if d not in prov or d in tf}
+    B = dict(json.load(open('assets/data/btc-daily.json'))['d']); out = []
+    for pf in sorted(glob.glob('recap/20[0-9][0-9]-[0-9][0-9]/index.html')):
+        s = open(pf).read()
+        if 'month to date' in s.split('</title>')[0]: continue
+        mm = re.search(r"const ME='([\d-]+)'", s); cm = re.search(r'const CL=(\{.*?\}\}),', s, re.S)
+        if not mm or not cm: continue
+        me = mm.group(1); cl = json.loads(cm.group(1))
+        bad = [d for d in sorted(C) if d <= me and (d not in cl or any(abs(cl[d][k] - C[d][k]) > 1e-6 for k in cl[d] if k in C[d])
+                                                    or (d in B and abs(cl[d]['BTC'] - B[d]) > 0.01))]
+        if bad: out.append((pf.split('/')[1], me, bad))
+    return out
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--history', default=URL); ap.add_argument('--repo', default='.'); ap.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(); os.chdir(a.repo)
-    H = load(a.history); prov = set(H.get('btc_provisional') or [])
+    H = load(a.history)
+    # Heal pass: a finalized month is rebuilt (same code, history cut at its own
+    # through date) only when its data went stale; otherwise it is never touched.
+    for m_, me_, bad_ in stale_finalized(H):
+        print(f'{m_} is finalized but its closes differ from history.json/btc-daily.json on {bad_[:3]} (healed close); rebuilding it through {me_}')
+        rc_ = build(a, dict(H, closes={d: v for d, v in H['closes'].items() if d <= me_}), heal=True)
+        if rc_: return rc_
+    return build(a, H)
+
+def build(a, H, heal=False):
+    prov = set(H.get('btc_provisional') or [])
     tf = set(H.get('tiingo_final') or {})   # Tiingo-confirmed (Yahoo's final bar pending): final for the recap, still provisional in the note
     C = {d: v for d, v in H['closes'].items() if d not in prov or d in tf}; D = sorted(C); LASTF = D[-1]
     m = LASTF[:7]; y, mo = map(int, m.split('-')); full = calendar.month_name[mo]
@@ -86,7 +117,7 @@ def main():
     prev_m = (dt.date(y, mo, 1) - dt.timedelta(days=1)).strftime('%Y-%m')
     if os.path.exists(pfile):
         cur = open(pfile).read()
-        if 'month to date' not in cur.split('</title>')[0]:
+        if 'month to date' not in cur.split('</title>')[0] and not heal:
             print(f'{m} already finalized; nothing to do'); return 0
         mme = re.search(r"const ME='([\d-]+)'", cur).group(1)
         if mme > LASTF:
@@ -152,7 +183,7 @@ def main():
             s = s.replace(anchor, '</script><script src="../../assets/js/recap-chart.js?v=rcp1"></script><a href="../../index.html" style="position:fixed', 1)
     s = sub1(s, r"e\.payD>='\d{4}-\d\d-01'", f"e.payD>='{m}-01'")
     pfull = calendar.month_name[int(prev_m[5:])]
-    s = sub1(s, r'<nav class="pn"[^>]*>.*?</nav>', f'<nav class="pn" style="display:flex;justify-content:space-between;gap:12px;margin:24px 0 8px;font-weight:600"><a href="../{prev_m}/index.html">← {pfull} {prev_m[:4]}</a><a href="../index.html">All recaps →</a></nav>', re.S)
+    if not heal: s = sub1(s, r'<nav class="pn"[^>]*>.*?</nav>', f'<nav class="pn" style="display:flex;justify-content:space-between;gap:12px;margin:24px 0 8px;font-weight:600"><a href="../{prev_m}/index.html">← {pfull} {prev_m[:4]}</a><a href="../index.html">All recaps →</a></nav>', re.S)
     # months.js card
     best = None; sl = []
     for k, (n, _, _) in SL.items():
@@ -185,7 +216,7 @@ def main():
         if ps2 != ps: writes[pp] = ps2
     # keep sitemap.xml + the archive's static list in sync (21 Nov 2026)
     sm = open('sitemap.xml').read()
-    sm2 = sitemap_update(sm, m, ME, mj2 != mj)
+    sm2 = sm if heal else sitemap_update(sm, m, ME, mj2 != mj)   # heal rebuild: same month, same through date; nav + sitemap stay as they are
     if sm2 != sm: writes['sitemap.xml'] = sm2
     if mj2 != mj:  # archive list changed: rewrite the static #list from the same data
         ai = open('recap/index.html').read()

@@ -392,12 +392,18 @@ def run(src=DEFAULT_SRC, out=DEFAULT_OUT):
     print(f"last ${result['lastClose']:,.0f} "
           f"ATH {result['ath']['date']} ${result['ath']['price']:,.0f} "
           f"5y {result['chg5y']:+}% ddATH {result['ddAth']}%")
+    # The in-progress week is None when the data ends on a Sunday (the
+    # last week is complete) — formatting None with :,.2f raises
+    # TypeError and fails the refresh job, even though the fixture was
+    # already written. Guard it so a Sunday-end snapshot exits 0.
+    in_prog = (f"in-progress week {result['inProgressWeek']} "
+               f"close ${result['inProgressClose']:,.2f} "
+               f"({result['inProgressPct']}% vs floor)") \
+        if result['inProgressWeek'] is not None else "in-progress week none"
     print(f"last completed week {result['lastCompletedWeek']} "
           f"close ${result['lastCompletedClose']:,.2f} "
           f"({result['pctAtLastCompleted']}% vs floor) "
-          f"in-progress week {result['inProgressWeek']} "
-          f"close ${result['inProgressClose']:,.2f} "
-          f"({result['inProgressPct']}% vs floor)")
+          f"{in_prog}")
     print(f"broken={result['broken']} trigger "
           f"${result['breakTrigger']:,.0f} maxUnder "
           f"{result['maxUnderPct']}% asOf {result['asOf']}")
