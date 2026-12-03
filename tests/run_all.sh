@@ -110,6 +110,7 @@ run ps_ev node tests/test_ps_ev.js                                             #
 run cmp_share node tests/test_cmp_share.js                                  # shareable calculator links (enhancements 4): hash encode/decode
 run pins python3 tests/test_pins.py                                         # INFRA: version pins — one value per file, loader/panel pairs match, files exist (no live pin values changed)
 run pins_selftest python3 tests/test_pins_selftest.py                      # INFRA r1 (fix c): the pin check is keyed by full path — synthetic trees prove it
+run strc_ledger python3 tests/test_strc_ledger.py                          # STRC dividend fix (Dec 2026): ledger/compare/recap lists match Portfolio's strc_dividends_applied.csv mirror; fails when the ledger lags the mirror
 run clock_worker_memo node tests/test_clock_worker_memo.js                  # INFRA r1 (item 3 + fix b): /clock/ shared Worker fetch — one fetch per cycle, failures never cached
 run orphan_anomaly python3 tests/test_anomaly.py                            # INFRA: orphan suites run_all.sh used to omit (Python supercharge slices + misc)
 run orphan_backtest python3 tests/test_backtest.py
