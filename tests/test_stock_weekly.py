@@ -167,10 +167,10 @@ for sym in S.SYMS:
     ytd = [w for w in doc['weeks'] if w['monday'] >= '2025-12-29']
     ytd_start = '2026-06-08' if sym == 'SPCX' else '2025-12-29'
     chk(f'{sym} YTD slice starts {ytd_start}', ytd and ytd[0]['monday'] == ytd_start, ytd[:1])
-    # Backfill: 200+ weeks except SPCX (24, listing) and IBIT (<200,
+    # Backfill: 200+ weeks except SPCX (26, listing) and IBIT (<200,
     # launched Jan 2024).
     if sym == 'SPCX':
-        chk('SPCX still 25 weeks (no earlier history)', len(doc['weeks']) == 25, len(doc['weeks']))
+        chk('SPCX still 26 weeks (no earlier history)', len(doc['weeks']) == 26, len(doc['weeks']))
     elif sym == 'IBIT':
         chk('IBIT 100-200 weeks (launched Jan 2024)', 100 <= len(doc['weeks']) < 200, len(doc['weeks']))
     else:

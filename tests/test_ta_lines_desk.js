@@ -26,13 +26,13 @@ const IC = win.IndicatorChart;
 chk('panel exposes _ta.valueAt hook', IC._ta && typeof IC._ta.valueAt === 'function');
 const at = IC._ta.valueAt;
 const gold = fix.GOLD;
-const ln = gold.sloped[1];
+const ln = gold.sloped[0];
 
-chk('gold sloped[1] is support +15.14/wk, 11 touches',
+chk('gold sloped[0] is support +15.14/wk, 11 touches',
   ln && ln.type === 'support' && ln.slope === 15.14 && ln.touches === 11, ln);
 chk('value at anchor idx 135 = $2,304.20', close(at(ln, 135), 2304.2), at(ln, 135));
-chk('value at last idx 264 ~= endPrice $4,257.38 (50c tolerance)',
-  close(at(ln, 264), 4257.38, 0.50), at(ln, 264));
+chk('value at last idx 265 ~= endPrice $4,272.52 (50c tolerance)',
+  close(at(ln, 265), 4272.52, 0.50), at(ln, 265));
 chk('value at idx 0 = $260.30 (extrapolated back)', close(at(ln, 0), 260.3), at(ln, 0));
 chk('value at idx 200 = $3,288.30', close(at(ln, 200), 3288.3), at(ln, 200));
 chk('null / bad input fails closed',
@@ -56,7 +56,7 @@ for (const s of EXPECTED) {
 }
 chk('fixture: every symbol has <=3 levels, <=2 sloped, well-formed entries', shapeOk);
 chk('fixture: GOLD levels are the verified full-series numbers',
-  JSON.stringify(gold.levels.map((l) => l.price)) === JSON.stringify([3212.57, 3506.77, 2844.5]),
+  JSON.stringify(gold.levels.map((l) => l.price)) === JSON.stringify([3152.03, 3506.77, 5510.15]),
   gold.levels.map((l) => l.price));
 
 console.log(n - f + '/' + n + ' checks passed');

@@ -3,8 +3,8 @@
    averages (SMA/EMA, periods 20/50/200). Loads the real
    assets/js/screener-indicator-chart.js in a vm sandbox and checks the
    IndicatorChart.enhMA test hook against hand-computed cases and the
-   shipped weekly files. The Desk files hold 265 weeks after the Nov
-   2026 backfill (SPCX 25, IBIT 151), so a 50- or 200-period MA draws
+   shipped weekly files. The Desk files hold 266 weeks after the
+   backfill (SPCX 26, IBIT 152), so a 50- or 200-period MA draws
    on every file but SPCX and IBIT — those stay all null, never a
    partial-period line.
    Run: node tests/test_ta_lines_desk_ma.js */
@@ -70,13 +70,13 @@ chk('unknown type behaves as SMA',
 chk('non-finite close poisons its windows, never NaN',
   ma(W([10, 20, NaN, 40, 50]), 'sma', 3).every((v) => v === null));
 
-// Real shipped files: gold (265 weeks) and SPCX (25 weeks).
+// Real shipped files: gold (266 weeks) and SPCX (26 weeks).
 const goldWeeks = JSON.parse(fs.readFileSync(path.join(R, 'assets/data/gold-weekly.json'), 'utf8')).weeks;
 const goldCloses = goldWeeks.map((w) => w.close);
 const last = goldWeeks.length - 1;
 const meanLast = (arr, k) => arr.slice(-k).reduce((a, b) => a + b, 0) / k;
 const goldSma20 = ma(goldWeeks, 'sma', 20);
-chk('gold: 265 weeks', goldWeeks.length === 265, goldWeeks.length);
+chk('gold: 266 weeks', goldWeeks.length === 266, goldWeeks.length);
 chk('gold SMA 20 last = mean of last 20 closes',
   close(goldSma20[last], meanLast(goldCloses, 20)), goldSma20[last]);
 chk('gold SMA 20 first value at idx 19 = mean of first 20 closes',
@@ -87,7 +87,7 @@ chk('gold EMA 20 last is finite and differs from SMA 20 last',
   { ema: goldEma20[last], sma: goldSma20[last] });
 chk('gold EMA 20 seeds on SMA at idx 19',
   close(goldEma20[19], goldSma20[19]), goldEma20[19]);
-// 50 and 200 draw now that the file holds 265 weeks.
+// 50 and 200 draw now that the file holds 266 weeks.
 const goldSma50 = ma(goldWeeks, 'sma', 50);
 chk('gold SMA 50 last = mean of last 50 closes',
   close(goldSma50[last], meanLast(goldCloses, 50)), goldSma50[last]);
@@ -99,13 +99,13 @@ chk('gold EMA 200 last is finite',
 chk('gold EMA 200 first value at idx 199 = mean of first 200 closes',
   close(goldEma200[199], goldCloses.slice(0, 200).reduce((a, b) => a + b, 0) / 200), goldEma200[199]);
 const spcxWeeks = JSON.parse(fs.readFileSync(path.join(R, 'assets/data/stock-weekly-SPCX.json'), 'utf8')).weeks;
-chk('SPCX: 25 weeks, SMA 20 last = mean of last 20 closes',
-  spcxWeeks.length === 25 &&
-  close(ma(spcxWeeks, 'sma', 20)[24], meanLast(spcxWeeks.map((w) => w.close), 20)),
+chk('SPCX: 26 weeks, SMA 20 last = mean of last 20 closes',
+  spcxWeeks.length === 26 &&
+  close(ma(spcxWeeks, 'sma', 20)[25], meanLast(spcxWeeks.map((w) => w.close), 20)),
   spcxWeeks.length);
-chk('SPCX SMA 50 = all null (25 weeks, still short)',
+chk('SPCX SMA 50 = all null (26 weeks, still short)',
   allNull(ma(spcxWeeks, 'sma', 50)));
-chk('SPCX EMA 200 = all null (25 weeks, still short)',
+chk('SPCX EMA 200 = all null (26 weeks, still short)',
   allNull(ma(spcxWeeks, 'ema', 200)));
 
 console.log(n - f + '/' + n + ' checks passed');

@@ -41,7 +41,7 @@ SYMS.forEach((sym) => {
   const ytd = weeks.filter((w) => w.monday >= '2025-12-29');
   const ytdStart = sym === 'SPCX' ? '2026-06-08' : '2025-12-29';
   chk(sym + ' YTD slice starts ' + ytdStart, ytd.length > 0 && ytd[0].monday === ytdStart, ytd[0]);
-  if (sym === 'SPCX') chk('SPCX still 25 weeks (no earlier history)', weeks.length === 25, weeks.length);
+  if (sym === 'SPCX') chk('SPCX still 26 weeks (no earlier history)', weeks.length === 26, weeks.length);
   else if (sym === 'IBIT') chk('IBIT 100-200 weeks (launched Jan 2024)', weeks.length >= 100 && weeks.length < 200, weeks.length);
   else chk(sym + ' 200+ weeks after backfill', weeks.length >= 200, weeks.length);
   let prev = null;

@@ -17,11 +17,11 @@ as a locally generated fixture. There is NO workflow file: this is a
 test-branch prototype, the fixture is committed as generated.
 
 Gold is the regression check: it MUST reproduce the site-file run
-exactly (ATR $241.00, last close $3,673.90, levels $3,212.57 /
-$3,506.77 / $2,844.50, sloped supports +$1.45/+$15.14 per week,
+exactly (ATR $232.15, last close $3,686.50, levels $3,152.03 /
+$3,506.77 / $5,510.15, sloped supports +$15.14/+$15.39 per week,
 11 touches each). The gold mockup artifact used a longer Yahoo series
 and different numbers; the branch uses the site's backfilled
-265-week file (Nov 2026 recompute; the original 47-week run gave
+266-week file (Dec 2026 recompute; the original 47-week run gave
 ATR $232.76, levels $5,510.15 / $4,836.35 / $4,027.70, one sloped
 resistance -$27.71/wk).
 

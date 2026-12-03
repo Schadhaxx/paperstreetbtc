@@ -3,7 +3,7 @@
 
 Skunkworks TA 2.0 (test branch only). PREPENDS weeks to the Desk weekly
 files (16 stocks + 8 indicators) back to Nov 2021, keeping the shipped
-47 weeks (29 Dec 2025 - 16 Nov 2026) unchanged in value. SPCX is
+49 weeks (29 Dec 2025 - 30 Nov 2026) unchanged in value. SPCX is
 untouched (listed 12 Jun 2026, no earlier history). IBIT starts
 11 Jan 2024 (launched that day) so it tops out near 150 weeks.
 

@@ -2,14 +2,14 @@
 """Tests for tools/ta_lines_desk.py (skunkworks TA 2.0, Desk trendlines).
 
 Pure Python, no network, no browser. Gold is the regression check: the
-job MUST reproduce the site-file run exactly (ATR $241.00, last close
-$3,673.90, levels $3,212.57 / $3,506.77 / $2,844.50, sloped supports
-+$1.45/+$15.14 per week, 11 touches each). The committed fixture
+job MUST reproduce the site-file run exactly (ATR $232.15, last close
+$3,686.50, levels $3,152.03 / $3,506.77 / $5,510.15, sloped supports
++$15.14/+$15.39 per week, 11 touches each). The committed fixture
 must match a fresh compute, and every one of the 24 Desk symbols must
 be present with well-formed levels/sloped lists.
 
-The fixture is computed on the full backfilled series (265 weeks for
-21 symbols, IBIT 151, SPCX 25). The original 47-week run gave
+The fixture is computed on the full backfilled series (266 weeks for
+21 symbols, IBIT 152, SPCX 26). The original 47-week run gave
 ATR $232.76, levels $5,510.15 / $4,836.35 / $4,027.70 and one sloped
 resistance -$27.71/wk; those numbers are history, not a regression.
 
@@ -44,29 +44,29 @@ def chk(name, ok, info=''):
 
 with open(GOLD_FILE) as fh:
     gold_weeks = json.load(fh)['weeks']
-chk('gold: file holds 265 weeks (backfilled)', len(gold_weeks) == 265, len(gold_weeks))
+chk('gold: file holds 266 weeks (backfilled)', len(gold_weeks) == 266, len(gold_weeks))
 rec = TLD.compute(gold_weeks)
 
-chk('gold: 265 weeks', rec['weeks'] == 265, rec['weeks'])
-chk('gold: ATR 241.0', rec['atr'] == 241.0, rec['atr'])
-chk('gold: last close 3673.9', rec['lastClose'] == 3673.9, rec['lastClose'])
+chk('gold: 266 weeks', rec['weeks'] == 266, rec['weeks'])
+chk('gold: ATR 232.15', rec['atr'] == 232.15, rec['atr'])
+chk('gold: last close 3686.5', rec['lastClose'] == 3686.5, rec['lastClose'])
 chk('gold: 3 levels',
-    [lv['price'] for lv in rec['levels']] == [3212.57, 3506.77, 2844.5],
+    [lv['price'] for lv in rec['levels']] == [3152.03, 3506.77, 5510.15],
     rec['levels'])
-chk('gold: levels support/support/support',
-    [lv['type'] for lv in rec['levels']] == ['support', 'support', 'support'],
+chk('gold: levels support/support/resistance',
+    [lv['type'] for lv in rec['levels']] == ['support', 'support', 'resistance'],
     rec['levels'])
-chk('gold: levels 3/3/3 touches',
-    [lv['touches'] for lv in rec['levels']] == [3, 3, 3], rec['levels'])
+chk('gold: levels 4/3/2 touches',
+    [lv['touches'] for lv in rec['levels']] == [4, 3, 2], rec['levels'])
 chk('gold: 2 sloped lines', len(rec['sloped']) == 2, rec['sloped'])
 sl = rec['sloped'][0]
-chk('gold: sloped[0] support +1.45/wk, 11 touches, anchor [6, 1753.0], end 2128.27',
-    sl['type'] == 'support' and sl['slope'] == 1.45 and sl['touches'] == 11
-    and sl['anchor'] == [6, 1753.0] and sl['endPrice'] == 2128.27, sl)
+chk('gold: sloped[0] support +15.14/wk, 11 touches, anchor [135, 2304.2], end 4272.52',
+    sl['type'] == 'support' and sl['slope'] == 15.14 and sl['touches'] == 11
+    and sl['anchor'] == [135, 2304.2] and sl['endPrice'] == 4272.52, sl)
 sl2 = rec['sloped'][1]
-chk('gold: sloped[1] support +15.14/wk, 11 touches, anchor [135, 2304.2], end 4257.38',
-    sl2['type'] == 'support' and sl2['slope'] == 15.14 and sl2['touches'] == 11
-    and sl2['anchor'] == [135, 2304.2] and sl2['endPrice'] == 4257.38, sl2)
+chk('gold: sloped[1] support +15.39/wk, 11 touches, anchor [179, 2970.4], end 4293.99',
+    sl2['type'] == 'support' and sl2['slope'] == 15.39 and sl2['touches'] == 11
+    and sl2['anchor'] == [179, 2970.4] and sl2['endPrice'] == 4293.99, sl2)
 
 with open(FIXTURE) as fh:
     fix = json.load(fh)

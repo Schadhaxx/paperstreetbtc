@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Backfill regression: the 24 Desk weekly files hold 200+ weeks after
-the Nov 2026 backfill (tools/ta_backfill_weekly.py), the shipped 48
+the backfill (tools/ta_backfill_weekly.py), the shipped 49
 weeks are untouched, and SPCX/IBIT keep their honest short histories.
 
 Pure Python, no network. The last-47 sentinel values pin the protected
@@ -50,7 +50,7 @@ def check_file(label, doc, want_n, want_first):
     chk(f'{label}: {want_n} weeks', len(weeks) == want_n if isinstance(want_n, int) else want_n[0] <= len(weeks) <= want_n[1],
         len(weeks))
     chk(f'{label}: first week {want_first}', weeks[0]['monday'] == want_first, weeks[0]['monday'])
-    chk(f'{label}: last week 23 Nov 2026', weeks[-1]['monday'] == '2026-11-23', weeks[-1]['monday'])
+    chk(f'{label}: last week 30 Nov 2026', weeks[-1]['monday'] == '2026-11-30', weeks[-1]['monday'])
     # Rebase 21 Nov 2026: the last week may already be finished — on main
     # the Friday close finishes the week (inProgress None, note says
     # "final close"), as in test_stock_weekly.py. Mid-week it is a string.
@@ -86,19 +86,19 @@ def check_file(label, doc, want_n, want_first):
 for sym in STOCKS:
     doc = load(f'stock-weekly-{sym}.json')
     if sym == 'SPCX':
-        check_file('SPCX', doc, 25, '2026-06-08')
+        check_file('SPCX', doc, 26, '2026-06-08')
         chk('SPCX: note has no backfill sentence (untouched)',
             'Backfilled' not in doc.get('note', ''))
     elif sym == 'IBIT':
         check_file('IBIT', doc, (100, 199), '2024-01-08')
         chk('IBIT: note carries the backfill sentence', 'Backfilled' in doc.get('note', ''))
     else:
-        check_file(sym, doc, 265, '2021-11-01')
+        check_file(sym, doc, 266, '2021-11-01')
         chk(f'{sym}: note carries the backfill sentence', 'Backfilled' in doc.get('note', ''))
 
 for key, fname in INDICATORS.items():
     doc = load(fname)
-    check_file(key, doc, 265, '2021-11-01')
+    check_file(key, doc, 266, '2021-11-01')
     chk(f'{key}: note carries the backfill sentence', 'Backfilled' in doc.get('note', ''))
 
 # Sentinels: the protected shipped values, and the first shipped week.
@@ -114,8 +114,8 @@ aapl = load('stock-weekly-AAPL.json')['weeks']
 aapl_first = next(w for w in aapl if w['monday'] == '2025-12-29')
 chk('AAPL: first shipped week is 29 Dec 2025, close $271.01',
     aapl_first['close'] == 271.01, aapl_first)
-chk('AAPL: last 48 weeks are the shipped tail (48th from end is the first shipped week)',
-    len(aapl) - 48 == 217, len(aapl))
+chk('AAPL: last 49 weeks are the shipped tail (49th from end is the first shipped week)',
+    len(aapl) - 49 == 217, len(aapl))
 
 print(f'{n - f}/{n} checks passed')
 sys.exit(1 if f else 0)
