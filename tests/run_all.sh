@@ -88,6 +88,8 @@ run ta_lines_fix2 python3 tests/test_ta_lines_fix2.py                      # TA 
 run candle_date_guardrail node tests/test_candle_date_guardrail.js             # Desk chart: live price only on the candle whose Mon-Sun range contains today (ET)
 run desk_clock node tests/test_desk_clock.js                                  # Desk follow-ups: CME halt/early-close, FX hours, UTC indicator weeks, et.js fail-closed
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
+run ta_lines_desk_js node tests/test_ta_lines_desk.js                           # skunkworks TA 2.0: panel _ta.valueAt sloped-line maths vs the ta-lines-desk.json fixture
+run ta_lines_desk_ma node tests/test_ta_lines_desk_ma.js                           # skunkworks TA 2.0: weekly SMA/EMA moving averages on the Desk modals (20/50/200, backfilled files)
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
 run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr26 loader, wr26 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
 run btc_chart_fixes node tests/test_btc_chart_fixes.js                     # BTC chart fixes: 1H/4H clock alignment, stale-price display, first-open gating + try again, 8s timeouts, line-view day rollover
