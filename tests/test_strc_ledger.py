@@ -38,6 +38,13 @@ amount; the mirror gains a row when Portfolio applies a new record):
      declares through Jan 2 — only Dec 31 is extended, pay Jan 4 past
      the New Year holiday, with a new-month warning) and a non-flat
      mirror month (no rate determinable — no rows, warning).
+  10. every file the tool writes parses as valid JS. The bracket bug
+     (Dec 3, live): append_list3 left one extra ``]`` in compare.js and
+     the live recap pages (``0.03]]]};`` — a SyntaxError) while all 36
+     checks above still passed, because they parse the lists back with
+     ENTRY_3, which is blind to a stray bracket. So the written files
+     are now checked as JS, not just as rows: node --check where node
+     exists, plus a tail check that pins the exact ``]]};`` ending.
 
 When check 1 fails, the fix is to add the missing row(s) to the mirror and
 let the auto-add (or a hand edit of the three lists) catch the ledger up;
@@ -328,6 +335,80 @@ def main():
     chk('non-flat mirror month derives nothing, warns',
         rows_flat == [] and any('not flat' in w for w in warns_flat),
         (rows_flat, warns_flat))
+
+    # (10) every file the tool writes parses as valid JS. The bracket bug
+    # (Dec 3, live): append_list3 left one extra ``]`` in compare.js and
+    # the live recap pages (``0.03]]]};`` — a SyntaxError) while every
+    # check above still passed, because they parse the lists back with
+    # ENTRY_3, which is blind to a stray bracket. So the written files
+    # are now checked as JS, not just as rows.
+    import shutil as _shutil
+    import tempfile as _tempfile
+
+    def _js_parses(path, html=False):
+        """True when path is valid JS. node --check where node exists;
+        without node, the strc-list tail must be exactly ``]]};`` with
+        no ``]]]};`` anywhere — the tail check alone catches the
+        bracket bug; node is the full parse."""
+        text = open(path).read()
+        if ']]]};' in text:
+            return False
+        if html:
+            scripts = re.findall(r'<script>(.*?)</script>', text, re.S)
+            bodies = [s for s in scripts if 'strc:[[' in s]
+            if len(bodies) != 1:
+                return False
+            text = bodies[0]
+        if _shutil.which('node'):
+            with _tempfile.NamedTemporaryFile('w', suffix='.js',
+                                              delete=False) as tf:
+                tf.write(text)
+                tmp_js = tf.name
+            try:
+                return subprocess.run(['node', '--check', tmp_js],
+                                      capture_output=True, text=True,
+                                      timeout=60).returncode == 0
+            finally:
+                os.unlink(tmp_js)
+        return bool(re.search(r"strc:\[\[.*?\]\]\};", text, re.S))
+
+    # (10a) the splice itself, on a minimal snippet: one row appended,
+    # exactly two closing brackets at the end of the list.
+    out = strc_autoadd.append_list3(
+        "const L={strc:[['2026-12-01','2026-12-02',0.03]]};",
+        [('2026-12-02', '2026-12-02', '2026-12-03', '0.03')])
+    chk('append_list3 appends one row with exactly two closing brackets',
+        out == "const L={strc:[['2026-12-01','2026-12-02',0.03],"
+              "['2026-12-02','2026-12-03',0.03]]};",
+        out)
+    # (10b) end to end: the files the tool writes on a temp copy parse.
+    try:
+        tmp = _temp_tree()
+        nxt10 = dt.date.fromisoformat(led[-1][0]) + dt.timedelta(days=1)
+        pay10 = nxt10 + dt.timedelta(days=1)
+        with open(os.path.join(tmp, 'assets/data/strc_dividends_applied.csv'),
+                  'a') as f:
+            f.write('%s,%s,%s,0.03\n' % (nxt10, nxt10, pay10))
+        r = subprocess.run([sys.executable, tool, '--repo', tmp],
+                           capture_output=True, text=True, timeout=60)
+        chk('temp-copy append for the JS check runs clean',
+            r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
+        if r.returncode == 0:
+            chk('appended compare.js parses as valid JS',
+                _js_parses(os.path.join(tmp, 'assets/js/compare.js')))
+            led3f = [(e, p, float(x)) for _, e, p, x in led]
+            ok_js = True
+            for p in sorted(glob.glob(os.path.join(tmp, 'recap', '20*',
+                                                   'index.html'))):
+                if 'strc:[[' not in open(p).read():
+                    continue
+                was_live = list3(os.path.join(
+                    repo, os.path.relpath(p, tmp))) == led3f
+                if was_live:
+                    ok_js &= _js_parses(p, html=True)
+            chk('appended live recap pages parse as valid JS', ok_js)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
     print('STRC-LEDGER %d checks, %d FAIL' % (n[0], len(fails)))
     return 1 if fails else 0

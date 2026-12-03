@@ -349,16 +349,20 @@ def append_list3(text, new_rows):
     """new_rows: 4-tuples; the 3-tuple lists drop the record column.
 
     The regex's ``]]`` terminator shares its first bracket with the last
-    entry's closing bracket, so group(1) ends WITHOUT it — put it back
-    (``],``) before the appended entries, or the last old entry would
-    lose its bracket.
+    entry's closing bracket, so group(1) ends WITHOUT it. The splice
+    puts it back (``],``) before the appended entries — and the remainder
+    after group(1) must therefore skip that same first bracket, or it is
+    written twice: once by the splice, once by the remainder. That
+    duplicated bracket was the bug: every append left one extra ``]``
+    (``0.03]]]};``), and each further run added another. The remainder
+    keeps only the terminator's second bracket, which closes the list.
     """
     m = STRCLIST_3.search(text)
     if not m:
         raise ValueError('cannot find the strc list')
     inner = m.group(1).rstrip()
     add = ','.join(["['%s','%s',%s]" % (e, p, a) for _, e, p, a in new_rows])
-    return text[:m.start(1)] + inner + '],' + add + text[m.end(1):]
+    return text[:m.start(1)] + inner + '],' + add + text[m.end(1) + 1:]
 
 
 def write_all_or_nothing(writes):
