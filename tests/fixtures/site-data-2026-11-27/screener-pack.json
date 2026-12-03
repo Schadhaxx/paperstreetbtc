@@ -1,0 +1,259 @@
+{
+  "asOf": "2026-11-23",
+  "indicators": [
+    {
+      "baseClose": null,
+      "dayChange": -3.73,
+      "dayChangePct": -4.44,
+      "name": "WTI Crude Oil",
+      "prevClose": 83.98,
+      "price": 80.25,
+      "symbol": "WTI",
+      "unit": "usd-barrel",
+      "ytdPct": null
+    },
+    {
+      "baseClose": null,
+      "dayChange": 119.0,
+      "dayChangePct": 3.39,
+      "name": "Gold (COMEX futures)",
+      "prevClose": 3515.4,
+      "price": 3634.4,
+      "symbol": "GOLD",
+      "unit": "usd-oz",
+      "ytdPct": null
+    },
+    {
+      "baseClose": null,
+      "dayChange": 0.006,
+      "dayChangePct": 0.12,
+      "name": "10-Year Treasury Yield",
+      "prevClose": 4.912,
+      "price": 4.918,
+      "symbol": "US10Y",
+      "unit": "pct",
+      "ytdPct": null
+    },
+    {
+      "baseClose": null,
+      "dayChange": -9.27,
+      "dayChangePct": -25.83,
+      "name": "CBOE Volatility Index (VIX)",
+      "prevClose": 35.89,
+      "price": 26.62,
+      "symbol": "VIX",
+      "unit": "points",
+      "ytdPct": null
+    },
+    {
+      "baseClose": null,
+      "dayChange": 14.72,
+      "dayChangePct": 3.06,
+      "name": "DIA (SPDR Dow Jones ETF)",
+      "prevClose": 481.08,
+      "price": 495.8,
+      "symbol": "DIA",
+      "unit": "usd",
+      "ytdPct": null
+    },
+    {
+      "baseClose": null,
+      "dayChange": 42.58,
+      "dayChangePct": 7.0,
+      "name": "Invesco QQQ Trust",
+      "prevClose": 608.45,
+      "price": 651.03,
+      "symbol": "QQQ",
+      "unit": "usd",
+      "ytdPct": null
+    },
+    {
+      "baseClose": 0.7302,
+      "dayChange": -0.001,
+      "dayChangePct": -0.14,
+      "name": "CAD/USD",
+      "prevClose": 0.6972,
+      "price": 0.6962,
+      "symbol": "USDCAD",
+      "unit": "fx",
+      "ytdPct": -4.66
+    },
+    {
+      "baseClose": null,
+      "dayChange": 0.53,
+      "dayChangePct": 0.51,
+      "name": "US Dollar Index (DXY)",
+      "prevClose": 103.81,
+      "price": 104.34,
+      "symbol": "DXY",
+      "unit": "points",
+      "ytdPct": null
+    }
+  ],
+  "pack": "maple-leaf-screener",
+  "removable": true,
+  "rows": [
+    {
+      "baseClose": 449.72,
+      "dayChange": 39.64,
+      "dayChangePct": 11.46,
+      "name": "Tesla",
+      "prevClose": 345.82,
+      "price": 385.46,
+      "symbol": "TSLA",
+      "ytdPct": -14.29
+    },
+    {
+      "baseClose": 177.75,
+      "dayChange": 15.87,
+      "dayChangePct": 11.06,
+      "name": "Palantir",
+      "prevClose": 143.49,
+      "price": 159.36,
+      "symbol": "PLTR",
+      "ytdPct": -10.35
+    },
+    {
+      "baseClose": 151.95,
+      "dayChange": 6.6,
+      "dayChangePct": 8.48,
+      "name": "Strategy",
+      "prevClose": 77.8,
+      "price": 84.4,
+      "symbol": "MSTR",
+      "ytdPct": -44.46
+    },
+    {
+      "baseClose": 49.65,
+      "dayChange": 1.6,
+      "dayChangePct": 4.85,
+      "name": "iShares Bitcoin Trust",
+      "prevClose": 33.02,
+      "price": 34.62,
+      "symbol": "IBIT",
+      "ytdPct": -30.27
+    },
+    {
+      "baseClose": 285.41,
+      "dayChange": 113.19,
+      "dayChangePct": 19.04,
+      "name": "Micron Technology",
+      "prevClose": 594.51,
+      "price": 707.7,
+      "symbol": "MU",
+      "ytdPct": 147.96
+    },
+    {
+      "baseClose": 160.95,
+      "dayChange": 5.56,
+      "dayChangePct": 4.35,
+      "name": "Space Exploration Technologies",
+      "prevClose": 127.79,
+      "price": 133.35,
+      "symbol": "SPCX",
+      "ytdPct": -17.15
+    },
+    {
+      "baseClose": 660.09,
+      "dayChange": 36.76,
+      "dayChangePct": 6.55,
+      "name": "Meta Platforms",
+      "prevClose": 560.84,
+      "price": 597.6,
+      "symbol": "META",
+      "ytdPct": -9.47
+    },
+    {
+      "baseClose": 502.65,
+      "dayChange": 2.36,
+      "dayChangePct": 0.41,
+      "name": "Berkshire Hathaway Class B",
+      "prevClose": 570.0,
+      "price": 572.36,
+      "symbol": "BRK.B",
+      "ytdPct": 13.87
+    },
+    {
+      "baseClose": 271.86,
+      "dayChange": 6.52,
+      "dayChangePct": 1.9,
+      "name": "Apple",
+      "prevClose": 342.56,
+      "price": 349.08,
+      "symbol": "AAPL",
+      "ytdPct": 28.4
+    },
+    {
+      "baseClose": 230.82,
+      "dayChange": 8.57,
+      "dayChangePct": 3.47,
+      "name": "Amazon",
+      "prevClose": 246.82,
+      "price": 255.39,
+      "symbol": "AMZN",
+      "ytdPct": 10.64
+    },
+    {
+      "baseClose": 483.62,
+      "dayChange": 7.98,
+      "dayChangePct": 1.65,
+      "name": "Microsoft",
+      "prevClose": 484.52,
+      "price": 492.5,
+      "symbol": "MSFT",
+      "ytdPct": 1.84
+    },
+    {
+      "baseClose": 93.76,
+      "dayChange": 1.37,
+      "dayChangePct": 2.41,
+      "name": "Netflix",
+      "prevClose": 56.73,
+      "price": 58.1,
+      "symbol": "NFLX",
+      "ytdPct": -38.03
+    },
+    {
+      "baseClose": 580.71,
+      "dayChange": 8.71,
+      "dayChangePct": 1.51,
+      "name": "Spotify",
+      "prevClose": 577.03,
+      "price": 585.74,
+      "symbol": "SPOT",
+      "ytdPct": 0.87
+    },
+    {
+      "baseClose": 65.09,
+      "dayChange": 3.58,
+      "dayChangePct": 5.14,
+      "name": "Block",
+      "prevClose": 69.66,
+      "price": 73.24,
+      "symbol": "XYZ",
+      "ytdPct": 12.52
+    },
+    {
+      "baseClose": 313.0,
+      "dayChange": 16.81,
+      "dayChangePct": 6.34,
+      "name": "Alphabet Class A",
+      "prevClose": 265.29,
+      "price": 282.1,
+      "symbol": "GOOGL",
+      "ytdPct": -9.87
+    },
+    {
+      "baseClose": 186.5,
+      "dayChange": 39.52,
+      "dayChangePct": 31.48,
+      "name": "Nvidia",
+      "prevClose": 125.53,
+      "price": 165.05,
+      "symbol": "NVDA",
+      "ytdPct": -11.5
+    }
+  ],
+  "sources": "23 Nov 2026 closes (latest completed session; prev close 20 Nov 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from Yahoo (CL=F, GC=F, ^TNX, ^VIX, DIA) and CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 23 Nov 2026 for the Desk fixes (was 20 Nov 2026 closes).",
+  "version": 13
+}

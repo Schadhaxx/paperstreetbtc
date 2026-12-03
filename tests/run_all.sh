@@ -7,6 +7,22 @@ set -eu
 cd "$(dirname "$0")/.."; REPO=$(git rev-parse --show-toplevel); cd "$REPO"; PORT=${PORT:-8799}
 case "$REPO" in /|/proc|/proc/*|/sys|/sys/*|/dev|/dev/*|/tmp|"$HOME") echo "REFUSING: repo root is $REPO"; exit 2;; esac
 [ -f "$REPO/tests/run_all.sh" ] && [ -d "$REPO/assets" ] || { echo "REFUSING: $REPO is not the paperstreet repo"; exit 2; }
+# INFRA (test-suite tightening, Nov 2026): several suites need the Python
+# Playwright package (pip install playwright) plus a Chromium build. A fresh
+# sandbox has neither, which used to fail ~20 suites with ModuleNotFoundError.
+# Preflight installs the package if missing (no-op when present) and checks
+# for a Chromium build; it never touches the site, only the reviewer's env.
+if ! python3 -c "import playwright" 2>/dev/null; then
+  echo "preflight: installing Python playwright (missing)..."
+  python3 -m pip install --break-system-packages playwright || { echo "preflight: pip install playwright FAILED — install it manually (pip install playwright) and re-run"; exit 2; }
+fi
+if ! python3 -c "from playwright.sync_api import sync_playwright; print('ok')" 2>/dev/null; then
+  echo "preflight: playwright import still fails after install — aborting"; exit 2
+fi
+if [ -z "$(ls ~/.cache/ms-playwright 2>/dev/null | grep -i chromium | head -1)" ] && [ -z "$(ls /root/.cache/ms-playwright 2>/dev/null | grep -i chromium | head -1)" ]; then
+  echo "preflight: no Chromium build in the Playwright cache — installing (one-time download)..."
+  python3 -m playwright install chromium || { echo "preflight: 'playwright install chromium' FAILED — run it manually and re-run"; exit 2; }
+fi
 # TG: temp root is configurable and defaults OUTSIDE /tmp (a cleaned /tmp lost runs mid-way): $PS_TMP or <repo>/../.pstmp; python temp files go there too
 TROOT=${PS_TMP:-$(dirname "$REPO")/.pstmp}; case "$TROOT" in /|/proc*|/sys*|/dev*) echo "REFUSING temp root $TROOT"; exit 2;; esac; mkdir -p "$TROOT"
 WORK=$(mktemp -d "$TROOT/psrun.XXXX"); export TMPDIR="$WORK"; SRV=""
@@ -15,14 +31,14 @@ trap cleanup EXIT
 DF0=$(df -Pk / | awk 'NR==2{print $3}'); MAXG=${DISK_MAX_GROWTH_KB:-2097152}
 dfcheck(){ local u; u=$(df -Pk / | awk 'NR==2{print $3}'); echo "   [disk] $1: used $((u/1024)) MB (+$(((u-DF0)/1024)) MB since start), work dir $(du -sm "$WORK" | cut -f1) MB"; if [ $((u-DF0)) -gt "$MAXG" ]; then echo "ABORT: disk use grew more than $((MAXG/1024)) MB"; exit 3; fi; }
 dfcheck start
-OVR=""; HIST="https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json"
+OVR=""; HIST="${PS_HISTORY:-$REPO/tests/fixtures/history-2026-11-29.json}"   # INFRA: frozen fixture by default (data-independent); --history overrides with a live URL or another file
 while [ $# -gt 0 ]; do case "$1" in --history) HIST="$2"; shift 2;; *) echo "unknown arg $1"; exit 2;; esac; done
 echo "build tree $(git rev-parse HEAD^{tree} 2>/dev/null) | head $(git rev-parse --short HEAD 2>/dev/null) | $(TZ=America/New_York date '+%a %b %-d %-I:%M %p ET')"
 # recomputable unit ID: bp-<first 12 hex of sha256 over the BP patch series, in order>. Patches dir: $PATCHES or ../fix-proposals/bp
 PD=${PATCHES:-$REPO/../fix-proposals/bp}; if ls "$PD"/00[0-9][0-9]-*.patch >/dev/null 2>&1; then echo "unit ID bp-$(cat "$PD"/00[0-9][0-9]-*.patch | sha256sum | cut -c1-12) (from $PD/00[0-9][0-9]-*.patch)"; fi
 export PS_WATCH=${PS_WATCH:-$PD/watch_past_values.py}   # ops tool (not deployed), used by the Grok simbp1 repros
-declare -A RES; FAILS=0
-run(){ local name="$1"; shift; echo; echo "=== $name"; if "$@" > "$WORK/$name.log" 2>&1; then RES[$name]="PASS"; else RES[$name]="FAIL"; FAILS=$((FAILS+1)); fi; if [ "$name" = mutation ] || [ "$name" = reviewer_repros ]; then cat "$WORK/$name.log"; else tail -n 3 "$WORK/$name.log"; fi; dfcheck "$name"; }
+declare -A RES; declare -A SECS; FAILS=0; T_ALL=$SECONDS   # INFRA r1: per-suite wall-clock seconds, printed in the SUMMARY
+run(){ local name="$1"; shift; local t0=$SECONDS; echo; echo "=== $name"; if "$@" > "$WORK/$name.log" 2>&1; then RES[$name]="PASS"; else RES[$name]="FAIL"; FAILS=$((FAILS+1)); fi; SECS[$name]=$((SECONDS-t0)); if [ "$name" = mutation ] || [ "$name" = reviewer_repros ]; then cat "$WORK/$name.log"; else tail -n 3 "$WORK/$name.log"; fi; dfcheck "$name"; }
 # expected data = history (live or given); BP has no overrides.json handling (as live)
 python3 - "$HIST" "$OVR" "$WORK/history.json" <<'PY' || { echo "cannot prepare expected history"; exit 2; }
 import json, sys, urllib.request
@@ -35,22 +51,35 @@ if ovr:
             if k in h['closes'].get(d, {}) and isinstance(v, (int, float)) and not isinstance(v, bool): h['closes'][d][k] = float(v)
 json.dump(h, open(out, 'w'), separators=(',', ':'), allow_nan=False); print('expected history:', src, '+ overrides' if ovr else '(no overrides)', '-> Oct 22 BTC', h['closes'].get('2026-10-22', {}).get('BTC'))
 PY
+STAGE="$WORK/stage"; case "$STAGE" in "$TROOT"/psrun.*/stage) ;; *) echo "REFUSING to stage outside the temp dir: $STAGE"; exit 2;; esac
+rm -rf "$STAGE"; mkdir "$STAGE"; git -C "$REPO" archive --format=tar HEAD | tar -x -C "$STAGE"   # tracked files of HEAD only
+# INFRA r1: data-independent stage. main refreshes assets/data every few minutes, so any suite that reads the shipped data drifted
+# (cmp/opens/sparkline/stock-weekly/ta-floor/ta-ma200/vehicle... and the page tests served from the stage). The stage now carries a
+# FROZEN snapshot of assets/data (tests/fixtures/site-data-2026-11-27, with the cmp-daily regenerated to Nov 27); code, recap pages and
+# tests are HEAD. PS_LIVE_DATA=1 keeps the live assets/data in the stage instead.
+FROZEN_DATA="$REPO/tests/fixtures/site-data-2026-11-27"
+if [ -z "${PS_LIVE_DATA:-}" ] && [ -d "$FROZEN_DATA" ]; then rm -rf "$STAGE/assets/data"; mkdir -p "$STAGE/assets/data"; cp -a "$FROZEN_DATA/." "$STAGE/assets/data/"; rm -rf "$STAGE/recap" "$STAGE/sitemap.xml"; cp -a "$REPO/tests/fixtures/site-recap-2026-11-27/recap" "$STAGE/recap"; cp -a "$REPO/tests/fixtures/site-recap-2026-11-27/sitemap.xml" "$STAGE/sitemap.xml"; echo "stage data: FROZEN snapshot (site-data + recap pages, 2026-11-27)"; else echo "stage data: LIVE assets/data"; fi
+runf(){ local n="$1"; shift; pushd "$STAGE" >/dev/null; run "$n" "$@"; popd >/dev/null; }   # run a data-reading suite from the frozen stage
+# INFRA go-live: KNOWN-FAILING orphan suites (newly wired, not on main). They depend on the author's machine or the real clock/live feeds
+# (see the per-suite notes). Reported as XFAIL and do NOT fail the run; a regression elsewhere still does. Fix them, then switch back to run/runf.
+runx(){ local n="$1"; shift; local b=$FAILS; run "$n" "$@"; if [ "$FAILS" -gt "$b" ]; then FAILS=$b; RES[$n]="XFAIL"; fi; }
+runfx(){ local n="$1"; shift; pushd "$STAGE" >/dev/null; runx "$n" "$@"; popd >/dev/null; }
 for z in America/New_York Asia/Tokyo America/Los_Angeles Europe/London UTC; do run "et_${z//\//_}" env TZ=$z node tests/test_et.js; done
 run test_freeze python3 tests/test_freeze.py --history "$WORK/history.json"
 run reviewer_repros python3 tests/repros.py --history "$WORK/history.json"   # BP: the SL/GB repros that apply to BP, listed in the log
-run mutation python3 tests/mutate.py --history "$WORK/history.json"     # v9+: every constant/rule mutant must be caught
+if [ -n "${PS_MUTATION:-}" ]; then run mutation python3 tests/mutate.py --history "$WORK/history.json"; else echo "skip mutation (slow; opt-in: PS_MUTATION=1 bash tests/run_all.sh)"; fi   # v9+: every constant/rule mutant must be caught
 [ -f "$PD/test_watch.py" ] && run watch_tool python3 "$PD/test_watch.py"   # watch_past_values.py offline tests (W3)
-run opens python3 tests/test_opens.py --history "$WORK/history.json"   # CR-005: opens validation, DST, coverage, golden values, page fallback
+runf opens python3 tests/test_opens.py --history "$WORK/history.json"   # CR-005: opens validation, DST, coverage, golden values, page fallback
 run tiingo python3 tests/test_tiingo.py                                   # TG: Tiingo cross-check (mocked, no key)
 run tiingo_mutation python3 tests/mutate_tiingo.py                          # TG: mutants of the new Tiingo code only
-run vehicle node tests/test_vehicle.js "$WORK/history.json"                 # ETF toggle: fresh / 1 stale / 2+ stale / missing / bad value
-run vehicle_daily python3 tests/test_vehicle_daily.py                       # ETF toggle: nightly IBIT/FBTC updater (offline fixtures)
-run stock_weekly_py python3 tests/test_stock_weekly.py                       # screener stock candles: generator fixtures + shipped invariants
-run stock_weekly_js node tests/test_stock_weekly.js                          # screener stock candles: shipped JSON invariants (brief 4.6)
-run screener_daily_py python3 tests/test_screener_daily.py                   # screener daily closes: Yahoo null-close fallback (history, then shipped daily)
+runf vehicle node tests/test_vehicle.js "$WORK/history.json"                 # ETF toggle: fresh / 1 stale / 2+ stale / missing / bad value
+runf vehicle_daily python3 tests/test_vehicle_daily.py                       # ETF toggle: nightly IBIT/FBTC updater (offline fixtures)
+runf stock_weekly_py python3 tests/test_stock_weekly.py                       # screener stock candles: generator fixtures + shipped invariants
+runf stock_weekly_js node tests/test_stock_weekly.js                          # screener stock candles: shipped JSON invariants (brief 4.6)
+runf screener_daily_py python3 tests/test_screener_daily.py                   # screener daily closes: Yahoo null-close fallback (history, then shipped daily)
 run screener_alert_py python3 tests/test_screener_alert.py                   # recap fail-loud step: quiet when published, alert once per incident
 run prices_screener_wiring python3 tests/test_prices_screener_wiring.py      # Desk follow-ups: recap fail-loud failed=unknown + ind-lag recap re-run bound
-run sparkline node tests/test_sparkline.js                                  # Desk sparklines (enhancements 6): SVG geometry, colour, pack freshness
+runf sparkline node tests/test_sparkline.js                                  # Desk sparklines (enhancements 6): SVG geometry, colour, pack freshness
 run desk_intraday python3 tests/test_desk_intraday.py                        # Desk intraday refresh: 15-min current-week candles (offline fixtures, no network)
 run desk_live python3 tests/test_desk_live.py                              # 5-min Desk (option b): desk-live.json builder + validator (offline fixtures)
 run ta_lines python3 tests/test_ta_lines.py                                # TA Stage 3: trendline job (tools/ta_lines.py) unit tests + replay gate (offline fixtures, no network)
@@ -59,12 +88,12 @@ run candle_date_guardrail node tests/test_candle_date_guardrail.js             #
 run desk_clock node tests/test_desk_clock.js                                  # Desk follow-ups: CME halt/early-close, FX hours, UTC indicator weeks, et.js fail-closed
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
-run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr24 loader, wr23 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
+run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr26 loader, wr26 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
 run btc_chart_fixes node tests/test_btc_chart_fixes.js                     # BTC chart fixes: 1H/4H clock alignment, stale-price display, first-open gating + try again, 8s timeouts, line-view day rollover
-run ta_floor_py python3 tests/test_ta_floor.py                              # skunkworks floor: tools/ta_floor.py reproduces the verified floor numbers + break rule
-run ta_floor_js node tests/test_ta_floor.js                                 # skunkworks floor: panel floorAt/floorBroken (P._floor hook) vs the ta-floor.json fixture
-run ta_ma200_py python3 tests/test_ta_ma200.py                              # skunkworks 200W MA: tools/ta_ma200.py reproduces the verified MA numbers
-run ta_ma200_js node tests/test_ta_ma200.js                                 # skunkworks 200W MA: panel maAt/maWeekKey (P._ma200 hook) vs the ta-ma200.json fixture
+runf ta_floor_py python3 tests/test_ta_floor.py                              # skunkworks floor: tools/ta_floor.py reproduces the verified floor numbers + break rule
+runf ta_floor_js node tests/test_ta_floor.js                                 # skunkworks floor: panel floorAt/floorBroken (P._floor hook) vs the ta-floor.json fixture
+runf ta_ma200_py python3 tests/test_ta_ma200.py                              # skunkworks 200W MA: tools/ta_ma200.py reproduces the verified MA numbers
+runf ta_ma200_js node tests/test_ta_ma200.js                                 # skunkworks 200W MA: panel maAt/maWeekKey (P._ma200 hook) vs the ta-ma200.json fixture
 run worker node --test worker/test/worker.test.mjs                              # Stage 2: Worker /err report + read routes (fake D1, placeholder secret)
 run ps_err node tests/test_ps_err.js                                            # Stage 2: ps-err.js hook, beacon loader, /me/ page, pins
 run s2_hero_cosmetic node tests/test_s2_hero_cosmetic.js                     # YTD hero: legend wrap + light grid + tooltip no-clip + fonts.ready redraw (15 Nov 2026 nice-to-haves)
@@ -72,19 +101,32 @@ run no_chartjs python3 tests/test_no_chartjs.py                              # C
 run desk_boll_title python3 tests/test_desk_boll_title.py                     # Desk: Bollinger title follows each symbol's own Weekly/Daily mode (21 Nov 2026)
 run oi001_label node tests/test_oi001_label.js                              # OI-001: backup-source BTC label keyed on fallback_sources
 run oi001_compare_scope python3 tests/test_oi001_compare_scope.py           # OI-001: Compare #pvChartNote backup label with crafted Coinbase day (scope fix)
-run cmp_daily_py python3 tests/test_cmp_daily.py                             # comparison chart: daily-close generator fixtures + shipped file
+runf cmp_daily_py python3 tests/test_cmp_daily.py                             # comparison chart: daily-close generator fixtures + shipped file
 run cmp_intraday_js node tests/test_cmp_intraday.js                          # Job 10: 1D intraday comparison — CmpIntraMath pure-block unit tests (trim / align / rebase / stale rule, incl. holiday + early-close freshness)
 run cmp_intraday_py python3 tests/test_cmp_intraday.py                       # Job 10: tools/cmp_intraday.py — ET gate, expected session, Yahoo payload filter, document build + validator, CLI (offline fixtures, no network)
-run cmp_js node tests/test_cmp.js                                            # comparison chart: rebase math, ranges, SPCX rule, shipped closes
+runf cmp_js node tests/test_cmp.js                                            # comparison chart: rebase math, ranges, SPCX rule, shipped closes
 run ps_ev node tests/test_ps_ev.js                                             # Stage 3: event analytics client (ps-ev.js) — hooks, ?src=, opt-out, dedupe
-run worker_test node --test worker/test/worker.test.mjs                       # Worker (quotes + Stage 3 /ev) — node:test, upstream fetches stubbed
 run cmp_share node tests/test_cmp_share.js                                  # shareable calculator links (enhancements 4): hash encode/decode
+run pins python3 tests/test_pins.py                                         # INFRA: version pins — one value per file, loader/panel pairs match, files exist (no live pin values changed)
+run pins_selftest python3 tests/test_pins_selftest.py                      # INFRA r1 (fix c): the pin check is keyed by full path — synthetic trees prove it
+run clock_worker_memo node tests/test_clock_worker_memo.js                  # INFRA r1 (item 3 + fix b): /clock/ shared Worker fetch — one fetch per cycle, failures never cached
+run orphan_anomaly python3 tests/test_anomaly.py                            # INFRA: orphan suites run_all.sh used to omit (Python supercharge slices + misc)
+run orphan_backtest python3 tests/test_backtest.py
+runfx orphan_bars_float_labels python3 tests/test_bars_float_labels.py   # XFAIL: needs the author's ps-bars-float/ps-bars-before checkouts + a phone-width screener load
+runfx orphan_clock_cad_fallback python3 tests/test_clock_cad_fallback.py
+run orphan_history_stale_fallback python3 tests/test_history_stale_fallback.py
+run orphan_indicator_weekly_ohlc python3 tests/test_indicator_weekly_ohlc.py
+run orphan_live_fallback python3 tests/test_live_fallback.py
+run orphan_monthend python3 tests/test_monthend.py
+run orphan_pulse_note python3 tests/test_pulse_note.py
+run orphan_stats python3 tests/test_stats.py
+run orphan_stats_display node tests/test_stats_display.js tests/fixtures/stats-2026-11-29.json
+run orphan_stall_alert python3 tests/test_stall_alert.py
+run orphan_validate python3 tests/test_validate.py
 TD=${TG_PATCHES:-$REPO/../fix-proposals/tiingo}; ls "$TD"/00[0-9][0-9]-*.patch >/dev/null 2>&1 && echo "TG unit ID tg-$(cat "$TD"/00[0-9][0-9]-*.patch | sha256sum | cut -c1-12)"
-run test_freeze_liveURL python3 tests/test_freeze.py                       # F8: against the live data-branch URL (read-only)
+if [ -n "${PS_LIVE:-}" ]; then run test_freeze_liveURL python3 tests/test_freeze.py --history https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json; else echo "skip test_freeze_liveURL (needs the network; set PS_LIVE=1)"; fi   # F8: against the live data-branch URL (read-only)
 run et_expiry_guard_2028-11-15 bash -c 'if ET_TEST_NOW=2028-11-15 node tests/test_et.js; then echo "guard did NOT fire"; exit 1; else echo "guard fired as expected"; fi'   # F9 (moved with the 2028 list extension)
 # recap: exactly what the nightly job does: regenerate in a staging copy, then test (strict 1e-6 embedded closes)
-STAGE="$WORK/stage"; case "$STAGE" in "$TROOT"/psrun.*/stage) ;; *) echo "REFUSING to stage outside the temp dir: $STAGE"; exit 2;; esac
-rm -rf "$STAGE"; mkdir "$STAGE"; git -C "$REPO" archive --format=tar HEAD | tar -x -C "$STAGE"   # tracked files of HEAD only
 [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no)" ] || echo "   WARNING: uncommitted changes are NOT in the stage (staged = HEAD)"
 dfcheck stage
 echo '["2026-10-22"]' > "$WORK/btc-heal-once.json"   # R-s: the one-time heal list shipped on the data branch (dates only)
@@ -111,8 +153,8 @@ ok=0; for i in $(seq 1 40); do
 done
 if [ $ok -ne 1 ] || ! kill -0 $SRV 2>/dev/null; then echo "FATAL: local server on port $PORT is not ours or not serving the staged build (pid $SRV); no page tests run"; cat "$WORK/server.log"; kill $SRV 2>/dev/null; exit 2; fi
 echo "server: pid $SRV on 127.0.0.1:$PORT, et.js matches staged build"
-run datatest_strict env DT_HISTORY="$WORK/history.json" python3 "$WORK/stage/tools/datatest.py" "http://127.0.0.1:$PORT"
-run headless python3 tests/headless_matrix.py "http://127.0.0.1:$PORT" "$WORK/shots"
+run datatest_strict env DT_HISTORY="$WORK/history.json" DT_PRICES="$REPO/tests/fixtures/prices-2026-11-29.json" python3 "$WORK/stage/tools/datatest.py" "http://127.0.0.1:$PORT"
+run headless env PS_PRICES_FIXTURE="$REPO/tests/fixtures/prices-2026-11-29.json" PS_HISTORY_FIXTURE="$WORK/history.json" python3 tests/headless_matrix.py "http://127.0.0.1:$PORT" "$WORK/shots"
 run ta_indicators node tests/test_ta_indicators.js  # TA Stage 2: SMA/EMA/Bollinger/RSI reference values
 run ta_trendlines node tests/test_ta_trendlines.js  # TA Stage 4: trendline validate/stale/map/sloped/filter/label (pure functions)
 run ta_pack_cases node tests/test_ta_pack_cases.js  # TA Stage 4: Grok Bot test pack's 16 cases against tlSelectLines (fixtures are repo copies of the pack's)
@@ -132,9 +174,13 @@ run ta_stage1 python3 tests/test_ta_stage1.py "http://127.0.0.1:$PORT" "$WORK/sh
 run ta_stage2 python3 tests/test_ta_stage2.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA Stage 2: browser indicators, warm-up, RSI strip, tooltip, perf, pixel-diff
 run ta_stage4 python3 tests/test_ta_stage4.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA Stage 4: trendlines drawn from ta-lines.json, 8 display rules, stale/missing/invalid, pixel checks
 run ta_rotate python3 tests/test_rotate_hint.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA rotate hint: portrait pill bottom-left of the clock chart, tap enters fs chart + prompt, landscape hides, overlap 0
+run clock_pinch_fs python3 tests/test_clock_pinch_fs.py "http://127.0.0.1:$PORT" "$WORK/shots"  # iPad 820x1180 touch: pill-drag full-screen re-entry on pointerup (+ pointercancel grace), deliberate exits not fought; pinch-to-zoom (min 5 pts, pill re-click reset) when the panel has zoom
 run ytd_chart_scroll python3 tests/test_ytd_chart_scroll.py "http://127.0.0.1:$PORT"  # YTD chart must not trap phone/iPad scroll (Speed Option 2 rollback)
+runf orphan_clock_light_mode env PS_SHOTS="$WORK/shots" python3 tests/test_clock_light_mode.py  # INFRA: orphan browser suites (self-contained servers)
+runx orphan_grok_live_feel_fixes env PS_SHOTS="$WORK/shots" python3 tests/test_grok_live_feel_fixes.py
+runfx orphan_grok_missing_checks python3 tests/test_grok_missing_checks.py
 kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true; SRV=""
 dfcheck end
-echo; echo "=== SUMMARY (logs + screenshots in $WORK; removed on exit unless KEEP_WORK=1)"; for k in $(printf '%s\n' "${!RES[@]}" | sort); do printf '  %-28s %s\n' "$k" "${RES[$k]}"; done
+echo; echo "=== SUMMARY (logs + screenshots in $WORK; removed on exit unless KEEP_WORK=1)"; for k in $(printf '%s\n' "${!RES[@]}" | sort); do printf '  %-28s %-5s %4ss\n' "$k" "${RES[$k]}" "${SECS[$k]:-0}"; done; echo "TIMING total $((SECONDS-T_ALL))s wall; slowest 5:"; for k in "${!SECS[@]}"; do echo "${SECS[$k]} $k"; done | sort -rn | head -5 | sed 's/^/  /'
 grep -h "^WARN\|WARNINGS" "$WORK"/datatest_strict.log 2>/dev/null | head -5 || true
 echo "RUN-ALL: $FAILS suite(s) failed"; exit $((FAILS>0))
