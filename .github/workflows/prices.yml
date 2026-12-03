@@ -820,7 +820,10 @@ jobs:
     needs: fetch
     if: always() && needs.fetch.result == 'success' && needs.fetch.outputs.final_close == '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 10, not 5: the screener-pack step alone may take up to 3 min on a
+    # slow Yahoo FX fetch, and the job must still have room to commit
+    # and push after it. The step's own 3-min cap is the guard.
+    timeout-minutes: 10
     permissions:
       contents: write
       pages: write
