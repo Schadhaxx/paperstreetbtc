@@ -58,7 +58,7 @@ rm -rf "$STAGE"; mkdir "$STAGE"; git -C "$REPO" archive --format=tar HEAD | tar 
 # FROZEN snapshot of assets/data (tests/fixtures/site-data-2026-11-27, with the cmp-daily regenerated to Nov 27); code, recap pages and
 # tests are HEAD. PS_LIVE_DATA=1 keeps the live assets/data in the stage instead.
 FROZEN_DATA="$REPO/tests/fixtures/site-data-2026-11-27"
-if [ -z "${PS_LIVE_DATA:-}" ] && [ -d "$FROZEN_DATA" ]; then rm -rf "$STAGE/assets/data"; mkdir -p "$STAGE/assets/data"; cp -a "$FROZEN_DATA/." "$STAGE/assets/data/"; echo "stage data: FROZEN snapshot (site-data-2026-11-27)"; else echo "stage data: LIVE assets/data"; fi
+if [ -z "${PS_LIVE_DATA:-}" ] && [ -d "$FROZEN_DATA" ]; then rm -rf "$STAGE/assets/data"; mkdir -p "$STAGE/assets/data"; cp -a "$FROZEN_DATA/." "$STAGE/assets/data/"; rm -rf "$STAGE/recap" "$STAGE/sitemap.xml"; cp -a "$REPO/tests/fixtures/site-recap-2026-11-27/recap" "$STAGE/recap"; cp -a "$REPO/tests/fixtures/site-recap-2026-11-27/sitemap.xml" "$STAGE/sitemap.xml"; echo "stage data: FROZEN snapshot (site-data + recap pages, 2026-11-27)"; else echo "stage data: LIVE assets/data"; fi
 runf(){ local n="$1"; shift; pushd "$STAGE" >/dev/null; run "$n" "$@"; popd >/dev/null; }   # run a data-reading suite from the frozen stage
 for z in America/New_York Asia/Tokyo America/Los_Angeles Europe/London UTC; do run "et_${z//\//_}" env TZ=$z node tests/test_et.js; done
 run test_freeze python3 tests/test_freeze.py --history "$WORK/history.json"
