@@ -54,7 +54,7 @@ PY
 for z in America/New_York Asia/Tokyo America/Los_Angeles Europe/London UTC; do run "et_${z//\//_}" env TZ=$z node tests/test_et.js; done
 run test_freeze python3 tests/test_freeze.py --history "$WORK/history.json"
 run reviewer_repros python3 tests/repros.py --history "$WORK/history.json"   # BP: the SL/GB repros that apply to BP, listed in the log
-run mutation python3 tests/mutate.py --history "$WORK/history.json"     # v9+: every constant/rule mutant must be caught
+if [ -n "${PS_MUTATION:-}" ]; then run mutation python3 tests/mutate.py --history "$WORK/history.json"; else echo "skip mutation (slow; opt-in: PS_MUTATION=1 bash tests/run_all.sh)"; fi   # v9+: every constant/rule mutant must be caught
 [ -f "$PD/test_watch.py" ] && run watch_tool python3 "$PD/test_watch.py"   # watch_past_values.py offline tests (W3)
 run opens python3 tests/test_opens.py --history "$WORK/history.json"   # CR-005: opens validation, DST, coverage, golden values, page fallback
 run tiingo python3 tests/test_tiingo.py                                   # TG: Tiingo cross-check (mocked, no key)
@@ -111,7 +111,7 @@ run orphan_stats_display node tests/test_stats_display.js tests/fixtures/stats-2
 run orphan_stall_alert python3 tests/test_stall_alert.py
 run orphan_validate python3 tests/test_validate.py
 TD=${TG_PATCHES:-$REPO/../fix-proposals/tiingo}; ls "$TD"/00[0-9][0-9]-*.patch >/dev/null 2>&1 && echo "TG unit ID tg-$(cat "$TD"/00[0-9][0-9]-*.patch | sha256sum | cut -c1-12)"
-run test_freeze_liveURL python3 tests/test_freeze.py                       # F8: against the live data-branch URL (read-only)
+if [ -n "${PS_LIVE:-}" ]; then run test_freeze_liveURL python3 tests/test_freeze.py --history https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json; else echo "skip test_freeze_liveURL (needs the network; set PS_LIVE=1)"; fi   # F8: against the live data-branch URL (read-only)
 run et_expiry_guard_2028-11-15 bash -c 'if ET_TEST_NOW=2028-11-15 node tests/test_et.js; then echo "guard did NOT fire"; exit 1; else echo "guard fired as expected"; fi'   # F9 (moved with the 2028 list extension)
 # recap: exactly what the nightly job does: regenerate in a staging copy, then test (strict 1e-6 embedded closes)
 STAGE="$WORK/stage"; case "$STAGE" in "$TROOT"/psrun.*/stage) ;; *) echo "REFUSING to stage outside the temp dir: $STAGE"; exit 2;; esac

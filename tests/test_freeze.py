@@ -9,7 +9,7 @@ import argparse, copy, datetime as dt, json, os, re, subprocess, sys, tempfile, 
 import tempfile as _tf, atexit as _ax, shutil as _sx
 _TROOT = _tf.mkdtemp(prefix='psfreeze.'); _tf.tempdir = _TROOT; _ax.register(lambda: (os.chdir('/'), _sx.rmtree(_TROOT, ignore_errors=True)))   # DISK SAFETY (bp2): every temp dir lives under one root, removed at exit
 ap = argparse.ArgumentParser(); ap.add_argument('--repo', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-ap.add_argument('--history', default='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json'); a = ap.parse_args()
+ap.add_argument('--history', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'history-2026-11-29.json')); a = ap.parse_args()  # INFRA r1: --history defaults to the frozen fixture (offline); pass a URL to test live
 YML = open(os.path.join(a.repo, '.github/workflows/prices.yml')).read(); L = YML.split('\n')
 i0 = next(i for i, l in enumerate(L) if 'import datetime as _dt, zoneinfo as _zi' in l); i1 = next(i for i, l in enumerate(L) if '# --- history end ---' in l)
 G = {'json': json}; exec(textwrap.dedent('\n'.join(L[i0:i1])), G)
@@ -345,15 +345,20 @@ def recap_with(prov):
     else: j.pop('provisional', None)
     json.dump(j, open(bdp, 'w'), separators=(',', ':')); hp = os.path.join(td, 'h.json'); json.dump(H0, open(hp, 'w'))
     r = subprocess.run([sys.executable, 'tools/recap_gen.py', '--history', hp, '--repo', '.'], cwd=rp, capture_output=True, text=True)
-    pg = open(os.path.join(rp, 'recap', max(x for x in os.listdir(os.path.join(rp, 'recap')) if re.fullmatch(r'\d{4}-\d{2}', x)), 'index.html')).read()
+    pg = open(os.path.join(rp, 'recap', max(x for x in os.listdir(os.path.join(rp, 'recap')) if re.fullmatch(r'\d{4}-\d{2}', x) and x <= max(H0['closes'])[:7]), 'index.html')).read()
     return r.returncode, pg, j, r.stdout + r.stderr
 rc0, pg0, j0_, o0_ = recap_with(None)
 # The provisional day must fall in the latest recap month: each month's
 # page names only its own month's provisional days. (The old D21 October
 # date never showed on the November page, so the check could never pass.)
-_latest = max(x for x in os.listdir(os.path.join(a.repo, 'recap')) if re.fullmatch(r'\d{4}-\d{2}', x))
+# INFRA r1: with a frozen history the generator only rebuilds months up to the
+# history's last day; a newer shipped recap month (main now has 2026-12) is
+# copied as-is and can never carry the note, so pick the latest month the
+# frozen history actually covers (the test-data issue, not a recap bug).
+_hmax = max(H0['closes'])[:7]
+_latest = max(x for x in os.listdir(os.path.join(a.repo, 'recap')) if re.fullmatch(r'\d{4}-\d{2}', x) and x <= _hmax)
 _btd = json.load(open(os.path.join(a.repo, 'assets/data/btc-daily.json')))
-_prov_day = max(d for d, _ in _btd['d'] if d.startswith(_latest))
+_prov_day = max(d for d, _ in _btd['d'] if d.startswith(_latest) and d <= max(H0['closes']))  # INFRA r1: the page only names provisional days up to the history's last day
 rc1, pg1, j1_, o1_ = recap_with([_prov_day])
 chk('24 recap: a provisional btc-daily day is named in the BTC card note', rc1 == 0 and 'Provisional (fallback source until Yahoo' in pg1, (rc1, o1_[-300:]))
 chk('24 recap: no provisional day -> no provisional note', rc0 == 0 and 'Provisional (fallback source' not in pg0, (rc0, o0_[-300:]))

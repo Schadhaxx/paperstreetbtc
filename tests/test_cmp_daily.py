@@ -110,8 +110,15 @@ try:
 finally:
     shutil.rmtree(td2)
 
-shipped = os.path.join(ROOT, 'assets/data/cmp-daily.json')
-code5, out5, err5 = run(['--check-only', '--out', shipped, '--pack', os.path.join(ROOT, 'assets/data/screener-pack.json'), '--weekly-dir', os.path.join(ROOT, 'assets/data')])
+# INFRA r1: the shipped-file checks run against a FROZEN snapshot of the
+# published files (cmp-daily.json as regenerated to 2026-11-27 plus the
+# pack / stock-daily / ind-daily / stock-weekly files from the same
+# moment), not the live assets/data/, which main refreshes every few
+# minutes and which therefore drifts out from under a data-independent
+# suite. Refresh the fixture dir deliberately if the file formats change.
+FROZEN = os.path.join(ROOT, 'tests', 'fixtures', 'cmp-2026-11-27')
+shipped = os.path.join(FROZEN, 'cmp-daily.json')
+code5, out5, err5 = run(['--check-only', '--out', shipped, '--pack', os.path.join(FROZEN, 'screener-pack.json'), '--weekly-dir', FROZEN])
 chk('shipped file passes check-only', code5 == 0, err5 or out5)
 
 doc = json.load(open(shipped))
@@ -202,7 +209,7 @@ try:
 except RuntimeError as e:
     chk('IBIT null close with no daily value fails loud', 'null close' in str(e), str(e))
 # Loader: the real published daily files in this tree.
-_real_daily = cd.load_shipped_daily(os.path.join(ROOT, 'assets', 'data'))
+_real_daily = cd.load_shipped_daily(FROZEN)
 chk('daily loader reads stock-daily-IBIT.json (Nov 27 = 33.86)',
     _real_daily.get('IBIT', {}).get(dt.date(2026, 11, 27)) == 33.86,
     _real_daily.get('IBIT', {}).get(dt.date(2026, 11, 27)))
