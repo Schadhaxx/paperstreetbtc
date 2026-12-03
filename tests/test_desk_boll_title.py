@@ -12,7 +12,11 @@ import os, socket, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-CHROME = os.environ.get('CHROME_PATH', '/usr/bin/google-chrome')
+# INFRA: CHROME_PATH overrides; otherwise use the system Chrome if it
+# exists, else Playwright's bundled Chromium (the sandbox has no
+# /usr/bin/google-chrome — the old hard default made the test fail
+# before it even launched). Same fix as test_oi001_compare_scope.py.
+CHROME = os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
 s = socket.socket(); s.bind(('127.0.0.1', 0)); PORT = s.getsockname()[1]; s.close()
 fails = 0
 def chk(name, ok, info=''):
@@ -33,7 +37,7 @@ srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind'
 try:
     time.sleep(1.0)
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-gpu'])
+        b = pw.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox', '--disable-gpu'])
         p = b.new_page(viewport={'width': 1280, 'height': 900})
         errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
         p.goto(f'http://127.0.0.1:{PORT}/screener.html', wait_until='networkidle')

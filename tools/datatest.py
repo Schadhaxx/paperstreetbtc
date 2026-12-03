@@ -14,6 +14,44 @@ def fresh_history():  # CR-007: bypass the raw.githubusercontent CDN cache (API 
         except urllib.error.HTTPError: continue
     raise SystemExit('history.json unavailable')
 H = json.load(open(os.environ['DT_HISTORY'])) if os.environ.get('DT_HISTORY') else fresh_history(); C = H['closes']; D = sorted(C)  # CR-007: API read bypasses raw.githubusercontent CDN cache
+
+# INFRA (data-independent browser): when DT_HISTORY + the prices fixture
+# are present, stub the browser's live feeds so the pages render without
+# the internet: prices.json + history.json from the fixtures, the Worker
+# from the frozen BTC price, 204 for the /err + /ev posts, and 503 for
+# the other live feeds (CoinGecko/Coinbase/mempool/fonts, desk-live,
+# ta-lines) so they degrade gracefully instead of logging requestfailed
+# noise. Without the fixtures no routes are installed and the tool
+# behaves exactly as before (live).
+_PRICES_PATH = os.environ.get('DT_PRICES') or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', 'tests', 'fixtures',
+    'prices-2026-11-29.json')
+_STATS_PATH = os.environ.get('DT_STATS') or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', 'tests', 'fixtures',
+    'stats-2026-11-29.json')
+def _install_routes(ctx):
+    if not (os.environ.get('DT_HISTORY') and os.path.exists(_PRICES_PATH)):
+        return
+    hist_body = open(os.environ['DT_HISTORY'], 'rb').read()
+    prices = json.load(open(_PRICES_PATH))
+    worker_body = json.dumps({'btc': prices['btc']}).encode()
+    prices_body = json.dumps(prices).encode()
+    stats_body = open(_STATS_PATH, 'rb').read() if os.path.exists(_STATS_PATH) else None
+    def _json(body):
+        return lambda r: r.fulfill(status=200, content_type='application/json', body=body)
+    ctx.route('**/paperstreet-quotes.schadha08.workers.dev/err', lambda r: r.fulfill(status=204, body=''))
+    ctx.route('**/paperstreet-quotes.schadha08.workers.dev/ev', lambda r: r.fulfill(status=204, body=''))
+    ctx.route('**/paperstreet-quotes.schadha08.workers.dev/', _json(worker_body))
+    ctx.route('**/history.json*', _json(hist_body))
+    ctx.route('**/prices.json*', _json(prices_body))
+    if stats_body is not None:
+        ctx.route('**/stats.json*', _json(stats_body))
+    for pat in ('**/api.coingecko.com/**', '**/api.coinbase.com/**',
+                '**/mempool.space/**', '**/fonts.googleapis.com/**',
+                '**/fonts.gstatic.com/**', '**/desk-live.json*',
+                '**/ta-lines.json*', '**/static.cloudflareinsights.com/**',
+                '**/beacon.min.js'):
+        ctx.route(pat, lambda r: r.fulfill(status=503, body=''))
 BD = dict(fetch_json(BASE + '/assets/data/btc-daily.json')['d'])
 for d in D: BD.setdefault(d, C[d]['BTC'])
 get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'paperstreet-test'}), timeout=30).read().decode()
@@ -54,7 +92,7 @@ months = expected_months(C, H.get('btc_provisional'), set(H.get('tiingo_final') 
 fails = []
 exe = next((p for p in ['/usr/bin/google-chrome', '/usr/bin/chromium'] if os.path.exists(p)), None)
 with sync_playwright() as p:
-    b = p.chromium.launch(**({'executable_path': exe} if exe else {})); pg = b.new_page(); bad = []
+    b = p.chromium.launch(**({'executable_path': exe} if exe else {})); ctx = b.new_context(); _install_routes(ctx); pg = ctx.new_page(); bad = []
     pg.on('requestfailed', lambda r: bad.append(r.url[:70]))
     for m in months:
         html = get(BASE + f'/recap/{m}/?t={dt.datetime.now().timestamp():.0f}'); ME, PM, mtd = page_dates(html)
@@ -125,7 +163,14 @@ with sync_playwright() as p:
         R.append(('custom', f'CR-005 {k} {dd}', 'test is sensitive: open vs close value differ > $1', 1, 1 if abs(lump(k, bd, 1000, po) - lump(k, bd, 1000, pcl)) > 1 else 0, 0))
         R.append(('custom', f'CR-005 {k} {dd}', f'note says bought at the {bd} open, no close wording', 1, 1 if (bd + ' open') in note.replace("open, " + bd, bd + ' open') and not re.search(r'\bclose\b', note) else 0, 0))
     pg.evaluate("document.getElementById('pvX').innerHTML=''")
-    R.append(('custom', 'CR-005', 'contributions note says each at its trading day open', 1, 1 if "trading day's open" in pg.inner_text('.pvx .note') and not re.search(r'\bclose\b', pg.inner_text('.pvx .note')) else 0, 0))
+    # INFRA: the blanket "no 'close' anywhere in the note" predates the
+    # vehicle toggle: the note now also carries the ETF-mode exception
+    # ("In ETF mode the BTC leg buys at the vehicle close, since no
+    # vehicle opens exist" — deliberate, by design). The CR-005 rule is
+    # about the CONTRIBUTIONS sentence, so the 'close' ban applies only
+    # to the part before that exception sentence.
+    _note = pg.inner_text('.pvx .note')
+    R.append(('custom', 'CR-005', 'contributions note says each at its trading day open', 1, 1 if "trading day's open" in _note and not re.search(r'\bclose\b', _note.split('In ETF mode')[0]) else 0, 0))
     b.close()
 def tol(r):  # a revised upstream close must not fail the site: ~0.01% on values, 0.01 on %/price checks
     if isinstance(r[3], (int, float)) and 'value' in str(r[2]) or 'BTC table' in str(r[1]): return max(r[5], abs(r[3]) * 1e-4)

@@ -13,7 +13,11 @@ import os, re, socket, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 R = Path(__file__).resolve().parents[1]
-CHROME = os.environ.get('CHROME_PATH', '/usr/bin/google-chrome')
+# INFRA: CHROME_PATH overrides; otherwise use the system Chrome if it
+# exists, else Playwright's bundled Chromium (the sandbox has no
+# /usr/bin/google-chrome — the old hard default made the test fail
+# before it even launched). Same fix as test_oi001_compare_scope.py.
+CHROME = os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
 fails = []
 n = 0
 
@@ -61,6 +65,112 @@ def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 
 
+def _feed_bodies():
+    """Frozen fixtures for the page's live data feeds (INFRA): the
+    sandbox browser cannot reach raw.githubusercontent.com or the
+    Worker, so without these the charts never draw and the tests time
+    out waiting for __S2_NATIVE_DRAWN / __BTC_LINE_LAYOUT. PS_* env
+    vars override; without them the frozen fixtures are used."""
+    import json as _json
+    fx = R / 'tests' / 'fixtures'
+    bodies = {}
+    for key, env, name in (('prices.json', 'PS_PRICES_FIXTURE', 'prices-2026-11-29.json'),
+                           ('history.json', 'PS_HISTORY_FIXTURE', 'history-2026-11-29.json'),
+                           ('stats.json', 'PS_STATS_FIXTURE', 'stats-2026-11-29.json')):
+        p = os.environ.get(env) or str(fx / name)
+        try:
+            bodies[key] = open(p, 'rb').read()
+        except OSError:
+            pass
+    try:
+        prices = _json.loads(bodies.get('prices.json') or b'{}')
+        bodies['worker'] = _json.dumps({'btc': prices['btc']}).encode()
+    except Exception:
+        pass
+    return bodies
+
+
+def _make_route(bodies, umd=None):
+    """One-argument route handler closing over the fixture bodies.
+    (A lambda with extra defaulted params would receive Playwright's
+    (route, request) positionally and break — the handler must take
+    exactly one argument.)"""
+    def route(r):
+        return _stub_route(r, bodies, umd)
+    return route
+
+
+def _coinbase_candles(url, base):
+    """Deterministic Coinbase candles for the requested granularity +
+    start/end window (same smooth-price pattern as test_ta_job2.py):
+    one smooth underlying path, a function of absolute time only, so
+    any granularity samples the same series. Rows are Coinbase format
+    [time, low, high, open, close, volume], newest first, capped at
+    300 (Coinbase's own cap). Anchored at the frozen BTC price so the
+    chart's candles agree with the stubbed Worker price."""
+    import math as _math
+    import urllib.parse as _up
+    import datetime as _dt
+    q = _up.parse_qs(_up.urlparse(url).query)
+    g = int(q.get('granularity', ['86400'])[0])
+    try:
+        end = int(_dt.datetime.fromisoformat(q['end'][0].replace('Z', '+00:00')).timestamp())
+    except Exception:
+        end = int(_dt.datetime.now(_dt.timezone.utc).timestamp())
+    try:
+        start = int(_dt.datetime.fromisoformat(q['start'][0].replace('Z', '+00:00')).timestamp())
+    except Exception:
+        start = end - 300 * g
+
+    def px(t_ms):
+        t = t_ms / 1000.0
+        return base + 900 * _math.sin(t / 18000.0) + 350 * _math.cos(t / 10800.0)
+    rows, t = [], end - end % g
+    while t >= start and len(rows) < 300:
+        o, c = px(t * 1000), px((t + g) * 1000)
+        rows.append([t, min(o, c) - 120, max(o, c) + 120, o, c, 10])
+        t -= g
+    return rows
+
+
+def _stub_route(r, bodies, umd=None):
+    """Route handler: stub the data feeds from the frozen fixtures,
+    abort chart.umd (the point of this test), 204 the Worker /err+/ev
+    posts, 503 the other live feeds so they degrade gracefully."""
+    u = r.request.url
+    if 'chart.umd' in u:
+        if umd is not None:
+            umd.append(u)
+        return r.abort()
+    if 'api.exchange.coinbase.com/products/BTC-USD/candles' in u:
+        import json as _json
+        base = 60109
+        try:
+            base = _json.loads(bodies.get('prices.json') or b'{}')['btc']['usd']
+        except Exception:
+            pass
+        return r.fulfill(status=200, body=_json.dumps(_coinbase_candles(u, base)), headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
+    if 'api.coinbase.com/v2/prices/BTC-USD/spot' in u:
+        import json as _json
+        try:
+            usd = _json.loads(bodies.get('prices.json') or b'{}')['btc']['usd']
+        except Exception:
+            usd = 60109
+        return r.fulfill(status=200, body=_json.dumps({'data': {'amount': str(usd), 'currency': 'USD'}}), headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
+    if 'paperstreet-quotes.schadha08.workers.dev/err' in u or 'paperstreet-quotes.schadha08.workers.dev/ev' in u:
+        return r.fulfill(status=204, body='')
+    if 'paperstreet-quotes.schadha08.workers.dev/' in u and bodies.get('worker'):
+        return r.fulfill(status=200, body=bodies['worker'], headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
+    for key, body in bodies.items():
+        if key != 'worker' and key in u:
+            return r.fulfill(status=200, body=body, headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
+    if any(s in u for s in ('api.coingecko.com', 'api.coinbase.com', 'mempool.space',
+                            'fonts.googleapis.com', 'fonts.gstatic.com', 'desk-live.json',
+                            'ta-lines.json', 'static.cloudflareinsights.com')):
+        return r.fulfill(status=503, body='')
+    return r.continue_()
+
+
 def browser_checks():
     from playwright.sync_api import sync_playwright
     srv = None
@@ -82,17 +192,14 @@ def browser_checks():
       return ink > 50 && s.size > 4; }"""
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-gpu'])
+            b = p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox', '--disable-gpu'])
+            bodies = _feed_bodies()
             for path, label in (('index.html', 'home'), ('clock/index.html', 'clock')):
                 pg = b.new_page(viewport={'width': 1280, 'height': 900})
                 errs, umd = [], []
                 pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
                 pg.on('pageerror', lambda e: errs.append(str(e)))
-                def route(r):
-                    if 'chart.umd' in r.request.url:
-                        umd.append(r.request.url); return r.abort()
-                    return r.continue_()
-                pg.route('**/*', route)
+                pg.route('**/*', _make_route(bodies, umd))
                 pg.goto(base + '/' + path, wait_until='load', timeout=60000)
                 try:
                     if label == 'home':
@@ -140,8 +247,9 @@ def browser_checks_scrolled():
                 time.sleep(0.25)
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-gpu'])
+            b = p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox', '--disable-gpu'])
             pg = b.new_page(viewport={'width': 1440, 'height': 900})
+            pg.route('**/*', _make_route(_feed_bodies()))
             pg.goto(base + '/index.html', wait_until='load', timeout=60000)
             try:
                 pg.wait_for_function('window.__S2_NATIVE_DRAWN === true', timeout=30000)

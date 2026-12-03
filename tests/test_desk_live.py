@@ -276,7 +276,7 @@ chk('(h) refresh is --check-only unless final=1', '[ "${{ steps.gate.outputs.fin
 li, live_st = by_id['live']
 chk('(h) live publish is continue-on-error and runs on every gated run', live_st.get('continue-on-error') is True and live_st.get('if') == "steps.gate.outputs.run == '1'", live_st.get('if'))
 pi, push_st = by_id['push']
-chk('(h) main commit only on the final run', push_st.get('if') == "steps.gate.outputs.run == '1' && steps.gate.outputs.final == '1'", push_st.get('if'))
+chk('(h) main commit only on the final run', push_st.get('if') == "steps.gate.outputs.run == '1' && steps.gate.outputs.final == '1' && steps.refresh.outcome == 'success'", push_st.get('if'))
 chk('(h) order: refresh < live publish < main commit', ref_i < li < pi)
 chk('(h) main commit has no dependency on the live step outcome', 'steps.live' not in (push_st.get('if') or '') and 'steps.live' not in push_st['run'])
 pages_st = by_id['pages'][1]

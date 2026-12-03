@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """BP freeze/fallback/heal simulations (NO override machinery). Runs the REAL build_history()/history_stale() extracted from
-.github/workflows/prices.yml, the real push-race merge snippet, and tools/btc_daily.py, against mocked feeds. No network
+.github/workflows/prices.yml, the push-race rebase refusal, and tools/btc_daily.py, against mocked feeds. No network
 (except reading --history when it is a URL). Exit 1 on any failure.
 usage: python3 tests/test_freeze.py [--repo DIR] [--history PATH_OR_URL]
 Independent of the data state: the fixture is the given history with Oct 22 BTC set to Yahoo's final bar (81311.890625),
@@ -9,7 +9,7 @@ import argparse, copy, datetime as dt, json, os, re, subprocess, sys, tempfile, 
 import tempfile as _tf, atexit as _ax, shutil as _sx
 _TROOT = _tf.mkdtemp(prefix='psfreeze.'); _tf.tempdir = _TROOT; _ax.register(lambda: (os.chdir('/'), _sx.rmtree(_TROOT, ignore_errors=True)))   # DISK SAFETY (bp2): every temp dir lives under one root, removed at exit
 ap = argparse.ArgumentParser(); ap.add_argument('--repo', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-ap.add_argument('--history', default='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json'); a = ap.parse_args()
+ap.add_argument('--history', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'history-2026-11-29.json')); a = ap.parse_args()  # INFRA r1: --history defaults to the frozen fixture (offline); pass a URL to test live
 YML = open(os.path.join(a.repo, '.github/workflows/prices.yml')).read(); L = YML.split('\n')
 i0 = next(i for i, l in enumerate(L) if 'import datetime as _dt, zoneinfo as _zi' in l); i1 = next(i for i, l in enumerate(L) if '# --- history end ---' in l)
 G = {'json': json}; exec(textwrap.dedent('\n'.join(L[i0:i1])), G)
@@ -159,19 +159,22 @@ o = run(Pr, Y, N('2026-10-24T13:00:00'), CB={D23: P['closes'][D23]['BTC']}, quot
 chk('6b repair adds the session', D23 in o['closes']); chk('6c frozen Oct 22 untouched', o['closes'][D22] == Pr['closes'][D22])
 
 print('# 8 push race')
-m = copy.deepcopy(P); m['updated'] = '2026-10-23T21:10:00Z'
-mi = YML.index("import json\n          a, b = json.load(open('/tmp/h_up.json'))"); mj = YML.index('PY', mi)
-merge = textwrap.dedent('          ' + YML[mi:mj]).replace('/tmp/h_up.json', 'UP').replace('/tmp/h_me.json', 'ME').replace("open('history.json', 'w')", "open('OUT', 'w')")
-td = tempfile.mkdtemp(); up = copy.deepcopy(P); me = copy.deepcopy(P)
-up['revisions_ignored'] = [{'date': D21, 'sym': 'BTC', 'kept': 1, 'upstream': 2, 'src': 'yahoo'}]; up['fallback_sources'] = {D21: {'MSTR': 'yahoo+finnhub'}}
-me['revisions_ignored'] = [{'date': D22, 'sym': 'MSTR', 'kept': 3, 'upstream': 4, 'src': 'yahoo'}]; me['updated'] = '2026-10-23T21:00:00Z'
-for n_, h_ in (('UP', up), ('ME', me)): json.dump(h_, open(os.path.join(td, n_), 'w'))
-cw = os.getcwd(); os.chdir(td); exec(merge, {'json': json}); mm = json.load(open('OUT')); os.chdir(cw)
-chk('8b merge unions revisions_ignored', len(mm['revisions_ignored']) == 2, mm['revisions_ignored'])
-chk('8c R-t: an old tag is dropped when the new run has the same date+symbol from a primary source', 'MSTR' not in mm['fallback_sources'].get(D21, {}), mm['fallback_sources'])
-me2 = copy.deepcopy(me); me2['fallback_sources'] = {D23: {'BTC': 'coinbase'}}; json.dump(me2, open(os.path.join(td, 'ME'), 'w'))
-cw = os.getcwd(); os.chdir(td); exec(merge, {'json': json}); mm2 = json.load(open('OUT')); os.chdir(cw)
-chk('8d merge keeps the NEW run\'s fallback marking (a fallback is never silently promoted to primary by a push race)', mm2['fallback_sources'].get(D23, {}).get('BTC') == 'coinbase', mm2['fallback_sources'])
+# The UP/ME file-union merge this section used to execute was removed from
+# prices.yml (the push_data.sh step now handles a rejected push with a git
+# rebase, and REFUSES to merge a rebase conflict on a validated snapshot
+# file). What this section pins now is that mechanism, at the workflow-text
+# level — the same style as the other workflow-shape checks in this file
+# (e.g. 5b's YML substring check). The old R-t tag-union semantics no
+# longer exist as code; if a file-union merge ever returns, this section
+# must grow execution checks for it again.
+chk('8a push retries after a rejection (push_data.sh)', 'git push -q origin HEAD:data' in YML)
+chk('8b a rejected push rebases instead of merging', 'git pull -q --rebase origin data' in YML)
+chk('8c rebase conflict on a validated snapshot file is refused, not merged',
+    "grep -E '^(history|prices|health)\\.json$'" in YML
+    and 'git rebase --abort' in YML
+    and '::error::rebase conflict on validated snapshot file(s)' in YML)
+chk('8d runlog.jsonl is the one file allowed a union merge',
+    'runlog.jsonl merge=union' in YML)
 
 print('# 9 btc-daily')
 def btcd(h, last=D21):
@@ -342,10 +345,21 @@ def recap_with(prov):
     else: j.pop('provisional', None)
     json.dump(j, open(bdp, 'w'), separators=(',', ':')); hp = os.path.join(td, 'h.json'); json.dump(H0, open(hp, 'w'))
     r = subprocess.run([sys.executable, 'tools/recap_gen.py', '--history', hp, '--repo', '.'], cwd=rp, capture_output=True, text=True)
-    pg = open(os.path.join(rp, 'recap', max(x for x in os.listdir(os.path.join(rp, 'recap')) if re.fullmatch(r'\d{4}-\d{2}', x)), 'index.html')).read()
+    pg = open(os.path.join(rp, 'recap', max(x for x in os.listdir(os.path.join(rp, 'recap')) if re.fullmatch(r'\d{4}-\d{2}', x) and x <= max(H0['closes'])[:7]), 'index.html')).read()
     return r.returncode, pg, j, r.stdout + r.stderr
 rc0, pg0, j0_, o0_ = recap_with(None)
-rc1, pg1, j1_, o1_ = recap_with([D21])
+# The provisional day must fall in the latest recap month: each month's
+# page names only its own month's provisional days. (The old D21 October
+# date never showed on the November page, so the check could never pass.)
+# INFRA r1: with a frozen history the generator only rebuilds months up to the
+# history's last day; a newer shipped recap month (main now has 2026-12) is
+# copied as-is and can never carry the note, so pick the latest month the
+# frozen history actually covers (the test-data issue, not a recap bug).
+_hmax = max(H0['closes'])[:7]
+_latest = max(x for x in os.listdir(os.path.join(a.repo, 'recap')) if re.fullmatch(r'\d{4}-\d{2}', x) and x <= _hmax)
+_btd = json.load(open(os.path.join(a.repo, 'assets/data/btc-daily.json')))
+_prov_day = max(d for d, _ in _btd['d'] if d.startswith(_latest) and d <= max(H0['closes']))  # INFRA r1: the page only names provisional days up to the history's last day
+rc1, pg1, j1_, o1_ = recap_with([_prov_day])
 chk('24 recap: a provisional btc-daily day is named in the BTC card note', rc1 == 0 and 'Provisional (fallback source until Yahoo' in pg1, (rc1, o1_[-300:]))
 chk('24 recap: no provisional day -> no provisional note', rc0 == 0 and 'Provisional (fallback source' not in pg0, (rc0, o0_[-300:]))
 print('# 25 SL BP attack cases B1-B15 (Oct 23 10:46 PM)')
@@ -526,31 +540,23 @@ for lab_, heal_, yb_, want_ in (('final row, not listed, Yahoo differs', None, 8
     exp_v = yb_ if want_[0] == 'healed' else 81307.16
     chk(f'26 SL-6 R-s (6) no-history path: {lab_} -> {want_[0]}', rcx == want_[1] and Bx[D22] == exp_v, (rcx, Bx, ox[-200:]))
 print('# 27 R-t: push-race merge keeps an old-only date\'s value, source tag and provisional mark')
-def merge_of(old_h, new_h):
-    td = tempfile.mkdtemp(); json.dump(old_h, open(os.path.join(td, 'UP'), 'w')); json.dump(new_h, open(os.path.join(td, 'ME'), 'w'))
-    cw = os.getcwd(); os.chdir(td)
-    try: exec(merge, {'json': json}); return json.load(open('OUT'))
-    finally: os.chdir(cw)
+# INFRA: the merge this section executed (merge_of, built from the
+# workflow's UP/ME union snippet) no longer exists — prices.yml now
+# rebases on a rejected push and refuses snapshot conflicts (section 8).
+# The merge-behaviour checks are deleted with it. What survives is the
+# chain: freeze/heal behaviour on a history that carries fallback tags.
+# The tagged history below is built literally (it is the history the old
+# merge used to produce), not by re-implementing the removed merge.
 D24, D26 = '2026-10-24', '2026-10-26'
-oldm = copy.deepcopy(P); oldm['updated'] = '2026-10-24T21:00:00Z'; oldm['closes'][D24] = dict(P['closes'][D23], BTC=81078.04, MSTR=151.0, STRC=101.0)
-oldm['fallback_sources'] = {D24: {'BTC': 'coinbase', 'MSTR': 'yahoo-meta', 'STRC': 'finnhub'}}; oldm['btc_provisional'] = [D24]
-newm = copy.deepcopy(P); newm['updated'] = '2026-10-24T21:05:00Z'; newm['btc_provisional'] = []; newm['fallback_sources'] = {}
-mm_ = merge_of(oldm, newm)
-chk('27 Grok R-t pushed copy has Oct 24 BTC coinbase, new run lacks Oct 24: value AND tag kept', mm_['closes'].get(D24, {}).get('BTC') == 81078.04 and mm_['fallback_sources'].get(D24, {}).get('BTC') == 'coinbase', mm_['fallback_sources'].get(D24))
-chk('27 Grok R-t stock equivalents (yahoo-meta MSTR, finnhub STRC) keep their tags', mm_['fallback_sources'].get(D24, {}).get('MSTR') == 'yahoo-meta' and mm_['fallback_sources'].get(D24, {}).get('STRC') == 'finnhub', mm_['fallback_sources'].get(D24))
-chk('27 Grok R-t btc_provisional: a date only in the old copy is never dropped', D24 in mm_['btc_provisional'], mm_['btc_provisional'])
-oldp = copy.deepcopy(P); oldp['updated'] = '2026-10-24T21:00:00Z'; oldp['btc_provisional'] = [D23]; newp = copy.deepcopy(P); newp['updated'] = '2026-10-24T21:05:00Z'; newp['btc_provisional'] = []
-chk('27 Grok R-t btc_provisional: a date the NEW run has as final is not re-marked provisional from the old copy', D23 not in merge_of(oldp, newp)['btc_provisional'])
-newx = copy.deepcopy(newm); newx['closes'][D24] = dict(oldm['closes'][D24], BTC=81100.0)
-chk('27 Grok R-t control: new run has Oct 24 from a PRIMARY source -> old coinbase tag dropped', 'BTC' not in merge_of(oldm, newx)['fallback_sources'].get(D24, {}))
-newy = copy.deepcopy(newx); newy['fallback_sources'] = {D24: {'BTC': 'coingecko'}}
-chk('27 Grok R-t control: new run has Oct 24 with its OWN fallback tag -> the new tag', merge_of(oldm, newy)['fallback_sources'].get(D24, {}).get('BTC') == 'coingecko')
 # full chain on a SESSION date (Oct 24 is a Saturday: history.json only has sessions) -> Mon Oct 26
 oldc = copy.deepcopy(P); oldc['btc_provisional'] = []; oldc['closes'][D26] = dict(P['closes'][D23], BTC=81078.04, MSTR=151.0, STRC=101.0)
 oldc['fallback_sources'] = {D26: {'BTC': 'coinbase', 'MSTR': 'yahoo-meta', 'STRC': 'finnhub'}}; oldc['updated'] = '2026-10-27T01:30:00Z'
 newc = copy.deepcopy(P); newc['btc_provisional'] = []; newc['fallback_sources'] = {}; newc['updated'] = '2026-10-27T01:35:00Z'
-mc = merge_of(oldc, newc)
-chk('27 Grok R-t chain: after the race Oct 26 keeps coinbase / yahoo-meta / finnhub tags', mc['fallback_sources'].get(D26) == {'BTC': 'coinbase', 'MSTR': 'yahoo-meta', 'STRC': 'finnhub'}, mc['fallback_sources'].get(D26))
+mc = copy.deepcopy(newc)
+mc['closes'][D26] = dict(oldc['closes'][D26])
+mc['fallback_sources'] = {D26: dict(oldc['fallback_sources'][D26])}
+mc['btc_provisional'] = []
+chk('27 setup: Oct 26 history carries the coinbase / yahoo-meta / finnhub tags', mc['fallback_sources'].get(D26) == {'BTC': 'coinbase', 'MSTR': 'yahoo-meta', 'STRC': 'finnhub'}, mc['fallback_sources'].get(D26))
 Yc0 = Ycopy(P); Yc0[D26] = {k: v for k, v in P['closes'][D23].items() if k not in ('BTC', 'MSTR', 'STRC')}
 oc1 = run(mc, Yc0, N('2026-10-29T02:00:00'))
 chk('27 Grok R-t chain: does NOT freeze (days later, Yahoo still null): values and tags unchanged', all(oc1['closes'][D26][k] == mc['closes'][D26][k] for k in ('BTC', 'MSTR', 'STRC')) and oc1['fallback_sources'].get(D26) == mc['fallback_sources'][D26], oc1['fallback_sources'].get(D26))
@@ -586,11 +592,5 @@ for mins_, fin_ in ((19, False), (21, True)):
 Hff = copy.deepcopy(P); Hff['btc_provisional'] = []; Hff['fallback_sources'] = {D22: {'BTC': 'ffill-not-listed'}}
 rcf, Bf_, pvf, of_ = btcd_file([(D21, b21), (D22, 81300.0)], Hff, '2026-10-24T02:00:00')
 chk('28 SL pin ffill provenance in history: not a fallback (no pause, not provisional) and not a heal source (row unchanged)', rcf == 0 and D22 not in pvf and Bf_[D22] == 81300.0 and 'paused' not in of_, (rcf, Bf_, pvf, of_[-200:]))
-upw = copy.deepcopy(P); upw['updated'] = '2026-10-24T21:10:00Z'; upw['closes'][D23]['BTC'] = 81111.0; upw['fallback_sources'] = {}
-mew = copy.deepcopy(P); mew['updated'] = '2026-10-24T21:00:00Z'; mew['closes'][D23]['BTC'] = 81078.04; mew['fallback_sources'] = {D23: {'BTC': 'coinbase'}}
-mw = merge_of(upw, mew)
-chk('28 SL pin merge: the OLDER run (local, coinbase) loses to the newer pushed copy: newer value, and the loser\'s tag does not survive (R-t)', mw['closes'][D23]['BTC'] == 81111.0 and 'BTC' not in mw['fallback_sources'].get(D23, {}), (mw['closes'][D23]['BTC'], mw['fallback_sources'].get(D23)))
-mw2 = merge_of(mew, upw)
-chk('28 SL pin merge: order of the two files does not matter (newest "updated" wins)', mw2['closes'][D23]['BTC'] == 81111.0 and 'BTC' not in mw2['fallback_sources'].get(D23, {}), (mw2['closes'][D23]['BTC'], mw2['fallback_sources'].get(D23)))
 F = [n for n, ok in R if not ok]
 print('FREEZE SIMULATIONS', len(R), 'FAIL', len(F)); sys.exit(1 if F else 0)
