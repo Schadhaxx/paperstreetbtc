@@ -21,6 +21,23 @@ amount; the mirror gains a row when Portfolio applies a new record):
      with one extra mirror row, the tool appends exactly that row to
      ledger.js, compare.js and the live recap pages (frozen pages
      untouched), and the result still parses
+  6. the mirror-staleness signal: tools/strc_autoadd.mirror_lag_days
+     reports the lag in days — fresh at 0-1 (latest record today or
+     yesterday), stale at 2+. The lag is the signal the workflow log
+     carries when Portfolio has not published a newer record; the check
+     uses relative dates so it is deterministic whenever it runs.
+  7. the Yahoo extension appends: on a temp copy, with a fixture Yahoo
+     chart JSON declaring through Dec 4 at the flat $0.03, the tool
+     appends Dec 3 (pay Dec 4) and Dec 4 (pay Dec 7) to ledger.js,
+     compare.js, the live recap pages AND the mirror CSV — at the flat
+     rate, never Yahoo's amounts.
+  8. the amount-jump guard: with a fixture declaring Dec 3 at $0.10
+     (far off the $0.03 flat rate), the tool skips the Yahoo extension
+     with a warning and the ledger is unchanged (rc 0).
+  9. the derive pure function: month boundary (mirror ends Dec 30, Yahoo
+     declares through Jan 2 — only Dec 31 is extended, pay Jan 4 past
+     the New Year holiday, with a new-month warning) and a non-flat
+     mirror month (no rate determinable — no rows, warning).
 
 When check 1 fails, the fix is to add the missing row(s) to the mirror and
 let the auto-add (or a hand edit of the three lists) catch the ledger up;
@@ -200,6 +217,117 @@ def main():
         chk('strc_autoadd appends cleanly (temp copy)', False, repr(e)[:200])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+    # (6) the mirror-staleness signal (relative dates, deterministic).
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import strc_autoadd
+    import datetime as _dt
+    _today = _dt.date.today()
+
+    def _rows(end):
+        d1 = end - _dt.timedelta(days=1)
+        return [(str(d1), str(d1), str(end), '0.03'),
+                (str(end), str(end), str(end + _dt.timedelta(days=1)), '0.03')]
+
+    chk('mirror lag is 1 day when the latest record is yesterday',
+        strc_autoadd.mirror_lag_days(_rows(_today - _dt.timedelta(days=1)),
+                                     _today) == 1)
+    chk('mirror lag is 3 days when the latest record is 3 days ago',
+        strc_autoadd.mirror_lag_days(_rows(_today - _dt.timedelta(days=3)),
+                                     _today) == 3)
+
+    # (7)+(8) the Yahoo extension, end to end on temp copies with a
+    # fixture Yahoo chart JSON (deterministic, no network).
+    import json as _json
+
+    def _yahoo_fixture(amounts):
+        """amounts: {date: amount} -> chart v8 payload dict."""
+        divs = {}
+        for d, a in amounts.items():
+            ts = int(_dt.datetime(d.year, d.month, d.day, 15, 0,
+                                  tzinfo=_dt.timezone.utc).timestamp())
+            divs[str(ts)] = {'amount': a, 'date': ts}
+        return {'chart': {'result': [{'events': {'dividends': divs}}]}}
+
+    def _temp_tree():
+        tmp = tempfile.mkdtemp(prefix='strc-yahoo-')
+        for sub in ('assets/js', 'assets/data', 'recap'):
+            os.makedirs(os.path.join(tmp, sub), exist_ok=True)
+        for f in ('assets/js/ledger.js', 'assets/js/compare.js',
+                  'assets/data/strc_dividends_applied.csv'):
+            shutil.copy2(os.path.join(repo, f), os.path.join(tmp, f))
+        shutil.copytree(os.path.join(repo, 'recap'),
+                        os.path.join(tmp, 'recap'), dirs_exist_ok=True)
+        return tmp
+
+    D = _dt.date
+    try:
+        tmp = _temp_tree()
+        fx = os.path.join(tmp, 'yahoo.json')
+        with open(fx, 'w') as f:
+            _json.dump(_yahoo_fixture({D(2026, 12, 1): 0.03,
+                                       D(2026, 12, 2): 0.03,
+                                       D(2026, 12, 3): 0.03,
+                                       D(2026, 12, 4): 0.03}), f)
+        r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                            '--yahoo-file', fx],
+                           capture_output=True, text=True, timeout=60)
+        chk('Yahoo extension appends Dec 3+4 at the flat rate (temp copy)',
+            r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
+        if r.returncode == 0:
+            led3 = LEDGER_4.findall(
+                open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+            chk('appended ledger ends Dec 3 (pay Dec 4), Dec 4 (pay Dec 7)',
+                len(led3) == len(led) + 2 and
+                led3[-2] == ('2026-12-03', '2026-12-03', '2026-12-04', '0.03') and
+                led3[-1] == ('2026-12-04', '2026-12-04', '2026-12-07', '0.03'),
+                led3[-2:])
+            csv3 = read_csv(os.path.join(
+                tmp, 'assets/data/strc_dividends_applied.csv'))
+            chk('appended mirror CSV gains Dec 3+4 too',
+                len(csv3) == len(mirror) + 2 and
+                csv3[-2][0] == '2026-12-03' and csv3[-1][0] == '2026-12-04',
+                csv3[-2:])
+            cmp3 = list3(os.path.join(tmp, 'assets/js/compare.js'))
+            chk('appended compare.js == appended ledger',
+                cmp3 == [(e, p, float(x)) for _, e, p, x in led3])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        tmp = _temp_tree()
+        fx = os.path.join(tmp, 'yahoo.json')
+        with open(fx, 'w') as f:
+            _json.dump(_yahoo_fixture({D(2026, 12, 3): 0.10,
+                                       D(2026, 12, 4): 0.03}), f)
+        r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                            '--yahoo-file', fx],
+                           capture_output=True, text=True, timeout=60)
+        led4 = LEDGER_4.findall(
+            open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+        chk('amount jump skips the Yahoo extension, ledger unchanged',
+            r.returncode == 0 and led4 == led and
+            'far off the flat rate' in r.stderr,
+            (r.stdout + r.stderr).strip()[:200])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # (9) the derive pure function: month boundary + non-flat mirror.
+    hol = {'2027-01-01'}
+    rows_dec, warns = strc_autoadd.derive_yahoo_rows(
+        [('2026-12-29', '2026-12-29', '2026-12-30', '0.03'),
+         ('2026-12-30', '2026-12-30', '2026-12-31', '0.03')],
+        {D(2026, 12, 31): 0.03, D(2027, 1, 1): 0.03, D(2027, 1, 2): 0.03},
+        hol)
+    chk('month boundary extends only Dec 31 (pay Jan 4), warns new month',
+        rows_dec == [('2026-12-31', '2026-12-31', '2027-01-04', '0.03')] and
+        any('new month' in w for w in warns), (rows_dec, warns))
+    rows_flat, warns_flat = strc_autoadd.derive_yahoo_rows(
+        [('2026-12-01', '2026-12-01', '2026-12-02', '0.03'),
+         ('2026-12-02', '2026-12-02', '2026-12-03', '0.04')],
+        {D(2026, 12, 3): 0.03}, hol)
+    chk('non-flat mirror month derives nothing, warns',
+        rows_flat == [] and any('not flat' in w for w in warns_flat),
+        (rows_flat, warns_flat))
 
     print('STRC-LEDGER %d checks, %d FAIL' % (n[0], len(fails)))
     return 1 if fails else 0
