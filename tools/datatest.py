@@ -85,6 +85,12 @@ _, _E = ledger(_C, sorted(_C), LJ)
 _b = [e for e in _E if e[0] == 'berkshire' and e[2] == '2026-11-02']
 R.append(('ledger', 'DIV-NOV', 'Nov 1 record + Oct 15 record both bought at the Nov 2 close (Berkshire)', 2, len(_b), 0))
 R.append(('ledger', 'DIV-NOV', 'Oct 15 record still pays $0.50/sh at the Nov 2 close', 1, 1 if any(abs(e[3] / (20000 / C['2025-12-31']['STRC']) - 0.5) < 1e-9 for e in _b) else 0, 0))
+# DIV-DEC (daily STRC from Dec 1 2026, Nov 14 8-K; December rate kept at 12.00%): the catch-up records, checked as served.
+# December is in progress, so these pin the two authorised records and the
+# no-gaps shape — not a fixed count (later December records extend the run).
+_dec = [e for e in LJ if e[0].startswith('2026-12')]
+R.append(('ledger', 'DIV-DEC', 'Dec 1 + Dec 2 records are $0.03/share', 2, len([e for e in _dec if e[0] in ('2026-12-01', '2026-12-02') and abs(e[2] - 0.03) < 1e-9]), 0))
+R.append(('ledger', 'DIV-DEC', 'December ex-dates run Dec 1..N with no gaps', 1, 1 if sorted(e[0] for e in _dec) == ['2026-12-%02d' % i for i in range(1, len(_dec) + 1)] else 0, 0))
 NM = {SL[k][0]: k for k in SL}
 S = {n: VAL[k] for n, k in NM.items()}; S['Spot BTC'] = {d: C[d]['BTC'] for d in D}
 num = lambda s: float(re.sub(r'[^\d.\-]', '', s.replace('−', '-'))) if s and re.search(r'\d', s) else None
