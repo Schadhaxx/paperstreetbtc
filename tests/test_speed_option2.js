@@ -93,7 +93,7 @@ for (const h of htmls) {
   if (!/btcchart\.js\?v=wr26/.test(t)) { bad++; console.log('FAIL stale btcchart pin', path.relative(R, h)); }
   if (/btcchart\.js\?v=et15/.test(t)) { bad++; console.log('FAIL still et15', path.relative(R, h)); }
 }
-chk('all btcchart.html refs use ?v=wr26 (16 files)', bad === 0 && refs === 16);
+chk('all btcchart.html refs use ?v=wr26 (17 files)', bad === 0 && refs === 17);
 chk('no burned btcchart pins (et5/et6/et7/et8/et12/et13/et14/et15/et21/et22/et23) in new files',
   !/btcchart(?:-panel)?\.js\?v=et(?:5|6|7|8|12|13|14|15|21|22|23)\b/.test(pill + panel));
 
