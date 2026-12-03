@@ -116,7 +116,7 @@ finally:
 # moment), not the live assets/data/, which main refreshes every few
 # minutes and which therefore drifts out from under a data-independent
 # suite. Refresh the fixture dir deliberately if the file formats change.
-FROZEN = os.path.join(ROOT, 'tests', 'fixtures', 'cmp-2026-11-27')
+FROZEN = os.path.join(ROOT, 'tests', 'fixtures', 'site-data-2026-11-27')
 shipped = os.path.join(FROZEN, 'cmp-daily.json')
 code5, out5, err5 = run(['--check-only', '--out', shipped, '--pack', os.path.join(FROZEN, 'screener-pack.json'), '--weekly-dir', FROZEN])
 chk('shipped file passes check-only', code5 == 0, err5 or out5)
