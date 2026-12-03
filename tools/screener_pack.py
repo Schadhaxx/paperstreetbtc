@@ -35,7 +35,10 @@ Rules. asOf is the newest date every source covers: the indicator
 files lag by a day in practice (WTI/GOLD were a day behind the
 stocks on 2 Dec 2026), so the pack advances to the slowest source's
 date rather than publishing a newer pack with older futures prices
-in it. baseClose / name / unit are preserved from the old pack
+in it. Idempotency: when the derived data (asOf, rows, indicators)
+is unchanged, derive() returns the old pack untouched — no version
+bump, no sources rewrite — so a rerun writes a byte-identical file
+and the recap job commits nothing. baseClose / name / unit are preserved from the old pack
 (the 31 Dec 2025 baseline, except SPCX listing 12 Jun 2026) and a
 cmp-daily baseClose that disagrees with the pack's is a hard error
 — the baseline never moves silently. A failed run never exits 0
@@ -265,6 +268,15 @@ def derive(pack_path, cmp_path, daily_dir, fx_fixture):
                      'prevClose': r['prevClose'], 'price': r['price'],
                      'symbol': sym, 'unit': old_row.get('unit'), 'ytdPct': r['ytdPct']})
     old_asof = old.get('asOf')
+    # Idempotency: when the derived data is unchanged, return the old
+    # pack untouched — no version bump, no sources rewrite — so a rerun
+    # writes a byte-identical file and the recap job's cmp sees no
+    # diff and commits nothing. Without this, every recap re-trigger
+    # (every 5 minutes after 6 PM ET while WTI/GOLD lag) would commit
+    # a version-only change.
+    if (old_asof == asof.isoformat() and old.get('rows') == rows
+            and old.get('indicators') == inds):
+        return old
     sources = (f"{dlabel(asof)} closes (latest completed session; prev close {dlabel(dt.date.fromisoformat(prev_date))}). "
                f"Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). "
                f"WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). "
