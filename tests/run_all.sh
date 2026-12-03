@@ -77,6 +77,7 @@ runf vehicle_daily python3 tests/test_vehicle_daily.py                       # E
 runf stock_weekly_py python3 tests/test_stock_weekly.py                       # screener stock candles: generator fixtures + shipped invariants
 runf stock_weekly_js node tests/test_stock_weekly.js                          # screener stock candles: shipped JSON invariants (brief 4.6)
 runf screener_daily_py python3 tests/test_screener_daily.py                   # screener daily closes: Yahoo null-close fallback (history, then shipped daily)
+run screener_pack_py python3 tests/test_screener_pack.py                     # screener pack: nightly regen from cmp-daily/ind-daily + Yahoo FX (offline fixtures, no network)
 run screener_alert_py python3 tests/test_screener_alert.py                   # recap fail-loud step: quiet when published, alert once per incident
 run prices_screener_wiring python3 tests/test_prices_screener_wiring.py      # Desk follow-ups: recap fail-loud failed=unknown + ind-lag recap re-run bound
 runf sparkline node tests/test_sparkline.js                                  # Desk sparklines (enhancements 6): SVG geometry, colour, pack freshness
