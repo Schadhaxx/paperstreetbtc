@@ -74,7 +74,7 @@ chk('tags near the top are shifted inside the plot', Math.min.apply(null, spEdge
 chk('trigger above support swaps nothing (stable on ties)', JSON.stringify(M.spreadTags([50, 50], 27, 0, 300)) === JSON.stringify([36.5, 63.5]));
 chk('lines default OFF (TA plan: overlays off by default)', /MA200_ON=false,ma200FailAt=0;/.test(src) && /FLOOR_ON=false,floorFailAt=0;/.test(src));
 chk('no tag on the projection end (projTag:false); support + trigger tags named', /projTag:false/.test(src) && /pre:'Support '/.test(src) && /pre:'Trigger '/.test(src));
-chk('shading never runs past the last data point', /_x1=_bi<n\?X\(_bi\):X\(n-1\);/.test(src) && !/_x1=_bi<n\?X\(_bi\):L\+iw;/.test(src));
+chk('shading never runs past the last data point', /_x1=_bi<=v1\?X\(_bi\):X\(v1\);/.test(src) && !/_x1=_bi<=v1\?X\(_bi\):L\+iw;/.test(src)); /* Pinch-to-zoom: the shading loop runs over absolute daily indices in the visible window [v0,v1], so the flush is X(v1), not X(n-1). */
 chk('note carries a one-line shading legend', /Red shading = completed weeks that closed below the 200-week MA\./.test(src));
 chk('note is tagged bc-nt-ltl when the lines draw (clock shows it)', /classList\.toggle\('bc-nt-ltl'/.test(src));
 const clockCss = fs.readFileSync(path.join(R, 'clock/clock-v4.css'), 'utf8');
