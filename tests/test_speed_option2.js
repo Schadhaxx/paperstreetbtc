@@ -79,7 +79,7 @@ chk('s2.js has no Chart.js fallback (no new Chart, no typeof Chart)',
 const htmls = [];
 (function walk(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-    if (e.name === '.git' || e.name === 'node_modules') continue;
+    if (e.name === '.git' || e.name === 'node_modules' || e.name === 'fixtures') continue;   // go-live: frozen recap fixture pages are not site pages
     const p = path.join(d, e.name);
     if (e.isDirectory()) walk(p);
     else if (e.name.endsWith('.html')) htmls.push(p);
