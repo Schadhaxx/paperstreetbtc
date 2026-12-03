@@ -172,7 +172,7 @@ run ta_stage4 python3 tests/test_ta_stage4.py "http://127.0.0.1:$PORT" "$WORK/sh
 run ta_rotate python3 tests/test_rotate_hint.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA rotate hint: portrait pill bottom-left of the clock chart, tap enters fs chart + prompt, landscape hides, overlap 0
 run ytd_chart_scroll python3 tests/test_ytd_chart_scroll.py "http://127.0.0.1:$PORT"  # YTD chart must not trap phone/iPad scroll (Speed Option 2 rollback)
 runf orphan_clock_light_mode env PS_SHOTS="$WORK/shots" python3 tests/test_clock_light_mode.py  # INFRA: orphan browser suites (self-contained servers)
-runf orphan_grok_live_feel_fixes env PS_SHOTS="$WORK/shots" python3 tests/test_grok_live_feel_fixes.py
+run orphan_grok_live_feel_fixes env PS_SHOTS="$WORK/shots" python3 tests/test_grok_live_feel_fixes.py
 runf orphan_grok_missing_checks python3 tests/test_grok_missing_checks.py
 kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true; SRV=""
 dfcheck end

@@ -29,11 +29,12 @@ from playwright.sync_api import sync_playwright
 
 PORT = 8942
 BASE = f"http://127.0.0.1:{PORT}"
-CHROME = "/home/hatch/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome"
-SHOTS = os.environ.get('PS_SHOTS') or "/home/hatch/workspace/your_files/live-feel-grok-fixes-shots"
+# INFRA r1: no author-machine paths — system Chrome if present, else the Playwright cache; repo = this checkout.
+CHROME = "/usr/bin/google-chrome" if os.path.exists("/usr/bin/google-chrome") else os.path.expanduser("~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome")
+SHOTS = os.environ.get('PS_SHOTS') or os.path.join(os.environ.get("TMPDIR", "/tmp"), "live-feel-grok-fixes-shots")
 # Repo checkout to serve + run `git ls-tree` in. Override with
 # LF_REPO to run against a different checkout of the same branch.
-REPO = os.environ.get("LF_REPO", "/home/hatch/workspace/ps-live-feel-grok")
+REPO = os.environ.get("LF_REPO", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 os.makedirs(SHOTS, exist_ok=True)
 srv = subprocess.Popen(
