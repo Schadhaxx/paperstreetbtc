@@ -140,6 +140,24 @@ try:
                         '--cmp', cmp_path, '--daily-dir', daily_dir,
                         '--fx-fixture', fx_path])
     chk('check-only passes on a fresh pack', code == 0, err)
+
+    # Idempotency: rerunning against the pack just written changes
+    # nothing — no version bump, no sources rewrite, byte-identical
+    # output. (Chief review: a version-only rerun would commit every
+    # 5 minutes while WTI/GOLD lag.)
+    out2 = os.path.join(td, 'out2.json')
+    code, _, err = run(['--out', out2, '--pack', out, '--cmp', cmp_path,
+                        '--daily-dir', daily_dir, '--fx-fixture', fx_path])
+    chk('rerun with unchanged data succeeds', code == 0, err)
+    doc2 = json.load(open(out2))
+    chk('rerun does not bump the version', doc2['version'] == 14, doc2['version'])
+    chk('rerun does not rewrite sources', doc2['sources'] == doc['sources'], doc2['sources'])
+    chk('rerun output is byte-identical', open(out2, 'rb').read() == open(out, 'rb').read())
+    code, _, err = run(['--check-only', '--out', out2, '--pack', out,
+                        '--cmp', cmp_path, '--daily-dir', daily_dir,
+                        '--fx-fixture', fx_path])
+    chk('check-only passes on the rerun pack', code == 0, err)
+
     tampered = json.load(open(out))
     tampered['rows'][0]['price'] = 999.99
     json.dump(tampered, open(out, 'w'))
