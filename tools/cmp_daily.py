@@ -37,8 +37,16 @@ does not use the fallback: a fixture is the operator's exact bars.
 For BTC the lookup uses the bar's UTC date, the same date the PR #19
 fixture took from history for the null 24 Nov 2026 bar.
 
+Visibility (never a failure). Fallback use is counted in the run log
+AND surfaced outside it: a section in the GitHub job summary
+($GITHUB_STEP_SUMMARY, written whenever the variable is set; "0
+fallbacks" is written too, so an absent section means the tool did not
+run) and, with --status-out FILE, a small JSON file
+{"tool": "cmp_daily", "fallbacks": {"count", "bySource", "items"}}.
+Writing either never changes the exit code: a fallback is by design.
+
 usage:
-  python3 tools/cmp_daily.py [--out assets/data/cmp-daily.json] [--pack assets/data/screener-pack.json] [--history history.json] [--shipped assets/data/cmp-daily.json]
+  python3 tools/cmp_daily.py [--out assets/data/cmp-daily.json] [--pack assets/data/screener-pack.json] [--history history.json] [--shipped assets/data/cmp-daily.json] [--status-out FILE]
   python3 tools/cmp_daily.py --fixture bars.json --pack pack.json --out FILE [--now ISO]
   python3 tools/cmp_daily.py --check-only [--out assets/data/cmp-daily.json] [--pack ...] [--weekly-dir assets/data]
 """
@@ -461,10 +469,69 @@ def write_doc(path, doc):
     os.replace(tmp, path)
 
 
+def fallback_report(fallbacks):
+    """Structured view of the fallbacks used in this run (r1 review fix a):
+    {'count': N, 'bySource': {label: n}, 'items': [{symbol, date, close,
+    source}]}. Pure; the caller decides where to surface it."""
+    by = {}
+    for _sym, _day, _v, src in fallbacks:
+        by[src] = by.get(src, 0) + 1
+    return {
+        'count': len(fallbacks),
+        'bySource': by,
+        'items': [{'symbol': sym, 'date': day.isoformat(), 'close': v, 'source': src}
+                  for sym, day, v, src in fallbacks],
+    }
+
+
+def surface_fallbacks(fallbacks, status_path=None, summary_path=None):
+    """Make fallback use visible outside the run log (r1 review fix a):
+    a GitHub job-summary section (when GITHUB_STEP_SUMMARY is set, or
+    summary_path is given) and an optional --status-out JSON file. This
+    is reporting only and NEVER fails the job: a fallback is the
+    designed behaviour, and any error while writing is swallowed with a
+    warning on stderr. Returns the report dict."""
+    rep = fallback_report(fallbacks)
+    summary_path = summary_path or os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary_path:
+        try:
+            lines = []
+            if rep['count']:
+                lines.append(f"### :information_source: cmp-daily: {rep['count']} Yahoo-null fallback(s) used")
+                lines.append('Filled from the site\'s own records (never invented). The job is not failed by design.')
+                lines.append('')
+                lines.append('| source | count |')
+                lines.append('|---|---|')
+                for src, c in sorted(rep['bySource'].items()):
+                    lines.append(f'| {src} | {c} |')
+                lines.append('')
+                lines.append('| symbol | date | close | source |')
+                lines.append('|---|---|---|---|')
+                for it in rep['items']:
+                    lines.append(f"| {it['symbol']} | {it['date']} | {it['close']} | {it['source']} |")
+            else:
+                lines.append('### cmp-daily: 0 Yahoo-null fallbacks used')
+            with open(summary_path, 'a') as fh:
+                fh.write('\n'.join(lines) + '\n')
+        except Exception as e:
+            print(f'WARNING could not write job summary: {type(e).__name__}: {e}', file=sys.stderr)
+    if status_path:
+        try:
+            tmp = status_path + '.tmp'
+            with open(tmp, 'w') as fh:
+                json.dump({'tool': 'cmp_daily', 'fallbacks': rep}, fh, indent=2)
+                fh.write('\n')
+            os.replace(tmp, status_path)
+        except Exception as e:
+            print(f'WARNING could not write status file: {type(e).__name__}: {e}', file=sys.stderr)
+    return rep
+
+
 def main(argv):
     out, pack_path, fixture, now, check_only, weekly_dir, history_path, shipped_path = (
         'assets/data/cmp-daily.json', 'assets/data/screener-pack.json', None, None, False, 'assets/data',
         None, 'assets/data/cmp-daily.json')
+    status_out = None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -482,6 +549,8 @@ def main(argv):
             history_path = argv[i + 1]; i += 2
         elif a == '--shipped':
             shipped_path = argv[i + 1]; i += 2
+        elif a == '--status-out':
+            status_out = argv[i + 1]; i += 2
         elif a == '--check-only':
             check_only = True; i += 1
         else:
@@ -537,6 +606,11 @@ def main(argv):
         print(f'FALLBACK {sym}: {day} close {v} from {src} (Yahoo null)')
     if fallbacks:
         print(f'cmp-daily: {len(fallbacks)} fallback(s) used (see FALLBACK lines above)')
+    # Visible outside the run log (job summary + optional --status-out
+    # JSON). Reporting only: never changes the exit code.
+    rep = surface_fallbacks(fallbacks, status_out)
+    if rep['count']:
+        print('cmp-daily: fallbacks by source: ' + ', '.join(f'{k}={v}' for k, v in sorted(rep['bySource'].items())))
     doc = build_doc(built, now)
     # NYSE names must share the equity cutoff. A benchmark may end on asOf
     # or, for BTC, on the UTC cutoff, which can be the next calendar day.

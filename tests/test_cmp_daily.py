@@ -334,7 +334,52 @@ try:
             e2e_doc['symbols']['TSLA']['closes'][e2e_doc['symbols']['TSLA']['dates'].index('2026-01-06')] == 103.0)
         chk('e2e FALLBACK line printed', 'FALLBACK TSLA: 2026-01-06 close 103.0 from site history' in e2e_log, e2e_log)
         chk('e2e all 19 symbols built', set(cd.ORDER) <= set(e2e_doc['symbols']))
+        # r1 fix (a): fallback counts surfaced outside the run log
+        # (job summary + --status-out JSON); never fails the job.
         os.remove(e2e_out)
+        e2e_sum = os.path.join(td5, 'summary.md')
+        e2e_stat = os.path.join(td5, 'status.json')
+        _old_sum = os.environ.get('GITHUB_STEP_SUMMARY')
+        os.environ['GITHUB_STEP_SUMMARY'] = e2e_sum
+        try:
+            bufs = io.StringIO()
+            with contextlib.redirect_stdout(bufs), contextlib.redirect_stderr(bufs):
+                rc_s = cd.main(['--history', e2e_hist, '--shipped', e2e_ship_missing,
+                                '--pack', e2e_pack, '--out', e2e_out, '--weekly-dir', td5, '--now', e2e_now,
+                                '--status-out', e2e_stat])
+            chk('e2e summary run still exits 0 with a fallback', rc_s == 0, bufs.getvalue())
+            sum_txt = open(e2e_sum).read() if os.path.exists(e2e_sum) else ''
+            chk('job summary reports 1 fallback', '1 Yahoo-null fallback(s) used' in sum_txt, sum_txt)
+            chk('job summary lists symbol, date, close, source',
+                '| TSLA | 2026-01-06 | 103.0 | site history |' in sum_txt, sum_txt)
+            chk('log carries the by-source count', 'fallbacks by source: site history=1' in bufs.getvalue(), bufs.getvalue())
+            st = json.load(open(e2e_stat))
+            chk('status JSON count + bySource', st['fallbacks']['count'] == 1
+                and st['fallbacks']['bySource'] == {'site history': 1}, st)
+            chk('status JSON item', st['fallbacks']['items'] == [{'symbol': 'TSLA', 'date': '2026-01-06',
+                'close': 103.0, 'source': 'site history'}], st)
+            os.remove(e2e_out)
+            # reporting errors never fail the job: summary + status paths unwritable
+            os.environ['GITHUB_STEP_SUMMARY'] = os.path.join(td5, 'no', 'such', 'dir', 's.md')
+            bufu = io.StringIO()
+            with contextlib.redirect_stdout(bufu), contextlib.redirect_stderr(bufu):
+                rc_u = cd.main(['--history', e2e_hist, '--shipped', e2e_ship_missing,
+                                '--pack', e2e_pack, '--out', e2e_out, '--weekly-dir', td5, '--now', e2e_now,
+                                '--status-out', os.path.join(td5, 'no', 'such', 'st.json')])
+            chk('unwritable summary/status paths do not fail the job', rc_u == 0 and os.path.exists(e2e_out), bufu.getvalue())
+            chk('unwritable paths only warn', 'WARNING could not write job summary' in bufu.getvalue()
+                and 'WARNING could not write status file' in bufu.getvalue(), bufu.getvalue())
+        finally:
+            if _old_sum is None:
+                os.environ.pop('GITHUB_STEP_SUMMARY', None)
+            else:
+                os.environ['GITHUB_STEP_SUMMARY'] = _old_sum
+        # zero fallbacks: summary still says so (an absent section = tool did not run)
+        rep0 = cd.surface_fallbacks([], None, os.path.join(td5, 'sum0.md'))
+        chk('zero-fallback report', rep0 == {'count': 0, 'bySource': {}, 'items': []}, rep0)
+        chk('zero-fallback summary written', '0 Yahoo-null fallbacks used' in open(os.path.join(td5, 'sum0.md')).read())
+        if os.path.exists(e2e_out):
+            os.remove(e2e_out)
         buf2 = io.StringIO()
         with contextlib.redirect_stdout(buf2), contextlib.redirect_stderr(buf2):
             rc_e2e2 = cd.main(['--shipped', e2e_ship_missing,

@@ -7,7 +7,8 @@ scans every shipped file (*.html, *.js, *.css — outside tests/,
 handback/, proposals/, worker/) and asserts:
 
 1. One pin value per referenced file: every reference to the same file
-   (by basename) carries the same ?v= value. The invariant is PER FILE,
+   (keyed by its resolved repo-relative PATH, not its basename — r1
+   review fix c) carries the same ?v= value. The invariant is PER FILE,
    not per prefix — the et/cr prefixes are shared across different
    files (et.js et2, s5.js et4, compare.js et36; nav.css cr030, ui5.js
    cr015), so grouping by prefix would false-positive.
@@ -26,7 +27,8 @@ import os
 import re
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# PINS_ROOT lets tests/test_pins_selftest.py point the scan at a synthetic tree.
+ROOT = os.environ.get('PINS_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP_DIRS = {'tests', 'handback', 'proposals', 'worker', '.git', '__pycache__'}
 PIN_RE = re.compile(r"([A-Za-z0-9_./-]+\.(?:js|css|json))\?v=([A-Za-z0-9]+)")
 VDEF_RE = re.compile(r"\b(CMP_V|DAILY_V|STOCK_V)\s*=")
@@ -54,8 +56,13 @@ def shipped_files():
 
 
 # (1) one pin value per referenced file + (3) referenced file exists
-by_file = {}   # basename -> {pin: [referencing files]}
-by_path = {}   # basename -> set of resolved paths
+# Keyed by the RESOLVED repo-relative path, not the basename (r1 review
+# fix c): two different files that share a basename (e.g. a clock/ copy
+# and an assets/js/ copy) must not be merged, and one file referenced by
+# different spellings (../assets/js/x.js, /assets/js/x.js) must still
+# collapse to one key. Today every basename maps to exactly one path, so
+# the check count is unchanged (84).
+by_file = {}   # repo-relative resolved path -> {pin: [referencing files]}
 for path in shipped_files():
     try:
         text = open(path, encoding='utf-8', errors='replace').read()
@@ -65,8 +72,6 @@ for path in shipped_files():
     for ref, pin in PIN_RE.findall(text):
         if ref.startswith(('http://', 'https://', '//')):
             continue
-        base = os.path.basename(ref)
-        by_file.setdefault(base, {}).setdefault(pin, []).append(rel)
         if ref.startswith('/'):
             resolved = os.path.normpath(os.path.join(ROOT, ref.lstrip('/')))
         elif path.endswith('.js'):
@@ -81,19 +86,18 @@ for path in shipped_files():
         else:
             # HTML src/href and CSS url() resolve against the file.
             resolved = os.path.normpath(os.path.join(os.path.dirname(path), ref))
-        by_path.setdefault(base, set()).add(resolved)
+        key = os.path.relpath(resolved, ROOT)
+        by_file.setdefault(key, {}).setdefault(pin, []).append(rel)
 
-for base in sorted(by_file):
-    pins = by_file[base]
-    chk("one pin for %s (%s)" % (base, ", ".join(sorted(pins))),
+for key in sorted(by_file):
+    pins = by_file[key]
+    chk("one pin for %s (%s)" % (key, ", ".join(sorted(pins))),
         len(pins) == 1, {p: sorted(set(r))[:3] for p, r in pins.items()})
-    for resolved in sorted(by_path.get(base, ())):
-        chk("%s exists (%s)" % (base, os.path.relpath(resolved, ROOT)),
-            os.path.exists(resolved), resolved)
+    chk("%s exists" % key, os.path.exists(os.path.join(ROOT, key)), key)
 
-# (2) loader/panel pairs match
-wr = by_file.get('btcchart.js', {})
-wrp = by_file.get('btcchart-panel.js', {})
+# (2) loader/panel pairs match (by full path)
+wr = by_file.get('assets/js/btcchart.js', {})
+wrp = by_file.get('assets/js/btcchart-panel.js', {})
 if wr and wrp:
     chk("btcchart.js and btcchart-panel.js share one wr pin",
         set(wr) == set(wrp) and len(wr) == 1,

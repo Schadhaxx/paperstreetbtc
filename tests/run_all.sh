@@ -37,8 +37,8 @@ echo "build tree $(git rev-parse HEAD^{tree} 2>/dev/null) | head $(git rev-parse
 # recomputable unit ID: bp-<first 12 hex of sha256 over the BP patch series, in order>. Patches dir: $PATCHES or ../fix-proposals/bp
 PD=${PATCHES:-$REPO/../fix-proposals/bp}; if ls "$PD"/00[0-9][0-9]-*.patch >/dev/null 2>&1; then echo "unit ID bp-$(cat "$PD"/00[0-9][0-9]-*.patch | sha256sum | cut -c1-12) (from $PD/00[0-9][0-9]-*.patch)"; fi
 export PS_WATCH=${PS_WATCH:-$PD/watch_past_values.py}   # ops tool (not deployed), used by the Grok simbp1 repros
-declare -A RES; FAILS=0
-run(){ local name="$1"; shift; echo; echo "=== $name"; if "$@" > "$WORK/$name.log" 2>&1; then RES[$name]="PASS"; else RES[$name]="FAIL"; FAILS=$((FAILS+1)); fi; if [ "$name" = mutation ] || [ "$name" = reviewer_repros ]; then cat "$WORK/$name.log"; else tail -n 3 "$WORK/$name.log"; fi; dfcheck "$name"; }
+declare -A RES; declare -A SECS; FAILS=0; T_ALL=$SECONDS   # INFRA r1: per-suite wall-clock seconds, printed in the SUMMARY
+run(){ local name="$1"; shift; local t0=$SECONDS; echo; echo "=== $name"; if "$@" > "$WORK/$name.log" 2>&1; then RES[$name]="PASS"; else RES[$name]="FAIL"; FAILS=$((FAILS+1)); fi; SECS[$name]=$((SECONDS-t0)); if [ "$name" = mutation ] || [ "$name" = reviewer_repros ]; then cat "$WORK/$name.log"; else tail -n 3 "$WORK/$name.log"; fi; dfcheck "$name"; }
 # expected data = history (live or given); BP has no overrides.json handling (as live)
 python3 - "$HIST" "$OVR" "$WORK/history.json" <<'PY' || { echo "cannot prepare expected history"; exit 2; }
 import json, sys, urllib.request
@@ -95,6 +95,8 @@ run cmp_js node tests/test_cmp.js                                            # c
 run ps_ev node tests/test_ps_ev.js                                             # Stage 3: event analytics client (ps-ev.js) — hooks, ?src=, opt-out, dedupe
 run cmp_share node tests/test_cmp_share.js                                  # shareable calculator links (enhancements 4): hash encode/decode
 run pins python3 tests/test_pins.py                                         # INFRA: version pins — one value per file, loader/panel pairs match, files exist (no live pin values changed)
+run pins_selftest python3 tests/test_pins_selftest.py                      # INFRA r1 (fix c): the pin check is keyed by full path — synthetic trees prove it
+run clock_worker_memo node tests/test_clock_worker_memo.js                  # INFRA r1 (item 3 + fix b): /clock/ shared Worker fetch — one fetch per cycle, failures never cached
 run orphan_anomaly python3 tests/test_anomaly.py                            # INFRA: orphan suites run_all.sh used to omit (Python supercharge slices + misc)
 run orphan_backtest python3 tests/test_backtest.py
 run orphan_bars_float_labels python3 tests/test_bars_float_labels.py
@@ -167,6 +169,6 @@ run orphan_grok_live_feel_fixes env PS_SHOTS="$WORK/shots" python3 tests/test_gr
 run orphan_grok_missing_checks python3 tests/test_grok_missing_checks.py
 kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true; SRV=""
 dfcheck end
-echo; echo "=== SUMMARY (logs + screenshots in $WORK; removed on exit unless KEEP_WORK=1)"; for k in $(printf '%s\n' "${!RES[@]}" | sort); do printf '  %-28s %s\n' "$k" "${RES[$k]}"; done
+echo; echo "=== SUMMARY (logs + screenshots in $WORK; removed on exit unless KEEP_WORK=1)"; for k in $(printf '%s\n' "${!RES[@]}" | sort); do printf '  %-28s %-5s %4ss\n' "$k" "${RES[$k]}" "${SECS[$k]:-0}"; done; echo "TIMING total $((SECONDS-T_ALL))s wall; slowest 5:"; for k in "${!SECS[@]}"; do echo "${SECS[$k]} $k"; done | sort -rn | head -5 | sed 's/^/  /'
 grep -h "^WARN\|WARNINGS" "$WORK"/datatest_strict.log 2>/dev/null | head -5 || true
 echo "RUN-ALL: $FAILS suite(s) failed"; exit $((FAILS>0))
