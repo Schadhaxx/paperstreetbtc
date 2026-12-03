@@ -837,6 +837,30 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
           persist-credentials: true
+      - name: STRC dividend auto-add (validated; never blocks the recap or prices)
+        id: strc_autoadd
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          # Appends each newly declared daily STRC record from the Portfolio
+          # mirror (assets/data/strc_dividends_applied.csv) to the three
+          # dividend lists (assets/js/ledger.js, assets/js/compare.js and
+          # the live recap pages). Runs BEFORE the staging copy, so the
+          # recap values below already include any new record. The tool is
+          # fail-safe: on any problem it changes nothing and exits 1, and
+          # the lists must agree before it appends — a drifted list skips
+          # the update for the night (changed=0) rather than publishing a
+          # half-fresh ledger.
+          set +e
+          python3 tools/strc_autoadd.py 2>&1 | tee /tmp/strc-autoadd.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::strc auto-add skipped; the dividend lists keep the last good state"
+            echo "changed=0" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          if ! git diff --quiet -- assets/js/ledger.js assets/js/compare.js recap/; then echo "updated strc lists"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
       - name: Build in a staging copy, validate and test, then move into place
         id: gen
         run: |
@@ -995,16 +1019,17 @@ jobs:
           if ! cmp -s /tmp/screener-pack.json assets/data/screener-pack.json; then cp /tmp/screener-pack.json assets/data/screener-pack.json.tmp && mv assets/data/screener-pack.json.tmp assets/data/screener-pack.json; echo "updated screener-pack.json"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
       - name: Commit and push (fast-forward only, retries)
         id: push
-        if: steps.gen.outputs.changed == '1' || steps.opens.outputs.changed == '1' || steps.vehicle.outputs.changed == '1' || steps.screener_daily.outputs.changed == '1' || steps.cmp_daily.outputs.changed == '1' || steps.screener_pack.outputs.changed == '1'
+        if: steps.gen.outputs.changed == '1' || steps.opens.outputs.changed == '1' || steps.vehicle.outputs.changed == '1' || steps.screener_daily.outputs.changed == '1' || steps.cmp_daily.outputs.changed == '1' || steps.screener_pack.outputs.changed == '1' || steps.strc_autoadd.outputs.changed == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- recap/ sitemap.xml assets/data/btc-daily.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
+          git add -- recap/ sitemap.xml assets/js/ledger.js assets/js/compare.js assets/data/btc-daily.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
           msg=""; [ "${{ steps.gen.outputs.changed }}" = 1 ] && msg="recap/btc-daily"; [ "${{ steps.opens.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }opens"
           [ "${{ steps.vehicle.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }vehicle"
           [ "${{ steps.screener_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }screener-daily"
           [ "${{ steps.cmp_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }cmp-daily"
           [ "${{ steps.screener_pack.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }screener-pack"
+          [ "${{ steps.strc_autoadd.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }strc-dividends"
           git commit -q -m "$msg: refresh from final closes $(date -u +%FT%TZ)"
           for wait in 0 5 15 30; do
             sleep $wait
