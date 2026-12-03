@@ -850,9 +850,16 @@ jobs:
           # fail-safe: on any problem it changes nothing and exits 1, and
           # the lists must agree before it appends — a drifted list skips
           # the update for the night (changed=0) rather than publishing a
-          # half-fresh ledger.
+          # half-fresh ledger. With --fetch-yahoo it also extends the
+          # mirror itself: flat daily rate from the latest mirror rows,
+          # Yahoo only as the declared-through date (never for amounts),
+          # pay = next NYSE session, new-month + amount-jump guards — see
+          # tools/strc_autoadd.py. New Yahoo rows go to the mirror CSV as
+          # well, and the commit below includes the CSV, so the mirror
+          # update rides along with the ledger. A MIRROR STALE warning in
+          # this log means the mirror lags today by 2+ days.
           set +e
-          python3 tools/strc_autoadd.py 2>&1 | tee /tmp/strc-autoadd.log
+          python3 tools/strc_autoadd.py --fetch-yahoo 2>&1 | tee /tmp/strc-autoadd.log
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" -ne 0 ]; then
@@ -860,7 +867,7 @@ jobs:
             echo "changed=0" >> $GITHUB_OUTPUT
             exit 0
           fi
-          if ! git diff --quiet -- assets/js/ledger.js assets/js/compare.js recap/; then echo "updated strc lists"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
+          if ! git diff --quiet -- assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv recap/; then echo "updated strc lists"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
       - name: Build in a staging copy, validate and test, then move into place
         id: gen
         run: |
@@ -1023,7 +1030,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- recap/ sitemap.xml assets/js/ledger.js assets/js/compare.js assets/data/btc-daily.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
+          git add -- recap/ sitemap.xml assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv assets/data/btc-daily.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
           msg=""; [ "${{ steps.gen.outputs.changed }}" = 1 ] && msg="recap/btc-daily"; [ "${{ steps.opens.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }opens"
           [ "${{ steps.vehicle.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }vehicle"
           [ "${{ steps.screener_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }screener-daily"
