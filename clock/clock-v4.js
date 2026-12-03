@@ -91,6 +91,7 @@
         if (p && p.catch) p.catch(function () {});
       } catch (e) {}
     }
+    fsRestore = false; cancelAt = 0; /* a deliberate exit never re-enters */
     apply(null);
     if (opener) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
     opener = null;
@@ -112,22 +113,64 @@
   document.addEventListener('keydown', function (e) {
     if ((e.key === 'Escape' || e.key === 'Esc') && mode) exit();
   });
-  /* Video fix (15 Nov 2026): if a pill drag is in progress when the browser
-     leaves full screen, don't kill the full-screen mode (and the pill) under
-     the user's finger — defer the exit until the drag ends (endDrag re-checks
-     and exits then). Exit button / Esc / a swipe-down with no drag still exit
-     at once. `drag` / `fsExitPending` live with the pill drag state below;
-     onFsChange only ever runs on a real event, after this script has run, so
-     the hoisted vars are assigned by then. */
+  /* Video fix (15 Nov 2026) + iPad pill-drag fix (2 Dec 2026): iPad Safari
+     can leave native full screen in the middle of a pill drag (it claims the
+     touch as its own swipe-down gesture). That exit is not the user's
+     choice, so keep the full-screen mode (the CSS layout stays on, the pill
+     stays under the finger) and put native full screen back at the end of
+     the drag. requestFullscreen() needs user activation, and a touch
+     pointerup carries it, so the re-entry runs inside a pointerup handler.
+     iPad often cancels the drag first (pointercancel) and only then sends
+     fullscreenchange, so an exit that lands within FS_GRACE_MS of a touch
+     drag's pointercancel counts as mid-drag too; that case is restored on
+     the next pointerup (the cancelled pointer never sends one).
+     A deliberate exit is never fought: Exit button / Esc / the system X or
+     a swipe with no drag going on exit at once, a mouse drag is treated as
+     deliberate (Esc during a desktop drag), and a pointerup on Exit or a
+     mode button drops the pending re-entry. `drag` and the pending flags
+     live with the pill drag state below; onFsChange only ever runs on a
+     real event, after this script has run, so the hoisted vars are
+     assigned by then. */
+  var FS_GRACE_MS = 800;
+  var fsRestore = false, cancelAt = 0;
+  function nowMs() { return Date.now(); }
+  function inGrace() { return !!cancelAt && nowMs() - cancelAt <= FS_GRACE_MS; }
   function onFsChange() {
     syncIpadFs();
     if (!fsEl() && mode) {
-      if (drag) { fsExitPending = true; return; }
+      if (drag && drag.touch) { fsRestore = true; return; }
+      if (drag) { fsExitPending = true; return; } /* mouse: exit at drag end */
+      if (inGrace()) { cancelAt = 0; fsRestore = true; return; }
       exit();
-    } else kick();
+    } else { if (fsEl()) { fsRestore = false; cancelAt = 0; } kick(); }
   }
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
+  /* Re-enter native full screen after a mid-drag exit. Runs inside a
+     pointerup (user activation). Skipped, and the re-entry dropped, when
+     the finger lifts on Exit or a mode button (the user is leaving), when
+     the mode is gone, or when full screen is already back. */
+  function restoreFs(e) {
+    if (!fsRestore) return;
+    if (!mode || fsEl()) { fsRestore = false; return; }
+    var t = e && e.target;
+    if (t && t.closest && t.closest('.v4-fs-exit, .v4-fs-btn, .v4-fs-tochart, .v4-fs-toprice')) { fsRestore = false; return; }
+    if (e && e.pointerType === 'mouse') return; /* no activation guarantee; wait for a touch */
+    fsRestore = false; cancelAt = 0;
+    if (!canFs()) return;
+    try {
+      var p = stage.requestFullscreen ? stage.requestFullscreen() : stage.webkitRequestFullscreen();
+      if (p && p.catch) p.catch(function () {}); /* CSS layout stays on */
+    } catch (er) {}
+  }
+  /* The next pointerup anywhere (capture, so a stopPropagation below cannot
+     hide it) — the post-pointercancel case. A finished drag calls
+     restoreFs from its own pointerup too; the second call is a no-op. */
+  document.addEventListener('pointerup', restoreFs, true);
+  /* After a pointercancel, iPad still sends touchend for the lifted finger
+     (also activation-triggering), so the cancelled drag can be restored on
+     the same lift instead of waiting for the next tap. */
+  document.addEventListener('touchend', restoreFs, true);
   /* The controls only exist in the split layout; if the screen rotates to
      portrait while full screen, stay full screen (exit button is still there). */
   /* ---- 13 Nov 2026 fixes ---- */
@@ -272,7 +315,8 @@
       var b = bounds(); if (!b) return;
       var m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(pill.style.transform || '');
       var cx = m ? +m[1] : b.x0, cy = m ? +m[2] : b.y0;
-      drag = { id: e.pointerId, dx: e.clientX - cx, dy: e.clientY - cy, b: b, x0: cx, y0: cy, moved: false };
+      drag = { id: e.pointerId, dx: e.clientX - cx, dy: e.clientY - cy, b: b, x0: cx, y0: cy, moved: false, touch: e.pointerType !== 'mouse' };
+      cancelAt = 0;
       try { pill.setPointerCapture(e.pointerId); } catch (er) {}
       pill.classList.add('dragging');
       e.preventDefault(); e.stopPropagation();
@@ -303,13 +347,25 @@
     });
     var endDrag = function (e) {
       if (!drag || e.pointerId !== drag.id) return;
+      var wasTouch = drag.touch;
       drag = null; pill.classList.remove('dragging');
       try { pill.releasePointerCapture(e.pointerId); } catch (er) {}
       try { if (pos) sessionStorage.setItem(KEY, JSON.stringify(pos)); } catch (er) {}
       e.stopPropagation();
-      /* Video fix: a full-screen exit deferred mid-drag takes effect now that
-         the finger is up (only if the browser is still out of full screen). */
+      /* Mouse drag: a full-screen exit deferred mid-drag takes effect now
+         that the button is up (only if the browser is still out of full
+         screen). */
       if (fsExitPending) { fsExitPending = false; if (!fsEl() && mode) exit(); }
+      if (e.type === 'pointercancel') {
+        /* iPad: the browser took the touch. Open the grace window for a
+           fullscreenchange that follows; a restore already pending waits
+           for the next pointerup (this cancel carries no activation). */
+        if (wasTouch) cancelAt = nowMs();
+        return;
+      }
+      /* iPad pill-drag fix: put native full screen back now, inside the
+         pointerup (user activation). */
+      restoreFs(e);
     };
     pill.addEventListener('pointerup', endDrag);
     pill.addEventListener('pointercancel', endDrag);
@@ -460,5 +516,7 @@
     mo.observe(host, { childList: true, subtree: true });
   })();
 
-  window.__psClockFs = { enter: enter, exit: exit, mode: function () { return mode; } };
+  window.__psClockFs = { enter: enter, exit: exit, mode: function () { return mode; },
+    /* test hook: the iPad pill-drag re-entry state (read-only) */
+    fsRestorePending: function () { return fsRestore; }, graceMs: FS_GRACE_MS };
 })();
