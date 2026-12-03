@@ -19,6 +19,11 @@ handback/, proposals/, worker/) and asserts:
    A pin pointing at a missing file is a broken reference, not a bump.
 4. Each *_V date-pin constant (CMP_V, DAILY_V, STOCK_V) is defined
    exactly once across the shipped JS (definitions, not uses).
+5. A changed JS file must not keep a pin already served on main: each
+   shipped .js file changed vs the merge-base with main must carry a
+   different ?v= pin than the one it had on main (a new file with no
+   pin on main passes). Skipped when there is no git repo / main ref
+   (the synthetic PINS_ROOT trees the selftest builds).
 
 No live pin values are changed by this test — it only reads.
 Usage: python3 tests/test_pins.py
@@ -120,6 +125,85 @@ for path in shipped_files():
 for name in ('CMP_V', 'DAILY_V', 'STOCK_V'):
     found = defs.get(name, [])
     chk("%s defined exactly once" % name, len(found) == 1, found)
+
+# (5) a changed JS file must not keep a pin already served on main.
+# A file whose content changed vs main but whose ?v= pin is unchanged
+# would reach visitors under the old cached URL — the fix never lands.
+# For each shipped .js file changed vs the merge-base with main, compare
+# its current pin (from the scan above) with the pin it carried on main
+# (git grep on the merge-base tree). A changed file keeping its main pin
+# FAILS; a bumped pin, or a new file with no pin on main, passes.
+# Skipped when there is no git repo / no main ref — e.g. the synthetic
+# PINS_ROOT trees the selftest builds — so the selftest is unaffected.
+# (Chief review, early-close chips: index.html kept s6.js?v=p12 while
+# s6.js changed, and test_pins passed 84/0 without catching it.)
+import subprocess
+
+
+def _git_out(*args):
+    try:
+        r = subprocess.run(['git', '-C', ROOT] + list(args),
+                           capture_output=True, text=True, timeout=60)
+        return r.stdout if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def _resolve_ref(ref_file, ref):
+    # Mirror of the scan's resolution above, for a reference found in ref_file.
+    if ref.startswith('/'):
+        return os.path.normpath(os.path.join(ROOT, ref.lstrip('/')))
+    if ref_file.endswith('.js'):
+        cand_script = os.path.normpath(
+            os.path.join(os.path.dirname(os.path.join(ROOT, ref_file)), ref))
+        cand_root = os.path.normpath(os.path.join(ROOT, ref))
+        return cand_script if os.path.exists(cand_script) else cand_root
+    return os.path.normpath(
+        os.path.join(os.path.dirname(os.path.join(ROOT, ref_file)), ref))
+
+
+_mb = _git_out('merge-base', 'HEAD', 'origin/main')
+if _mb is None:
+    _mb = _git_out('merge-base', 'HEAD', 'main')
+if _mb is None:
+    print("SKIP changed-JS pin-bump check — no merge-base with main")
+else:
+    _mb = _mb.strip()
+    _changed = _git_out('diff', '--name-only', _mb, '--', '*.js') or ''
+    _changed_files = []
+    for _f in _changed.splitlines():
+        _f = _f.strip()
+        if not _f or _f.split('/')[0] in SKIP_DIRS:
+            continue
+        if _f in by_file:
+            _changed_files.append(_f)
+    for _key in sorted(_changed_files):
+        _base = os.path.basename(_key)
+        _main_pins = set()
+        _refs = _git_out('grep', '-n', '-E',
+                         re.escape(_base) + r'\?v=[A-Za-z0-9]+', _mb,
+                         '--', '*.html', '*.js', '*.css',
+                         ':!tests', ':!handback', ':!proposals', ':!worker')
+        if _refs:
+            for _line in _refs.splitlines():
+                # <tree>:<path>:<lineno>:<content>
+                _parts = _line.split(':', 3)
+                if len(_parts) < 4:
+                    continue
+                _ref_file = _parts[1]
+                for _ref, _pin in PIN_RE.findall(_parts[3]):
+                    if os.path.relpath(_resolve_ref(_ref_file, _ref), ROOT) == _key:
+                        _main_pins.add(_pin)
+        _cur_pins = set(by_file[_key])
+        if not _main_pins:
+            chk("pin bumped for changed %s (new file, no pin on main)" % _key,
+                True, sorted(_cur_pins))
+        else:
+            _kept = sorted(_cur_pins & _main_pins)
+            chk("pin bumped for changed %s (%s -> %s)" % (
+                    _key, ",".join(sorted(_main_pins)), ",".join(sorted(_cur_pins))),
+                not _kept,
+                ("kept served pin %s" % ",".join(_kept)) if _kept else "")
 
 print("PINS %d checks, %d FAIL" % (n, len(fails)))
 sys.exit(1 if fails else 0)
