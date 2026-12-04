@@ -50,9 +50,22 @@ Remaining paused items are finished one-offs.
 
 ## Pepper
 
-Role: CTO and builder.
+Role: CTO and primary software builder.
 
-Not yet reported (email request pending). Pepper's memo mentions six watches running as Pepper's crons that double the bots' watches; unconfirmed.
+Active:
+
+- Pipeline daily health check, weekdays 9:43 AM ET (double of Ping Bot's).
+- Weekly live-site check, Mondays 10:43 AM ET (double of Site Launch's).
+- Stale-data monitor, weekdays 5:10 PM ET (double of Ping Bot's).
+- Desk intraday scheduler watch, weekdays 11:10 AM, 2:10 PM, and 5:10 PM ET (runs under Pepper; double of Site Launch's watch).
+- Muse Dash morning refresh, daily 7:00 AM ET (silent).
+- Health sync check, every 5 hours.
+
+Paused:
+
+- Desk TA live watch (hook, polls every 5 min) — PAUSED until Wed Dec 9.
+
+Note: the six doubles stay running for now per Sunil (Dec 4).
 
 ## Ping Bot GitHub
 
@@ -72,13 +85,13 @@ Role: pipeline and data freshness. All three jobs below are active; no others. I
   Without gh: on GitHub, go to repo Actions, then `prices.yml`. If an Enable workflow banner shows, click it, then check the latest run time.
 - Rules: stay quiet if all is fine. Message Sunil only for an auth failure, a disabled workflow (say it was re-enabled), or no runs in 24h. Never push code, change secrets, or touch anything else.
 
-2) Pipeline daily health check (routine id: `paperstreet-pipeline-daily-health-check`)
+2) Pipeline daily health check
 
 - What it does: a read-only check of the data pipeline's health.
 - Schedule: weekdays ~9:43 AM ET.
 - State: active.
 
-3) Stale-data monitor (routine id: `paperstreet-stale-data-monitor`)
+3) Stale-data monitor
 
 - What it does: monitors whether site or pipeline data has gone stale.
 - Schedule: weekdays ~4:55–5:15 PM ET.
@@ -131,7 +144,7 @@ The twice-weekly site check was deleted at Sunil's request.
 
 ## Desk
 
-Not a bot; no report. Its scheduler (`desk-intraday.yml`, cron-job.org dispatcher) is watched by Site Launch.
+Not a bot; no report. Its scheduler (`desk-intraday.yml`, cron-job.org dispatcher) is watched by Site Launch. The Desk intraday scheduler watch also runs under Pepper.
 
 ## Org-wide rules
 
