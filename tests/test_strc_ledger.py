@@ -28,17 +28,20 @@ amount; the mirror gains a row when Portfolio applies a new record):
      uses relative dates so it is deterministic whenever it runs.
   7. the Yahoo extension appends: on a temp copy, with a fixture Yahoo
      chart JSON declaring through Dec 6, the tool appends Dec 5 (pay
-     Dec 7) and Dec 6 (pay Dec 7) to ledger.js, compare.js, the live
-     recap pages AND the mirror CSV — at the mirror's latest-row rate
-     ($0.04), never Yahoo's amounts.
-  8. the amount-jump guard: with a fixture declaring Dec 5 at $0.10
-     (far off the $0.04 latest rate), the tool skips the Yahoo extension
-     with a warning and the ledger is unchanged (rc 0).
-  9. the derive pure function: month boundary (mirror ends Dec 30, Yahoo
-     declares through Jan 2 — only Dec 31 is extended, pay Jan 4 past
-     the New Year holiday, with a new-month warning) and a mid-month
-     rate change (mirror Dec 1-2 at 0.03 + Dec 3 at 0.04 extends Dec 4
-     at the latest rate 0.04, pay Dec 7).
+     Dec 7, $0.03) and Dec 6 (pay Dec 7, $0.04) to ledger.js, compare.js,
+     the live recap pages AND the mirror CSV — at the rates in the
+     declared schedule, never Yahoo's amounts (the Dec 4 event of $0.10
+     covers Dec 4+5+6).
+  8. the amount-jump guard: with a fixture declaring a Dec 4 event of
+     $0.20 — exactly 2x the scheduled $0.10 for the Dec 4-6 bundle —
+     the tool holds (rc 1), warns, and the ledger is unchanged; exactly
+     half ($0.05) trips too.
+  9. the derive pure function + the schedule loader: the December
+     schedule (31 dates, $1.00 total, pay dates incl. Dec 4/5/6 → Dec 7
+     and Dec 31 → Jan 4, 2027), the Dec 4-6 bundle (schedule
+     0.03/0.03/0.04 = $0.10, so a Yahoo Dec 4 event of $0.10 does NOT
+     trip), a missing-date hold (a gap in the schedule, and the month
+     boundary), and exact 2x failing.
   10. every file the tool writes parses as valid JS. The bracket bug
      (Dec 3, live): append_list3 left one extra ``]`` in compare.js and
      the live recap pages (``0.03]]]};`` — a SyntaxError) while all 36
@@ -46,10 +49,13 @@ amount; the mirror gains a row when Portfolio applies a new record):
      ENTRY_3, which is blind to a stray bracket. So the written files
      are now checked as JS, not just as rows: node --check where node
      exists, plus a tail check that pins the exact ``]]};`` ending.
-  11. a Yahoo 0.06/0.10 day never changes the written rate: with a
-     fixture declaring Dec 5 at $0.06 (inside the jump guard's band, so
-     no skip), the tool still appends Dec 5 at the mirror's $0.04 —
+  11. a Yahoo 0.06 day never changes the written rate: with a fixture
+     declaring Dec 5 at $0.06 (inside the jump guard's band, so no
+     skip), the tool still appends Dec 5 at the schedule's $0.03 —
      Yahoo's amounts are never copied.
+  12. the alert path, offline with a stubbed opener: disabled outside
+     the workflow context (no network), dedup by title (an already-open
+     issue is left alone), creates once, and any failure is non-fatal.
 
 When check 1 fails, the fix is to add the missing row(s) to the mirror and
 let the auto-add (or a hand edit of the three lists) catch the ledger up;
@@ -177,7 +183,14 @@ def main():
 
     # (5) the auto-add appends cleanly on a temp copy (regression guard
     # for the bracket handling: the last entry's closing bracket is the
-    # first half of the list's own ``]]`` terminator).
+    # first half of the list's own ``]]`` terminator). The tool is
+    # imported here (it is also used by (6) and (9) below); the temp
+    # mirror row's pay comes from next_session, which is what the
+    # declared schedule says (Dec 5 is a Saturday, so its pay is Dec 7,
+    # not Dec 6) — the tool refuses a mirror row that disagrees with
+    # the schedule.
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import strc_autoadd
     import datetime as dt
     import shutil
     import tempfile
@@ -186,13 +199,14 @@ def main():
         for sub in ('assets/js', 'assets/data', 'recap'):
             os.makedirs(os.path.join(tmp, sub), exist_ok=True)
         for f in ('assets/js/ledger.js', 'assets/js/compare.js',
-                  'assets/data/strc_dividends_applied.csv'):
+                  'assets/data/strc_dividends_applied.csv',
+                  'assets/data/strc_declared_schedule.csv'):
             shutil.copy2(os.path.join(repo, f), os.path.join(tmp, f))
         shutil.copytree(os.path.join(repo, 'recap'),
                         os.path.join(tmp, 'recap'), dirs_exist_ok=True)
         last_rec = dt.date.fromisoformat(led[-1][0])
         nxt = last_rec + dt.timedelta(days=1)
-        pay = nxt + dt.timedelta(days=1)
+        pay = strc_autoadd.next_session(nxt, strc_autoadd.load_holidays())
         with open(os.path.join(tmp, 'assets/data/strc_dividends_applied.csv'),
                   'a') as f:
             f.write('%s,%s,%s,0.03\n' % (nxt, nxt, pay))
@@ -231,8 +245,6 @@ def main():
         shutil.rmtree(tmp, ignore_errors=True)
 
     # (6) the mirror-staleness signal (relative dates, deterministic).
-    sys.path.insert(0, os.path.join(ROOT, 'tools'))
-    import strc_autoadd
     import datetime as _dt
     _today = _dt.date.today()
 
@@ -266,7 +278,8 @@ def main():
         for sub in ('assets/js', 'assets/data', 'recap'):
             os.makedirs(os.path.join(tmp, sub), exist_ok=True)
         for f in ('assets/js/ledger.js', 'assets/js/compare.js',
-                  'assets/data/strc_dividends_applied.csv'):
+                  'assets/data/strc_dividends_applied.csv',
+                  'assets/data/strc_declared_schedule.csv'):
             shutil.copy2(os.path.join(repo, f), os.path.join(tmp, f))
         shutil.copytree(os.path.join(repo, 'recap'),
                         os.path.join(tmp, 'recap'), dirs_exist_ok=True)
@@ -278,20 +291,19 @@ def main():
         fx = os.path.join(tmp, 'yahoo.json')
         with open(fx, 'w') as f:
             _json.dump(_yahoo_fixture({D(2026, 12, 3): 0.04,
-                                       D(2026, 12, 4): 0.04,
-                                       D(2026, 12, 5): 0.04,
+                                       D(2026, 12, 4): 0.10,
                                        D(2026, 12, 6): 0.04}), f)
         r = subprocess.run([sys.executable, tool, '--repo', tmp,
                             '--yahoo-file', fx],
                            capture_output=True, text=True, timeout=60)
-        chk('Yahoo extension appends Dec 5+6 at the mirror rate (temp copy)',
+        chk('Yahoo extension appends Dec 5+6 from the schedule (temp copy)',
             r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
         if r.returncode == 0:
             led3 = LEDGER_4.findall(
                 open(os.path.join(tmp, 'assets/js/ledger.js')).read())
-            chk('appended ledger ends Dec 5 (pay Dec 7), Dec 6 (pay Dec 7)',
+            chk('appended ledger ends Dec 5 at 0.03 (pay Dec 7), Dec 6 at 0.04 (pay Dec 7)',
                 len(led3) == len(led) + 2 and
-                led3[-2] == ('2026-12-05', '2026-12-05', '2026-12-07', '0.04') and
+                led3[-2] == ('2026-12-05', '2026-12-05', '2026-12-07', '0.03') and
                 led3[-1] == ('2026-12-06', '2026-12-06', '2026-12-07', '0.04'),
                 led3[-2:])
             csv3 = read_csv(os.path.join(
@@ -305,42 +317,78 @@ def main():
                 cmp3 == [(e, p, float(x)) for _, e, p, x in led3])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    try:
-        tmp = _temp_tree()
-        fx = os.path.join(tmp, 'yahoo.json')
-        with open(fx, 'w') as f:
-            _json.dump(_yahoo_fixture({D(2026, 12, 5): 0.10,
-                                       D(2026, 12, 6): 0.04}), f)
-        r = subprocess.run([sys.executable, tool, '--repo', tmp,
-                            '--yahoo-file', fx],
-                           capture_output=True, text=True, timeout=60)
-        led4 = LEDGER_4.findall(
-            open(os.path.join(tmp, 'assets/js/ledger.js')).read())
-        chk('amount jump skips the Yahoo extension, ledger unchanged',
-            r.returncode == 0 and led4 == led and
-            'far off the latest rate' in r.stderr,
-            (r.stdout + r.stderr).strip()[:200])
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    # (8) the amount-jump guard, end to end: the Dec 4 event of $0.10
+    # covers Dec 4+5+6 = 0.03+0.03+0.04, so exactly 2x that sum ($0.20)
+    # and exactly half ($0.05) both trip — the tool holds (rc 1), warns,
+    # and the ledger is unchanged.
+    for amt, label in ((0.20, 'exactly 2x ($0.20 vs $0.10)'),
+                       (0.05, 'exactly half ($0.05 vs $0.10)')):
+        try:
+            tmp = _temp_tree()
+            fx = os.path.join(tmp, 'yahoo.json')
+            with open(fx, 'w') as f:
+                _json.dump(_yahoo_fixture({D(2026, 12, 4): amt,
+                                           D(2026, 12, 6): 0.04}), f)
+            r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                                '--yahoo-file', fx],
+                               capture_output=True, text=True, timeout=60)
+            led4 = LEDGER_4.findall(
+                open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+            chk('amount jump %s trips the guard, ledger unchanged' % label,
+                r.returncode == 1 and led4 == led and
+                'is >= 2x or <= half' in r.stderr,
+                (r.stdout + r.stderr).strip()[:200])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
-    # (9) the derive pure function: month boundary + mid-month rate change.
-    hol = {'2027-01-01'}
-    rows_dec, warns = strc_autoadd.derive_yahoo_rows(
+    # (9) the schedule loader + the derive pure function.
+    hol = strc_autoadd.load_holidays()
+    sched = strc_autoadd.read_schedule(
+        os.path.join(repo, 'assets/data/strc_declared_schedule.csv'), hol)
+    chk('December schedule loads: 31 dates, $1.00 total, $0.04 on 3/6/9/12/15/23/31',
+        len(sched) == 31 and
+        sum(int(round(float(v[0]) * 100)) for v in sched.values()) == 100 and
+        all(sched[D(2026, 12, d)][0] == '0.04'
+            for d in (3, 6, 9, 12, 15, 23, 31)) and
+        all(sched[D(2026, 12, d)][0] == '0.03'
+            for d in range(1, 32) if d not in (3, 6, 9, 12, 15, 23, 31)) and
+        all(sched[D(2026, 12, d)][1] == '2026-12-07' for d in (4, 5, 6)) and
+        sched[D(2026, 12, 31)][1] == '2027-01-04',
+        'dates: %d' % len(sched))
+    # (b) the Dec 4-6 bundle: schedule 0.03/0.03/0.04 = $0.10, so a Yahoo
+    # Dec 4 event of $0.10 does NOT trip the guard, and the tool writes
+    # Dec 5 at 0.03 and Dec 6 at 0.04.
+    rows_b, warns_b, held_b = strc_autoadd.derive_schedule_rows(
+        [('2026-12-04', '2026-12-04', '2026-12-07', '0.03')],
+        sched, {D(2026, 12, 4): 0.10, D(2026, 12, 6): 0.04}, hol)
+    chk('Dec 4-6 bundle: $0.10 event matches the scheduled sum, writes Dec 5 at 0.03 and Dec 6 at 0.04',
+        held_b is None and rows_b == [
+            ('2026-12-05', '2026-12-05', '2026-12-07', '0.03'),
+            ('2026-12-06', '2026-12-06', '2026-12-07', '0.04')],
+        (rows_b, warns_b, held_b))
+    # (c) missing-date hold: a gap in the schedule, and the month boundary.
+    sched_gap = {d: v for d, v in sched.items() if d != D(2026, 12, 5)}
+    rows_g, warns_g, held_g = strc_autoadd.derive_schedule_rows(
+        [('2026-12-04', '2026-12-04', '2026-12-07', '0.03')],
+        sched_gap, {D(2026, 12, 6): 0.04}, hol)
+    chk('missing-date hold: schedule gap (Dec 5) writes nothing',
+        rows_g == [] and held_g == 'missing' and
+        any('schedule missing rate for 2026-12-05' in w for w in warns_g),
+        (rows_g, warns_g, held_g))
+    rows_m, warns_m, held_m = strc_autoadd.derive_schedule_rows(
         [('2026-12-29', '2026-12-29', '2026-12-30', '0.03'),
          ('2026-12-30', '2026-12-30', '2026-12-31', '0.03')],
-        {D(2026, 12, 31): 0.03, D(2027, 1, 1): 0.03, D(2027, 1, 2): 0.03},
+        sched, {D(2026, 12, 31): 0.03, D(2027, 1, 1): 0.03, D(2027, 1, 2): 0.03},
         hol)
-    chk('month boundary extends only Dec 31 (pay Jan 4), warns new month',
-        rows_dec == [('2026-12-31', '2026-12-31', '2027-01-04', '0.03')] and
-        any('new month' in w for w in warns), (rows_dec, warns))
-    rows_mid, warns_mid = strc_autoadd.derive_yahoo_rows(
-        [('2026-12-01', '2026-12-01', '2026-12-02', '0.03'),
-         ('2026-12-02', '2026-12-02', '2026-12-03', '0.03'),
-         ('2026-12-03', '2026-12-03', '2026-12-04', '0.04')],
-        {D(2026, 12, 4): 0.04}, hol)
-    chk('mid-month rate change extends Dec 4 at the latest rate 0.04',
-        rows_mid == [('2026-12-04', '2026-12-04', '2026-12-07', '0.04')],
-        (rows_mid, warns_mid))
+    chk('month boundary hold: mirror ends Dec 30, declared Jan 2 — nothing written, new-month warning',
+        rows_m == [] and held_m == 'missing' and
+        any('new month' in w for w in warns_m), (rows_m, warns_m, held_m))
+    # (d) exact 2x failing, at the derive level.
+    rows_x, warns_x, held_x = strc_autoadd.derive_schedule_rows(
+        [('2026-12-04', '2026-12-04', '2026-12-07', '0.03')],
+        sched, {D(2026, 12, 4): 0.20, D(2026, 12, 6): 0.04}, hol)
+    chk('exact 2x failing: Yahoo $0.20 vs scheduled $0.10 trips the guard',
+        rows_x == [] and held_x == 'guard', (rows_x, warns_x, held_x))
 
     # (10) every file the tool writes parses as valid JS. The bracket bug
     # (Dec 3, live): append_list3 left one extra ``]`` in compare.js and
@@ -391,7 +439,7 @@ def main():
     try:
         tmp = _temp_tree()
         nxt10 = dt.date.fromisoformat(led[-1][0]) + dt.timedelta(days=1)
-        pay10 = nxt10 + dt.timedelta(days=1)
+        pay10 = strc_autoadd.next_session(nxt10, strc_autoadd.load_holidays())
         with open(os.path.join(tmp, 'assets/data/strc_dividends_applied.csv'),
                   'a') as f:
             f.write('%s,%s,%s,0.03\n' % (nxt10, nxt10, pay10))
@@ -416,10 +464,10 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    # (11) a Yahoo 0.06/0.10 day never changes the written rate. Dec 5 at
-    # $0.06 is inside the jump guard's band (not over twice $0.04), so the
-    # extension is NOT skipped — but the written rate must still be the
-    # mirror's $0.04, never Yahoo's $0.06.
+    # (11) a Yahoo 0.06 day never changes the written rate. Dec 5 at
+    # $0.06 is inside the jump guard's band (not 2x or half the scheduled
+    # $0.07 for Dec 5+6), so the extension is NOT skipped — but the
+    # written rate must still be the schedule's $0.03, never Yahoo's $0.06.
     try:
         tmp = _temp_tree()
         fx = os.path.join(tmp, 'yahoo.json')
@@ -429,18 +477,96 @@ def main():
         r = subprocess.run([sys.executable, tool, '--repo', tmp,
                             '--yahoo-file', fx],
                            capture_output=True, text=True, timeout=60)
-        chk('Yahoo 0.06 day appends at the mirror rate, not 0.06 (temp copy)',
+        chk('Yahoo 0.06 day appends at the schedule rate, not 0.06 (temp copy)',
             r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
         if r.returncode == 0:
             led5 = LEDGER_4.findall(
                 open(os.path.join(tmp, 'assets/js/ledger.js')).read())
-            chk('appended ledger ends Dec 5+6 at 0.04, never 0.06',
+            chk('appended ledger ends Dec 5 at 0.03, Dec 6 at 0.04, never 0.06',
                 len(led5) == len(led) + 2 and
-                led5[-2] == ('2026-12-05', '2026-12-05', '2026-12-07', '0.04') and
+                led5[-2] == ('2026-12-05', '2026-12-05', '2026-12-07', '0.03') and
                 led5[-1] == ('2026-12-06', '2026-12-06', '2026-12-07', '0.04'),
                 led5[-2:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+    # (12) the alert path, offline with a stubbed opener: disabled
+    # outside the workflow context (no network), dedup by title, creates
+    # once, and any failure is non-fatal.
+    class _FakeResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def read(self):
+            return _json.dumps(self._payload).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def _fake_opener(calls, open_issues, fail=False):
+        def opener(req, timeout=30):
+            calls.append((req.get_method(), req.full_url, req.data))
+            if fail:
+                raise RuntimeError('network down')
+            if req.get_method() == 'GET':
+                return _FakeResp(open_issues)
+            return _FakeResp({'number': 123})
+        return opener
+
+    _saved_env = {k: os.environ.get(k) for k in
+                  ('GITHUB_ACTIONS', 'GITHUB_TOKEN', 'GITHUB_REPOSITORY')}
+    try:
+        # (12a) outside the workflow context: disabled, no network.
+        for k in _saved_env:
+            os.environ.pop(k, None)
+        calls = []
+        created, note = strc_autoadd.open_github_issue(
+            'STRC auto-add HOLD: test', 'body',
+            opener=_fake_opener(calls, []))
+        chk('alert disabled outside the workflow context (no network)',
+            created is False and calls == [] and 'not in the workflow' in note,
+            (created, note, calls))
+        # (12b) dedup: an already-open issue with the same title is left alone.
+        os.environ['GITHUB_ACTIONS'] = 'true'
+        os.environ['GITHUB_TOKEN'] = 'fake'
+        os.environ['GITHUB_REPOSITORY'] = 'owner/repo'
+        calls = []
+        created, note = strc_autoadd.open_github_issue(
+            'STRC auto-add HOLD: test', 'body',
+            opener=_fake_opener(calls, [{'title': 'STRC auto-add HOLD: test',
+                                         'number': 7}]))
+        chk('alert dedups by title (already-open issue left alone)',
+            created is False and len(calls) == 1 and
+            calls[0][0] == 'GET' and 'already exists' in note,
+            (created, note, calls))
+        # (12c) creates once when no matching open issue exists.
+        calls = []
+        created, note = strc_autoadd.open_github_issue(
+            'STRC auto-add HOLD: test', 'body',
+            opener=_fake_opener(calls, []))
+        chk('alert creates the issue when none is open',
+            created is True and len(calls) == 2 and
+            calls[1][0] == 'POST' and
+            _json.loads(calls[1][2])['title'] == 'STRC auto-add HOLD: test' and
+            'opened issue #123' in note,
+            (created, note, calls))
+        # (12d) any alert failure is non-fatal.
+        calls = []
+        created, note = strc_autoadd.open_github_issue(
+            'STRC auto-add HOLD: test', 'body',
+            opener=_fake_opener(calls, [], fail=True))
+        chk('alert failure is non-fatal (returns False, never raises)',
+            created is False and 'alert failed' in note,
+            (created, note))
+    finally:
+        for k, v in _saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
     print('STRC-LEDGER %d checks, %d FAIL' % (n[0], len(fails)))
     return 1 if fails else 0
