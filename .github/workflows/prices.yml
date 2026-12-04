@@ -826,6 +826,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      issues: write   # strc_autoadd opens a GitHub issue on a hold / guard trip
       pages: write
     concurrency:
       group: recap-main
@@ -851,9 +852,10 @@ jobs:
           # the lists must agree before it appends — a drifted list skips
           # the update for the night (changed=0) rather than publishing a
           # half-fresh ledger. With --fetch-yahoo it also extends the
-          # mirror itself: flat daily rate from the latest mirror rows,
+          # mirror itself: each date's rate and pay date come from the
+          # declared schedule (assets/data/strc_declared_schedule.csv),
           # Yahoo only as the declared-through date (never for amounts),
-          # pay = next NYSE session, new-month + amount-jump guards — see
+          # missing-date hold + amount-jump guard (alerts via an issue) — see
           # tools/strc_autoadd.py. New Yahoo rows go to the mirror CSV as
           # well, and the commit below includes the CSV, so the mirror
           # update rides along with the ledger. A MIRROR STALE warning in
