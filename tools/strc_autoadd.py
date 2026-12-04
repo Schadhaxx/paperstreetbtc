@@ -9,54 +9,56 @@ is missing from the lists below, so the site picks up each newly declared
 daily record automatically (e.g. from the daily recap job in
 .github/workflows/prices.yml).
 
-Updater design (Dec 2026, Sunil's call, Grok Bot's second reply):
-PREFERRED was for the job to copy the rows Portfolio has actually applied
-— publish Portfolio's strc_dividends_applied.csv somewhere the workflow
-can read and append its rows as they are. Checked Dec 3: NOT feasible
-without a new write path or new secrets. Evidence: the data branch holds
-only the 12 pipeline JSONs (no Portfolio file); main holds no dividend or
-Portfolio file anywhere in the tree; Schadhaxx's GitHub holds only the
-paperstreetbtc repo; the repo's only copy of the CSV is the mirror added
-by this branch, transcribed from the ledger itself. Portfolio is a Grok
-bot with no GitHub write access — publishing would need a new secret (a
-token/key for Portfolio) or a new relay write path (someone committing its
-file for it). So the FALLBACK below is what is built. (Portfolio's weekday
-4:23 PM sleeve-vs-books check is the backstop for any drift.)
-FALLBACK — latest-row rate, Yahoo only as the "declared through" date.
-The tool extends the mirror's latest row's rate — the amount Portfolio
-last applied — for one record per calendar day after the mirror's
-latest record, up to the latest date Yahoo's STRC dividend feed
-declares (its events.dividends). A mid-month rate change is seeded by
-hand in the mirror (Dec 3 at 0.04 after Dec 1-2 at 0.03); from there
-the tool extends the new rate on its own. (The old design required the
-whole month flat; a month with two rates had no determinable rate, so
-the extension died for the rest of that month — that is the bug fixed
-Dec 4.) Yahoo's amounts are NEVER copied and a row is never invented
-past what Yahoo declares: Yahoo only says how far the declarations
-run. Pay for each new record is the next NYSE session after the ex
-date (weekday, not a NYSE holiday — the holiday set is reused from
-tools/stock_weekly.py). Guards, both fail-safe (warn, append nothing
-new):
-  - new-month guard: the rate is only extended within the latest row's
-    month. On the first declared day of a new month the extension stops
-    at the month-end with a warning instead of carrying the old rate
-    forward, so a rate change can't slip in unnoticed — someone adds
-    the new month's first row from Portfolio's books, then the job
-    takes over again from there.
-  - amount jump: if Yahoo's amounts in the window jump far off the
-    latest rate (under half or over twice it), the Yahoo extension is
-    skipped — the rate may have changed or the feed may be wrong, and a
-    human must look first. (Yahoo's November feed is the reason its
-    amounts are never copied: its events split the $1.00 monthly total
-    across trading days in its own allocation — 0.03/0.04/0.06/0.10,
-    Fridays 0.10 — instead of Portfolio's 0.0333333333/day, so copying
-    its amounts would break the unit match with Portfolio's books. Its
-    December daily events match 0.03; the feed is inconsistent, not a
-    source.)
+Updater design (Dec 2026):
+The per-record-date rate comes from the DECLARED SCHEDULE, a CSV in this
+repo at assets/data/strc_declared_schedule.csv (columns record,rate,pay —
+one row per record date), transcribed from Strategy's dividend declaration
+(8-K filed Nov 16, 2026, mstr-20261116). December 2026: $0.04 on Dec 3, 6,
+9, 12, 15, 23 and 31, $0.03 on every other date ($1.00 total); pay dates
+are the next business day (Dec 4/5/6 pay Dec 7; Dec 31 pays Jan 4, 2027).
+Why a schedule file and not a rate: the rate is NOT flat inside a month
+(Dec 1-2 are $0.03, Dec 3-4 were first written $0.04 — Dec 4 is really
+$0.03 — and the declared rate alternates after that), so extending any
+single rate (the old flat-month design, then the latest-row design) writes
+wrong rates on the days the declared rate differs. The schedule is the
+only per-date source, and the tool validates it on load (strictly
+increasing dates, rates in (0, 1], pay == next NYSE session, December
+total $1.00). A mirror row whose date is in the schedule must agree with
+it (rate and pay) or the tool refuses — a human reconciles first.
+Yahoo is used ONLY as the "declared through" date — the latest date its
+STRC dividend feed declares (its events.dividends). Its amounts are NEVER
+copied and a row is never invented past what Yahoo declares. Yahoo's
+amounts are per-PAYMENT totals, not per-record-date rates: one event
+bundles every record date sharing a pay date (the Dec 4 event of $0.10
+covers Dec 4+5+6 = 0.03+0.03+0.04), which is why copying them would break
+the unit match with Portfolio's books. Pay for each new record comes from
+the schedule (which the loader already verified is the next NYSE session
+after the ex date). Guards, all fail-safe (warn, append nothing new):
+  - missing-date hold: every calendar date being written must be in the
+    schedule. If one is missing — including a whole new month, whose
+    schedule is added by hand — the tool holds: it writes nothing and
+    raises the alert below, instead of guessing a rate.
+  - amount jump: for each Yahoo event whose payment covers a record date
+    being written, compare the event's amount against the SUM of the
+    schedule rates over the record dates that payment covers (an event
+    on ex-date E covers E through the day before the next NYSE session
+    after E). TRIP (skip + alert) when the amount is >= 2x or <= half
+    that sum — exactly 2x (and exactly half) fails. Compared in integer
+    cents, so the boundary is exact. The old comparison against a
+    per-date flat rate false-tripped on legitimate bundles (the Dec 4
+    $0.10 event vs a $0.03/$0.04 daily rate), so it is gone.
+Alert: on a hold or a guard trip the tool opens a GitHub issue (deduped
+by title — an already-open issue with the same title is left alone), so
+a human sees it even with every bot offline. It only runs in the
+workflow context: GitHub Actions sets GITHUB_ACTIONS and provides
+GITHUB_TOKEN + GITHUB_REPOSITORY automatically, so no workflow change
+and no new secret is needed. Anywhere else (local runs, tests) it does
+nothing and never touches the network, and any alert failure is
+non-fatal — the alert must never break the tool.
 The mirror itself is still hand-updated by Portfolio. The Yahoo extension
 is opt-in (--fetch-yahoo, what the workflow passes); without it the tool
-is mirror-only, exactly as before, and fully testable offline. New Yahoo
-rows are written to the mirror CSV as well as the three lists, so the CSV
+is mirror-only, exactly as before, and fully testable offline. New rows
+are written to the mirror CSV as well as the three lists, so the CSV
 stays the record of what was applied. A MIRROR STALE warning (stderr)
 means the mirror itself lags today by 2+ days; it never changes the exit
 code.
@@ -81,15 +83,15 @@ a transient failure never blocks the recap or the prices. Rules:
   - writes are all-or-nothing: everything is validated first, then each
     file is rewritten via a .tmp file + os.replace
 
-usage: python3 tools/strc_autoadd.py [--repo .] [--csv assets/data/strc_dividends_applied.csv] [--dry-run] [--fetch-yahoo] [--yahoo-file PATH]
+usage: python3 tools/strc_autoadd.py [--repo .] [--csv assets/data/strc_dividends_applied.csv] [--schedule assets/data/strc_declared_schedule.csv] [--dry-run] [--fetch-yahoo] [--yahoo-file PATH]
   exit 0: lists already complete, or new rows appended
   exit 1: nothing written (see the warning)
   exit 2 (dry-run only): rows are pending — the lists lag the mirror
   A MIRROR STALE warning (stderr) means the mirror itself lags today by
   2+ days; it never changes the exit code.
-  --fetch-yahoo extends the mirror from Yahoo's declared-through date
-  (see above); --yahoo-file PATH reads Yahoo chart JSON from a file
-  instead of the network, for tests.
+  --fetch-yahoo extends the lists from the declared schedule up to
+  Yahoo's declared-through date (see above); --yahoo-file PATH reads
+  Yahoo chart JSON from a file instead of the network, for tests.
 """
 import argparse
 import csv
@@ -113,6 +115,19 @@ def _parse_date(s, where):
         return dt.date.fromisoformat(s)
     except ValueError:
         raise ValueError('%s: bad date %r' % (where, s))
+
+
+def _cents(amount):
+    """Integer cents for an amount (string or float) — exact 2-decimal
+    math, so a guard boundary like exactly 2x is not lost to floats."""
+    return int(round(float(amount) * 100))
+
+
+def _daterange(start, end):
+    d = start
+    while d <= end:
+        yield d
+        d += dt.timedelta(days=1)
 
 
 def mirror_lag_days(rows, today=None):
@@ -165,20 +180,154 @@ def next_session(d, holidays):
     return nxt
 
 
-def latest_rate(rows):
-    """(month 'YYYY-MM', amount-string) of the mirror's latest row, or None.
+def read_schedule(path, holidays):
+    """Declared schedule as {date: (amount-string, pay-string)}.
 
-    The updater extends the latest row's rate: the amount Portfolio last
-    applied. A mid-month rate change is seeded by hand in the mirror and
-    the tool extends the new rate from there — requiring the whole month
-    flat (the old design) left no determinable rate once a month held
-    two rates, and the extension died for the rest of that month. None
-    when there are no rows.
+    File columns: record,rate,pay — one row per record date, from the
+    issuer's declaration. Validated on load: header exactly
+    record,rate,pay; dates strictly increasing; rates in (0, 1]; pay ==
+    next_session(record); for 2026-12 the month's rates sum to $1.00
+    (the 8-K total). A bad file is a hard failure — the caller refuses
+    to write anything.
     """
+    rows = []
+    with open(path, newline='') as f:
+        rdr = csv.DictReader(f)
+        if rdr.fieldnames != ['record', 'rate', 'pay']:
+            raise ValueError('%s: expected header record,rate,pay, got %r'
+                             % (path, rdr.fieldnames))
+        for i, row in enumerate(rdr, start=2):
+            rec = _parse_date(row.get('record') or '', '%s:%d' % (path, i))
+            pay = _parse_date(row.get('pay') or '', '%s:%d' % (path, i))
+            amt = row.get('rate') or ''
+            try:
+                a = float(amt)
+            except ValueError:
+                raise ValueError('%s:%d: bad rate %r' % (path, i, amt))
+            if not 0 < a <= 1:
+                raise ValueError('%s:%d: rate %r out of (0, 1]' % (path, i, amt))
+            rows.append((rec, amt, pay))
     if not rows:
-        return None
-    latest = max(rows, key=lambda r: r[0])
-    return latest[0][:7], latest[3]
+        raise ValueError('%s: no rows' % path)
+    for (r1, _, _), (r2, _, _) in zip(rows, rows[1:]):
+        if r2 <= r1:
+            raise ValueError('%s: record dates not strictly increasing at %s'
+                             % (path, r2))
+    for rec, amt, pay in rows:
+        if pay != next_session(rec, holidays):
+            raise ValueError('%s: pay %s for %s is not the next NYSE session '
+                             '(expected %s)' % (path, pay, rec,
+                                                next_session(rec, holidays)))
+    by_month = {}
+    for rec, amt, pay in rows:
+        by_month.setdefault(rec.strftime('%Y-%m'), []).append(amt)
+    for month, amts in by_month.items():
+        if month == '2026-12':
+            total = sum(_cents(a) for a in amts)
+            if total != 100:
+                raise ValueError('%s: December 2026 rates sum to $%.2f, '
+                                 'expected $1.00' % (path, total / 100))
+    return {rec: (amt, pay.isoformat()) for rec, amt, pay in rows}
+
+
+def check_mirror_vs_schedule(mirror, schedule, where='mirror'):
+    """Mirror rows whose date is in the schedule must agree with it
+    (rate and pay). Rows before the schedule's first date are untouched
+    — no schedule exists for their month."""
+    for rec, ex, pay, amt in mirror:
+        d = dt.date.fromisoformat(rec)
+        if d in schedule:
+            sched_amt, sched_pay = schedule[d]
+            if float(amt) != float(sched_amt) or pay != sched_pay:
+                raise ValueError(
+                    '%s row %s disagrees with the declared schedule '
+                    '(%s %s vs %s %s); reconcile by hand first'
+                    % (where, rec, amt, pay, sched_amt, sched_pay))
+
+
+def coverage_sum(schedule, event_date, holidays):
+    """(sum-cents, end-date) for the record dates one Yahoo payment covers.
+
+    A Yahoo dividend event on ex-date E is the payment for the record
+    dates sharing E's pay date: E through the day before the next NYSE
+    session after E (e.g. the Dec 4 event covers Dec 4+5+6, all paid
+    Dec 7). Returns (None, end) when any covered date is missing from
+    the schedule — the guard cannot verify that event.
+    """
+    end = next_session(event_date, holidays) - dt.timedelta(days=1)
+    total = 0
+    for d in _daterange(event_date, end):
+        if d not in schedule:
+            return None, end
+        total += _cents(schedule[d][0])
+    return total, end
+
+
+def derive_schedule_rows(mirror_rows, schedule, events, holidays):
+    """New STRC records from the declared schedule, up to Yahoo's
+    declared-through date. Pure function.
+
+    Yahoo is used ONLY as the "declared through" date (max event date) —
+    it never invents a row and its amounts are never copied. Each new
+    record takes its rate AND pay date from the schedule file.
+    Returns (new_rows, warnings, held): new_rows are 4-tuples
+    (record, ex, pay, amount-string); held is None when rows were
+    derived (or nothing was due), 'missing' when a date in the range
+    is absent from the schedule, 'guard' when the amount-jump guard
+    tripped. On a hold the caller writes nothing, warns visibly and
+    raises the alert.
+    Guard: for each Yahoo event whose payment covers a record date being
+    written, compare the event's amount (integer cents) against the sum
+    of the schedule rates over the record dates that payment covers.
+    TRIP when the amount is >= 2x or <= half that sum — exactly 2x (and
+    exactly half) fails.
+    """
+    if not mirror_rows:
+        return [], ['no mirror rows; cannot determine where to resume'], 'missing'
+    latest = max(dt.date.fromisoformat(r[0]) for r in mirror_rows)
+    if not events:
+        return [], ['no Yahoo dividend events found; skipping the Yahoo extension'], 'missing'
+    declared = max(events)
+    if declared <= latest:
+        return [], [], None
+    # missing-date hold: every calendar date being written must be in
+    # the schedule (a new month's schedule is added by hand; until then
+    # the tool holds rather than guessing a rate).
+    missing = [d for d in _daterange(latest + dt.timedelta(days=1), declared)
+               if d not in schedule]
+    if missing:
+        first = missing[0]
+        last_sched = max(schedule)
+        if first > last_sched:
+            msg = ('schedule ends %s; %s is beyond it — a new month\'s '
+                   'schedule is needed before the auto-add can continue'
+                   % (last_sched, first))
+        else:
+            msg = ('schedule missing rate for %s; holding — the declared '
+                   'schedule has a gap' % first)
+        return [], [msg], 'missing'
+    # jump guard (integer cents; exactly 2x and exactly half both fail).
+    for e in sorted(events):
+        cov_end = next_session(e, holidays) - dt.timedelta(days=1)
+        if cov_end <= latest:
+            continue  # this payment covers only dates already written
+        total, _end = coverage_sum(schedule, e, holidays)
+        if total is None:
+            continue  # cannot verify this event; the hold above already
+            # covers every date being written, so an unverifiable event
+            # here only spans dates past declared-through.
+        amt_c = _cents(events[e])
+        if amt_c >= 2 * total or 2 * amt_c <= total:
+            return [], ['Yahoo STRC amount $%s on %s is >= 2x or <= half '
+                        'the scheduled $%.2f for the record dates it covers; '
+                        'skipping the extension — the rate may have changed '
+                        'or the feed may be wrong'
+                        % (events[e], e, total / 100)], 'guard'
+    rows = []
+    for d in _daterange(latest + dt.timedelta(days=1), declared):
+        amt_str, pay_str = schedule[d]
+        rows.append((d.isoformat(), d.isoformat(), pay_str, amt_str))
+    return rows, [], None
 
 
 def parse_yahoo_dividends(data):
@@ -215,54 +364,48 @@ def fetch_yahoo_dividends(days=120):
         return {}, 'Yahoo fetch failed (%s)' % e
 
 
-def derive_yahoo_rows(mirror_rows, events, holidays):
-    """New STRC records from Yahoo's declared-through date. Pure function.
+def _gh_api(method, path, token, data=None, opener=None):
+    """One GitHub API call; returns parsed JSON. opener is injectable
+    for tests (defaults to urllib.request.urlopen)."""
+    url = 'https://api.github.com' + path
+    body = json.dumps(data).encode() if data is not None else None
+    req = urllib.request.Request(url, data=body, method=method, headers={
+        'Authorization': 'Bearer ' + token,
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'paperstreet-strc-autoadd'})
+    open_fn = opener or urllib.request.urlopen
+    with open_fn(req, timeout=30) as r:
+        return json.load(r)
 
-    Yahoo is used ONLY as the "declared through" date — it never invents
-    a row and its amounts are never copied. Each new record extends the
-    mirror's latest row's rate for one calendar day after the mirror's
-    latest record, up to the declared-through date; pay is the next NYSE
-    session after the ex date.
-    Returns (new_rows, warnings): new_rows are 4-tuples
-    (record, ex, pay, amount-string); warnings are strings to print.
-    An amount jump (any Yahoo event in the window under half or over
-    twice the latest rate) skips the extension entirely — the rate may
-    have changed or the feed may be wrong, and a human must look first.
+
+def open_github_issue(title, body, opener=None):
+    """Open a GitHub issue, deduplicated by title. Returns (created, note).
+
+    Only runs in the workflow context: GitHub Actions sets GITHUB_ACTIONS
+    and provides GITHUB_TOKEN + GITHUB_REPOSITORY automatically, so no
+    workflow change and no new secret is needed. Anywhere else (local
+    runs, tests) it does nothing and never touches the network. Any
+    failure is non-fatal (returns False with a note) — the alert must
+    never break the tool.
     """
-    if not mirror_rows:
-        return [], ['no mirror rows; cannot determine the rate']
-    month, amt_str = latest_rate(mirror_rows)
-    amt = float(amt_str)
-    latest = max(dt.date.fromisoformat(r[0]) for r in mirror_rows)
-    if not events:
-        return [], ['no Yahoo dividend events found; skipping the Yahoo extension']
-    declared = max(events)
-    if declared <= latest:
-        return [], []
-    for d in sorted(events):
-        if latest < d <= declared:
-            a = events[d]
-            if a < amt / 2 or a > amt * 2:
-                return [], ['Yahoo STRC amount $%s on %s is far off the latest '
-                            'rate $%s; skipping the Yahoo extension — the rate '
-                            'may have changed or the feed may be wrong'
-                            % (a, d, amt_str)]
-    import calendar as _cal
-    last_day = dt.date(int(month[:4]), int(month[5:7]),
-                       _cal.monthrange(int(month[:4]), int(month[5:7]))[1])
-    warnings = []
-    through = min(declared, last_day)
-    if declared > last_day:
-        warnings.append('Yahoo declares through %s, past the %s month-end; '
-                        'only %s is extended — the new month needs a human '
-                        'to set its rate' % (declared, month, month))
-    rows = []
-    d = latest + dt.timedelta(days=1)
-    while d <= through:
-        pay = next_session(d, holidays)
-        rows.append((d.isoformat(), d.isoformat(), pay.isoformat(), amt_str))
-        d += dt.timedelta(days=1)
-    return rows, warnings
+    if os.environ.get('GITHUB_ACTIONS') != 'true':
+        return False, 'alert disabled (not in the workflow context)'
+    token = os.environ.get('GITHUB_TOKEN') or ''
+    repo = os.environ.get('GITHUB_REPOSITORY') or ''
+    if not token or not repo:
+        return False, 'alert disabled (no GITHUB_TOKEN/GITHUB_REPOSITORY)'
+    try:
+        open_issues = _gh_api('GET', '/repos/%s/issues?state=open&per_page=100'
+                              % repo, token, opener=opener)
+        for issue in open_issues:
+            if isinstance(issue, dict) and issue.get('title') == title:
+                return False, ('an open issue with this title already exists '
+                               '(#%s)' % issue.get('number'))
+        created = _gh_api('POST', '/repos/%s/issues' % repo, token,
+                          {'title': title, 'body': body}, opener=opener)
+        return True, 'opened issue #%s' % created.get('number')
+    except Exception as e:
+        return False, 'alert failed (%s)' % e
 
 
 def read_csv(path):
@@ -389,14 +532,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--repo', default='.')
     ap.add_argument('--csv', default='assets/data/strc_dividends_applied.csv')
+    ap.add_argument('--schedule',
+                    default='assets/data/strc_declared_schedule.csv')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--fetch-yahoo', action='store_true',
-                    help='extend the mirror from Yahoo declared-through (workflow)')
+                    help='extend the lists from the declared schedule up to '
+                         'Yahoo declared-through (workflow)')
     ap.add_argument('--yahoo-file',
                     help='read Yahoo chart JSON from a file instead of the network (tests)')
     a = ap.parse_args(argv)
     repo = a.repo
     csv_path = os.path.join(repo, a.csv)
+    sched_path = os.path.join(repo, a.schedule)
     try:
         mirror = read_csv(csv_path)
         lag = mirror_lag_days(mirror)
@@ -412,6 +559,8 @@ def main(argv=None):
                   'gains a row' % (max(r[0] for r in mirror), lag),
                   file=sys.stderr)
         check_rows(mirror, 'mirror')
+        schedule = read_schedule(sched_path, load_holidays())
+        check_mirror_vs_schedule(mirror, schedule)
         yahoo_rows = []
         if a.fetch_yahoo or a.yahoo_file:
             if a.yahoo_file:
@@ -427,11 +576,24 @@ def main(argv=None):
                 print('strc_autoadd: WARNING Yahoo extension skipped (%s); '
                       'mirror-only' % fetch_err, file=sys.stderr)
             else:
-                yahoo_rows, warns = derive_yahoo_rows(mirror, events, load_holidays())
+                yahoo_rows, warns, held = derive_schedule_rows(
+                    mirror, schedule, events, load_holidays())
                 for w in warns:
                     print('strc_autoadd: WARNING %s' % w, file=sys.stderr)
+                if held:
+                    kind = 'HOLD' if held == 'missing' else 'guard trip'
+                    title = ('STRC auto-add %s: %s'
+                             % (kind, warns[0] if warns else held))
+                    body = ('\n'.join(warns) +
+                            '\n\nTool: tools/strc_autoadd.py (prices.yml '
+                            'recap job). No records were written. A human '
+                            'needs to reconcile the declared schedule, the '
+                            'mirror and the Yahoo feed.')
+                    created, note = open_github_issue(title, body)
+                    print('strc_autoadd: alert %s' % note, file=sys.stderr)
+                    return 1
                 if yahoo_rows:
-                    check_rows(mirror + yahoo_rows, 'mirror+Yahoo')
+                    check_rows(mirror + yahoo_rows, 'mirror+schedule')
                     mirror = mirror + yahoo_rows
         led_path = os.path.join(repo, 'assets/js/ledger.js')
         led_text, led_rows = read_ledger(led_path)
@@ -472,13 +634,13 @@ def main(argv=None):
             if r[0] <= last:
                 raise ValueError('mirror row %s is not after the last ledger '
                                  'record %s; no backfill' % (r[0], last))
-        # Yahoo rows the ledger already has (hand-added): they still belong
+        # Schedule rows the ledger already has (hand-added): they still belong
         # in the mirror CSV, unless they disagree with the ledger.
         csv_new = []
         for r in yahoo_rows:
             if r[0] in have and have[r[0]] != (r[1], r[2], r[3]):
                 raise ValueError(
-                    'Yahoo row %s disagrees with ledger.js (%s vs %s); '
+                    'schedule row %s disagrees with ledger.js (%s vs %s); '
                     'reconcile by hand first' % (r[0], r[1:], have[r[0]]))
             if r[0] not in have:
                 csv_new.append(r)
@@ -488,7 +650,7 @@ def main(argv=None):
         if a.dry_run:
             print('strc_autoadd: would append %d record(s)%s: %s'
                   % (len(missing),
-                     ' (%d from Yahoo)' % len(csv_new) if csv_new else '',
+                     ' (%d from schedule)' % len(csv_new) if csv_new else '',
                      ', '.join(r[0] for r in missing)))
             return 2
         writes = []
@@ -506,7 +668,7 @@ def main(argv=None):
         write_all_or_nothing(writes)
         print('strc_autoadd: appended %d record(s)%s: %s'
               % (len(missing),
-                 ' (%d from Yahoo)' % len(csv_new) if csv_new else '',
+                 ' (%d from schedule)' % len(csv_new) if csv_new else '',
                  ', '.join(r[0] for r in missing)))
         return 0
     except Exception as e:  # fail-safe: warn, change nothing
