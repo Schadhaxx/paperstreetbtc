@@ -1,7 +1,7 @@
 {
   "source": "Yahoo GC=F (COMEX gold futures), $/troy oz",
-  "asOf": "4 Dec 2026, 4:30 PM ET",
-  "note": "Weekly candles, UTC Monday-Sunday weeks, YTD 2026. First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. Week of 26 Oct 2026 close uses the 30 Oct 2026 daily close $3,901.20 from the same Yahoo pull (weekly list reported $3,901.10, a $0.10 rounding difference). Weekly snapshot \u2014 the latest week is in progress until it closes. Preserved shipped weeks (not overwritten): week of 2026-10-26 shipped close 3901.2 differs from Yahoo recomputed 3898.9 \u2014 preserved as shipped, pending review. Latest week (30 Nov 2026 \u2013 6 Dec 2026) refreshed in progress as of 4 Dec 2026, 4:30 PM ET; its close is not a final close.",
+  "asOf": "4 Dec 2026, 4:35 PM ET",
+  "note": "Weekly candles, UTC Monday-Sunday weeks, YTD 2026. First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. Week of 26 Oct 2026 close uses the 30 Oct 2026 daily close $3,901.20 from the same Yahoo pull (weekly list reported $3,901.10, a $0.10 rounding difference). Weekly snapshot \u2014 the latest week is in progress until it closes. Preserved shipped weeks (not overwritten): week of 2026-10-26 shipped close 3901.2 differs from Yahoo recomputed 3898.9 \u2014 preserved as shipped, pending review. Latest week (30 Nov 2026 \u2013 6 Dec 2026) refreshed in progress as of 4 Dec 2026, 4:35 PM ET; its close is not a final close.",
   "weeks": [
     {
       "monday": "2025-12-29",
@@ -537,11 +537,11 @@
       "label": "30 Nov 2026 \u2013 6 Dec 2026",
       "days": 5,
       "open": 3684.1,
-      "high": 3814.8,
+      "high": 3814.3,
       "low": 3594.8,
-      "close": 3809.5,
-      "volume": 730140
+      "close": 3810.1,
+      "volume": 730240
     }
   ],
-  "inProgress": "in progress, as of 4 Dec 2026, 4:30 PM ET"
+  "inProgress": "in progress, as of 4 Dec 2026, 4:35 PM ET"
 }
