@@ -151,8 +151,6 @@ Type: operational bot job. CoS messages Sunil only if things get worse; never `w
 
 The last-run stamps below were last recorded around Fri Nov 20 / Mon Nov 9 and are stale. Schedules still stand. Chief of Staff should refresh the stamps on the next update.
 
-- Stale-data monitor: weekdays ~5 PM ET, id `paperstreet-stale-data-monitor`. Last recorded run Fri Nov 20, 5:10 PM ET.
-- Pipeline daily health check: weekdays ~9:43 AM ET, id `paperstreet-pipeline-daily-health-check`. Last recorded run Fri Nov 13, 9:40 AM ET, failed. It was paused Nov 15 through Fri Nov 20 3 PM during Pepper's week and resumed Friday afternoon.
 - Weekly live-site check: Mondays ~10:43 AM ET, id `paperstreet-weekly-live-site-check`. Last recorded run Mon Nov 9, done (also paused that week). Next expected Mon Nov 30.
 - Desk intraday scheduler watch: weekdays ~11:10 AM, 2:10 PM, and 5:10 PM ET, id `desk-intraday-scheduler-watch-hourly-market-hour`. Last recorded run Fri Nov 20, 5:28 PM ET.
 
@@ -164,13 +162,15 @@ No open or queued site crawl. Saturday's crawl of the new changes found 0 MUST; 
 
 Ops leftovers that may involve Site Launch: confirm the `ERR_READ_SECRET` form handoff to Chief of Staff (never chat), and leave Keychain on hold (`keychain-rebuild`) until Sunil says go.
 
-## Ping Bot GitHub (operational bot job, PAUSED)
+## Ping Bot GitHub
 
-Weekly GitHub keep-alive (routine id: `weekly-github-keep-alive`).
+Operational bot jobs. All three are active. Issues go to Chief of Staff.
+
+1) Weekly GitHub keep-alive (routine id: `weekly-github-keep-alive`)
 
 - What it does: confirms gh auth as Schadhaxx and checks that `.github/workflows/prices.yml` is active, re-enabling it if not. Then it confirms the latest run time and appends a line to `/home/box/pingbot/log.csv`. Targets are listed in `/home/box/pingbot/targets.txt`, currently only that one workflow.
 - Schedule: Mondays ~9:00 AM America/Toronto, flexible ±15 min.
-- State: PAUSED, with prompt, id and schedule preserved. Last successful run: Nov 2, 9:13 AM EST. The Nov 9 and Nov 16 runs didn't fire. It won't resume until Sunil tells Ping Bot directly.
+- State: active. Resumed Dec 2 per Sunil. Last successful run: Nov 30. Next run: Dec 7.
 - By hand (gh logged in as Schadhaxx; never print tokens):
   1. `gh api user --jq .login` should return Schadhaxx. If not, tell Sunil auth failed.
   2. `gh api repos/Schadhaxx/paperstreetbtc/actions/workflows/prices.yml --jq .state` should return active.
@@ -179,6 +179,18 @@ Weekly GitHub keep-alive (routine id: `weekly-github-keep-alive`).
   5. Append timestamp,target,auth,state,action,latest_run to `log.csv`.
   Without gh: on GitHub, go to repo Actions, then `prices.yml`. If an Enable workflow banner shows, click it, then check the latest run time.
 - Rules: stay quiet if all is fine. Message Sunil only for an auth failure, a disabled workflow (say it was re-enabled), or no runs in 24h. Never push code, change secrets, or touch anything else.
+
+2) Pipeline daily health check (routine id: `paperstreet-pipeline-daily-health-check`)
+
+- What it does: a read-only check of the data pipeline's health.
+- Schedule: weekdays ~9:43 AM ET.
+- State: active. Last run: Dec 4, clean.
+
+3) Stale-data monitor (routine id: `paperstreet-stale-data-monitor`)
+
+- What it does: monitors whether site or pipeline data has gone stale.
+- Schedule: weekdays ~4:55–5:15 PM ET.
+- State: active. Last run: Dec 3, clean.
 
 ## Market God (operational analyst job)
 
