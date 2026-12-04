@@ -22,31 +22,37 @@ bot with no GitHub write access — publishing would need a new secret (a
 token/key for Portfolio) or a new relay write path (someone committing its
 file for it). So the FALLBACK below is what is built. (Portfolio's weekday
 4:23 PM sleeve-vs-books check is the backstop for any drift.)
-FALLBACK — flat rate, Yahoo only as the "declared through" date. The tool
-extends the current month's flat daily rate — the amount every mirror row
-in the latest month shares — for one record per calendar day after the
-mirror's latest record, up to the latest date Yahoo's STRC dividend feed
-declares (its events.dividends). Yahoo's amounts are NEVER copied and a
-row is never invented past what Yahoo declares: Yahoo only says how far
-the declarations run. Pay for each new record is the next NYSE session
-after the ex date (weekday, not a NYSE holiday — the holiday set is
-reused from tools/stock_weekly.py). Guards, both fail-safe (warn, append
-nothing new):
-  - new-month guard: the flat rate is only extended within a month that
-    already has a mirror row. On the first declared day of a new month
-    the extension stops at the month-end with a warning instead of
-    carrying the old rate forward, so a rate change can't slip in
-    unnoticed — someone adds the new month's first row from Portfolio's
-    books, then the job takes over again from there.
-  - amount jump: if Yahoo's amounts in the window jump far off the flat
-    rate (under half or over twice it), the Yahoo extension is skipped —
-    the rate may have changed or the feed may be wrong, and a human must
-    look first. (Yahoo's November feed is the reason: its events split
-    the $1.00 monthly total across trading days in its own allocation —
-    0.03/0.04/0.06/0.10, Fridays 0.10 — instead of Portfolio's
-    0.0333333333/day, so copying its amounts would break the unit match
-    with Portfolio's books. Its December daily events match 0.03; the
-    feed is inconsistent, not a source.)
+FALLBACK — latest-row rate, Yahoo only as the "declared through" date.
+The tool extends the mirror's latest row's rate — the amount Portfolio
+last applied — for one record per calendar day after the mirror's
+latest record, up to the latest date Yahoo's STRC dividend feed
+declares (its events.dividends). A mid-month rate change is seeded by
+hand in the mirror (Dec 3 at 0.04 after Dec 1-2 at 0.03); from there
+the tool extends the new rate on its own. (The old design required the
+whole month flat; a month with two rates had no determinable rate, so
+the extension died for the rest of that month — that is the bug fixed
+Dec 4.) Yahoo's amounts are NEVER copied and a row is never invented
+past what Yahoo declares: Yahoo only says how far the declarations
+run. Pay for each new record is the next NYSE session after the ex
+date (weekday, not a NYSE holiday — the holiday set is reused from
+tools/stock_weekly.py). Guards, both fail-safe (warn, append nothing
+new):
+  - new-month guard: the rate is only extended within the latest row's
+    month. On the first declared day of a new month the extension stops
+    at the month-end with a warning instead of carrying the old rate
+    forward, so a rate change can't slip in unnoticed — someone adds
+    the new month's first row from Portfolio's books, then the job
+    takes over again from there.
+  - amount jump: if Yahoo's amounts in the window jump far off the
+    latest rate (under half or over twice it), the Yahoo extension is
+    skipped — the rate may have changed or the feed may be wrong, and a
+    human must look first. (Yahoo's November feed is the reason its
+    amounts are never copied: its events split the $1.00 monthly total
+    across trading days in its own allocation — 0.03/0.04/0.06/0.10,
+    Fridays 0.10 — instead of Portfolio's 0.0333333333/day, so copying
+    its amounts would break the unit match with Portfolio's books. Its
+    December daily events match 0.03; the feed is inconsistent, not a
+    source.)
 The mirror itself is still hand-updated by Portfolio. The Yahoo extension
 is opt-in (--fetch-yahoo, what the workflow passes); without it the tool
 is mirror-only, exactly as before, and fully testable offline. New Yahoo
@@ -159,21 +165,20 @@ def next_session(d, holidays):
     return nxt
 
 
-def current_flat_rate(rows):
-    """(month 'YYYY-MM', amount-string) of the mirror's latest month, or None.
+def latest_rate(rows):
+    """(month 'YYYY-MM', amount-string) of the mirror's latest row, or None.
 
-    The updater extends the current month's flat daily rate: every mirror
-    row in the latest month must share one amount. None when the month's
-    rows are not flat (a human must set the rate) or there are no rows.
+    The updater extends the latest row's rate: the amount Portfolio last
+    applied. A mid-month rate change is seeded by hand in the mirror and
+    the tool extends the new rate from there — requiring the whole month
+    flat (the old design) left no determinable rate once a month held
+    two rates, and the extension died for the rest of that month. None
+    when there are no rows.
     """
     if not rows:
         return None
-    latest = max(r[0] for r in rows)
-    month = latest[:7]
-    in_month = [r for r in rows if r[0].startswith(month)]
-    if len({float(r[3]) for r in in_month}) != 1:
-        return None
-    return month, max(in_month, key=lambda r: r[0])[3]
+    latest = max(rows, key=lambda r: r[0])
+    return latest[0][:7], latest[3]
 
 
 def parse_yahoo_dividends(data):
@@ -215,23 +220,18 @@ def derive_yahoo_rows(mirror_rows, events, holidays):
 
     Yahoo is used ONLY as the "declared through" date — it never invents
     a row and its amounts are never copied. Each new record extends the
-    current month's flat daily rate (from the latest mirror rows) for one
-    calendar day after the mirror's latest record, up to the declared-
-    through date; pay is the next NYSE session after the ex date.
+    mirror's latest row's rate for one calendar day after the mirror's
+    latest record, up to the declared-through date; pay is the next NYSE
+    session after the ex date.
     Returns (new_rows, warnings): new_rows are 4-tuples
     (record, ex, pay, amount-string); warnings are strings to print.
     An amount jump (any Yahoo event in the window under half or over
-    twice the flat rate) skips the extension entirely — the rate may have
-    changed or the feed may be wrong, and a human must look first.
+    twice the latest rate) skips the extension entirely — the rate may
+    have changed or the feed may be wrong, and a human must look first.
     """
     if not mirror_rows:
-        return [], ['no mirror rows; cannot determine the flat rate']
-    rate = current_flat_rate(mirror_rows)
-    if rate is None:
-        month = max(r[0] for r in mirror_rows)[:7]
-        return [], ['mirror rows in %s are not flat; cannot determine the '
-                    'daily rate — a human must set it' % month]
-    month, amt_str = rate
+        return [], ['no mirror rows; cannot determine the rate']
+    month, amt_str = latest_rate(mirror_rows)
     amt = float(amt_str)
     latest = max(dt.date.fromisoformat(r[0]) for r in mirror_rows)
     if not events:
@@ -243,7 +243,7 @@ def derive_yahoo_rows(mirror_rows, events, holidays):
         if latest < d <= declared:
             a = events[d]
             if a < amt / 2 or a > amt * 2:
-                return [], ['Yahoo STRC amount $%s on %s is far off the flat '
+                return [], ['Yahoo STRC amount $%s on %s is far off the latest '
                             'rate $%s; skipping the Yahoo extension — the rate '
                             'may have changed or the feed may be wrong'
                             % (a, d, amt_str)]
