@@ -57,9 +57,10 @@ Active:
 - Pipeline daily health check, weekdays 9:43 AM ET (double of Ping Bot's).
 - Weekly live-site check, Mondays 10:43 AM ET (double of Site Launch's).
 - Stale-data monitor, weekdays 5:10 PM ET (double of Ping Bot's).
-- Desk intraday scheduler watch, weekdays 11:10 AM, 2:10 PM, and 5:10 PM ET (runs under Pepper; double of Site Launch's watch).
+- Desk intraday scheduler watch, weekdays 11:10 AM, 2:10 PM, and 5:10 PM ET (runs under Pepper; double of Site Launch's watch). Checks all 24 Desk symbols individually in desk-live.json; a missing or stale symbol counts as the scheduler failing and the alert names the symbol.
 - Muse Dash morning refresh, daily 7:00 AM ET (silent).
 - Health sync check, every 5 hours.
+- pepper-doubles-watchdog, weekdays ~6:51 PM ET, verifies all six of Pepper's doubles are enabled and fired on time; alerts in the ops channel if one is disabled or missed; never re-enables anything.
 
 Paused:
 
@@ -135,7 +136,7 @@ Role: owns the PaperStreet books; daily, weekly, and monthly portfolio and sleev
 
 Active:
 
-- Daily report, weekdays 4:23 PM ET exact (one line to Sunil, diffs to Chief; includes the site sleeve check).
+- Daily report, weekdays 4:23 PM ET exact. Full report to Sunil, including a one-line site sleeve check result. Any site differences go to Chief.
 - Weekly sleeve report, Fridays ~4:40 PM ET (first Dec 4).
 - Monthly sleeve report, ~4:45 PM ET on the 26th–31st, sends only on the last NYSE trading day (first Dec 31).
 - TSLA covered-call setup watch, weekdays ~2:30 PM ET, advisory; to Market God to verify, then one recommendation to Chief.
