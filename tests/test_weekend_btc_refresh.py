@@ -6,10 +6,12 @@ Behavioural tests: the tool (tools/btc_daily.py) is run as a subprocess
 against MOCKED Yahoo/Coinbase responses with a MOCKED clock, so every
 check exercises the real code path (final(), the Coinbase guards, the
 freshness check, the stall alarm, the Monday heal) — no source-text
-greps and no reimplemented final(). The workflow section tests the
-workflow FILE's configuration (schedule, scope, permissions, steps) by
-parsing its YAML; that is the only way to test a workflow file, and it
-is kept separate from the tool-behaviour section.
+greps and no reimplemented final(). The workflow section parses the
+workflow YAML (structure, not text) and RUNS its pieces: the freeze guard
+(tools/weekend_freeze_guard.py, mocked clock) and the commit step's BTC-only
+scope guard (in a throwaway git repo). GB weekend fixes (Dec 2026): Sat ->
+Sun -> Mon sequence, 2% provisional-heal cap, any-final-day freshness alarm,
+freeze refusal without a failure alert.
 
 Dates are fixed in Dec 2026 and the clock is mocked, so the 48 h stall
 and freshness boundaries are exact whenever the test runs. Run:
@@ -22,6 +24,8 @@ import re
 import subprocess
 import sys
 import tempfile
+
+import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WF = os.path.join(ROOT, '.github', 'workflows', 'weekend-btc-refresh.yml')
@@ -74,7 +78,7 @@ def run_tool(bd, hp, ybars, cbars, now_iso, heal_list=None):
             f"urllib.request.urlopen=fake; time.sleep=lambda s: None\n"
             f"class _DT(_d.datetime):\n    @classmethod\n"
             f"    def now(c, tz=None): return _d.datetime.fromisoformat({now_iso!r}).replace(tzinfo=_d.timezone.utc)\n_d.datetime=_DT\n"
-            f"sys.argv=['btc_daily.py',{bd!r}" + (f",{hp!r}" if hp else "") + (f",{hl!r}" if heal_list is not None else "") +
+            f"sys.argv=['btc_daily.py',{bd!r}" + (f",{hp!r}" if hp else "") + (f",'--heal-list',{hl!r}" if heal_list is not None else "") +
             f"]\nexec(open({TOOL!r}).read())")
     r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
     j = json.load(open(bd))
@@ -103,191 +107,211 @@ D3, D4, D5, D6, D7 = ('2026-12-03', '2026-12-04', '2026-12-05',
 C3 = 52753.08      # Dec 3 close (Yahoo final, in the file)
 C4_YAHOO = 45358.29   # Dec 4 Yahoo final (the dry-run value)
 C4_CB = 45442.63      # Dec 4 Coinbase close (live, differs ~0.18%)
-SAT = '2026-12-05T15:35:00'   # Saturday, Dec 4 final, Dec 5 in progress
-MON = '2026-12-07T09:05:00'   # Monday, Dec 6 final, Dec 4 >48 h old
+C5 = 42857.13         # Dec 5 (Sat) close used in the sequence
+SAT = '2026-12-05T09:05:00'   # Saturday cron time: Dec 4 final, Dec 5 in progress
+SUN = '2026-12-06T09:05:00'   # Sunday cron time: Dec 5 final, Dec 6 in progress
+MON = '2026-12-07T09:05:00'   # Monday: Dec 6 final
+MON_WD = '2026-12-07T09:01:00'   # Monday weekday (history.json) run
+GUARD = os.path.join(ROOT, 'tools', 'weekend_freeze_guard.py')
+BTC3 = {'assets/data/btc-daily.json', 'assets/data/ta-floor.json',
+        'assets/data/ta-ma200.json'}
+
+
+def guard(now_iso):
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, 'out')
+        open(out, 'w').close()
+        r = subprocess.run([sys.executable, GUARD, '--now', now_iso],
+                           capture_output=True, text=True,
+                           env=dict(os.environ, GITHUB_OUTPUT=out))
+        return r.returncode, open(out).read().strip(), r.stdout + r.stderr
+
+
+def scope_guard(push_run, change):
+    """Run the commit step's script up to (not incl.) `git commit` in a temp repo."""
+    pre = push_run.split('git commit', 1)[0] + '\necho REACHED_COMMIT\n'
+    with tempfile.TemporaryDirectory() as tmp:
+        sh = lambda *a: subprocess.run(list(a), cwd=tmp, capture_output=True, text=True)
+        sh('git', 'init', '-q'); sh('git', 'config', 'user.email', 't@t'); sh('git', 'config', 'user.name', 't')
+        os.makedirs(os.path.join(tmp, 'assets', 'data'))
+        for f in sorted(BTC3) + ['assets/data/prices.json']:
+            open(os.path.join(tmp, f), 'w').write('{}')
+        sh('git', 'add', '-A'); sh('git', 'commit', '-qm', 'base')
+        change(tmp)
+        r = subprocess.run(['bash', '-c', pre], cwd=tmp, capture_output=True, text=True,
+                           env=dict(os.environ, GITHUB_OUTPUT=os.path.join(tmp, '.o')))
+        return r.returncode, r.stdout + r.stderr
 
 
 def main():
     wf = read(WF) if os.path.exists(WF) else ''
-    tool = read(TOOL)
+    Y = yaml.safe_load(wf) if wf else {}
+    on = Y.get(True, Y.get('on', {})) or {}
+    job = (Y.get('jobs') or {}).get('weekend-btc', {})
+    steps = job.get('steps', [])
+    byname = lambda sub: next((i for i, s_ in enumerate(steps) if sub in (s_.get('name') or '')), -1)
 
-    # --- 1. Workflow file: schedule, scope, permissions, steps (YAML) ---
-    chk('workflow file exists', wf != '', WF)
-    m = re.search(r"cron:\s*'([^']+)'", wf)
-    parts = m.group(1).split() if m else []
-    chk('schedule: Sat + Sun 09:05 UTC',
-        len(parts) == 5 and parts[0] == '5' and parts[1] == '9'
-        and set(parts[4].split(',')) == {'6', '0'},
-        'cron=%s' % (m.group(1) if m else 'none'))
-    # 8:00-9:30 PM ET freeze = 20:00-21:30 ET. 09:05 UTC is 04:05 EST /
-    # 05:05 EDT, well clear of it, in both EST (UTC-5) and EDT (UTC-4).
-    et_mins = [((9 - off) % 24) * 60 + 5 for off in (5, 4)]
-    chk('schedule: clear of the 8:00-9:30 PM ET freeze',
-        all(not (1200 <= x <= 1290) for x in et_mins),
-        'ET times %s' % ['%02d:%02d' % (x // 60, x % 60) for x in et_mins])
-    chk('freeze guard: a step refuses a manual run in the 8:00-9:30 PM ET freeze',
-        'Freeze guard' in wf and '21, 30' in wf and '20, 0' in wf,
-        'freeze-guard step present')
-    btc_i = wf.find('tools/btc_daily.py')
-    ta_i = wf.find('tools/ta_floor.py')
-    chk('order: btc-daily built before the TA lines',
-        0 <= btc_i < ta_i < wf.find('tools/ta_ma200.py'),
-        'btc_daily@%d ta_floor@%d ta_ma200@%d' % (btc_i, ta_i,
-                                                  wf.find('tools/ta_ma200.py')))
-    m = re.search(r'git add ([^\n]+)', wf)
-    added = set(m.group(1).split()) if m else set()
-    chk('scope: commit adds exactly the three BTC files',
-        added == {'assets/data/btc-daily.json',
-                  'assets/data/ta-floor.json',
-                  'assets/data/ta-ma200.json'},
-        'added=%s' % sorted(added))
-    invoked = set(re.findall(r'python3 tools/(\w+)\.py', wf))
-    chk('scope: only BTC tools invoked (no recap/ledger/stocks)',
-        bool(invoked) and invoked <= {'btc_daily', 'ta_floor', 'ta_ma200'},
-        'invoked=%s' % sorted(invoked))
-    m = re.search(r'python3 tools/btc_daily\.py([^\n]*)', wf)
-    args = m.group(1).split() if m else []
-    chk('scope: btc-daily runs WITHOUT history.json (stale Friday '
-        'history.json would pause the refresh via hold_from)',
-        args == ['assets/data/btc-daily.json'], 'args=%s' % args)
-    chk('permissions: pages: write + issues: write, no contents: write '
-        '(push uses DATA_DEPLOY_KEY, not the token)',
-        'pages: write' in wf and 'issues: write' in wf
-        and 'contents: write' not in wf,
-        'permissions block')
-    chk('checkout: no fetch-depth: 0 (shallow is enough)',
-        'fetch-depth' not in wf, 'fetch-depth present' if 'fetch-depth' in wf else '')
-    chk('alert: a failed run opens a deduped issue (if: failure())',
-        'if: failure()' in wf and 'issues?state=open' in wf
-        and 'weekend-btc-refresh failed' in wf,
-        'alert step present')
-    chk('pages: a failed Pages build request FAILS the job (exit 1, not a warning)',
-        '::error::Pages build request failed' in wf
-        and 'will deploy with the next Pages build"; exit 1' in wf,
-        'pages step fails loudly')
+    # --- 1. Workflow file (parsed YAML + executed pieces) ---
+    chk('workflow file exists and parses', bool(steps), WF)
+    sched = [c.get('cron') for c in on.get('schedule') or []]
+    chk('schedule: exactly Sat + Sun 09:05 UTC; dispatch allowed; no push trigger',
+        sched == ['5 9 * * 6,0'] and 'workflow_dispatch' in on and 'push' not in on, 'on=%s' % on)
+    chk('permissions: top-level {} and job = pages: write + issues: write only',
+        Y.get('permissions') == {} and job.get('permissions') == {'pages': 'write', 'issues': 'write'},
+        'job perms=%s' % job.get('permissions'))
+    co = steps[0] if steps else {}
+    chk('checkout: pinned SHA, ref main, DATA_DEPLOY_KEY ssh key, shallow (no fetch-depth)',
+        re.fullmatch(r'actions/checkout@[0-9a-f]{40}', co.get('uses', '')) is not None
+        and (co.get('with') or {}).get('ref') == 'main'
+        and (co.get('with') or {}).get('ssh-key') == '${{ secrets.DATA_DEPLOY_KEY }}'
+        and 'fetch-depth' not in (co.get('with') or {}), co)
+    fi = byname('Freeze guard')
+    chk('freeze guard: step 2, id freeze, runs tools/weekend_freeze_guard.py',
+        fi == 1 and steps[fi].get('id') == 'freeze'
+        and steps[fi].get('run', '').strip() == 'python3 tools/weekend_freeze_guard.py', steps[fi] if fi >= 0 else None)
+    ai = byname('Alert')
+    gated = [s_.get('name') for s_ in steps[fi + 1:] if s_ is not steps[ai]
+             and "steps.freeze.outputs.ok == '1'" not in str(s_.get('if', ''))] if fi >= 0 else ['?']
+    chk("freeze guard: every later step is gated on steps.freeze.outputs.ok == '1'", not gated, 'ungated=%s' % gated)
+    chk('alert: last step, if: failure(), deduped by open-issue title',
+        ai == len(steps) - 1 and steps[ai].get('if') == 'failure()'
+        and 'issues?state=open' in steps[ai].get('run', ''), steps[ai].get('if') if ai >= 0 else None)
+    runs = [(i, l.strip()) for i, s_ in enumerate(steps) for l in (s_.get('run') or '').splitlines()]
+    py = [(i, l) for i, l in runs if l.startswith('python3 tools/')]
+    chk('scope: only btc_daily, ta_floor, ta_ma200 (+ the freeze guard) are invoked',
+        {l.split()[1] for _, l in py} == {'tools/weekend_freeze_guard.py', 'tools/btc_daily.py', 'tools/ta_floor.py', 'tools/ta_ma200.py'},
+        sorted({l.split()[1] for _, l in py}))
+    bd_ = [(i, l) for i, l in py if l.split()[1] == 'tools/btc_daily.py']
+    ta_ = [i for i, l in py if l.split()[1] in ('tools/ta_floor.py', 'tools/ta_ma200.py')]
+    chk('btc-daily runs once, WITHOUT history.json, before the TA lines',
+        len(bd_) == 1 and bd_[0][1] == 'python3 tools/btc_daily.py assets/data/btc-daily.json'
+        and ta_ and all(bd_[0][0] < i for i in ta_), bd_)
+    pi = byname('Commit + push')
+    push_run = steps[pi].get('run', '') if pi >= 0 else ''
+    adds = [l for _, l in runs if l.startswith('git add ')]
+    chk('commit: git add exactly the three BTC files; push without force',
+        len(adds) == 1 and set(adds[0].split()[2:]) == BTC3 and '--force' not in push_run and ' -f ' not in push_run, adds)
+    def wr(rel, txt='{"x":1}'):
+        return lambda t: open(os.path.join(t, rel), 'w').write(txt)
+    rc, out = scope_guard(push_run, wr('assets/data/btc-daily.json'))
+    chk('scope guard (executed): only btc-daily changed -> proceeds to commit', rc == 0 and 'REACHED_COMMIT' in out, out.strip()[-120:])
+    rc, out = scope_guard(push_run, lambda t: (wr('assets/data/btc-daily.json')(t), wr('assets/data/prices.json')(t)))
+    chk('scope guard (executed): prices.json also changed -> refuses (exit 1)', rc == 1 and 'UNEXPECTED' in out, out.strip()[-120:])
+    rc, out = scope_guard(push_run, wr('stray.txt'))
+    chk('scope guard (executed): untracked stray file -> refuses (exit 1)', rc == 1 and 'UNEXPECTED' in out, out.strip()[-120:])
+    rc, out = scope_guard(push_run, lambda t: None)
+    chk('scope guard (executed): nothing changed -> "no BTC change", exit 0, no commit', rc == 0 and 'no BTC change' in out and 'REACHED_COMMIT' not in out, out.strip()[-120:])
+    gi = byname('Pages build')
+    chk('pages: gated on freeze ok AND pushed; a failed request exits 1 (then the alert fires)',
+        gi >= 0 and "steps.push.outputs.pushed == '1'" in str(steps[gi].get('if')) and 'exit 1' in steps[gi].get('run', '').splitlines()[-1], steps[gi].get('if') if gi >= 0 else None)
+
+    # Freeze guard (executed, mocked clock): 20:00 <= ET < 21:30, EST and EDT.
+    for now_iso, want, lab in (('2026-12-06T01:00:00+00:00', '0', 'EST 20:00 (start)'),
+                               ('2026-12-06T02:29:00+00:00', '0', 'EST 21:29'),
+                               ('2026-12-06T00:59:00+00:00', '1', 'EST 19:59'),
+                               ('2026-12-06T02:30:00+00:00', '1', 'EST 21:30 (end, exclusive)'),
+                               ('2026-07-11T00:30:00+00:00', '0', 'EDT 20:30'),
+                               ('2026-07-11T01:31:00+00:00', '1', 'EDT 21:31'),
+                               ('2026-12-06T09:05:00+00:00', '1', 'cron 09:05 UTC (04:05 EST)'),
+                               ('2026-07-11T09:05:00+00:00', '1', 'cron 09:05 UTC (05:05 EDT)')):
+        rc, o, txt = guard(now_iso)
+        chk('freeze guard (executed): %s -> %s, exit 0' % (lab, 'skip (ok=0, no alert)' if want == '0' else 'proceed (ok=1)'),
+            rc == 0 and o == 'ok=' + want, 'rc=%d out=%s' % (rc, o))
+    rc, o, txt = guard('garbage')
+    chk('freeze guard (executed): bad --now -> exit 2 (a real error still fails + alerts)', rc == 2 and o == '', 'rc=%d' % rc)
 
     # --- 2. Tool behaviour (mocked Yahoo/Coinbase, mocked clock) ---
     with tempfile.TemporaryDirectory() as tmp:
         bd = os.path.join(tmp, 'btc-daily.json')
+        hp = os.path.join(tmp, 'history.json')
 
-        # In-progress day: Dec 5 is not final on Sat Dec 5 15:35 UTC.
-        # Yahoo returns a Dec 5 close and Coinbase returns a Dec 5 bar,
-        # but neither may be written; Dec 4 (final) is appended.
         mk_btc(bd, [(D3, C3)])
-        rc, got, pv, out = run_tool(
-            bd, None,
-            {D3: C3, D4: C4_YAHOO, D5: 45000.00},
-            {D5: (44900.0, 45100.0, 45000.0, 45000.00, 1200.0)}, SAT)
-        chk('behaviour: in-progress day (Dec 5) is NOT written',
-            rc == 0 and got.get(D4) == C4_YAHOO and D5 not in got,
-            'rc=%d got=%s' % (rc, got))
+        rc, got, pv, out = run_tool(bd, None, {D3: C3, D4: C4_YAHOO, D5: 45000.00},
+                                    {D5: (44900.0, 45100.0, 45000.0, 45000.00, 1200.0)}, SAT)
+        chk('behaviour: Sat 09:05 — Dec 4 appended PROVISIONAL, in-progress Dec 5 NOT written, no freshness alarm',
+            rc == 0 and got.get(D4) == C4_YAHOO and D5 not in got and pv == [D4], 'rc=%d got=%s pv=%s' % (rc, got, pv))
 
-        # Future-day placeholder: Coinbase returns a Dec 6 bar that is
-        # O=H=L=C with volume 0 (it repeats Dec 3's close). It must be
-        # skipped; Dec 4 is appended.
         mk_btc(bd, [(D3, C3)])
-        rc, got, pv, out = run_tool(
-            bd, None, {D3: C3, D4: C4_YAHOO},
-            {D6: (C3, C3, C3, C3, 0)}, SAT)
-        chk('behaviour: future-day zero-volume placeholder (Dec 6, '
-            'O=H=L=C, V=0) is skipped',
-            rc == 0 and got.get(D4) == C4_YAHOO and D6 not in got,
-            'rc=%d got=%s' % (rc, got))
+        rc, got, pv, out = run_tool(bd, None, {D3: C3, D4: C4_YAHOO}, {D6: (C3, C3, C3, C3, 0)}, SAT)
+        chk('behaviour: future-day zero-volume placeholder (Dec 6, O=H=L=C, V=0) is skipped',
+            rc == 0 and got.get(D4) == C4_YAHOO and D6 not in got, 'rc=%d got=%s' % (rc, got))
 
-        # Final day, zero volume: Dec 6 IS final on Mon Dec 7, Yahoo has
-        # no bar for it, Coinbase returns a real-looking bar with V=0.
-        # It must NOT be written (and the run stays quiet: Dec 6 ended
-        # <48 h ago, so no freshness alarm).
-        mk_btc(bd, [(D3, C3), (D4, C4_YAHOO), (D5, 45000.00)])
-        rc, got, pv, out = run_tool(
-            bd, None, None,
-            {D6: (50000.0, 51000.0, 49000.0, 50500.00, 0)}, MON)
-        chk('behaviour: final day with volume 0 is NOT written',
-            rc == 0 and D6 not in got, 'rc=%d got=%s' % (rc, got))
+        for lab, bar in (('volume 0', (50000.0, 51000.0, 49000.0, 50500.00, 0)),
+                         ('O=H=L=C', (50500.0, 50500.0, 50500.0, 50500.00, 1000.0))):
+            mk_btc(bd, [(D3, C3), (D4, C4_YAHOO), (D5, 45000.00)])
+            raw0 = open(bd).read()
+            rc, got, pv, out = run_tool(bd, None, None, {D6: bar}, MON)
+            chk('behaviour: final Dec 6 with only a Coinbase %s bar — NOT written, freshness alarm (exit 1), file untouched' % lab,
+                rc == 1 and D6 not in got and 'stale' in out and open(bd).read() == raw0, 'rc=%d got=%s' % (rc, got))
 
-        # Final day, O=H=L=C with volume: Dec 6 IS final, Yahoo has no
-        # bar, Coinbase returns a degenerate bar (O=H=L=C, V>0). Skipped.
-        mk_btc(bd, [(D3, C3), (D4, C4_YAHOO), (D5, 45000.00)])
-        rc, got, pv, out = run_tool(
-            bd, None, None,
-            {D6: (50500.0, 50500.0, 50500.0, 50500.00, 1000.0)}, MON)
-        chk('behaviour: final day with O=H=L=C is NOT written',
-            rc == 0 and D6 not in got, 'rc=%d got=%s' % (rc, got))
-
-        # Yahoo down, Coinbase fills: Yahoo raises, Coinbase returns a
-        # real Dec 4 bar. It is appended as PROVISIONAL.
         mk_btc(bd, [(D3, C3)])
-        rc, got, pv, out = run_tool(
-            bd, None, None,
-            {D4: (44066.07, 55049.47, C3, C4_CB, 2500.0)}, SAT)
+        rc, got, pv, out = run_tool(bd, None, None, {D4: (44066.07, 55049.47, C3, C4_CB, 2500.0)}, SAT)
         chk('behaviour: Yahoo down, Coinbase fills Dec 4 as PROVISIONAL',
-            rc == 0 and got.get(D4) == C4_CB and pv == [D4],
-            'rc=%d got=%s pv=%s' % (rc, got, pv))
+            rc == 0 and got.get(D4) == C4_CB and pv == [D4], 'rc=%d got=%s pv=%s' % (rc, got, pv))
 
-        # Weekend-written Yahoo days are PROVISIONAL until the weekday
-        # run confirms them (item 4: no FINAL row without a fallback
-        # record, so Monday cannot refuse the heal with exit 4).
+        # Freshness: ANY final UTC day missing (20-min grace), not only >48 h.
         mk_btc(bd, [(D3, C3)])
-        rc, got, pv, out = run_tool(
-            bd, None, {D3: C3, D4: C4_YAHOO}, None, SAT)
-        chk('behaviour: weekend-written Yahoo day (Dec 4) is PROVISIONAL',
-            rc == 0 and got.get(D4) == C4_YAHOO and pv == [D4],
-            'rc=%d got=%s pv=%s' % (rc, got, pv))
-
-        # Both sources down, file stale: last Dec 2, now Mon Dec 7.
-        # Dec 4 ended >48 h ago and is missing — the freshness check
-        # must FAIL loudly (exit 1), not print "up to date".
-        mk_btc(bd, [('2026-12-01', 51000.00), ('2026-12-02', 52000.00)])
+        raw0 = open(bd).read()
+        rc, got, pv, out = run_tool(bd, None, None, None, SAT)
+        chk('freshness: both sources down at Sat 09:05, Dec 4 (final) missing -> exit 1, file untouched',
+            rc == 1 and 'stale' in out and D4 in out and open(bd).read() == raw0, 'rc=%d %s' % (rc, out.strip()[-160:]))
+        mk_btc(bd, [(D3, C3)])
+        rc, got, pv, out = run_tool(bd, None, {D3: C3, D4: C4_YAHOO, D5: None}, None, SUN)
+        chk('freshness: Sun 09:05, Yahoo has Dec 4 but a null Dec 5, Coinbase down -> exit 1 (Dec 5 missing), file untouched',
+            rc == 1 and 'stale' in out and D5 in out and open(bd).read() == raw0, 'rc=%d %s' % (rc, out.strip()[-160:]))
+        rc, got, pv, out = run_tool(bd, None, None, None, '2026-12-05T00:15:00')
+        chk('freshness: 00:15 UTC (inside the 20-min grace) Dec 4 not final yet -> exit 0, no alarm',
+            rc == 0 and 'stale' not in out, 'rc=%d %s' % (rc, out.strip()[-120:]))
+        rc, got, pv, out = run_tool(bd, None, None, None, '2026-12-05T00:21:00')
+        chk('freshness: 00:21 UTC (grace over) Dec 4 final and missing -> exit 1',
+            rc == 1 and 'stale' in out, 'rc=%d' % rc)
+        mk_btc(bd, [(D3, C3), (D4, C4_YAHOO), (D5, 45000.00), (D6, 44800.00)])
         rc, got, pv, out = run_tool(bd, None, None, None, MON)
-        chk('behaviour: both sources down, file stale (>48 h missing) '
-            'FAILS (exit 1, freshness)',
-            rc == 1 and 'stale' in out, 'rc=%d %s' % (rc, out.strip()[:160]))
+        chk('freshness: both sources down but every final day present -> exit 0, no alarm',
+            rc == 0 and 'up to date' in out, 'rc=%d %s' % (rc, out.strip()[-120:]))
+        mk_btc(bd, [(D3, C3)])
+        mk_hist(hp, [(D3, C3), (D4, C4_YAHOO)], fb={D4: 'coinbase-unchecked'})
+        rc, got, pv, out = run_tool(bd, hp, {D3: C3, D4: C4_YAHOO}, None, '2026-12-05T01:30:00')   # Fri-evening ET recap run (Sat 00-01:59 UTC cron), <48 h
+        chk('freshness: weekday (history.json) run paused by hold_from does NOT trip the freshness alarm',
+            rc == 0 and 'stale' not in out and 'paused' in out, 'rc=%d %s' % (rc, out.strip()[-160:]))
 
-        # Both sources down, file fresh: last Dec 5, now Mon Dec 7.
-        # Nothing to fill and nothing >48 h missing — exit 0, no alarm.
-        mk_btc(bd, [(D3, C3), (D4, C4_YAHOO), (D5, 45000.00)])
-        rc, got, pv, out = run_tool(bd, None, None, None, MON)
-        chk('behaviour: both sources down, file fresh — exit 0, no alarm',
-            rc == 0 and 'up to date' in out, 'rc=%d %s' % (rc, out.strip()[:160]))
-
-        # Stale provisional row: Dec 4 is provisional (Coinbase-filled),
-        # Yahoo never replaced it, and it is >48 h old on Mon Dec 7.
-        # The stall alarm must fire (exit 3).
         mk_btc(bd, [(D3, C3), (D4, C4_CB), (D5, 45000.00)], prov=[D4])
         rc, got, pv, out = run_tool(bd, None, None, None, MON)
-        chk('behaviour: stale provisional row (>48 h, no Yahoo bar) '
-            'alarms (exit 3, stall)',
+        chk('behaviour: stale provisional row (>48 h, no Yahoo bar) alarms (exit 3 takes precedence)',
             rc == 3 and 'stalled' in out, 'rc=%d %s' % (rc, out.strip()[:160]))
+        mk_btc(bd, [(D3, C3), (D4, C4_YAHOO), (D5, C5)], prov=[D4, D5])
+        rc, got, pv, out = run_tool(bd, None, {D4: C4_YAHOO, D5: C5, D6: 44800.0}, None, '2026-12-07T10:00:00')
+        chk('behaviour: provisional >48 h that Yahoo HAS published is waiting for the weekday confirm, not a stall',
+            rc == 0 and 'stalled' not in out and pv == [D4, D5, D6], 'rc=%d pv=%s %s' % (rc, pv, out.strip()[-120:]))
 
-    # --- 3. Monday heal of a weekend-written Friday row (two steps) ---
-    # Step 1 (weekend): Yahoo writes Dec 4 as PROVISIONAL.
-    # Step 2 (Monday, with history.json): history's Yahoo final for Dec 4
-    # confirms it. Within 0.5% AND above 0.5% both complete with exit 0
-    # and no exit-4 refusal, because a provisional row heals outside R-s
-    # (R-q band only). The above-0.5% case is corrected through that
-    # band, not the 0.5% cap — that is the provisional design, and it is
-    # reported as such (it does not silently add a 0.5% heal).
-    for label, mon_close, pct in (
-            ('within 0.5%', 45400.00, 0.09),
-            ('above 0.5%', 46000.00, 1.41)):
+    # --- 3. Sat -> Sun -> Mon sequence (GB weekend fixes) ---
+    def seq(mon_d4, mon_d5):
         with tempfile.TemporaryDirectory() as tmp:
-            bd = os.path.join(tmp, 'btc-daily.json')
-            hp = os.path.join(tmp, 'history.json')
+            bd = os.path.join(tmp, 'btc-daily.json'); hp = os.path.join(tmp, 'history.json')
             mk_btc(bd, [(D3, C3)])
-            rc1, got1, pv1, _ = run_tool(
-                bd, None, {D3: C3, D4: C4_YAHOO}, None, SAT)
-            mk_hist(hp, [(D3, C3), (D4, mon_close)])
-            rc2, got2, pv2, out2 = run_tool(
-                bd, hp, {D4: mon_close, D5: 45000.00, D6: 44800.00},
-                None, MON)
-            chk('monday heal (%s, %.2f%%): completes, exit 0, Dec 4 = '
-                'Monday Yahoo, no longer provisional, no exit-4 refusal'
-                % (label, pct),
-                rc1 == 0 and pv1 == [D4] and rc2 == 0
-                and got2.get(D4) == mon_close and D4 not in pv2
-                and 'heal refused' not in out2,
-                'rc1=%d pv1=%s rc2=%d got2=%s pv2=%s'
-                % (rc1, pv1, rc2, got2, pv2))
+            s1 = run_tool(bd, None, {D3: C3, D4: C4_YAHOO, D5: 44000.0}, None, SAT)
+            s2 = run_tool(bd, None, {D4: C4_YAHOO, D5: C5, D6: 41500.0}, None, SUN)
+            raw2 = open(bd).read()
+            mk_hist(hp, [(D3, C3), (D4, mon_d4)])
+            s3 = run_tool(bd, hp, {D4: mon_d4, D5: mon_d5, D6: 41000.0}, None, MON_WD)
+            return s1, s2, s3, raw2, open(bd).read()
+    s1, s2, s3, raw2, raw3 = seq(45400.00, 42900.00)
+    chk('sequence Sat: Dec 4 appended PROVISIONAL', s1[0] == 0 and s1[1].get(D4) == C4_YAHOO and s1[2] == [D4], s1[:3])
+    chk('sequence Sun: Dec 5 appended, Dec 4 AND Dec 5 still PROVISIONAL (Sunday never confirms)',
+        s2[0] == 0 and s2[1].get(D5) == C5 and s2[2] == [D4, D5], s2[:3])
+    chk('sequence Mon (weekday, history.json): Dec 4 heals to history (+0.09%), Dec 5 to Yahoo (+0.10%), both confirmed, Dec 6 appended, exit 0',
+        s3[0] == 0 and s3[1].get(D4) == 45400.00 and s3[1].get(D5) == 42900.00 and s3[1].get(D6) == 41000.0 and not s3[2] and 'heal refused' not in s3[3],
+        (s3[0], s3[2], s3[3].strip()[-160:]))
+    s1, s2, s3, raw2, raw3 = seq(45358.29, C5)
+    chk('sequence Mon: unchanged values -> plain confirmation (no heal), exit 0', s3[0] == 0 and not s3[2] and 'HEALED' not in s3[3], (s3[0], s3[2]))
+    s1, s2, s3, raw2, raw3 = seq(round(C4_YAHOO * 1.019, 2), C5)
+    chk('sequence Mon: history Dec 4 +1.9% (inside the 2% cap) -> healed, exit 0', s3[0] == 0 and s3[1].get(D4) == round(C4_YAHOO * 1.019, 2), (s3[0], s3[3].strip()[-120:]))
+    s1, s2, s3, raw2, raw3 = seq(round(C4_YAHOO * 1.03, 2), C5)
+    chk('sequence Mon: history Dec 4 +3% (above the 2% cap) -> refused, exit 4, file byte-identical (rows kept provisional)',
+        s3[0] == 4 and 'heal refused' in s3[3] and raw3 == raw2, (s3[0], s3[3].strip()[-160:]))
+    s1, s2, s3, raw2, raw3 = seq(45358.29, round(C5 * 1.87, 2))
+    chk('sequence Mon: Yahoo revises Saturday\'s Dec 5 to 1.87x (inside the old 0.5x-2x band) -> refused, exit 4, file byte-identical',
+        s3[0] == 4 and 'heal refused' in s3[3] and raw3 == raw2, (s3[0], s3[3].strip()[-160:]))
 
     # --- 4. Stall check-only cases (behavioural, subprocess) ---
     # Dates relative to today so the 48 h rule is exact on any run date.
