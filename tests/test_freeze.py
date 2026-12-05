@@ -307,22 +307,31 @@ chk('21 heal: once history.json has Yahoo\'s Oct 23 final bar, btc-daily Oct 23 
 rc3, B3, pv3, out3 = btcd_file([(D21, b21), (D22, 81311.89), (D23, YX)], Hy, '2026-10-24T03:00:00')
 chk('21 heal is idempotent: already in sync -> up to date, nothing rewritten', rc3 == 0 and B3 == B2 and 'up to date' in out3, out3[-200:])
 rc5, B5, pv5, out5 = btcd_file([(D21, b21), (D22, 81311.89), (D23, CB23)], {}, '2026-10-24T02:00:00', ybars={D23: YX}, prov=[D23], use_h=False)
-chk('21 heal without history.json: a provisional date heals from Yahoo\'s own final bar', B5[D23] == YX and not pv5, (B5, pv5, out5[-300:]))
+chk('21 heal without history.json: a provisional date takes Yahoo\'s own final bar but STAYS provisional (GB: only the weekday history.json run confirms)', B5[D23] == YX and pv5 == [D23], (B5, pv5, out5[-300:]))
 rc6, B6, pv6, out6 = btcd_file([(D21, b21), (D22, 81311.89), (D23, CB23)], Hh, '2026-10-26T02:00:00', prov=[D23])
 chk('21 provisional > 48 h without Yahoo: ::error:: stall + exit 3', rc6 == 3 and 'stalled' in out6, (rc6, out6[-300:]))
 rc7, B7, pv7, o7 = btcd_file([(D21, b21), (D22, 81311.89), (D23, 40000.0)], Hy, '2026-10-24T02:00:00')
 chk('21 heal sanity (R-s): an implausible FINAL stored value is NOT rewritten (no record, > 0.5%): ::error::, exit 4, file unchanged', rc7 == 4 and B7[D23] == 40000.0 and 'heal refused' in o7, (rc7, B7, o7[-200:]))
 rc7p, B7p, _, o7p = btcd_file([(D21, b21), (D22, 81311.89), (D23, 40000.0)], Hy, '2026-10-24T02:00:00', prov=[D23])
-chk('21 heal sanity: an implausible PROVISIONAL value is healed to the final close (sane vs neighbours)', rc7p == 0 and B7p[D23] == YX, (rc7p, B7p, o7p[-200:]))
+chk('21 heal sanity (GB 2% cap): an implausible PROVISIONAL value is NOT auto-healed (> 2% of stored): ::error::, exit 4, row kept', rc7p == 4 and B7p[D23] == 40000.0 and 'heal refused' in o7p, (rc7p, B7p, o7p[-200:]))
+rc7h, B7h, _, o7h = btcd_file([(D21, b21), (D22, 81311.89), (D23, 40000.0)], Hy, '2026-10-24T02:00:00', prov=[D23], heal=['2026-10-23'])
+chk('21 heal sanity (GB 2% cap): listed in the one-time DATA heal list, the implausible PROVISIONAL value IS healed to the final close (sane vs neighbours)', rc7h == 0 and B7h[D23] == YX, (rc7h, B7h, o7h[-200:]))
+print('# 21b GB provisional heal cap: 2% of the STORED value, in cents')
+for f7, w7, l7 in ((1.0199, True, '+1.99%'), (1.0201, False, '+2.01%'), (0.9801, True, '-1.99%'), (0.9799, False, '-2.01%'), (1.002, True, '+0.2% (Coinbase -> Yahoo)')):
+    Hc = copy.deepcopy(Hy); Hc['closes'][D23]['BTC'] = round(CB23 * f7, 2)
+    rcc7, Bc7, pc7, oc7 = btcd_file([(D21, b21), (D22, 81311.89), (D23, CB23)], Hc, '2026-10-24T02:00:00', prov=[D23])
+    chk(f'21b GB cap (history path) provisional {l7} -> {"healed + confirmed" if w7 else "refused, exit 4, row kept"}', (rcc7 == 0 and Bc7[D23] == round(CB23 * f7, 2) and not pc7) if w7 else (rcc7 == 4 and Bc7[D23] == CB23 and pc7 == [D23] and 'heal refused' in oc7), (rcc7, Bc7, pc7, oc7[-160:]))
+    rcy7, By7, py7, oy7 = btcd_file([(D21, b21), (D22, 81311.89), (D23, CB23)], {}, '2026-10-24T02:00:00', ybars={D23: round(CB23 * f7, 2)}, prov=[D23], use_h=False)
+    chk(f'21b GB cap (no-history path) provisional {l7} -> {"value updated, still provisional" if w7 else "refused, exit 4, row kept"}', (rcy7 == 0 and By7[D23] == round(CB23 * f7, 2) and py7 == [D23]) if w7 else (rcy7 == 4 and By7[D23] == CB23 and py7 == [D23]), (rcy7, By7, py7, oy7[-160:]))
 print('# 22 R-q heal pins')
 # R-q heal pins
 rows_ = [(D21, b21), (D22, 81311.89), (D23, CB23)]
 for f_, w_ in ((2.0, False), (1.99, True), (0.5, False), (0.51, True)):
     Hq = copy.deepcopy(Hy); Hq['closes'][D23]['BTC'] = round(81311.89 * f_, 2)
-    rcq, Bq, _, oq = btcd_file(rows_, Hq, '2026-10-24T02:00:00', prov=[D23])   # R-s: the band applies to provisional rows (final rows are capped at 0.5%)
+    rcq, Bq, _, oq = btcd_file(rows_, Hq, '2026-10-24T02:00:00', prov=[D23], heal=['2026-10-23'])   # R-s: the band applies to provisional rows (final rows are capped at 0.5%); GB: heal list lifts the 2% cap so the band is pinned on its own
     chk(f'22 SL R-q heal neighbour band: target {f_}x the neighbour -> {"healed" if w_ else "refused (exit 1, file untouched)"}', (Bq[D23] == round(81311.89 * f_, 2) and rcq == 0) if w_ else (rcq == 1 and Bq[D23] == CB23 and 'implausible heal' in oq), (rcq, Bq, oq[-200:]))
 rcn, Bn, pvn, on = btcd_file([(D21, b21), (D22, 81307.16), (D23, CB23)], {}, '2026-10-24T02:00:00', ybars={D22: 81311.89, D23: YX}, prov=[D23], use_h=False)
-chk('22 SL R-q no-history path heals ONLY provisional dates (Oct 23), never a non-provisional one (Oct 22 untouched)', Bn[D22] == 81307.16 and Bn[D23] == YX and not pvn, (Bn, pvn, on[-200:]))
+chk('22 SL R-q no-history path heals ONLY provisional dates (Oct 23, value only — stays provisional), never a non-provisional one (Oct 22 untouched)', Bn[D22] == 81307.16 and Bn[D23] == YX and pvn == [D23], (Bn, pvn, on[-200:]))
 rcc, Bc, pvc, oc = btcd_file([(D21, b21), (D22, 81311.89)], {}, '2026-10-24T02:00:00', cbars={D23: CB23}, use_h=False)
 chk('22 a day filled from Coinbase (Yahoo down) is appended as PROVISIONAL', Bc.get(D23) == CB23 and pvc == [D23], (rcc, Bc, pvc, oc[-200:]))
 print('# 23 SL attack cases A11/A12 (heal band edges, no-history path)')
@@ -331,10 +340,10 @@ n11 = 81311.89
 for t11, w11, l11 in ((n11 * 2, False, '2x exactly'), (n11 * 2 - 0.01, True, '2x - 0.01'), (n11 * 2 + 0.01, False, '2x + 0.01'),
                       (n11 * 0.5, False, '0.5x exactly (unrounded)'), (n11 * 0.5 + 0.01, True, '0.5x + 0.01'), (n11 * 0.5 - 0.01, False, '0.5x - 0.01')):
     Hq = copy.deepcopy(Hy); Hq['closes'][D23]['BTC'] = t11
-    rcq, Bq, _, oq = btcd_file(rows_, Hq, '2026-10-24T02:00:00', prov=[D23])
+    rcq, Bq, _, oq = btcd_file(rows_, Hq, '2026-10-24T02:00:00', prov=[D23], heal=['2026-10-23'])   # GB: heal list lifts the 2% cap (band pinned on its own)
     chk(f'SL-A11 heal band {l11} -> {"healed" if w11 else "refused"}', (Bq[D23] == round(t11, 2) and rcq == 0) if w11 else (rcq == 1 and Bq[D23] == CB23 and 'implausible heal' in oq), (rcq, Bq, oq[-160:]))
 # A12: no-history path
-chk('SL-A12 no-history path: provisional Oct 23 healed from Yahoo bar', Bn[D23] == YX and not pvn, (Bn, pvn))
+chk('SL-A12 no-history path: provisional Oct 23 healed from Yahoo bar (value; stays provisional until the weekday run)', Bn[D23] == YX and pvn == [D23], (Bn, pvn))
 chk('SL-A12 no-history path: non-provisional Oct 22 left alone despite a different Yahoo bar', Bn[D22] == 81307.16, Bn)
 print('# 24 recap marks provisional BTC days (btc-daily "provisional")')
 import shutil as _sh
@@ -536,7 +545,7 @@ chk('26 SL-6 R-s (5) provisional (fallback-filled) row heals from Yahoo outside 
 # (6) no-history path: final row only via the one-time list, same cap
 for lab_, heal_, yb_, want_ in (('final row, not listed, Yahoo differs', None, 81311.89, ('kept', 0)), ('final row, listed, Yahoo +0.006%', ['2026-10-22'], 81311.89, ('healed', 0)),
                                ('final row, listed, Yahoo +1%', ['2026-10-22'], round(81307.16 * 1.01, 2), ('refused', 4))):
-    rcx, Bx, pvx, ox = btcd_file([(D21, b21), (D22, 81307.16)], {}, '2026-10-24T02:00:00', ybars={D22: yb_}, use_h=False, heal=heal_)
+    rcx, Bx, pvx, ox = btcd_file([(D21, b21), (D22, 81307.16)], {}, '2026-10-23T23:00:00', ybars={D22: yb_}, use_h=False, heal=heal_)   # GB: clock before Oct 23 is final, so the any-final-day freshness check does not fire (nothing missing)
     exp_v = yb_ if want_[0] == 'healed' else 81307.16
     chk(f'26 SL-6 R-s (6) no-history path: {lab_} -> {want_[0]}', rcx == want_[1] and Bx[D22] == exp_v, (rcx, Bx, ox[-200:]))
 print('# 27 R-t: push-race merge keeps an old-only date\'s value, source tag and provisional mark')

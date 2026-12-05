@@ -20,9 +20,10 @@
 # coinbase-unchecked, pauses the tool at Dec 4). Without history.json the
 # tool uses Yahoo (primary) + Coinbase (provisional backup) and writes
 # only final UTC days. Newly written days stay PROVISIONAL until the
-# weekday run confirms them from history.json (a weekend-written FINAL
-# row has no fallback record, so a Monday Yahoo revision would refuse
-# the heal with exit 4). See tools/btc_daily.py.
+# weekday run confirms them from history.json. A weekend run never clears
+# the flag (it may only update the value, within 2% of the stored value):
+# a weekend-written FINAL row has no fallback record, so a Monday Yahoo
+# revision would refuse the heal with exit 4. See tools/btc_daily.py.
 #
 # Coinbase guard (accurate): the final() check already skipped
 # in-progress and future-day bars in the old code — it never wrote the
@@ -36,15 +37,16 @@
 # no-change run.
 #
 # Failure is loud, not silent: a btc-daily stall (exit 3: a >48h
-# provisional) or a stale file (exit 1: a final UTC day older than 48h
-# is missing — both sources down, nothing written) fails this run, and
+# provisional Yahoo never published), a refused provisional heal (exit 4:
+# >2% vs the stored value) or a stale file (exit 1: ANY final UTC day is
+# missing — no final Yahoo bar and no usable Coinbase bar) fails this run, and
 # a failed run opens a deduped GitHub issue (alert step below) so it is
 # not invisible. A stale provisional is a real problem, not a weekend
 # to paper over.
 #
 # 09:05 UTC = 04:05 EST / 05:05 EDT, well clear of the 8:00-9:30 PM ET
-# freeze. A manual (workflow_dispatch) run inside the freeze is refused
-# by the freeze-guard step below.
+# freeze. A manual (workflow_dispatch) run inside the freeze is skipped
+# cleanly by the freeze-guard step below (no change, no failure alert).
 # NOTE: this file cannot be pushed by the GitHub App (it returns 403
 # on workflow files). If the API refuses it, add it via the GitHub
 # website as Schadhaxx. Do not merge the code branch without it — the
@@ -74,24 +76,21 @@ jobs:
           ref: main
           ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
           persist-credentials: true
-      # Freeze guard: refuse a manual (workflow_dispatch) run inside the
-      # 8:00-9:30 PM ET freeze. The scheduled runs (09:05 UTC = 04:05 EST)
-      # are never in the freeze, so this only ever bites a manual run.
+      # Freeze guard: a manual (workflow_dispatch) run inside the
+      # 8:00-9:30 PM ET freeze is SKIPPED cleanly: tools/weekend_freeze_guard.py
+      # writes ok=0 and exits 0, every later step is gated on ok == '1', so
+      # nothing runs, nothing is pushed and the failure alert does not fire.
+      # The scheduled runs (09:05 UTC = 04:05 EST / 05:05 EDT) are never in it.
       - name: Freeze guard (8:00-9:30 PM ET)
-        run: |
-          python3 - <<'EOF'
-          import datetime, sys, zoneinfo
-          now = datetime.datetime.now(zoneinfo.ZoneInfo('America/New_York'))
-          if datetime.time(20, 0) <= now.time() < datetime.time(21, 30):
-              print(f"8:00-9:30 PM ET freeze (now {now:%H:%M} ET) - refusing this run")
-              sys.exit(1)
-          print(f"outside the freeze (now {now:%H:%M} ET) - proceeding")
-          EOF
+        id: freeze
+        run: python3 tools/weekend_freeze_guard.py
       - name: Build btc-daily from final closes (no history.json — see header)
+        if: steps.freeze.outputs.ok == '1'
         run: |
           set -e
           python3 tools/btc_daily.py assets/data/btc-daily.json
       - name: Refresh TA lines from the refreshed btc-daily
+        if: steps.freeze.outputs.ok == '1'
         run: |
           set -e
           python3 tools/ta_floor.py
@@ -100,11 +99,13 @@ jobs:
       # fields must be present and typed. A bad fixture fails the run
       # with no commit.
       - name: Validate fixtures
+        if: steps.freeze.outputs.ok == '1'
         run: |
           set -e
           python3 -c "import json; f=json.load(open('assets/data/ta-floor.json')); m=json.load(open('assets/data/ta-ma200.json')); assert f['v']==1 and m['v']==1; assert isinstance(f['broken'], bool); print('floor asOf', f['asOf'], 'broken', f['broken'], 'floorNow', f['floorNow']); print('ma200 asOf', m['asOf'], 'maNow', m['maNow'])"
       - name: Commit + push if changed (BTC files only; rebase + retry, never force)
         id: push
+        if: steps.freeze.outputs.ok == '1'
         run: |
           set -e
           git config user.name "github-actions[bot]"
@@ -133,7 +134,7 @@ jobs:
       # a warning in the log; the alert step below then opens an issue.
       - name: Trigger Pages build (retries)
         id: pages
-        if: steps.push.outputs.pushed == '1'
+        if: steps.freeze.outputs.ok == '1' && steps.push.outputs.pushed == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
