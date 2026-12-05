@@ -63,6 +63,12 @@ try:
             cb = fetch(f'https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start={dt.datetime.fromtimestamp(p0, dt.timezone.utc).isoformat()}&end={now.isoformat()}')
             for t, lo, hi, op, cl, vol in cb:
                 k = dt.datetime.fromtimestamp(t, dt.timezone.utc).date()
+                if not final(k): continue   # in-progress / future-day bar: write only completed days
+                if cl is None or (vol or 0) == 0 or (lo == hi == op == cl):
+                    # Coinbase returns a degenerate placeholder bar for
+                    # future days (O=H=L=C, volume 0 — the Dec 6 UTC bar
+                    # repeats Dec 3's close 52753.08): never write it.
+                    print('Coinbase degenerate bar skipped for', k.isoformat()); continue
                 if k.isoformat() in need and k.isoformat() not in bars: bars[k.isoformat()] = round(float(cl), 2); PROV.add(k.isoformat()); print('Coinbase close used for', k.isoformat(), bars[k.isoformat()], '(provisional)')
         except Exception as e: print('Coinbase backup failed:', type(e).__name__, e)
     # P5: one source of truth. Where history.json (data branch) already has the FINAL close for a day, use it (frozen, cross-checked)
@@ -87,7 +93,7 @@ try:
                 if base_ == 'yahoo':
                     PROV.discard(d_); t_ = round(float(r_['BTC']), 2)
                     if Bd[d_] != t_: HEAL[d_] = t_
-                elif base_ != 'ffill': PROV.add(d_)                                  # fallback in history.json: not final here either
+                elif base_ != 'ffill' and not CHECK: PROV.add(d_)                    # fallback in history.json: not final here either; check-only skips this (weekend history.json is stale — a Yahoo-final date would be a phantom provisional tripping the 48h stall rule)
             # Yahoo heal (Nov 26 stall): a provisional date history.json never
             # covers (e.g. a market holiday, so no closes row exists for it)
             # heals from Yahoo's own final bar, the same way the no-history
