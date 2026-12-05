@@ -39,7 +39,7 @@ M = [  # (name, file, old, new) -- BP code only: freeze rule, fallback replaceme
  ('stall 48 h -> 72 h', B, "STALL_H = 48;", "STALL_H = 72;"),
  ('stall: provisional > 48 h no stall', B, "if d_ <= last and now - (", "if False and now - ("),
  ('stall: fallback after last no stall', B, "if d_ > last and now - (", "if False and now - ("),
- ('recap: provisional note dropped', RG, "if any(x in bdays for x in BPROV) else ''", "if False else ''"),
+ ('recap: provisional note dropped', RG, "if any(x in bdays and x not in tf for x in BPROV) else ''", "if False else ''"),
  ('R-s (1) record check dropped', B, "rec_ok = lst_ or (log_ and 0 <= age_ <= HEAL_DAYS)", "rec_ok = True"),
  ('R-s (1) one-time list ignored', B, "lst_ = d_ in HLIST;", "lst_ = False;"),
  ('R-s (1) revision log ignored', B, "log_ = d_ in FBREC;", "log_ = False;"),
@@ -66,12 +66,11 @@ M = [  # (name, file, old, new) -- BP code only: freeze rule, fallback replaceme
  ('pin BTC final +20 -> +19 min', Y, "def final_btc(d): return now_utc >= _dt.datetime.fromisoformat(d).replace(tzinfo=_dt.timezone.utc) + _dt.timedelta(days=1, minutes=20)", "def final_btc(d): return now_utc >= _dt.datetime.fromisoformat(d).replace(tzinfo=_dt.timezone.utc) + _dt.timedelta(days=1, minutes=19)"),
  ('pin BTC final +20 -> +22 min', Y, "def final_btc(d): return now_utc >= _dt.datetime.fromisoformat(d).replace(tzinfo=_dt.timezone.utc) + _dt.timedelta(days=1, minutes=20)", "def final_btc(d): return now_utc >= _dt.datetime.fromisoformat(d).replace(tzinfo=_dt.timezone.utc) + _dt.timedelta(days=1, minutes=22)"),
  ('pin ffill treated as a fallback', B, "not in ('yahoo', 'ffill'))", "not in ('yahoo',))"),
- ('pin merge: older file wins', Y, "new, old = (b, a) if b.get('updated', '') >= a.get('updated', '') else (a, b)", "new, old = b, a"),
- ('R-t old tag dropped when the date is absent from the new run (bp-3b117f801a8d behaviour)', Y, "if d in m['closes'] and not (d in NC and k in NC[d]): fs.setdefault(d, {})[k] = t", "if d in NC and k not in NC[d]: fs.setdefault(d, {})[k] = t"),
- ('R-t old tag never dropped (even if the new run is primary)', Y, "if d in m['closes'] and not (d in NC and k in NC[d]): fs.setdefault(d, {})[k] = t", "if d in m['closes']: fs.setdefault(d, {})[k] = t"),
- ('R-t new tags not applied', Y, "if d in m['closes']: fs.setdefault(d, {}).update(s)", "pass"),
- ('R-t old-only provisional dropped (live behaviour)', Y, " | set(d for d in old.get('btc_provisional', []) if d in m['closes'] and d not in NC))", ")"),
- ('R-t old provisional re-added for a date the new run has', Y, "if d in m['closes'] and d not in NC))", "if d in m['closes']))"),
+ # INFRA: the push-race file-union merge (pin merge + the five R-t mutants)
+ # was removed from prices.yml — a rejected push now rebases, and a rebase
+ # conflict on a snapshot file is refused (see test_freeze.py section 8).
+ # The mutants below were deleted with it; do not re-add them unless the
+ # union merge returns.
  ('check-only uses the network', B, "if CHECK: raise RuntimeError('check-only: no fetch')", "if False: raise RuntimeError('check-only: no fetch')"),
 ]
 def stage_repo(dst):

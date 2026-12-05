@@ -103,6 +103,21 @@ def colour_count(pg, rgb, sel='#bcC', tol=10):
 def colour_present(pg, rgb, sel='#bcC', tol=20):
     return colour_count(pg, rgb, sel, tol) > 0
 
+def wait_colour(pg, rgb, sel='#bcC', tol=10, minimum=1, timeout_ms=5000):
+    """Poll until at least `minimum` matching pixels are on the canvas.
+    The canvas repaint races the warm-up landing: the server baseline
+    failed the 1D Line draws checks once (data valid, pixels not drawn
+    yet at check time), then passed on re-run with identical data.
+    Polling removes the race without weakening the check."""
+    import time as _time
+    end = _time.monotonic() + timeout_ms / 1000.0
+    c = 0
+    while True:
+        c = colour_count(pg, rgb, sel, tol)
+        if c >= minimum or _time.monotonic() >= end:
+            return c
+        pg.wait_for_timeout(250)
+
 def colour_span(pg, rgb, sel='#bcC', tol=10):
     """Bounding box of a colour on the canvas (CSS px). The raw exact-match
     count for a nearly-horizontal 2px line is anti-aliasing-sensitive
@@ -184,9 +199,9 @@ def main():
         chk('1D Line: Bollinger toggle enabled (ungated, Job 2)', not disabled(pg, '.ta-panel [data-ta-key="bb"]'))
         chk('1D Line: SMA 200 chip enabled (ungated, Job 2)', not disabled(pg, '.ta-panel [data-ta-ma="sma200"]'))
         chk('1D Line: EMA 200 chip enabled (ungated, Job 2)', not disabled(pg, '.ta-panel [data-ta-ma="ema200"]'))
-        chk('1D Line: Bollinger violet draws', colour_present(pg, (167, 139, 250)))
+        chk('1D Line: Bollinger violet draws', wait_colour(pg, (167, 139, 250), tol=20) > 0)
         chk('1D Line: SMA 200 white draws (a real line, not edge pixels)',
-            colour_count(pg, (232, 238, 247), tol=10) >= 50,
+            wait_colour(pg, (232, 238, 247), tol=10, minimum=50) >= 50,
             'count=%d' % colour_count(pg, (232, 238, 247), tol=10))
         # ---- 1D 1H candles ----
         print('--- 1D 1H candles ---')
@@ -209,7 +224,7 @@ def main():
         # ---- 1W 4H candles ----
         print('--- 1W 4H candles ---')
         pick_size(pg, '4h'); res['1W 4H'] = measure(pg, '1W 4H')
-        chk('1W 4H: Bollinger violet draws', colour_present(pg, (167, 139, 250)))
+        chk('1W 4H: Bollinger violet draws', wait_colour(pg, (167, 139, 250), tol=20) > 0)
         s200 = colour_span(pg, (232, 238, 247), tol=10)
         chk('1W 4H: SMA 200 white draws (a real line across the chart, Job 12)',
             s200.get('count', 0) > 0 and s200.get('maxX', 0) - s200.get('minX', 0) >= 200,
@@ -224,9 +239,9 @@ def main():
         # ---- YTD Line ----
         print('--- YTD Line ---')
         go_range(pg, 'YTD'); pick_line(pg); res['YTD Line'] = measure(pg, 'YTD Line')
-        chk('YTD Line: Bollinger violet draws', colour_present(pg, (167, 139, 250)))
+        chk('YTD Line: Bollinger violet draws', wait_colour(pg, (167, 139, 250), tol=20) > 0)
         chk('YTD Line: SMA 200 white draws (a real line, not edge pixels)',
-            colour_count(pg, (232, 238, 247), tol=10) >= 50,
+            wait_colour(pg, (232, 238, 247), tol=10, minimum=50) >= 50,
             'count=%d' % colour_count(pg, (232, 238, 247), tol=10))
         # ---- 1Y Line ----
         print('--- 1Y Line ---')

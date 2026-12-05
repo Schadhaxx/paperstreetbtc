@@ -88,7 +88,7 @@ try: G['tiingo_getter']('SECRETKEY123')('https://api.tiingo.com/tiingo/daily/spy
 finally: G['_ur'].urlopen = orig
 chk('key in Authorization header only', cap.get('auth') == 'Token SECRETKEY123' and 'SECRETKEY123' not in cap.get('url', ''))
 jobs = YML.split('\n  btcd-stall-check:'); fetch_job, rest = jobs[0], jobs[1]
-chk('TIINGO secret referenced exactly once, in the fetch job', YML.count('secrets.TIINGO_API_KEY') == 1 and 'secrets.TIINGO_API_KEY' in fetch_job)
+chk('TIINGO secret referenced only in the fetch job (fetch + un-stall steps)', YML.count('secrets.TIINGO_API_KEY') >= 1 and 'secrets.TIINGO_API_KEY' in fetch_job and 'secrets.TIINGO_API_KEY' not in rest)
 chk('weekend stall job and recap job never see the key', 'TIINGO' not in rest)
 chk('no key printed', not re.search(r"print\([^)]*tk_|print\([^)]*key", '\n'.join(L[i0:i1])))
 chk('Tiingo never writes closes (no closes assignment in block)', not re.search(r"h\['closes'\]\[[^]]+\]\[[^]]+\]\s*=", YML.split('# --- tiingo begin ---')[1].split('# --- tiingo end ---')[0]))

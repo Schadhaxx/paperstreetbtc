@@ -585,9 +585,14 @@ def test_workflow_file():
               "pending — see handover)")
         return
     text = open(path).read()
-    chk("workflow has no schedule block", "schedule:" not in text, text[:200])
-    chk("workflow has no workflow_dispatch",
-        "workflow_dispatch" not in text)
+    # INFRA: the two checks below used to assert NO schedule and NO
+    # workflow_dispatch (the workflow was once expected to be triggered
+    # only from outside). The live design since Sat 21 Nov 2026 (Sunil's
+    # go-live yes, stated in the file's own header) is the opposite:
+    # hourly GitHub schedule at :22 UTC + manual workflow_dispatch.
+    chk("workflow runs hourly at :22", "schedule:" in text and "22 * * * *" in text, text[:200])
+    chk("workflow has workflow_dispatch",
+        "workflow_dispatch" in text)
     chk("workflow runs ta_lines.py", "tools/ta_lines.py" in text)
     chk("workflow publishes ta-lines.json", "ta-lines.json" in text)
     chk("workflow never force-pushes",

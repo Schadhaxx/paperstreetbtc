@@ -64,7 +64,12 @@ chk('s2.js has BACKUP_LBL wording', /Spot BTC \(backup close\)/.test(s2));
 chk('s2.js drops time-window-only BTCPROV assignment', !/BTCPROV = \(B\.H\.btc_provisional \|\| \[\]\)\.indexOf\(B\.last\) >= 0 && Date\.now\(\)/.test(s2));
 chk('s2.js isBtcFb excludes yahoo and ffill', /base !== 'yahoo' && base !== 'ffill'/.test(s2));
 chk('compare.js loads BFB from fallback_sources', /BFB\s*=\s*h\.fallback_sources\s*\|\|\s*\{\}/.test(cmp));
-chk('compare.js fetch failure clears BFB', /\.catch\(e\s*=>\s*\{\s*BFB\s*=\s*\{\}/.test(cmp));
+/* OI-001: on a failed history fetch the page keeps its previous closes
+   and labels (HISTFB=true) — clearing BFB would un-label data that is
+   still on screen. The old check asserted the opposite (BFB cleared);
+   that was never the shipped behaviour (see loadHistory's own comment). */
+chk('compare.js fetch failure keeps previous closes/labels (HISTFB)', /\.catch\(e\s*=>\s*\{[^}]*HISTFB\s*=\s*true/.test(cmp));
+chk('compare.js fetch failure does not clear BFB', !/\.catch\(e\s*=>\s*\{[^}]*BFB\s*=/.test(cmp));
 chk('compare.js BACKUP_LBL wording', /Spot BTC \(backup close\)/.test(cmp));
 chk('compare.js note names backup date', /BTC close '\+fd\+' from backup source/.test(cmp));
 chk('no price/NAV mutation in s2 OI-001 block', !/closes\[|nav\(|VAL\[/.test(s2.slice(s2.indexOf('OI-001'), s2.indexOf('OI-001') + 500)));
@@ -86,9 +91,20 @@ chk('compare.js helpers before function run', (() => {
 const idx = fs.readFileSync(path.join(R, 'index.html'), 'utf8');
 const cmpHtml = fs.readFileSync(path.join(R, 'compare/index.html'), 'utf8');
 const customHtml = fs.readFileSync(path.join(R, 'custom/index.html'), 'utf8');
-chk('index.html s2.js cache-buster >= p4', /s2\.js\?v=p4/.test(idx));
-chk('compare/index.html compare.js cache-buster >= et2', /compare\.js\?v=et2/.test(cmpHtml));
-chk('custom/index.html compare.js cache-buster >= et2', /compare\.js\?v=et2/.test(customHtml));
+/* INFRA: these were literal-pin regexes (/s2\.js\?v=p4/, /compare\.js\?v=et2/)
+   that broke on every pin bump after p4/et2. The check names say >=, so
+   compare the numeric suffix instead. */
+function pinNum(text, file, prefix) {
+  const m = text.match(new RegExp(file.replace('.', '\\.') + '\\?v=' + prefix + '(\\d+)'));
+  return m ? parseInt(m[1], 10) : -1;
+}
+chk('index.html s2.js cache-buster >= p4', pinNum(idx, 's2.js', 'p') >= 4, pinNum(idx, 's2.js', 'p'));
+chk('compare/index.html compare.js cache-buster >= et2', pinNum(cmpHtml, 'compare.js', 'et') >= 2, pinNum(cmpHtml, 'compare.js', 'et'));
+/* INFRA: the old third check asserted custom/index.html loads
+   compare.js?v=et2 — it never has: the custom page loads no versioned
+   scripts at all (it links to compare/index.html instead). Dropped;
+   the per-file pin check (tests/test_pins.py) covers every page that
+   actually references compare.js. */
 
 console.log('OI-001 LABEL TESTS', n, 'FAIL', f);
 process.exit(f ? 1 : 0);

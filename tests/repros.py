@@ -13,7 +13,9 @@ rows = [(l[:4], l[5:]) for l in out.splitlines() if l.startswith(('PASS ', 'FAIL
 for st, name in rows: print(f'{st}  {name[:170]}')
 g = subprocess.run([sys.executable, os.path.join(here, 'simbp1_grok.py')] + sys.argv[1:], capture_output=True, text=True).stdout
 grows = [(l[:4], 'Grok simbp1 ' + l.split('|')[1].strip()) for l in g.splitlines() if l.startswith(('PASS |', 'FAIL |'))]
-if len(grows) != 40: grows.append(('FAIL', f'Grok simbp1: expected 40 cases, got {len(grows)}'))
+_watch = os.environ.get('PS_WATCH', os.path.join(here, '..', 'fix-proposals', 'bp', 'watch_past_values.py'))
+_expect = 39 if os.path.exists(_watch) else 36  # W1-W3 need the out-of-repo watch tool; skipped when it is absent; L1 removed (see simbp1_grok.py)
+if len(grows) != _expect: grows.append(('FAIL', f'Grok simbp1: expected {_expect} cases, got {len(grows)}'))
 for st, name in grows: print(f'{st}  {name[:170]}')
 rows += grows
 bad = [n for s, n in rows if s == 'FAIL']

@@ -15,7 +15,15 @@ M = [
  ('date match dropped', "if str(row.get('date', ''))[:10] == d and isinstance", "if isinstance"),
  ('non-positive close accepted', "math.isfinite(c) and c > 0: return", "math.isfinite(c): return"),
  ('inf/NaN close accepted', "and math.isfinite(c) and c > 0: return", "and c > 0: return"),
- ('bool close accepted', "and not isinstance(c, bool) and math.isfinite", "and math.isfinite"),
+ # INFRA: the bool mutant uses the FULL line-491 condition, not the
+ # short "and not isinstance(c, bool) and math.isfinite" fragment —
+ # that fragment first matches prices.yml:170 (the indicator step's
+ # valid_ filter), which no test exercises, so the mutant survived
+ # while testing nothing. Line 491 is the Tiingo close filter that
+ # test_tiingo.py §8 covers (True/False closes). The line-170 guard
+ # is still untested by mutation — a bool mutant there would need a
+ # new test section extracting that YML step (noted in HANDBACK.md).
+ ('bool close accepted', "if str(row.get('date', ''))[:10] == d and isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c) and c > 0: return round(float(c), 6)", "if str(row.get('date', ''))[:10] == d and isinstance(c, (int, float)) and math.isfinite(c) and c > 0: return round(float(c), 6)"),
  ('stock final cut 8 PM -> 4 PM ET', "replace(hour=20, tzinfo=ET_)\n", "replace(hour=16, tzinfo=ET_)\n"),
  ('BTC provisional checked', "fin = d not in pv and now_utc", "fin = now_utc"),
  ('BTC +20 min dropped', "_dt.timedelta(days=1, minutes=20)\n                      else: fin", "_dt.timedelta(days=1)\n                      else: fin"),
