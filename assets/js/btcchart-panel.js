@@ -416,6 +416,166 @@ function showCandInfo(i,geomX,geomTop){
   if(geomX!=null&&bw>640){left=geomX-ew/2;if(left<8)left=8;if(left+ew>bw-8)left=bw-ew-8;top=geomTop!=null?Math.max(8,geomTop-eh-16):12;}
   el.style.left=left+'px';el.style.top=top+'px';
 }
+/* ===== Pinch-to-zoom (branch pepper-pinch-to-zoom, Nov 2026) =====
+   Bounded zoom only, BOTH views locked (Sunil, Thu 19 Nov ~11:00):
+   pinch zooms in place, centred, never crosses the period; no pan;
+   drag is scrub only, always; double-tap / double-click resets to the
+   full range; tapping a range/type pill resets to full. Desktop: the
+   mouse wheel zooms centred on the cursor, click-drag scrubs,
+   double-click resets. The zoom window is a fractional slice of the
+   current dataset, [f0,f1] of (n-1). It survives redraws of the same
+   dataset (live ticks included) and resets when the dataset changes
+   (new range, size, or fetch) or on an explicit reset. */
+var ZOOM={f0:0,f1:1,key:null};
+var ZOOMGEOM=null; /* {x0,x1,z0,z1,n} of the last drawn view (gesture math) */
+var ZOOM_MINPTS=5; /* smallest visible point count */
+var pinchActive=false,pinchSuppressUntil=0;
+function zoomKey(n,firstT,lastT){return n+':'+firstT+':'+lastT;}
+function zoomReset(){ZOOM.f0=0;ZOOM.f1=1;ZOOM.key=null;}
+function zoomIsFull(){return ZOOM.f0<=0&&ZOOM.f1>=1;}
+function zoomWindow(n,key){
+  if(n<2)return {a:0,b:0,v0:0,v1:0,vn:1};
+  if(ZOOM.key!==key){ZOOM.key=key;ZOOM.f0=0;ZOOM.f1=1;}
+  var a=ZOOM.f0*(n-1),b=ZOOM.f1*(n-1);
+  var v0=Math.max(0,Math.floor(a)),v1=Math.min(n-1,Math.ceil(b));
+  if(v1<v0)v1=v0;
+  return {a:a,b:b,v0:v0,v1:v1,vn:v1-v0+1};
+}
+function zoomSetWindow(a,b,n){
+  if(n<2){zoomReset();return;}
+  var minSpan=Math.min(n-1,ZOOM_MINPTS-1);
+  var span=b-a;
+  if(span<minSpan){var c=(a+b)/2;a=c-minSpan/2;b=c+minSpan/2;}
+  /* Float snap: zooming back out by the exact inverse factor lands a hair
+     short of full (e.g. f0=1.4e-16), which left isFull() false and the zoom
+     buttons stuck visible at "1x". A window within epsilon of full IS full. */
+  if(b-a>=n-1-1e-9){ZOOM.f0=0;ZOOM.f1=1;return;}
+  if(a<0){b-=a;a=0;}
+  if(b>n-1){a-=(b-(n-1));b=n-1;}
+  if(a<0)a=0;
+  if(b-a<minSpan){
+    /* BUG (found by the r2 pinch harness, 28 Nov 2026): the old else branch
+       pinned a to (n-1)-minSpan without moving b, so a window that landed
+       a float hair under the floor (span 4.0 stored as 3.9999999999999996
+       after the centre clamp) was "repaired" into a SHORTER window —
+       a 7-candle view zoomed to the 5-point floor came out as 4 candles
+       ([2.0, 4.4] instead of [0.4, 4.4]). The repair must preserve the
+       span: anchor a at the current right edge, b-minSpan. */
+    if(a<=0){b=Math.min(n-1,minSpan);}else{a=Math.max(0,b-minSpan);}
+  }
+  ZOOM.f0=a/(n-1);ZOOM.f1=b/(n-1);
+}
+function zoomAroundCentre(n,centre,factor){
+  if(n<2||!isFinite(factor)||factor<=0)return;
+  var w=zoomWindow(n,ZOOM.key); /* current window (key already set by the last draw) */
+  var span=(w.b-w.a)/factor;
+  zoomSetWindow(centre-span/2,centre+span/2,n);
+}
+function zoomPinch(n,startWin,startMid,scale){
+  if(n<2||!isFinite(scale)||scale<=0)return;
+  var span=(startWin.b-startWin.a)/scale;
+  zoomSetWindow(startMid-span/2,startMid+span/2,n);
+}
+function zoomFracIndex(x){
+  if(!ZOOMGEOM||ZOOMGEOM.x1<=ZOOMGEOM.x0)return null;
+  var t=(x-ZOOMGEOM.x0)/(ZOOMGEOM.x1-ZOOMGEOM.x0);
+  var idx=ZOOMGEOM.z0+t*(ZOOMGEOM.z1-ZOOMGEOM.z0);
+  return Math.max(0,Math.min(ZOOMGEOM.n-1,idx));
+}
+function zoomActiveView(){return !!dlg&&!dlg.hidden&&(candViewActive()||lineDrawn);}
+function clearZoomSelection(){clearCandState();lineHover=-1;}
+function redrawZoom(){
+  syncZoomButtons();
+  if(candViewActive()){redrawCandles();return;}
+  if(lineDrawn){redrawNativeLine();return;}
+  draw();
+}
+function syncZoomButtons(){
+  var zb=$('bcZoom');if(!zb)return;
+  zb.style.display=(!zoomIsFull()&&zoomActiveView())?'flex':'none';
+  var ro=$('bcZoomRo');
+  if(ro&&ZOOMGEOM){
+    var w=zoomWindow(ZOOMGEOM.n,ZOOM.key);
+    var f=w.b>w.a?(ZOOMGEOM.n-1)/(w.b-w.a):1;
+    ro.textContent=(Math.round(f*10)/10)+'× · '+w.vn+'/'+ZOOMGEOM.n;
+  }
+}
+function bindZoomListeners(c){
+  if(c._zoomBound)return;
+  c._zoomBound=true;
+  /* Mouse wheel: zoom centred on the cursor (desktop + trackpad pinch,
+     which arrives as a wheel event with ctrlKey). The wheel over the
+     chart is a zoom by design, never a page scroll here. */
+  c.addEventListener('wheel',function(e){
+    if(!zoomActiveView()||!ZOOMGEOM)return;
+    e.preventDefault();
+    var r=c.getBoundingClientRect();
+    var centre=zoomFracIndex(e.clientX-r.left);
+    if(centre==null)return;
+    zoomAroundCentre(ZOOMGEOM.n,centre,e.deltaY<0?1.25:0.8);
+    clearZoomSelection();redrawZoom();
+  },{passive:false});
+  /* Double-click (desktop) resets to the full range. */
+  c.addEventListener('dblclick',function(){
+    if(!zoomActiveView())return;
+    zoomReset();clearZoomSelection();redrawZoom();
+  });
+  /* Two-finger pinch (touch): Touch Events with a non-passive touchmove
+     that only preventDefaults while two fingers are down — one finger
+     keeps scrolling the page (F3: never touch-action:none on this
+     canvas). While a pinch is active the scrub/tooltip press handlers
+     stand down (pinchActive), and the press-end handlers stay
+     suppressed briefly after it ends (pinchSuppressUntil) so the
+     pinch never selects a candle or shows a tooltip. */
+  var touches={},pinchStart=null,lastTap=null;
+  function tDist(){var ks=Object.keys(touches);if(ks.length<2)return 0;var a=touches[ks[0]],b=touches[ks[1]];return Math.hypot(a.x-b.x,a.y-b.y);}
+  function tMidX(){var ks=Object.keys(touches);if(ks.length<2)return 0;var a=touches[ks[0]],b=touches[ks[1]];return (a.x+b.x)/2;}
+  c.addEventListener('touchstart',function(e){
+    if(!zoomActiveView()||!ZOOMGEOM)return;
+    for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];touches[t.identifier]={x:t.clientX,y:t.clientY};}
+    if(Object.keys(touches).length===2){
+      var r=c.getBoundingClientRect();
+      var mid=zoomFracIndex(tMidX()-r.left);
+      if(mid==null){pinchStart=null;return;}
+      var w=zoomWindow(ZOOMGEOM.n,ZOOM.key);
+      pinchStart={d:tDist(),a:w.a,b:w.b,mid:mid,n:ZOOMGEOM.n};
+      pinchActive=true;pinchSuppressUntil=Infinity;
+    }
+  },{passive:true});
+  c.addEventListener('touchmove',function(e){
+    if(!zoomActiveView())return;
+    for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];if(touches[t.identifier]){touches[t.identifier].x=t.clientX;touches[t.identifier].y=t.clientY;}}
+    if(Object.keys(touches).length===2&&pinchStart){
+      e.preventDefault();
+      var scale=tDist()/pinchStart.d;
+      zoomPinch(pinchStart.n,pinchStart,pinchStart.mid,scale);
+      clearZoomSelection();redrawZoom();
+    }
+  },{passive:false});
+  function endTouch(e){
+    var now=Date.now();
+    /* Double-tap (touch) resets to the full range. Tracked here on the
+       tap that ends a single-finger press: a second tap within 350ms
+       and 30px of the previous one is a double-tap. This listener runs
+       in the capture phase so it fires before the candle/line press-end
+       handlers, and the reset suppresses them via pinchSuppressUntil so
+       the second tap never selects a candle. */
+    if(e.changedTouches&&e.changedTouches.length===1&&Object.keys(touches).length<=1){
+      var t=e.changedTouches[0],tap={t:now,x:t.clientX,y:t.clientY};
+      if(lastTap&&now-lastTap.t<350&&Math.hypot(tap.x-lastTap.x,tap.y-lastTap.y)<30){
+        lastTap=null;
+        if(zoomActiveView()&&!zoomIsFull()){
+          pinchSuppressUntil=now+300;
+          zoomReset();clearZoomSelection();redrawZoom();
+        }
+      }else lastTap=tap;
+    }
+    for(var i=0;i<e.changedTouches.length;i++){delete touches[e.changedTouches[i].identifier];}
+    if(Object.keys(touches).length<2&&pinchActive){pinchActive=false;pinchStart=null;pinchSuppressUntil=now+300;}
+  }
+  c.addEventListener('touchend',endTouch,{passive:true,capture:true});
+  c.addEventListener('touchcancel',endTouch,{passive:true,capture:true});
+}
 function drawCandles1D(candles,label,per){
   if(!candles.length)return false;
   CANDRANGE=false;
@@ -427,14 +587,21 @@ function drawCandles1D(candles,label,per){
   if(!prevCAND || prevCAND.length!==candles.length || prevCAND[0].t!==candles[0].t || prevCAND!==candles){ /* first draw of a new set fades in; hover redraws reuse the same array object, so they skip the fade */ if(prevCAND!==candles){c.style.transition='opacity .3s ease';c.style.opacity='0';requestAnimationFrame(function(){c.style.opacity='1';});} }
   ctx.clearRect(0,0,W,H);
   lastDrawKind='cand1d'; /* Item 14: record the kind so a switch back to line fades. */
-  var lo=Math.min.apply(null,candles.map(function(k){return k.l;})), hi=Math.max.apply(null,candles.map(function(k){return k.h;}));
+  /* Pinch-to-zoom: only the visible window [v0,v1] is drawn; the y-range
+     rescales to it. ZOOM.key is the data identity, so a new dataset
+     resets the zoom to full. */
+  var zw=zoomWindow(candles.length,zoomKey(candles.length,candles[0].t,candles[candles.length-1].t));
+  var v0=zw.v0,v1=zw.v1,vn=zw.vn;
+  var vis=candles.slice(v0,v1+1);
+  var lo=Math.min.apply(null,vis.map(function(k){return k.l;})), hi=Math.max.apply(null,vis.map(function(k){return k.h;}));
   var pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
   /* Job 12: widen the axis for an overlay that runs outside the candle
      range (1W daily: the 200s sat below the visible range and drew
      nothing), unbounded — the values come from the data. The 2% margin
      keeps the line off the plot edge — candles have no nice ticks for the
-     headroom rule. */
-  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovC=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-1d',candles.map(function(k){return k.c;}),lo,hi);if(_ovC&&isFinite(_ovC.lo)&&isFinite(_ovC.hi)&&_ovC.hi>_ovC.lo){var _spC=_ovC.hi-_ovC.lo;if(_ovC.lo<lo)lo=_ovC.lo-_spC*0.02;if(_ovC.hi>hi)hi=_ovC.hi+_spC*0.02;}}}catch(e){}
+     headroom rule. The overlay extremes are taken over the visible
+     window only, so the axis rescales with the zoom. */
+  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovC=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-1d',vis.map(function(k){return k.c;}),lo,hi);if(_ovC&&isFinite(_ovC.lo)&&isFinite(_ovC.hi)&&_ovC.hi>_ovC.lo){var _spC=_ovC.hi-_ovC.lo;if(_ovC.lo<lo)lo=_ovC.lo-_spC*0.02;if(_ovC.hi>hi)hi=_ovC.hi+_spC*0.02;}}}catch(e){}
   /* Must-fix (27 Nov 2026): a price axis never goes below $0 — the 8%
      pad (and an overlay expansion) could push lo negative on long
      ranges (10Y monthly read $-17,147). */
@@ -455,8 +622,11 @@ function drawCandles1D(candles,label,per){
   var L=plotLeftMargin(ctx,ticks.map(function(v){var s=yTickDaily(v,false,false);return s==null?'':s;})),iw=W-L-R;
   /* TA Stage 1, candle inset (item 1): half a slot at each end, so the first
      and last candles sit fully inside the plot instead of on its edges.
-     CANDGEOM carries these x positions, so later stages reuse the same inset. */
-  var X=function(i){return L+iw*(i+0.5)/candles.length;};
+     CANDGEOM carries these x positions, so later stages reuse the same inset.
+     Pinch-to-zoom: X maps the ABSOLUTE candle index through the visible
+     window (v0 at the left plot edge, v1 at the right), so out-of-window
+     indices extrapolate off-plot and the overlay clip hides them. */
+  var X=function(i){return L+iw*(i-v0+0.5)/vn;};
   var Y=function(v){return T+ih*(1-(v-lo)/(hi-lo));};
   /* Item 10: softer grid — the candle gridlines were darker than the line
      views' (.08/.10); now they match the line views (.05/.08) and read as
@@ -464,11 +634,11 @@ function drawCandles1D(candles,label,per){
   ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');ctx.font='11px Inter, sans-serif';ctx.textAlign='right';
   ticks.forEach(function(v){var y=Y(v);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();var s=yTickDaily(v,false,false);if(s!=null)ctx.fillText(s,L-6,y+4);});
   ctx.textAlign='center';CANDGEOM=[];
-  var labIdx1D=rangeLabelIndices(candles.length,iw),lastRight1D=-1e9;
-  candles.forEach(function(k,i){
-    var x=X(i),col=k.c>=k.o?'#22c55e':'#ef4444',bw=Math.max(4,Math.min(22,iw/candles.length*0.55));
+  var labIdx1D=rangeLabelIndices(vn,iw),lastRight1D=-1e9;
+  for(var i=v0;i<=v1;i++){var k=candles[i];
+    var x=X(i),col=k.c>=k.o?'#22c55e':'#ef4444',bw=Math.max(4,Math.min(22,iw/vn*0.55));
     var top=Y(Math.max(k.o,k.c)),bot=Y(Math.min(k.o,k.c));
-    CANDGEOM.push({x:x,bw:bw,top:top,bot:bot,wickTop:Y(k.h),wickBot:Y(k.l)});
+    CANDGEOM[i]={x:x,bw:bw,top:top,bot:bot,wickTop:Y(k.h),wickBot:Y(k.l)};
     /* Items 5 + 4 + 12 + 6: 1px soft wick, rounded 1px body corners with a
        faint top-light, and a visible tick when the body is flat (doji). */
     drawCandleWick(ctx,x,Y(k.h),Y(k.l),col);
@@ -480,7 +650,7 @@ function drawCandles1D(candles,label,per){
          Labels are still skipped within 32px of the plot corners.
        - upper row (H-24): date only ("Oct 27"), only at the first candle
          and when the day changes, clamped inside the chart. */
-    if(labIdx1D.indexOf(i)>=0&&x>L+32&&x<W-R-32){
+    if(labIdx1D.indexOf(i-v0)>=0&&x>L+32&&x<W-R-32){
       var tx=etTime(k.t),nr1D=evenLabelGuard(ctx,lastRight1D,x,tx);
       if(nr1D>=0){ctx.fillText(tx,x,H-8);lastRight1D=nr1D;}
     }
@@ -490,21 +660,25 @@ function drawCandles1D(candles,label,per){
       ctx.fillStyle=psC('#64748b','#475569');ctx.fillText(new Date(k.t).toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric'}),dx,H-24);
       ctx.fillStyle=psC('#9aa6bc','#475569');
     }
-  });
+  }
   /* selected / hovered candle: white outline + glow + vertical guide, drawn last so it sits on top */
   [CANDHOV,CANDSEL].forEach(function(idx,layer){
-    if(idx<0||idx>=candles.length)return;var g=CANDGEOM[idx],k=candles[idx],col=k.c>=k.o?'#22c55e':'#ef4444';
+    if(idx<0||idx>=candles.length)return;var g=CANDGEOM[idx];if(!g)return;var k=candles[idx],col=k.c>=k.o?'#22c55e':'#ef4444';
     if(layer===0){ctx.strokeStyle=psC('rgba(255,255,255,.25)','rgba(15,23,42,.35)');ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(g.x,T);ctx.lineTo(g.x,H-B);ctx.stroke();ctx.setLineDash([]);}
     else{ctx.save();ctx.shadowColor=col;ctx.shadowBlur=12;ctx.strokeStyle=psC('#ffffff','#0f172a');ctx.lineWidth=1.5;ctx.strokeRect(g.x-g.bw/2-2,g.top-2,g.bw+4,Math.max(4,g.bot-g.top)+4);ctx.restore();}
   });
   /* Item 11: title more presence — 12px and brighter, so it reads as a
      chart label rather than fading into the axis colour. */
   ctx.font='12px Inter, sans-serif';ctx.fillStyle=psC('#cbd5e1','#334155');ctx.textAlign='left';ctx.fillText(label, L, 12);
-  /* TA Stage 2: publish the geometry (inset x positions from CANDGEOM) and
-     draw the overlays — here, not at the call site, so hover redraws
-     (redrawCandles) repaint the overlays too. */
-  TAGEOM={kind:'candles-1d',xs:CANDGEOM.map(function(g){return g.x;}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+  /* TA Stage 2: publish the geometry and draw the overlays — here, not at
+     the call site, so hover redraws (redrawCandles) repaint the overlays
+     too. Pinch-to-zoom: xs spans the FULL candle list through the zoomed
+     X function (off-window indices extrapolate outside the plot; the
+     overlay clip hides them), while closes/times stay full so the
+     indicators are computed on the whole series. */
+  TAGEOM={kind:'candles-1d',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
   taAfterDraw('candles-1d');
+  ZOOMGEOM={x0:X(v0),x1:X(v1),z0:zw.a,z1:zw.b,n:candles.length};
   /* interaction listeners, attached once (shared with the range candle view) */
   bindCandListeners(c);
   FALLBACK_NOTE='';
@@ -562,6 +736,7 @@ function bindCandListeners(c){
      is ever dropped. */
   var scrubbing=false,scrubChanged=false,downX=0,downY=0,downCandle=-1,pressDone=false,SCRUB_PX=24;
   function endPress(){
+    if(Date.now()<pinchSuppressUntil)return;
     if(pressDone)return;
     if(!candViewActive())return;
     pressDone=true;
@@ -575,7 +750,7 @@ function bindCandListeners(c){
   function armPress(x,y){if(!candViewActive())return;scrubbing=true;scrubChanged=false;pressDone=false;downX=x;downY=y;downCandle=pick({clientX:x});}
   c.addEventListener('pointerdown',function(e){armPress(e.clientX,e.clientY);});
   c.addEventListener('touchstart',function(e){if(!e.touches||!e.touches.length)return;var t=e.touches[0];armPress(t.clientX,t.clientY);},{passive:true});
-  c.addEventListener('pointermove',function(e){if(!scrubbing||!candViewActive())return;var d=Math.max(Math.abs(e.clientX-downX),Math.abs(e.clientY-downY));if(d<=SCRUB_PX)return;var i=pick(e);if(i<0||i===CANDSEL)return;CANDSEL=i;scrubChanged=true;redrawCandles();var g=CANDSEL>=0?CANDGEOM[CANDSEL]:null;showCandInfo(CANDSEL,g?g.x:null,g?g.top:null);});
+  c.addEventListener('pointermove',function(e){if(!scrubbing||!candViewActive()||pinchActive)return;var d=Math.max(Math.abs(e.clientX-downX),Math.abs(e.clientY-downY));if(d<=SCRUB_PX)return;var i=pick(e);if(i<0||i===CANDSEL)return;CANDSEL=i;scrubChanged=true;redrawCandles();var g=CANDSEL>=0?CANDGEOM[CANDSEL]:null;showCandInfo(CANDSEL,g?g.x:null,g?g.top:null);});
   c.addEventListener('pointerup',function(){scrubbing=false;endPress();});
   c.addEventListener('pointercancel',function(){scrubbing=false;endPress();});
   c.addEventListener('touchend',function(){scrubbing=false;endPress();},{passive:true});
@@ -589,6 +764,7 @@ function bindCandListeners(c){
      highest wick / below the lowest, e.g. the label strips) dismisses the
      pill instead of selecting a candle. */
   c.addEventListener('click',function(e){if(!candViewActive())return;if(pressDone){pressDone=false;return;}var r=c.getBoundingClientRect(),y=e.clientY-r.top;if(CANDGEOM.length){var pt=1e9,pb=-1e9;CANDGEOM.forEach(function(g){if(g.wickTop<pt)pt=g.wickTop;if(g.wickBot>pb)pb=g.wickBot;});if(y<pt-6||y>pb+6){dismissCandInfo();return;}}var i=pick(e);if(i===CANDSEL){dismissCandInfo();return;}CANDSEL=i;redrawCandles();var g=CANDSEL>=0?CANDGEOM[CANDSEL]:null;showCandInfo(CANDSEL,g?g.x:null,g?g.top:null);});
+  bindZoomListeners(c);
 }
 /* Candle ranges, Day 1: aggregate Coinbase daily candles into range candles.
    Daily mode is identity (one candle per UTC day). Weekly mode buckets by the
@@ -741,14 +917,20 @@ function drawCandlesRange(){
   var dpr=window.devicePixelRatio||1;c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H);
   lastDrawKind='range'; /* Item 14: record the kind so a switch back to line fades. */
-  var lo=Math.min.apply(null,candles.map(function(k){return k.l;})), hi=Math.max.apply(null,candles.map(function(k){return k.h;}));
+  /* Pinch-to-zoom: only the visible window [v0,v1] is drawn; the y-range
+     rescales to it. */
+  var zw=zoomWindow(candles.length,zoomKey(candles.length,candles[0].t,candles[candles.length-1].t));
+  var v0=zw.v0,v1=zw.v1,vn=zw.vn;
+  var vis=candles.slice(v0,v1+1);
+  var lo=Math.min.apply(null,vis.map(function(k){return k.l;})), hi=Math.max.apply(null,vis.map(function(k){return k.h;}));
   var pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
   /* Job 12: widen the axis for an overlay that runs outside the candle
      range (1W daily: the 200s sat below the visible range and drew
      nothing), unbounded — the values come from the data. The 2% margin
      keeps the line off the plot edge — candles have no nice ticks for the
-     headroom rule. */
-  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovR=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-range',candles.map(function(k){return k.c;}),lo,hi);if(_ovR&&isFinite(_ovR.lo)&&isFinite(_ovR.hi)&&_ovR.hi>_ovR.lo){var _spR=_ovR.hi-_ovR.lo;if(_ovR.lo<lo)lo=_ovR.lo-_spR*0.02;if(_ovR.hi>hi)hi=_ovR.hi+_spR*0.02;}}}catch(e){}
+     headroom rule. The overlay extremes are taken over the visible
+     window only, so the axis rescales with the zoom. */
+  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovR=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-range',vis.map(function(k){return k.c;}),lo,hi);if(_ovR&&isFinite(_ovR.lo)&&isFinite(_ovR.hi)&&_ovR.hi>_ovR.lo){var _spR=_ovR.hi-_ovR.lo;if(_ovR.lo<lo)lo=_ovR.lo-_spR*0.02;if(_ovR.hi>hi)hi=_ovR.hi+_spR*0.02;}}}catch(e){}
   /* Must-fix (27 Nov 2026): a price axis never goes below $0 — the 8%
      pad (and an overlay expansion) could push lo negative on long
      ranges (10Y monthly read $-17,147). */
@@ -774,8 +956,10 @@ function drawCandlesRange(){
   /* Item 2: re-measure the left margin from the tick labels actually drawn
      (same rule as the daily line view), never less than 62px. */
   L=plotLeftMargin(ctx,ticks.map(function(v){var s=yTickDaily(v,false,false);return s==null?'':s;}));iw=W-L-R;
-  /* TA Stage 1, candle inset (item 1): half a slot at each end — see drawCandles1D. */
-  var X=function(i){return L+iw*(i+0.5)/candles.length;};
+  /* TA Stage 1, candle inset (item 1): half a slot at each end — see drawCandles1D.
+     Pinch-to-zoom: X maps the ABSOLUTE candle index through the visible
+     window (v0 at the left plot edge, v1 at the right). */
+  var X=function(i){return L+iw*(i-v0+0.5)/vn;};
   var Y=function(v){return T+ih*(1-(v-lo)/(hi-lo));};
   /* Item 10: softer grid — the candle gridlines were darker than the line
      views' (.08/.10); now they match the line views (.05/.08) and read as
@@ -783,11 +967,11 @@ function drawCandlesRange(){
   ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');ctx.font='11px Inter, sans-serif';ctx.textAlign='right';
   ticks.forEach(function(v){var y=Y(v);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();var s=yTickDaily(v,false,false);if(s!=null)ctx.fillText(s,L-6,y+4);});
   ctx.textAlign='center';CANDGEOM=[];
-  var lastRight=null,lastMd=null,labIdx=rangeLabelIndices(candles.length,iw);
-  candles.forEach(function(k,i){
-    var x=X(i),col=k.c>=k.o?'#22c55e':'#ef4444',bw=Math.max(4,Math.min(22,iw/candles.length*0.55));
+  var lastRight=null,lastMd=null,labIdx=rangeLabelIndices(vn,iw);
+  for(var i=v0;i<=v1;i++){var k=candles[i];
+    var x=X(i),col=k.c>=k.o?'#22c55e':'#ef4444',bw=Math.max(4,Math.min(22,iw/vn*0.55));
     var top=Y(Math.max(k.o,k.c)),bot=Y(Math.min(k.o,k.c));
-    CANDGEOM.push({x:x,bw:bw,top:top,bot:bot,wickTop:Y(k.h),wickBot:Y(k.l)});
+    CANDGEOM[i]={x:x,bw:bw,top:top,bot:bot,wickTop:Y(k.h),wickBot:Y(k.l)};
     /* Items 5 + 4 + 12 + 6: 1px soft wick, rounded 1px body corners with a
        faint top-light, and a visible tick when the body is flat (doji). */
     drawCandleWick(ctx,x,Y(k.h),Y(k.l),col);
@@ -802,15 +986,15 @@ function drawCandlesRange(){
        ("Nov 20, 21") so labels never repeat, and a date that already
        drew is skipped — 1W 4H printed each date twice (two 4-hour
        buckets land on the same day).  Item 3: the old 56px fixed guard is now the shared measured-width guard, so a wide label can never crowd the previous one. */
-    if(labIdx.indexOf(i)>=0){
+    if(labIdx.indexOf(i-v0)>=0){
       var _long=(rng==='5Y'||rng==='10Y'||rng==='Max');
       var md=new Date(k.t).toLocaleDateString('en-US',_long?{timeZone:'UTC',month:'short',day:'numeric',year:'2-digit'}:{timeZone:'UTC',month:'short',day:'numeric'});
       var dx=Math.max(24,Math.min(W-24,x));
       if(md!==lastMd){var nr=evenLabelGuard(ctx,lastRight==null?-1e9:lastRight,dx,md);
       if(nr>=0){ctx.fillStyle=psC('#64748b','#475569');ctx.fillText(md,dx,H-24);ctx.fillStyle=psC('#9aa6bc','#475569');lastRight=nr;lastMd=md;}}
     }
-  });
-  if(typeof RGLIVE!=='undefined'&&RGLIVE&&live.usd!=null&&candles.length){
+  }
+  if(typeof RGLIVE!=='undefined'&&RGLIVE&&live.usd!=null&&candles.length&&CANDGEOM[candles.length-1]){
     var lg=CANDGEOM[candles.length-1], ly2=Y(live.usd);
     ctx.save();
     // Live-overlay colors are theme-aware via psC (the bright dark-theme
@@ -849,7 +1033,7 @@ function drawCandlesRange(){
     ctx.restore();
   }
   [CANDHOV,CANDSEL].forEach(function(idx,layer){
-    if(idx<0||idx>=candles.length)return;var g=CANDGEOM[idx],k=candles[idx],col=k.c>=k.o?'#22c55e':'#ef4444';
+    if(idx<0||idx>=candles.length)return;var g=CANDGEOM[idx];if(!g)return;var k=candles[idx],col=k.c>=k.o?'#22c55e':'#ef4444';
     if(layer===0){ctx.strokeStyle=psC('rgba(255,255,255,.25)','rgba(15,23,42,.35)');ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(g.x,T);ctx.lineTo(g.x,H-B);ctx.stroke();ctx.setLineDash([]);}
     else{ctx.save();ctx.shadowColor=col;ctx.shadowBlur=12;ctx.strokeStyle=psC('#ffffff','#0f172a');ctx.lineWidth=1.5;ctx.strokeRect(g.x-g.bw/2-2,g.top-2,g.bw+4,Math.max(4,g.bot-g.top)+4);ctx.restore();}
   });
@@ -858,9 +1042,12 @@ function drawCandlesRange(){
   ctx.font='12px Inter, sans-serif';ctx.fillStyle=psC('#cbd5e1','#334155');ctx.textAlign='left';ctx.fillText(RGLBL, L, 12);
   /* TA Stage 2: publish the geometry (inset x positions from CANDGEOM) and
      draw the overlays — here, not at the call site, so hover redraws
-     (redrawCandles) repaint the overlays too. */
-  TAGEOM={kind:'candles-range',xs:CANDGEOM.map(function(g){return g.x;}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+     (redrawCandles) repaint the overlays too. Pinch-to-zoom: xs spans the
+     FULL candle list through the zoomed X function (off-window indices
+     extrapolate outside the plot; the overlay clip hides them). */
+  TAGEOM={kind:'candles-range',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
   taAfterDraw('candles-range');
+  ZOOMGEOM={x0:X(v0),x1:X(v1),z0:zw.a,z1:zw.b,n:candles.length};
   bindCandListeners(c);
   FALLBACK_NOTE='';
   return true;
@@ -1282,8 +1469,7 @@ function draw1DCmp(pts){
 
 /* Range-row scroll hint, 29 Oct 2026: tabs run shortest (1D) to longest (Max) left to right, so on a phone the longer ranges sit off-screen to the right and are reached by swiping left. The hint shows only while there is still more to the right. */
 function syncRgHint(){var rs=$('bcRgs'),h=$('bcRgHint');if(!rs||!h)return;var moreRight=rs.scrollWidth-rs.clientWidth-rs.scrollLeft>8;h.style.display=moreRight?'':'none';}
-function draw(){maybeRefreshData();if(rng==='1D'){draw1D();}else if(isCandleRng(rng)&&RGCT==='candles'){drawRange();}else{drawDaily();}syncTypePill();syncRgHint();}
-
+function draw(){maybeRefreshData();if(rng==='1D'){draw1D();}else if(isCandleRng(rng)&&RGCT==='candles'){drawRange();}else{drawDaily();}syncTypePill();syncRgHint();syncZoomButtons();}
 function onK(K,M,d){var lo=0,hi=K.length-1,a=-1;while(lo<=hi){var mid=(lo+hi)>>1;if(K[mid]<=d){a=mid;lo=mid+1;}else hi=mid-1;}return a<0?null:M[K[a]];}
 function spxOn(d){return onK(SPXK,SPX,d);}function gldOn(d){return onK(GOLDK,GOLD,d);}function mstrOn(d){return onK(MSTRK,MSTR,d);}
 function getData(){if(dataP)return dataP;
@@ -1771,6 +1957,23 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
    +'<div class="bc-row2" id="bcRow2"><div class="bc-lg" id="bcLg"><span class="bc-k bc-k-btc"><i aria-hidden="true"></i>BTC</span><button type="button" class="bc-k bc-k-spx" id="bcSpx" aria-pressed="false"><i aria-hidden="true"></i><span id="bcSpxT">+ S&amp;P 500</span></button><button type="button" class="bc-k bc-k-spx bc-k-gld" id="bcGld" aria-pressed="false"><i aria-hidden="true"></i><span id="bcGldT">+ Gold</span></button><button type="button" class="bc-k bc-k-spx bc-k-mstr" id="bcMstr" aria-pressed="false"><i aria-hidden="true"></i><span id="bcMstrT">+ MSTR</span></button><button type="button" class="bc-k" id="bcFloor" aria-pressed="true" style="display:none"><i aria-hidden="true"></i><span id="bcFloorT">Trend support (weekly closes) ✕</span></button><button type="button" class="bc-k" id="bcMA200" aria-pressed="true" style="display:none"><i aria-hidden="true"></i><span id="bcMA200T">200W MA ✕</span></button></div><button type="button" class="ta-typ" id="taTyp" aria-haspopup="true" aria-expanded="false" aria-label="Chart type: Line"><span>Line</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ta-pill" id="taPill" aria-haspopup="dialog" aria-expanded="false" aria-label="Technical analysis"><span>TA</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="bc-ct" id="bcCt" role="group" aria-label="1D chart type" style="display:none"><span class="bc-ct-lab">Chart</span><button type="button" data-ct="line">Line</button><button type="button" data-ct="1h">1H</button><button type="button" data-ct="4h">4H</button></div>'   +'<div class="bc-ct" id="bcCg" role="group" aria-label="Range chart type" style="display:none"><span class="bc-ct-lab">Chart</span><button type="button" data-cg="line">Line</button><button type="button" data-cg="candles">Candles</button><span class="bc-ct-lab" id="bcCgGranLab" style="display:none">Size</span><button type="button" data-cggran="4h" style="display:none">4H</button><button type="button" data-cggran="daily" style="display:none">Daily</button><button type="button" data-cggran="weekly" style="display:none">Weekly</button><button type="button" data-cggran="monthly" style="display:none">Monthly</button><button type="button" data-cggran="yearly" style="display:none">Yearly</button></div>'
    +'<div class="bc-box"><canvas id="bcC" aria-label="BTC price chart" role="img"></canvas></div><div class="ta-rsi" id="taRsi" hidden><button type="button" class="ta-rsi-t" aria-expanded="true">RSI 14 <b>—</b><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><canvas></canvas></div><div class="bc-nt" id="bcNt"></div><a class="bc-cl" href="'+U('../../clock/index.html')+'">Live BTC chart →</a><a class="bc-cl" href="'+U('../../screener.html')+'">The Desk →</a>';
   if(INLINE)INLINEHOST.appendChild(dlg);else{document.body.appendChild(dim);document.body.appendChild(dlg);}
+  /* Pinch-to-zoom controls: − / + / Reset + a zoom readout, top-right of
+     the chart box, visible only while zoomed (syncZoomButtons). The box
+     is made position:relative here (the candle pill already does this
+     lazily on first select). Buttons are real buttons, so the popover
+     click handler's closest('canvas,button,a') exclusion keeps them
+     from dismissing the candle pill. */
+  var zbox=dlg.querySelector('.bc-box');
+  if(zbox){
+    zbox.style.position='relative';
+    var zb=document.createElement('div');zb.id='bcZoom';
+    zb.style.cssText='display:none;position:absolute;top:8px;right:8px;z-index:6;align-items:center;gap:6px;background:'+psC('rgba(7,11,24,.82)','rgba(255,255,255,.88)')+';border:1px solid '+psC('rgba(148,163,184,.35)','#cbd5e1')+';border-radius:999px;padding:3px 4px;';
+    zb.innerHTML='<span id="bcZoomRo" style="font:11px Inter,sans-serif;color:'+psC('#9aa6bc','#475569')+';padding:0 4px;white-space:nowrap;"></span><button type="button" id="bcZoomOut" aria-label="Zoom out" style="width:28px;height:28px;border-radius:50%;border:1px solid '+psC('rgba(148,163,184,.4)','#cbd5e1')+';background:transparent;color:'+psC('#e8eef7','#0f172a')+';font:16px/28px Inter,sans-serif;cursor:pointer;padding:0;">−</button><button type="button" id="bcZoomIn" aria-label="Zoom in" style="width:28px;height:28px;border-radius:50%;border:1px solid '+psC('rgba(148,163,184,.4)','#cbd5e1')+';background:transparent;color:'+psC('#e8eef7','#0f172a')+';font:16px/28px Inter,sans-serif;cursor:pointer;padding:0;">+</button><button type="button" id="bcZoomReset" aria-label="Reset zoom" style="height:28px;border-radius:999px;border:1px solid '+psC('rgba(148,163,184,.4)','#cbd5e1')+';background:transparent;color:'+psC('#e8eef7','#0f172a')+';font:12px Inter,sans-serif;cursor:pointer;padding:0 10px;">Reset</button>';
+    zbox.appendChild(zb);
+    $('bcZoomIn').addEventListener('click',function(){if(!zoomActiveView()||!ZOOMGEOM)return;zoomAroundCentre(ZOOMGEOM.n,(ZOOMGEOM.z0+ZOOMGEOM.z1)/2,1.5);clearZoomSelection();redrawZoom();});
+    $('bcZoomOut').addEventListener('click',function(){if(!zoomActiveView()||!ZOOMGEOM)return;zoomAroundCentre(ZOOMGEOM.n,(ZOOMGEOM.z0+ZOOMGEOM.z1)/2,1/1.5);clearZoomSelection();redrawZoom();});
+    $('bcZoomReset').addEventListener('click',function(){if(!zoomActiveView())return;zoomReset();clearZoomSelection();redrawZoom();});
+  }
   /* Secret link, 4 Nov 2026: double-clicking anywhere on the Bitcoin price
      in this popover opens the block clock page in a new tab. No visible
      link or hint anywhere on the site points to it; the clock page itself
@@ -1780,7 +1983,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
      the clock, so it is skipped in inline mode. */
   if(pxEl&&!INLINE)pxEl.addEventListener('dblclick',function(e){e.preventDefault();window.open(U('../../clock/index.html'),'_blank','noopener');});
   dim.addEventListener('click',close);
-  $('bcSpx').addEventListener('click',function(){SHOWSPX=!SHOWSPX;draw();});$('bcGld').addEventListener('click',function(){SHOWGLD=!SHOWGLD;draw();});$('bcMstr').addEventListener('click',function(){SHOWMSTR=!SHOWMSTR;draw();});$('bcFloor').addEventListener('click',function(){FLOOR_ON=!FLOOR_ON;draw();});$('bcMA200').addEventListener('click',function(){MA200_ON=!MA200_ON;draw();});$('bcCt').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;CT=b.dataset.ct;if(CT==='1h'||CT==='4h')last1DCT=CT;draw();});  $('bcCg').addEventListener('click',function(e){var b=e.target.closest('[data-cg]');if(b){RGCT=b.dataset.cg;/* SHOULD 4: re-picking Candles is an explicit retry — clear the 5-minute candle-failure flags so the fetch runs again at once. */if(b.dataset.cg==='candles'){CBEXT_ERR=false;CB4H_ERR=false;}draw();return;}var g=e.target.closest('[data-cggran]');if(g){RGGRAN=g.dataset.cggran;draw();}});
+  $('bcSpx').addEventListener('click',function(){SHOWSPX=!SHOWSPX;draw();});$('bcGld').addEventListener('click',function(){SHOWGLD=!SHOWGLD;draw();});$('bcMstr').addEventListener('click',function(){SHOWMSTR=!SHOWMSTR;draw();});$('bcFloor').addEventListener('click',function(){FLOOR_ON=!FLOOR_ON;draw();});$('bcMA200').addEventListener('click',function(){MA200_ON=!MA200_ON;draw();});$('bcCt').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;CT=b.dataset.ct;if(CT==='1h'||CT==='4h')last1DCT=CT;zoomReset();draw();});  $('bcCg').addEventListener('click',function(e){var b=e.target.closest('[data-cg]');if(b){RGCT=b.dataset.cg;/* SHOULD 4: re-picking Candles is an explicit retry — clear the 5-minute candle-failure flags so the fetch runs again at once. */if(b.dataset.cg==='candles'){CBEXT_ERR=false;CB4H_ERR=false;}zoomReset();draw();return;}var g=e.target.closest('[data-cggran]');if(g){RGGRAN=g.dataset.cggran;zoomReset();draw();}});
   $('bcX').addEventListener('click',close);
   /* Tapping a non-interactive part of the popover (header, note, gaps) dismisses
      the candle pill — a way out of candle-select without closing the graph.
@@ -1809,7 +2012,12 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
     rng=b.dataset.r;FALLBACK_NOTE='';if(!/^(5Y|10Y|Max)$/.test(rng))LOG=false;
     /* Re-clicking the range already shown changes nothing (a redundant
        1D click must not reset a 4H view to 1H). */
-    if(b.dataset.r===oldRng){draw();return;}
+    if(b.dataset.r===oldRng){zoomReset();draw();return;}
+    /* Pinch-to-zoom: a range click resets the zoom — a re-click of the
+       range already shown is the "show me this range" gesture, so it
+       resets too (the harness checks this). The log/lin toggle below
+       keeps the zoom: same data, different axis. */
+    zoomReset();
     if(wasCandles){
       /* Must-fix (28 Nov 2026, Grok Bot re-check of the cleanup rebase):
          landing on 1D from candles keeps the 1D size — it is NOT reset to
@@ -2243,7 +2451,10 @@ function nativeTooltipBind(c){
     if(x<L-8||x>L+iw+12)return -1;
     x=Math.max(L,Math.min(L+iw,x));
     var t=(x-L)/iw;
-    return Math.max(0,Math.min(n-1,Math.round(t*Math.max(1,n-1))));
+    /* Pinch-to-zoom: the visible window is [z0,z1] in full-array indices;
+       a tap maps back to the full index. Full view: z0=0, z1=n-1. */
+    var z0=lineGeom.z0||0,z1=(lineGeom.z1!=null?lineGeom.z1:(n-1)),fullN=lineGeom.fullN||n;
+    return Math.max(0,Math.min(fullN-1,Math.round(z0+t*(z1-z0))));
   }
   function show(i){if(i===lineHover)return;lineHover=i;redrawNativeLine();}
   function hide(){if(lineHover===-1)return;lineHover=-1;redrawNativeLine();}
@@ -2282,6 +2493,7 @@ function nativeTooltipBind(c){
   });
   function endLinePress(){
     if(pressDone)return;
+    if(Date.now()<pinchSuppressUntil)return;
     if(candViewActive()||!lineDrawn)return;
     pressDone=true;
     window.__BTC_LINE_PRESS={downIdx:downIdx,pressMoved:pressMoved,hover:lineHover,ended:true};
@@ -2297,6 +2509,7 @@ function nativeTooltipBind(c){
   /* Dismiss the sticky tooltip when the page scrolls. */
   window.addEventListener('scroll',function(){hide();},{passive:true,capture:true});
   document.addEventListener('touchmove',function(e){if(!c.contains(e.target))hide();},{passive:true});
+  bindZoomListeners(c);
 }
 function nativeTooltipHide(){
   if(lineHover===-1)return;
@@ -2322,19 +2535,25 @@ function draw1DNative(pts,cmp){
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,W,H);
     fadeCanvasIfKindChanged(c,'line1d');
-    var hasLive=pts[pts.length-1].live===true;
-    var vals=pts.map(function(p){return p.v;});
-    var rawVals=vals.slice();
+    /* Pinch-to-zoom: only the visible window [v0,v1] is drawn; the y-range
+       rescales to it. The compare arrays are aligned to pts (same length,
+       nulls for missing slots) — they are sliced to the window like the
+       values, so the traces stay aligned while zoomed. The rebase base
+       stays the FULL first close (as in the range views), so a zoomed
+       compare still reads % vs the range open. */
+    var zw=zoomWindow(pts.length,zoomKey(pts.length,pts[0].t,pts[pts.length-1].t));
+    var v0=zw.v0,v1=zw.v1,vp=pts.slice(v0,v1+1);
+    var hasLive=vp[vp.length-1].live===true;
+    var vals=vp.map(function(p){return p.v;});
     /* Job 10: rebase everything to 100 at the first close when
-       comparing (the range views' convention). The compare arrays are
-       aligned to pts (same length, nulls for missing slots). */
+       comparing (the range views' convention). */
     var sx=!!(cmp&&cmp.sx),spxY=null,gldY=null,mstrY=null;
     if(sx){
-      var b0=vals[0];
+      var b0=pts[0].v;
       vals=vals.map(function(v){return 100*v/b0;});
-      spxY=cmp.S?cmp.S.map(function(v){return v!=null&&cmp.s0?100*v/cmp.s0:null;}):null;
-      gldY=cmp.G?cmp.G.map(function(v){return v!=null&&cmp.g0?100*v/cmp.g0:null;}):null;
-      mstrY=cmp.M?cmp.M.map(function(v){return v!=null&&cmp.m0?100*v/cmp.m0:null;}):null;
+      spxY=cmp.S?cmp.S.slice(v0,v1+1).map(function(v){return v!=null&&cmp.s0?100*v/cmp.s0:null;}):null;
+      gldY=cmp.G?cmp.G.slice(v0,v1+1).map(function(v){return v!=null&&cmp.g0?100*v/cmp.g0:null;}):null;
+      mstrY=cmp.M?cmp.M.slice(v0,v1+1).map(function(v){return v!=null&&cmp.m0?100*v/cmp.m0:null;}):null;
     }
     var lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals);
     if(sx){[spxY,gldY,mstrY].forEach(function(arr){if(!arr)return;for(var i=0;i<arr.length;i++){var v=arr[i];if(v!=null&&isFinite(v)){if(v<lo)lo=v;if(v>hi)hi=v;}}});}
@@ -2345,7 +2564,7 @@ function draw1DNative(pts,cmp){
        clipped outside the plot. Falls back to the tight range when the
        TA module or the file is not ready yet. */
     var _tlR=null;
-    try{if(window.__BTTA&&window.__BTTA.tlExpandRange)_tlR=window.__BTTA.tlExpandRange(window.__BCTA.state(),vals[vals.length-1],pts[pts.length-1].t,lo,hi);}catch(e){}
+    try{if(window.__BTTA&&window.__BTTA.tlExpandRange)_tlR=window.__BTTA.tlExpandRange(window.__BCTA.state(),pts[pts.length-1].v,pts[pts.length-1].t,lo,hi);}catch(e){} /* Pinch-to-zoom: the trendline selection matches the drawer, which uses the FULL last close — not the window's last value. */
     if(_tlR&&isFinite(_tlR.lo)&&isFinite(_tlR.hi)&&_tlR.hi>_tlR.lo){lo=_tlR.lo;hi=_tlR.hi;}
     /* Job 12: same for the overlays — a Bollinger band or MA line that
        runs outside the price range widens the axis instead of being
@@ -2370,12 +2589,17 @@ function draw1DNative(pts,cmp){
        measured from the y labels actually drawn (same rule as the candle
        views and the daily line view), never less than 62px. */
     var L=plotLeftMargin(ctx,ticks.map(function(v){var vv=curVal(v);return vv>=1000?curSym()+(vv/1000).toLocaleString('en-US')+'k':curSym()+Math.round(vv);})),iw=W-L-R;
-    var n=pts.length;
+    var n=vp.length;
     var X=function(i){return L+iw*(n===1?0.5:i/(n-1));};
     var Y=function(v){return T+ih*(1-(v-lo)/(hi-lo));};
-    var xs=pts.map(function(p,i){return X(i);}),ys=vals.map(function(v){return Y(v);});
-    /* TA Stage 2: publish the geometry for the overlay draw. */
-    TAGEOM={kind:'1d-line',xs:xs,yFor:Y,log:false,closes:rawVals,times:pts.map(function(p){return p.t;}),n:n,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+    var xs=vp.map(function(p,i){return X(i);}),ys=vals.map(function(v){return Y(v);});
+    /* TA Stage 2: publish the geometry for the overlay draw.
+       Pinch-to-zoom: xs spans the FULL point list through the zoomed
+       window (off-window indices extrapolate outside the plot; the
+       overlay clip hides them), while the drawn line uses the visible
+       slice only. Closes stay full so the indicators are computed on
+       the whole series. */
+    TAGEOM={kind:'1d-line',xs:pts.map(function(p,i){return X(i-v0);}),yFor:Y,log:false,closes:pts.map(function(p){return p.v;}),times:pts.map(function(p){return p.t;}),n:pts.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
     /* Y gridlines + labels (same format as the Chart.js yTick callback). */
     ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');
     ctx.font='11px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineWidth=1;
@@ -2394,7 +2618,7 @@ function draw1DNative(pts,cmp){
        same points Chart.js picks. */
     var maxX=isPhone()?5:7,step=Math.max(1,Math.ceil(n/maxX)),xIdx=[];
     for(var i=0;i<n;i+=step)xIdx.push(i);
-    var lab=pts.map(function(p){return p.live?'Now (live)':etTime(p.t);});
+    var lab=vp.map(function(p){return p.live?'Now (live)':etTime(p.t);});
     /* Vertical gridlines at each x tick (Chart.js scales.x.grid). */
     xIdx.forEach(function(i){
       var x=X(i);
@@ -2438,20 +2662,26 @@ function draw1DNative(pts,cmp){
     }
     /* Live "Now" dot (4px, same as Chart.js pointRadius) + hovered dot (3px, same as pointHoverRadius).
        Job 10: no live dot in compare mode (complete buckets only); the
-       hovered dots draw on every visible dataset. */
+       hovered dots draw on every visible dataset.
+       Pinch-to-zoom: lineHover is a FULL-array index (pick() maps the tap
+       back through the window); hov is the visible index. The tooltip gets
+       the window-sliced series with the visible index, so its % reads vs
+       the window open. */
     if(hasLive&&!sx){ctx.beginPath();ctx.arc(xs[n-1],ys[n-1],4,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();}
-    if(lineHover>=0&&lineHover<n){
+    var hov=lineHover-v0;
+    if(hov>=0&&hov<n){
       if(sx){
-        [['#22d3ee',ys],['#c4b5fd',spxYs],['#facc15',gldYs],['#f97316',mstrYs]].forEach(function(dp){var ys2=dp[1];if(ys2&&ys2[lineHover]!=null){ctx.beginPath();ctx.arc(xs[lineHover],ys2[lineHover],3,0,Math.PI*2);ctx.fillStyle=dp[0];ctx.fill();}});
-        drawLineTooltip(ctx,pts[lineHover],xs[lineHover],ys[lineHover],W,T,ih,{i:lineHover,S:cmp.S,G:cmp.G,M:cmp.M,s0:cmp.s0,g0:cmp.g0,m0:cmp.m0,reb:{btc:vals,spx:spxY,gld:gldY,mstr:mstrY}});
+        [['#22d3ee',ys],['#c4b5fd',spxYs],['#facc15',gldYs],['#f97316',mstrYs]].forEach(function(dp){var ys2=dp[1];if(ys2&&ys2[hov]!=null){ctx.beginPath();ctx.arc(xs[hov],ys2[hov],3,0,Math.PI*2);ctx.fillStyle=dp[0];ctx.fill();}});
+        drawLineTooltip(ctx,vp[hov],xs[hov],ys[hov],W,T,ih,{i:hov,S:cmp.S?cmp.S.slice(v0,v1+1):null,G:cmp.G?cmp.G.slice(v0,v1+1):null,M:cmp.M?cmp.M.slice(v0,v1+1):null,s0:cmp.s0,g0:cmp.g0,m0:cmp.m0,reb:{btc:vals,spx:spxY,gld:gldY,mstr:mstrY}});
       }else{
-        ctx.beginPath();ctx.arc(xs[lineHover],ys[lineHover],3,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();
-        drawLineTooltip(ctx,pts[lineHover],xs[lineHover],ys[lineHover],W,T,ih);
+        ctx.beginPath();ctx.arc(xs[hov],ys[hov],3,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();
+        drawLineTooltip(ctx,vp[hov],xs[hov],ys[hov],W,T,ih);
       }
     }
     linePts=sx?{pts:pts,cmp:cmp}:pts;
-    lineGeom={kind:'1d',pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,n:n,xs:xs,ys:ys,hasLive:hasLive};
-    window.__BTC_LINE_LAYOUT={w:W,h:H,padL:L,padR:R,padT:T,padB:B,plotW:iw,plotH:ih,n:n,yTicks:ticks,xLabels:xIdx.map(function(i){return lab[i];}),hasLive:hasLive,livePrice:hasLive?pts[n-1].v:null};
+    lineGeom={kind:'1d',pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,n:n,xs:xs,ys:ys,hasLive:hasLive,z0:zw.a,z1:zw.b,fullN:pts.length};
+    ZOOMGEOM={x0:xs[0],x1:xs[n-1],z0:zw.a,z1:zw.b,n:pts.length};
+    window.__BTC_LINE_LAYOUT={w:W,h:H,padL:L,padR:R,padT:T,padB:B,plotW:iw,plotH:ih,n:n,yTicks:ticks,xLabels:xIdx.map(function(i){return lab[i];}),hasLive:hasLive,livePrice:hasLive?vp[n-1].v:null};
     window.__BTC_LINE_HOVER=lineHover;
     nativeTooltipBind(c);
     /* Redraw once Inter loads, so canvas text sharpens (YTD backup pattern). */
@@ -2485,7 +2715,7 @@ function yTickDaily(v,sx,log){
      sent every negative value to the unformatted branch. */
   var vv=curVal(v);return Math.abs(vv)>=1000?curSym()+(vv/1000).toLocaleString('en-US')+'k':curSym()+Math.round(vv).toLocaleString('en-US');
 }
-function drawDailyTooltip(ctx,i,d,cmp,reb,xs,ysMap,W,padT,plotH){
+function drawDailyTooltip(ctx,i,d,cmp,reb,xs,ysMap,W,padT,plotH,fullI){
   /* Tooltip content = the Chart.js drawDaily tooltip (title: 'Now (live) · date'
      or the date; labels: BTC price (+ % in compare mode), S&P/Gold/MSTR price
      (+ %) when shown and non-null). In compare mode each label line gets the
@@ -2505,7 +2735,7 @@ function drawDailyTooltip(ctx,i,d,cmp,reb,xs,ysMap,W,padT,plotH){
     if(cmp.M&&cmp.M[i]!=null&&cmp.m0)lines.push({t:'MSTR '+curSym()+curVal(cmp.M[i]).toLocaleString('en-US',{maximumFractionDigits:0})+' ('+fp(reb.mstr[i]-100)+')',c:'#f97316'});
   }
   /* TA Stage 2: indicator values for the hovered index, when overlays are on. */
-  try{var _ta2=window.__BCTA&&window.__BCTA.taTip;if(_ta2){var _tl2=_ta2('daily-line',i);if(_tl2)lines=lines.concat(_tl2);}}catch(e){}
+  try{var _ta2=window.__BCTA&&window.__BCTA.taTip;if(_ta2){var _tl2=_ta2('daily-line',fullI!=null?fullI:i);if(_tl2)lines=lines.concat(_tl2);}}catch(e){} /* Pinch-to-zoom: the TA geometry is full-series, so the indicator lookup takes the FULL hover index (fullI); the tooltip data itself is window-sliced and indexed by i. */
   ctx.font='11px Inter, sans-serif';
   var tw=0;lines.forEach(function(L){var w=ctx.measureText(L.t).width+(L.c?14:0);if(w>tw)tw=w;});tw+=16;
   var th=lines.length*14+10;
@@ -2549,16 +2779,20 @@ function drawDailyNative(d,cmp){
     fadeCanvasIfKindChanged(c,'daily');
     var n=d.length,hasLive=!!cmp.hasLive,sx=!!cmp.sx,LOG=!!cmp.log;
     var a=d[0][1];
+    var zw=zoomWindow(d.length,zoomKey(d.length,d[0][0],d[d.length-1][0]));
+    var v0=zw.v0,v1=zw.v1,vd=d.slice(v0,v1+1);
+    var vS=cmp.S?cmp.S.slice(v0,v1+1):null,vG=cmp.G?cmp.G.slice(v0,v1+1):null,vM=cmp.M?cmp.M.slice(v0,v1+1):null;
+    var viewLive=hasLive&&v1===d.length-1;
     /* Plotted values: dollars when alone, rebased to 100 at the first close
        when comparing (Chart.js drawDaily datasets). */
     var btcY,spxY,gldY,mstrY;
     if(sx){
-      btcY=d.map(function(p){return 100*p[1]/a;});
-      spxY=cmp.S?cmp.S.map(function(v){return v!=null&&cmp.s0?100*v/cmp.s0:null;}):null;
-      gldY=cmp.G?cmp.G.map(function(v){return v!=null&&cmp.g0?100*v/cmp.g0:null;}):null;
-      mstrY=cmp.M?cmp.M.map(function(v){return v!=null&&cmp.m0?100*v/cmp.m0:null;}):null;
+      btcY=vd.map(function(p){return 100*p[1]/a;});
+      spxY=vS?vS.map(function(v){return v!=null&&cmp.s0?100*v/cmp.s0:null;}):null;
+      gldY=vG?vG.map(function(v){return v!=null&&cmp.g0?100*v/cmp.g0:null;}):null;
+      mstrY=vM?vM.map(function(v){return v!=null&&cmp.m0?100*v/cmp.m0:null;}):null;
     }else{
-      btcY=d.map(function(p){return p[1];});
+      btcY=vd.map(function(p){return p[1];});
       spxY=gldY=mstrY=null;
     }
     /* Y range over all plotted (non-null) values. */
@@ -2575,7 +2809,7 @@ function drawDailyNative(d,cmp){
     if(fl){try{flEv=floorEvaluateBreak(fl);}catch(e){flEv=null;}flBrk=!!(flEv&&flEv.broken);}
     if(fl&&!sx){
       flVals=d.map(function(p){return floorAt(fl,p[0]);});
-      flVals.forEach(function(v){if(v!=null&&isFinite(v)){if(v<lo)lo=v;if(v>hi)hi=v;}});
+      flVals.forEach(function(v,i){if(i>=v0&&i<=v1&&v!=null&&isFinite(v)){if(v<lo)lo=v;if(v>hi)hi=v;}}); /* Pinch-to-zoom: only the visible window's floor values widen the axis. */
       if(!flBrk&&fl.weeks&&fl.weeks.length){
         var _lw=new Date(fl.weeks[fl.weeks.length-1][0]+'T00:00:00Z');
         var _ld=new Date(d[n-1][0]+'T00:00:00Z');
@@ -2585,9 +2819,12 @@ function drawDailyNative(d,cmp){
           var _v=floorAt(fl,_m.toISOString().slice(0,10));
           var _di=(n-1)+Math.round((_m-_ld)/864e5);
           flProj.push({di:_di,v:_v});
-          if(_v!=null&&isFinite(_v)){if(_v<lo)lo=_v;if(_v>hi)hi=_v;}
+          /* Pinch-to-zoom: the projection only draws (and only widens the
+             axis / extends the domain) when the last data point is in the
+             visible window. */
+          if(v1===d.length-1&&_v!=null&&isFinite(_v)){if(_v<lo)lo=_v;if(_v>hi)hi=_v;}
         }
-        flExt=Math.max(0,flProj[flProj.length-1].di-(n-1));
+        flExt=(v1===d.length-1)?Math.max(0,flProj[flProj.length-1].di-(n-1)):0;
       }
     }
     /* Skunkworks 200W MA: values per daily point (the MA of the
@@ -2601,7 +2838,7 @@ function drawDailyNative(d,cmp){
       maBelow=maBelowCompleted(ma); /* live fixes 1: completed weeks only */
       maLastMon=(ma.lastWeek&&ma.lastWeek.monday)||ma.weeks[ma.weeks.length-1][0];
       maVals=d.map(function(p){var v=maMap[maWeekKey(p[0])];return (typeof v==='number')?v:null;});
-      maVals.forEach(function(v){if(v!=null&&isFinite(v)){if(v<lo)lo=v;if(v>hi)hi=v;}});
+      maVals.forEach(function(v,i){if(i>=v0&&i<=v1&&v!=null&&isFinite(v)){if(v<lo)lo=v;if(v>hi)hi=v;}}); /* Pinch-to-zoom: only the visible window's MA values widen the axis. */
       for(var _si=0;_si<n;_si++){if(d[_si][0]>=maLastMon){maSplit=_si;break;}}
     }
     if(!(hi>lo)){lo=(lo===Infinity?0:lo);hi=lo+1;}
@@ -2640,7 +2877,7 @@ function drawDailyNative(d,cmp){
          axis instead of being clipped off the plot. No-op on compare
          (TA hides there). */
       var _ovR2=null;
-      try{if(window.__BTTA&&window.__BTTA.ovExpandRange)_ovR2=window.__BTTA.ovExpandRange(window.__BCTA.state(),'daily-line',d.map(function(p){return p[1];}),lo,hi);}catch(e){}
+      try{if(window.__BTTA&&window.__BTTA.ovExpandRange)_ovR2=window.__BTTA.ovExpandRange(window.__BCTA.state(),'daily-line',vd.map(function(p){return p[1];}),lo,hi);}catch(e){} /* Pinch-to-zoom: visible closes only, so the axis rescales with the window (the overlay extremes are taken over the visible window, per ovExpandRange). */
       if(_ovR2&&isFinite(_ovR2.lo)&&isFinite(_ovR2.hi)&&_ovR2.hi>_ovR2.lo){lo=_ovR2.lo;hi=_ovR2.hi;}
       var ticks=nativeNiceTicks(lo,hi,ih);
       /* Job 12: half a tick step of headroom above the highest drawn
@@ -2663,13 +2900,18 @@ function drawDailyNative(d,cmp){
        a fixed 62px clips long labels (Max + comparisons: '+179,999,900%').
        Short labels keep the usual 62px. */
     var L=plotLeftMargin(ctx,yTicks.map(function(v){return yTickDaily(v,sx,LOG);})),iw=W-L-R;
+    /* Pinch-to-zoom: n is the VISIBLE count from here on; X maps the
+       ABSOLUTE daily index through the visible window, extended by the
+       floor projection (xN) exactly as before. */
+    n=vd.length;
     var xN=n+flExt; /* extended domain when the floor projection runs past the data */
-    var X=function(i){return L+iw*(xN===1?0.5:i/(xN-1));};
-    var xs=d.map(function(p,i){return X(i);});
+    var X=function(i){return L+iw*(xN===1?0.5:(i-v0)/(xN-1));};
+    var xs=vd.map(function(p,j){return X(v0+j);});
     var btcYs=btcY.map(function(v){return Y(v);});
     /* TA Stage 2: publish the geometry for the overlay draw. closes are the
        raw BTC closes (not the rebased compare values — TA hides on compare). */
-    TAGEOM={kind:'daily-line',xs:xs,yFor:Y,log:LOG,closes:d.map(function(p){return p[1];}),times:d.map(function(p){return Date.parse(p[0]+'T00:00:00Z');}),n:n,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,sx:sx};
+    /* Pinch-to-zoom: xs spans the FULL day list through the zoomed X function (off-window indices extrapolate outside the plot; the overlay clip hides them) and n is the full length, so the overlay indexes line up with closes/times. The drawn line uses the visible xs above. */
+    TAGEOM={kind:'daily-line',xs:d.map(function(p,i){return X(i);}),yFor:Y,log:LOG,closes:d.map(function(p){return p[1];}),times:d.map(function(p){return Date.parse(p[0]+'T00:00:00Z');}),n:d.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,sx:sx};
     var spxYs=spxY?spxY.map(function(v){return v==null?null:Y(v);}):null;
     var gldYs=gldY?gldY.map(function(v){return v==null?null:Y(v);}):null;
     var mstrYs=mstrY?mstrY.map(function(v){return v==null?null:Y(v);}):null;
@@ -2697,8 +2939,11 @@ function drawDailyNative(d,cmp){
        Must-fix (27 Nov 2026): on multi-year views the step landed twice
        in the same year and skipped others (5Y read 2024 twice with a
        blank gap; 10Y skipped 2017 and 2020) — so xIdx is the first point
-       of each year instead: one label per year, evenly spaced in time. */
-    var lab=d.map(function(p){return p[0];});
+       of each year instead: one label per year, evenly spaced in time.
+       Pinch-to-zoom: lab/xIdx are VISIBLE-window relative (n is the
+       visible count here); the gridline/label draws below map them back
+       through X(v0+i). */
+    var lab=vd.map(function(p){return p[0];});
     var maxX=isPhone()?5:7,step=Math.max(1,Math.ceil(n/maxX)),xIdx=[];
     if(n>400){
       var _seenY={};
@@ -2718,7 +2963,7 @@ function drawDailyNative(d,cmp){
       if(isFinite(_d0)&&isFinite(_d1)&&_d1-_d0<180*86400000)xIdx.shift();
     }
     xIdx.forEach(function(i){
-      var x=X(i);
+      var x=X(v0+i); /* Pinch-to-zoom: xIdx is visible-window relative. */
       ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ih);ctx.stroke();
     });
     ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=psC('#9aa6bc','#475569');
@@ -2729,17 +2974,19 @@ function drawDailyNative(d,cmp){
        same array feeds the drawn labels and the layout hook. */
     var xLab=xIdx.map(function(i){return n>400?lab[i].slice(0,4):lab[i].slice(5);});
     var _lastLab='';for(var _di=0;_di<xLab.length;_di++){if(xLab[_di]&&xLab[_di]===_lastLab)xLab[_di]='';else if(xLab[_di])_lastLab=xLab[_di];}
-    nativeXLabels(ctx,xLab,xIdx.map(function(i){return X(i);}),L,R,W,T+ih+6);
+    nativeXLabels(ctx,xLab,xIdx.map(function(i){return X(v0+i);}),L,R,W,T+ih+6); /* Pinch-to-zoom: xIdx is visible-window relative. */
     /* Skunkworks 200W MA: shade the weeks whose close finished below
        the MA (subtle red wash, full plot height, under the lines). */
     if(ma&&maVals){
       ctx.fillStyle=psC('rgba(239,68,68,.05)','rgba(185,28,28,.06)');
       var _run=-1;
-      for(var _bi=0;_bi<=n;_bi++){
-        var _below=_bi<n&&maBelow[maWeekKey(d[_bi][0])];
+      /* Pinch-to-zoom: _bi is an ABSOLUTE daily index; only the visible
+         window [v0,v1] is shaded, and the run flushes at the window end. */
+      for(var _bi=v0;_bi<=v1+1;_bi++){
+        var _below=_bi<=v1&&maBelow[maWeekKey(d[_bi][0])];
         if(_below&&_run<0)_run=_bi;
         if(!_below&&_run>=0){
-          var _x0=X(_run),_x1=_bi<n?X(_bi):X(n-1); /* live fixes 1: never past the last data point into the projection area */
+          var _x0=X(_run),_x1=_bi<=v1?X(_bi):X(v1); /* live fixes 1: never past the last data point into the projection area */
           ctx.fillRect(_x0,T,_x1-_x0,ih);
           _run=-1;
         }
@@ -2779,11 +3026,24 @@ function drawDailyNative(d,cmp){
     ctx.strokeStyle='#22d3ee';ctx.lineWidth=2;
     if(ma&&maSplit>0){
       /* Skunkworks 200W MA: the in-progress week is dashed. Solid up to
-         the week's Monday, dashed from there to the live point. */
-      ctx.beginPath();nativeTraceLine(ctx,xs.slice(0,maSplit+1),btcYs.slice(0,maSplit+1),.15,{l:L,t:T,r:L+iw,b:T+ih});ctx.stroke();
-      ctx.setLineDash([5,4]);
-      ctx.beginPath();nativeTraceLine(ctx,xs.slice(maSplit),btcYs.slice(maSplit),.15,{l:L,t:T,r:L+iw,b:T+ih});ctx.stroke();
-      ctx.setLineDash([]);
+         the week's Monday, dashed from there to the live point.
+         Pinch-to-zoom: maSplit is an ABSOLUTE daily index; _ms is the
+         split inside the visible window (<=0: the whole window is in
+         the in-progress week, so all dashed; >=n: the week starts past
+         the window, so all solid). */
+      var _ms=maSplit-v0;
+      if(_ms<=0){
+        ctx.setLineDash([5,4]);
+        ctx.beginPath();nativeTraceLine(ctx,xs,btcYs,.15,{l:L,t:T,r:L+iw,b:T+ih});ctx.stroke();
+        ctx.setLineDash([]);
+      }else if(_ms>=n){
+        ctx.beginPath();nativeTraceLine(ctx,xs,btcYs,.15,{l:L,t:T,r:L+iw,b:T+ih});ctx.stroke();
+      }else{
+        ctx.beginPath();nativeTraceLine(ctx,xs.slice(0,_ms+1),btcYs.slice(0,_ms+1),.15,{l:L,t:T,r:L+iw,b:T+ih});ctx.stroke();
+        ctx.setLineDash([5,4]);
+        ctx.beginPath();nativeTraceLine(ctx,xs.slice(_ms),btcYs.slice(_ms),.15,{l:L,t:T,r:L+iw,b:T+ih});ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }else traceDS(btcYs,true);
     if(sx){
       if(spxYs){ctx.strokeStyle='#c4b5fd';ctx.lineWidth=1.6;traceDS(spxYs,true);}
@@ -2802,19 +3062,25 @@ function drawDailyNative(d,cmp){
          dashed segment starts at the previous point so the step into the
          new week is dashed too. -1 when every week is complete. */
       var _dashFrom=-1;
-      if(flEv&&flEv.inProgressWeek){for(var _di=0;_di<n;_di++){if(d[_di][0]>=flEv.inProgressWeek){_dashFrom=_di;break;}}}
-      var _solidEnd=_dashFrom<0?n-1:_dashFrom-1; /* last solid index */
+      /* Pinch-to-zoom: _dashFrom/_solidEnd are ABSOLUTE daily indices,
+         found inside the visible window [v0,v1] only. */
+      if(flEv&&flEv.inProgressWeek){for(var _di=v0;_di<=v1;_di++){if(d[_di][0]>=flEv.inProgressWeek){_dashFrom=_di;break;}}}
+      var _solidEnd=_dashFrom<0?v1:_dashFrom-1; /* last solid index */
       ctx.strokeStyle=flCol;ctx.lineWidth=2;
       var _trace=function(from,to,dashed){ctx.setLineDash(dashed?[5,4]:[]);ctx.beginPath();var _st=false;for(var _i=from;_i<=to;_i++){var _v=flVals[_i];if(_v==null)continue;var _x=X(_i),_y=Y(_v);if(!_st){ctx.moveTo(_x,_y);_st=true;}else ctx.lineTo(_x,_y);}ctx.stroke();ctx.setLineDash([]);};
-      if(_solidEnd>=0)_trace(0,_solidEnd,false);
-      if(_dashFrom>=0&&_solidEnd<n-1)_trace(Math.max(0,_solidEnd),n-1,true);
+      if(_solidEnd>=v0)_trace(v0,_solidEnd,false);
+      if(_dashFrom>=0&&_solidEnd<v1)_trace(Math.max(v0,_solidEnd),v1,true);
       var _tagV=null;
-      if(!flBrk&&flProj&&flProj.length){
+      /* Pinch-to-zoom: the projection is a forward extension from the last
+         data point — it only draws when the last point is in the visible
+         window (flExt is zeroed otherwise, so the domain is not extended
+         for a projection that is not drawn). */
+      if(!flBrk&&flProj&&flProj.length&&v1===d.length-1){
         var _lastV=null;
-        for(var _q=n-1;_q>=0;_q--){if(flVals[_q]!=null){_lastV=flVals[_q];break;}}
+        for(var _q=v1;_q>=v0;_q--){if(flVals[_q]!=null){_lastV=flVals[_q];break;}}
         if(_lastV!=null){
           ctx.setLineDash([5,4]);
-          ctx.beginPath();ctx.moveTo(X(n-1),Y(_lastV));
+          ctx.beginPath();ctx.moveTo(X(v1),Y(_lastV));
           flProj.forEach(function(pp){ctx.lineTo(X(pp.di),Y(pp.v));});
           ctx.stroke();ctx.setLineDash([]);
           _tagV=flProj[flProj.length-1].v;
@@ -2839,10 +3105,14 @@ function drawDailyNative(d,cmp){
        BTC price. The tags are pushed apart when the two values sit
        close together (mockup fix: 27px separation). */
     if(ma&&maVals){
-      var maYs=maVals.map(function(v){return v==null?null:Y(v);});
+      /* Pinch-to-zoom: the MA line is drawn from the VISIBLE slice only
+         (traceDS indexes ys/xs by the visible position), and the tags
+         read the last VISIBLE day. */
+      var maVis=maVals.slice(v0,v1+1);
+      var maYs=maVis.map(function(v){return v==null?null:Y(v);});
       ctx.strokeStyle=psC('#f97316','#c2410c');ctx.lineWidth=2;traceDS(maYs,false);
-      _rtTags.push({v:d[n-1][1],col:'#22d3ee',pre:'',kind:'btc'});
-      if(maVals[n-1]!=null)_rtTags.push({v:maVals[n-1],col:psC('#f97316','#c2410c'),pre:'',kind:'ma'});
+      _rtTags.push({v:d[v1][1],col:'#22d3ee',pre:'',kind:'btc'});
+      if(maVis[maVis.length-1]!=null)_rtTags.push({v:maVis[maVis.length-1],col:psC('#f97316','#c2410c'),pre:'',kind:'ma'});
       window.__BTC_MA200={shown:true,maNow:ma.maNow,priceVsMa:ma.priceVsMaNowPct};
     }
     /* Right-edge tags (floor + MA), spread so none overlap and each sits
@@ -2866,20 +3136,20 @@ function drawDailyNative(d,cmp){
       window.__BTC_LTL_TAGS=_rtTags.map(function(t){return {kind:t.kind,text:t.pre+fmt(t.v),y:t.y};});
     }else window.__BTC_LTL_TAGS=[];
     /* Live "Now" dot (4px, same as Chart.js pointRadius) on the BTC line. */
-    if(hasLive){ctx.beginPath();ctx.arc(xs[n-1],btcYs[n-1],4,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();}
-    /* Hovered dots (3px, same as pointHoverRadius) on every visible
-       dataset with a value at the hovered index. */
-    if(lineHover>=0&&lineHover<n){
+    if(viewLive){ctx.beginPath();ctx.arc(xs[n-1],btcYs[n-1],4,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();}
+    var hov=lineHover-v0;
+    if(hov>=0&&hov<n){
       var dots=[['#22d3ee',btcYs],['#c4b5fd',spxYs],['#facc15',gldYs],['#f97316',mstrYs]];
       dots.forEach(function(dp){
         var ys=dp[1];
-        if(ys&&ys[lineHover]!=null){ctx.beginPath();ctx.arc(xs[lineHover],ys[lineHover],3,0,Math.PI*2);ctx.fillStyle=dp[0];ctx.fill();}
+        if(ys&&ys[hov]!=null){ctx.beginPath();ctx.arc(xs[hov],ys[hov],3,0,Math.PI*2);ctx.fillStyle=dp[0];ctx.fill();}
       });
-      drawDailyTooltip(ctx,lineHover,d,cmp,{btc:btcY,spx:spxY,gld:gldY,mstr:mstrY},xs,{btc:btcYs,spx:spxYs,gld:gldYs,mstr:mstrYs},W,T,ih);
+      drawDailyTooltip(ctx,hov,vd,{sx:sx,S:vS,G:vG,M:vM,s0:cmp.s0,g0:cmp.g0,m0:cmp.m0,hasLive:viewLive},{btc:btcY,spx:spxY,gld:gldY,mstr:mstrY},xs,{btc:btcYs,spx:spxYs,gld:gldYs,mstr:mstrYs},W,T,ih,lineHover);
     }
     linePts={d:d,cmp:cmp};
-    lineGeom={kind:'daily',pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,n:n,xs:xs,ys:btcYs,ysSPX:spxYs,ysGLD:gldYs,ysMSTR:mstrYs,hasLive:hasLive,sx:sx,log:LOG};
-    window.__BTC_LINE_LAYOUT={kind:'daily',w:W,h:H,padL:L,padR:R,padT:T,padB:B,plotW:iw,plotH:ih,n:n,yTicks:drawnY,xLabels:xLab,hasLive:hasLive,livePrice:hasLive?d[n-1][1]:null,sx:sx,log:LOG};
+    lineGeom={kind:'daily',pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,n:n,xs:xs,ys:btcYs,ysSPX:spxYs,ysGLD:gldYs,ysMSTR:mstrYs,hasLive:viewLive,sx:sx,log:LOG,z0:zw.a,z1:zw.b,fullN:d.length};
+    ZOOMGEOM={x0:xs[0],x1:xs[n-1],z0:zw.a,z1:zw.b,n:d.length};
+    window.__BTC_LINE_LAYOUT={kind:'daily',w:W,h:H,padL:L,padR:R,padT:T,padB:B,plotW:iw,plotH:ih,n:n,yTicks:drawnY,xLabels:xIdx.map(function(i){return n>400?lab[i].slice(0,4):lab[i].slice(5);}),hasLive:viewLive,livePrice:viewLive?vd[n-1][1]:null,sx:sx,log:LOG};
     window.__BTC_LINE_HOVER=lineHover;
     nativeTooltipBind(c);
     /* Redraw once Inter loads, so canvas text sharpens (YTD backup pattern). */
@@ -2930,7 +3200,7 @@ function morphToPill(el){
   if(!pr.width||!pr.height||!fr.width||!fr.height)return null;
   return {dx:pr.left-fr.left,dy:pr.top-fr.top,sx:pr.width/fr.width,sy:pr.height/fr.height};}
 function open(from){if(INLINE)return;if(!dlg)build();opener=from||pill;if(menu&&!menu.hidden){var mb=$('mnavBtn');if(mb)mb.click();}
-  rng='1D';CT='line';RGCT='line';RGGRAN=defaultGran(rng);LOG=false;clearCandState();dim.hidden=false;dlg.hidden=false;
+  rng='1D';CT='line';RGCT='line';RGGRAN=defaultGran(rng);LOG=false;clearCandState();zoomReset();dim.hidden=false;dlg.hidden=false;
   /* Follow-ups (28 Nov 2026): lock the page behind the open popup
      (html.bc-lock, next to the prd-lock rule in nav.css) so the mouse
      wheel cannot scroll it; the sheet itself still scrolls, and
@@ -2996,7 +3266,14 @@ P.onLive=function(){if(!dlg||dlg.hidden)return;head();
 P.redraw=function(){if(dlg&&!dlg.hidden)draw();};
 P.isOpen=function(){return !!dlg&&!dlg.hidden;};
 P.remount=mountInline;
-P.open=open;P.close=close;P.panelReady=true;
+P.open=open;P.close=close;
+/* Test hook for the pinch-to-zoom harness (headless Node): the pure
+   window math + the gesture binders, driven by the harness with a stub
+   canvas and a stub DOM. setState puts the panel into a candle or line
+   view for the harness (the real code reaches those states through the
+   pill handlers). Not used by any live code path. */
+window.__BTC_ZOOM={state:function(){return {f0:ZOOM.f0,f1:ZOOM.f1,key:ZOOM.key};},key:zoomKey,reset:zoomReset,view:zoomWindow,set:zoomSetWindow,around:zoomAroundCentre,pinch:zoomPinch,isFull:zoomIsFull,frac:zoomFracIndex,geom:function(){return ZOOMGEOM;},bindZoom:bindZoomListeners,bindCand:bindCandListeners,bindLine:nativeTooltipBind,redraw:redrawZoom,setState:function(s){if(s.rng!=null)rng=s.rng;if(s.ct!=null)CT=s.ct;if(s.rgct!=null)RGCT=s.rgct;if(s.lineDrawn!=null)lineDrawn=s.lineDrawn;if(s.dlg!=null)dlg=s.dlg;if(s.geom!=null)ZOOMGEOM=s.geom;if(s.lineGeom!=null)lineGeom=s.lineGeom;if(s.candGeom!=null)CANDGEOM=s.candGeom;}};
+P.panelReady=true;
 /* V2 6 Nov 2026: inline mount. On a page with a #bcInline host, build the
    chart once and show it there on page load — no pill, no dialog, no dim.
    Same data, same ranges (1D..Max), same candles, same compare toggles. */

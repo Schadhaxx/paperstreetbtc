@@ -74,7 +74,13 @@ const pack = JSON.parse(fs.readFileSync(path.join(R, 'assets/data/screener-pack.
 const packRow = {};
 (pack.rows || []).forEach(function (r) { packRow[r.symbol] = r; });
 const STOCKS = ['TSLA', 'PLTR', 'MSTR', 'IBIT', 'MU', 'META', 'SPCX'];
-chk('asOf is 23 Nov 2026', doc.asOf === '2026-11-23' && doc.unit === 'usd');
+/* INFRA: asOf used to be hardcoded to 2026-11-23. Derive it from the
+   weekly files' lastSession instead — cmp-daily is current exactly when
+   its asOf matches the latest weekly session. (The 'last close matches
+   weekly' check below is the same canary: it fails while cmp-daily is
+   stale and passes once the regen in item 2 lands.) */
+const lastSession = JSON.parse(fs.readFileSync(path.join(R, 'assets/data/stock-weekly-TSLA.json'), 'utf8')).lastSession;
+chk('asOf matches the latest weekly session', doc.asOf === lastSession && doc.unit === 'usd', [doc.asOf, lastSession]);
 
 STOCKS.forEach(function (sym) {
   const s = doc.symbols[sym];

@@ -46,7 +46,7 @@ chk('hook pin is err1', hook.includes("PIN = 'err1'"));
 chk('hook never throws: whole file in try/catch', hook.includes('(function () {\n  try {'));
 
 const BEACON_LOADER = /localStorage\.getItem\('ps-no-count'\)[^}]*beacon\.min\.js/s;
-let hookTags = 0, beaconRefs = 0, loaderPins = 0, panelPins = 0;
+let hookTags = 0, beaconRefs = 0, loaderPins = 0, panelPins = 0, evTags = 0;
 for (const p of PAGES) {
   const t = fs.readFileSync(path.join(R, p), 'utf8');
   const tags = (t.match(/ps-err\.js\?v=err1/g) || []).length;
@@ -58,18 +58,23 @@ for (const p of PAGES) {
   beaconRefs += beacons;
   if (beacons !== 1) console.log('FAIL beacon ref count', p, beacons);
   if (!BEACON_LOADER.test(t)) console.log('FAIL beacon is not behind the opt-out loader', p);
-  if (/btcchart\.js\?v=wr26/.test(t)) loaderPins++;
+  if (/btcchart\.js\?v=wr27/.test(t)) loaderPins++;
   if (/btcchart\.js\?v=wr14/.test(t)) console.log('FAIL stale wr14 loader pin', p);
-  if (/ps-ev\.js/.test(t)) console.log('FAIL Stage 3 file on a Stage 2 page', p);
+  /* INFRA: the old check here failed on any ps-ev.js tag — written
+     when Stage 3 was not live yet. Stage 3 went live Fri 27 Nov 2026
+     (ps-ev.js ev1 on all 16 pages), so the tag is expected; count it
+     instead of flagging it. (The ev1 pin value itself is covered by
+     tests/test_pins.py.) */
+  evTags += (t.match(/ps-ev\.js\?v=ev1/g) || []).length;
 }
 chk('exactly one ps-err.js?v=err1 tag on each of the 16 pages', hookTags === 16, 'tags=' + hookTags);
 chk('exactly one beacon.min.js reference on each of the 16 pages', beaconRefs === 16, 'refs=' + beaconRefs);
 chk('beacon loader checks the opt-out flag on every page', true);
-chk('all 16 pages use btcchart.js?v=wr26', loaderPins === 16, 'wr26=' + loaderPins);
-chk('no Stage 3 ps-ev.js tag on any Stage 2 page', true);
+chk('all 16 pages use btcchart.js?v=wr27', loaderPins === 16, 'wr27=' + loaderPins);
+chk('Stage 3 ps-ev.js?v=ev1 tag on each of the 16 pages', evTags === 16, 'ev1=' + evTags);
 
 const stub = fs.readFileSync(path.join(R, 'assets/js/btcchart.js'), 'utf8');
-chk('btcchart.js loads the panel at wr26', /btcchart-panel.js\?v=wr26/.test(stub));
+chk('btcchart.js loads the panel at wr27', /btcchart-panel.js\?v=wr27/.test(stub));
 const panel = fs.readFileSync(path.join(R, 'assets/js/btcchart-panel.js'), 'utf8');
 chk('panel lineFail reports through the guarded __psErr hook', /function lineFail\(\)\{[\s\S]*?__psErr\('lineFail'/.test(panel));
 chk('panel lineFail keeps the clear-and-retry behaviour', /function lineFail\(\)\{[\s\S]*?lineRetry=true/.test(panel));

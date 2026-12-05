@@ -37,24 +37,35 @@ pack to its git-add list or the rolled pack is never committed.
 History fallback (never invents a number). When Yahoo's close for a
 bar is null, the Yahoo parser first looks the value up in the site's
 own history (--history history.json, the ledger engine's daily closes,
-keyed by date then symbol) and then in the already shipped
+keyed by date then symbol), then in the already shipped
 cmp-daily.json (--shipped assets/data/cmp-daily.json, the value the
-site already published for that symbol and date). A value found in
-either source is used and logged as a FALLBACK line; a value in
-neither source still fails loud for that symbol. Every fallback value
-goes through the same validation as a Yahoo close (finite, positive,
-rounded to cents). History covers BTC, BRK.B, MSTR, PLTR, QQQ, SPY
-and TSLA of the nineteen symbols (it also holds GLD and STRC, which
-this tool does not carry); the other twelve symbols have no history
-entry, so for them only the shipped file can fill a null bar — and
-only for a date already shipped. A null bar on a new session with no
-site-held value still fails loud, as before. The fixture path does
-not use the fallback: a fixture is the operator's exact bars.
+site already published for that symbol and date), and then in the
+published per-symbol daily files in the weekly dir (stock-daily-<SYM>.json
+for the sixteen stocks, ind-daily-*.json for the indicators — the same
+directory as the weekly files, no new flag). A value found in any
+source is used and logged as a FALLBACK line; a value in no source
+still fails loud for that symbol. Every fallback value goes through
+the same validation as a Yahoo close (finite, positive, rounded to
+cents). History covers BTC, BRK.B, MSTR, PLTR, QQQ, SPY and TSLA of
+the nineteen symbols (it also holds GLD and STRC, which this tool
+does not carry); the other twelve symbols have no history entry, so
+for them only the shipped file or the daily files can fill a null bar
+— and only for a date already shipped. A null bar on a new session
+with no site-held value still fails loud, as before. The fixture path
+does not use the fallback: a fixture is the operator's exact bars.
 For BTC the lookup uses the bar's UTC date, the same date the PR #19
 fixture took from history for the null 24 Nov 2026 bar.
 
+Visibility (never a failure). Fallback use is counted in the run log
+AND surfaced outside it: a section in the GitHub job summary
+($GITHUB_STEP_SUMMARY, written whenever the variable is set; "0
+fallbacks" is written too, so an absent section means the tool did not
+run) and, with --status-out FILE, a small JSON file
+{"tool": "cmp_daily", "fallbacks": {"count", "bySource", "items"}}.
+Writing either never changes the exit code: a fallback is by design.
+
 usage:
-  python3 tools/cmp_daily.py [--out assets/data/cmp-daily.json] [--pack assets/data/screener-pack.json] [--history history.json] [--shipped assets/data/cmp-daily.json] [--no-pack-write]
+  python3 tools/cmp_daily.py [--out assets/data/cmp-daily.json] [--pack assets/data/screener-pack.json] [--history history.json] [--shipped assets/data/cmp-daily.json] [--status-out FILE] [--no-pack-write]
   python3 tools/cmp_daily.py --fixture bars.json --pack pack.json --out FILE [--now ISO]
   python3 tools/cmp_daily.py --check-only [--out assets/data/cmp-daily.json] [--pack ...] [--weekly-dir assets/data]
 """
@@ -100,14 +111,15 @@ ORDER = ['TSLA', 'PLTR', 'MSTR', 'IBIT', 'MU', 'META', 'SPCX', 'BRK.B', 'AAPL', 
 YAHOO_TO_SITE = {spec['yahoo']: key for key, spec in SPECS.items()}
 
 
-def closes_from_pairs(sym, pairs, calendar, history=None, shipped=None, fallbacks=None):
+def closes_from_pairs(sym, pairs, calendar, history=None, shipped=None, fallbacks=None, daily=None):
     """pairs: iterable of (unix_seconds, close). Dates follow `calendar`.
     `history` is the history.json closes dict ({date: {symbol: close}});
-    `shipped` is the already shipped cmp-daily.json as {sym: {date: close}}.
+    `shipped` is the already shipped cmp-daily.json as {sym: {date: close}};
+    `daily` is the published per-symbol daily files as {sym: {date: close}}.
     When a close is null and fallback sources are given, the value is
-    looked up there (history first, shipped second) and each use is
-    recorded in `fallbacks` (a list of (sym, date, close, source)); with
-    neither source holding the value it raises, as before. Callers that
+    looked up there (history first, shipped second, daily files third) and
+    each use is recorded in `fallbacks` (a list of (sym, date, close, source));
+    with no source holding the value it raises, as before. Callers that
     pass no sources (the fixture path) keep the old strict behaviour:
     any null close raises. A null timestamp always raises — there is no
     date to look a value up under."""
@@ -124,12 +136,12 @@ def closes_from_pairs(sym, pairs, calendar, history=None, shipped=None, fallback
         if c is None:
             # A null Yahoo close on a real bar date. The site may already
             # hold that symbol and date (history first, shipped file
-            # second). A fallback value is logged by the caller; a value
-            # in neither source still fails loud. No holiday/weekend skip
+            # second, daily files third). A fallback value is logged by the
+            # caller; a value in no source still fails loud. No holiday/weekend skip
             # is needed here (unlike the screener's indicators): Yahoo
             # returns bars only for equity sessions, and BTC trades every
             # day, so a null in a returned bar is always a real gap.
-            v, src = _fallback_value(sym, day, history, shipped)
+            v, src = _fallback_value(sym, day, history, shipped, daily)
             if v is None:
                 raise RuntimeError(f'{sym}: null close on {day} — refusing to skip or fill')
             if fallbacks is not None:
@@ -144,7 +156,7 @@ def closes_from_pairs(sym, pairs, calendar, history=None, shipped=None, fallback
     return out
 
 
-def closes_from_yahoo_payload(sym, payload, calendar, history=None, shipped=None, fallbacks=None):
+def closes_from_yahoo_payload(sym, payload, calendar, history=None, shipped=None, fallbacks=None, daily=None):
     meta = payload.get('meta') or {}
     cur = meta.get('currency')
     if cur not in (None, 'USD'):
@@ -157,10 +169,10 @@ def closes_from_yahoo_payload(sym, payload, calendar, history=None, shipped=None
     # `sym` is the Yahoo symbol (BTC-USD, BRK-B); the fallback sources
     # are keyed by the site symbol (BTC, BRK.B). Map it so the lookup
     # hits and the FALLBACK line names the site symbol.
-    return closes_from_pairs(YAHOO_TO_SITE.get(sym, sym), zip(ts, q.get('close') or []), calendar, history, shipped, fallbacks)
+    return closes_from_pairs(YAHOO_TO_SITE.get(sym, sym), zip(ts, q.get('close') or []), calendar, history, shipped, fallbacks, daily)
 
 
-def fetch_yahoo(spec, history=None, shipped=None, fallbacks=None):
+def fetch_yahoo(spec, history=None, shipped=None, fallbacks=None, daily=None):
     sym = spec['yahoo']
     since = dt.date.fromisoformat(spec['base'])
     p1 = int(dt.datetime(since.year, since.month, since.day, tzinfo=dt.timezone.utc).timestamp()) - 5 * 86400
@@ -176,7 +188,7 @@ def fetch_yahoo(spec, history=None, shipped=None, fallbacks=None):
     res = (body.get('chart') or {}).get('result') or []
     if not res:
         raise RuntimeError(f'{sym}: Yahoo returned no result ({err})')
-    return closes_from_yahoo_payload(spec['yahoo'], res[0], spec['calendar'], history, shipped, fallbacks)
+    return closes_from_yahoo_payload(spec['yahoo'], res[0], spec['calendar'], history, shipped, fallbacks, daily)
 
 
 def load_history(path):
@@ -227,12 +239,51 @@ def load_shipped_cmp(path):
     return out
 
 
-def _fallback_value(sym, day, history, shipped):
+def load_shipped_daily(weekly_dir):
+    """Load the published per-symbol daily files from the weekly dir
+    (the same directory as the weekly files, no new flag):
+    stock-daily-<SYM>.json for the sixteen stocks (days: [{date, close}])
+    and ind-daily-*.json for the indicators (dia->DIA, gold->GOLD,
+    us10y->US10Y, vix->VIX, wti->WTI; none are cmp symbols, loaded for
+    completeness). Returns {sym: {date: close}} or an empty dict if the
+    directory is missing. Used as the third fallback source for a null
+    Yahoo bar, after history and the shipped cmp-daily file — this is
+    what fills IBIT (and the other eleven non-history stocks) for a
+    date the daily files already published."""
+    out = {}
+    if not weekly_dir:
+        return out
+    files = [(sym, f'stock-daily-{sym}.json') for sym in ORDER if SPECS[sym]['kind'] == 'stock']
+    files += [('DIA', 'ind-daily-dia.json'), ('GOLD', 'ind-daily-gold.json'),
+              ('US10Y', 'ind-daily-us10y.json'), ('VIX', 'ind-daily-vix.json'),
+              ('WTI', 'ind-daily-wti.json')]
+    for sym, name in files:
+        try:
+            doc = json.load(open(os.path.join(weekly_dir, name)))
+        except Exception:
+            continue
+        per = {}
+        for row in doc.get('days') or []:
+            try:
+                day = dt.date.fromisoformat(row['date'])
+                c = row['close']
+            except Exception:
+                continue
+            if isinstance(c, bool) or not isinstance(c, (int, float)) or not math.isfinite(c) or c <= 0:
+                continue
+            per[day] = c
+        if per:
+            out[sym] = per
+    return out
+
+
+def _fallback_value(sym, day, history, shipped, daily=None):
     """Look up a null Yahoo close in the site's own records. History
-    first (the ledger), then the shipped cmp-daily file. Returns the
-    rounded close and a source label, or (None, None) if neither
-    source holds a valid value for that symbol and date. Never
-    invents a number: a missing or invalid value is no value."""
+    first (the ledger), then the shipped cmp-daily file, then the
+    published per-symbol daily files. Returns the rounded close and a
+    source label, or (None, None) if no source holds a valid value for
+    that symbol and date. Never invents a number: a missing or invalid
+    value is no value."""
     if history is not None:
         try:
             v = (history.get(day.isoformat()) or {}).get(sym)
@@ -248,6 +299,12 @@ def _fallback_value(sym, day, history, shipped):
             v = None
         if v is not None:
             return sw.cents(v), 'shipped cmp-daily file'
+    if daily is not None:
+        v = (daily.get(sym) or {}).get(day)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+            v = None
+        if v is not None:
+            return sw.cents(v), 'shipped stock-daily file'
     return None, None
 
 
@@ -468,6 +525,64 @@ def write_doc(path, doc):
     os.replace(tmp, path)
 
 
+def fallback_report(fallbacks):
+    """Structured view of the fallbacks used in this run (r1 review fix a):
+    {'count': N, 'bySource': {label: n}, 'items': [{symbol, date, close,
+    source}]}. Pure; the caller decides where to surface it."""
+    by = {}
+    for _sym, _day, _v, src in fallbacks:
+        by[src] = by.get(src, 0) + 1
+    return {
+        'count': len(fallbacks),
+        'bySource': by,
+        'items': [{'symbol': sym, 'date': day.isoformat(), 'close': v, 'source': src}
+                  for sym, day, v, src in fallbacks],
+    }
+
+
+def surface_fallbacks(fallbacks, status_path=None, summary_path=None):
+    """Make fallback use visible outside the run log (r1 review fix a):
+    a GitHub job-summary section (when GITHUB_STEP_SUMMARY is set, or
+    summary_path is given) and an optional --status-out JSON file. This
+    is reporting only and NEVER fails the job: a fallback is the
+    designed behaviour, and any error while writing is swallowed with a
+    warning on stderr. Returns the report dict."""
+    rep = fallback_report(fallbacks)
+    summary_path = summary_path or os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary_path:
+        try:
+            lines = []
+            if rep['count']:
+                lines.append(f"### :information_source: cmp-daily: {rep['count']} Yahoo-null fallback(s) used")
+                lines.append('Filled from the site\'s own records (never invented). The job is not failed by design.')
+                lines.append('')
+                lines.append('| source | count |')
+                lines.append('|---|---|')
+                for src, c in sorted(rep['bySource'].items()):
+                    lines.append(f'| {src} | {c} |')
+                lines.append('')
+                lines.append('| symbol | date | close | source |')
+                lines.append('|---|---|---|---|')
+                for it in rep['items']:
+                    lines.append(f"| {it['symbol']} | {it['date']} | {it['close']} | {it['source']} |")
+            else:
+                lines.append('### cmp-daily: 0 Yahoo-null fallbacks used')
+            with open(summary_path, 'a') as fh:
+                fh.write('\n'.join(lines) + '\n')
+        except Exception as e:
+            print(f'WARNING could not write job summary: {type(e).__name__}: {e}', file=sys.stderr)
+    if status_path:
+        try:
+            tmp = status_path + '.tmp'
+            with open(tmp, 'w') as fh:
+                json.dump({'tool': 'cmp_daily', 'fallbacks': rep}, fh, indent=2)
+                fh.write('\n')
+            os.replace(tmp, status_path)
+        except Exception as e:
+            print(f'WARNING could not write status file: {type(e).__name__}: {e}', file=sys.stderr)
+    return rep
+
+
 def write_pack(pack_path, pack, built, as_of):
     """Roll the pack's tile-YTD base to the current year (§4 item 1).
     For each stock row, baseClose becomes the close on the pack base
@@ -539,6 +654,7 @@ def main(argv):
     out, pack_path, fixture, now, check_only, weekly_dir, history_path, shipped_path, no_pack_write = (
         'assets/data/cmp-daily.json', 'assets/data/screener-pack.json', None, None, False, 'assets/data',
         None, 'assets/data/cmp-daily.json', False)
+    status_out = None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -556,6 +672,8 @@ def main(argv):
             history_path = argv[i + 1]; i += 2
         elif a == '--shipped':
             shipped_path = argv[i + 1]; i += 2
+        elif a == '--status-out':
+            status_out = argv[i + 1]; i += 2
         elif a == '--check-only':
             check_only = True; i += 1
         elif a == '--no-pack-write':
@@ -589,6 +707,7 @@ def main(argv):
         print('fixture has no symbols', file=sys.stderr); return 1
     history = load_history(history_path) if history_path else None
     shipped = load_shipped_cmp(shipped_path) if shipped_path else {}
+    daily = load_shipped_daily(weekly_dir)
     fallbacks = []
     built = {}
     for sym in want:
@@ -602,7 +721,7 @@ def main(argv):
             if fx is not None:
                 closes = closes_from_fixture(sym, fx['symbols'][sym], spec['calendar'])
             else:
-                closes = fetch_yahoo(spec, history, shipped, fallbacks)
+                closes = fetch_yahoo(spec, history, shipped, fallbacks, daily)
             built[sym] = build_symbol(sym, closes, now, pack_row)
         except Exception as e:
             print(f'FAILED {sym}: {e}', file=sys.stderr)
@@ -612,6 +731,11 @@ def main(argv):
         print(f'FALLBACK {sym}: {day} close {v} from {src} (Yahoo null)')
     if fallbacks:
         print(f'cmp-daily: {len(fallbacks)} fallback(s) used (see FALLBACK lines above)')
+    # Visible outside the run log (job summary + optional --status-out
+    # JSON). Reporting only: never changes the exit code.
+    rep = surface_fallbacks(fallbacks, status_out)
+    if rep['count']:
+        print('cmp-daily: fallbacks by source: ' + ', '.join(f'{k}={v}' for k, v in sorted(rep['bySource'].items())))
     doc = build_doc(built, now)
     # NYSE names must share the equity cutoff. A benchmark may end on asOf
     # or, for BTC, on the UTC cutoff, which can be the next calendar day.
@@ -636,9 +760,9 @@ def main(argv):
     # (a fixture is the operator's exact bars, and a check must not
     # write anything). A pack-write failure fails loud: the daily
     # file is already on disk, but the run returns 1 so the workflow
-    # does not publish a half-updated state. NOTE: prices.yml must
-    # add assets/data/screener-pack.json to its git-add list (line
-    # 968), or the rolled pack is never committed.
+    # does not publish a half-updated state. (prices.yml's git-add
+    # already includes assets/data/screener-pack.json, so the rolled
+    # pack is committed.)
     if fx is None and not no_pack_write:
         try:
             changes = write_pack(pack_path, pack, built, doc['asOf'])

@@ -1,11 +1,11 @@
 {
   "source": "Yahoo XYZ unadjusted daily closes",
-  "asOf": "2026-11-27",
-  "asOfLabel": "27 Nov 2026",
+  "asOf": "2026-12-04",
+  "asOfLabel": "4 Dec 2026",
   "unit": "usd",
   "basis": "launch",
   "firstSession": "2026-01-02",
-  "note": "Daily closes, YTD 2026. First session 2 Jan 2026. Unadjusted Yahoo closes, ET dates for stocks, UTC dates for indicators. Latest completed session 27 Nov 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
+  "note": "Daily closes, YTD 2026. First session 2 Jan 2026. Unadjusted Yahoo closes, ET dates for stocks, UTC dates for indicators. Latest completed session 4 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
   "days": [
     {
       "date": "2026-01-02",
@@ -918,6 +918,26 @@
     {
       "date": "2026-11-27",
       "close": 77.68
+    },
+    {
+      "date": "2026-11-30",
+      "close": 77.04
+    },
+    {
+      "date": "2026-12-01",
+      "close": 79.51
+    },
+    {
+      "date": "2026-12-02",
+      "close": 79.81
+    },
+    {
+      "date": "2026-12-03",
+      "close": 78.12
+    },
+    {
+      "date": "2026-12-04",
+      "close": 76.94
     }
   ]
 }

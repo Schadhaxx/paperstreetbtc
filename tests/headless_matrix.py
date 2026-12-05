@@ -8,18 +8,60 @@ B = sys.argv[1].rstrip('/'); OUT = sys.argv[2] if len(sys.argv) > 2 else '/tmp/h
 exe = next((p for p in ['/usr/bin/google-chrome', '/usr/bin/chromium'] if os.path.exists(p)), None)
 TZ = ['America/New_York', 'Asia/Tokyo', 'America/Los_Angeles', 'Europe/London']
 # (name, utc instant, market state the labels must show)
+# INFRA: the faked instants must sit inside the frozen fixture's data
+# window (prices through Nov 27, updated Nov 28 02:30 UTC) — the chips
+# say 'today' only when the last close IS the faked today, and 'since
+# <date>' otherwise. fri-open was 2026-10-23, when the fixture's data
+# was a month in the future, so the chips said 'since Nov 27' and the
+# 'open session should say today' check failed 8 times. It is now
+# 2026-11-27 15:00 UTC (10 AM ET) — still a Friday, market open
+# (Nov 27 is an early close, 1 PM ET), data current. The other dates
+# already sit in the window (Thanksgiving Nov 26, early-close-after
+# Nov 27 22:30 UTC) or are unaffected ('sat' Oct 24 and 'nov2'
+# Nov 2: data newer than faked now renders 'since Nov 27', which
+# satisfies their rules — closed = no 'today', afterhours = any).
 CL = [('sat', '2026-10-24T19:00:00+00:00', 'closed'), ('thanksgiving', '2026-11-26T17:00:00+00:00', 'closed'),
-      ('fri-open', '2026-10-23T15:00:00+00:00', 'open'), ('early-close-after', '2026-11-27T22:30:00+00:00', 'closed'),
+      ('fri-open', '2026-11-27T15:00:00+00:00', 'open'), ('early-close-after', '2026-11-27T22:30:00+00:00', 'closed'),
       ('nov2-afterhours', '2026-11-02T23:30:00+00:00', 'any')]
 P = []; n = 0
 def bad(*a): P.append(a); print('PROBLEM', *a, flush=True)
+# INFRA: the frozen snapshot + route handlers live BEFORE the clock
+# loop — the loop's checks need the stubbed feeds (prices/history/
+# Worker) just as much as the later sections do. Originally the SNAP
+# block sat after the loop and the loop installed no route at all, so
+# the page fetched live, the sandbox browser could not reach the
+# feeds, the pill sat on 'Retrying…', and all 48 zone checks failed
+# with 'time without ET' — identically on clean main.
+import urllib.request, time as _t
+# PS_PRICES_FIXTURE / PS_HISTORY_FIXTURE (set by run_all.sh) replace
+# the live fetch — the snapshot must be frozen, not live, so zones
+# can't differ just because prices.json refreshed mid-run. Without the
+# env vars the live fetch is kept (old behaviour).
+def _snap(k, env):
+    p = os.environ.get(env)
+    if p and os.path.exists(p):
+        return open(p, 'rb').read()
+    return urllib.request.urlopen(f'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/{k}?t={int(_t.time())}', timeout=30).read()
+SNAP = {'prices.json': _snap('prices.json', 'PS_PRICES_FIXTURE'),
+        'history.json': _snap('history.json', 'PS_HISTORY_FIXTURE')}
+# The Worker URL is part of the frozen snapshot too — the pill's price
+# (and the ET time display, which renders from the price fetch) comes
+# from it. The Worker answer is built from the same frozen prices.json.
+WORKER_BODY = json.dumps({'btc': json.loads(SNAP['prices.json'])['btc']}).encode()
+def frozen(route):   # identical data for every zone: the 5-min prices.json refresh must not make zones differ
+    u = route.request.url
+    if 'paperstreet-quotes.schadha08.workers.dev/err' in u or 'paperstreet-quotes.schadha08.workers.dev/ev' in u: return route.fulfill(status=204, body='')
+    if 'paperstreet-quotes.schadha08.workers.dev/' in u: return route.fulfill(status=200, body=WORKER_BODY, headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
+    for k, body in SNAP.items():
+        if k in u: return route.fulfill(status=200, body=body, headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
+    return route.abort()
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
     for name, iso, state in CL:
         for w in (390, 1280):
             for tz in TZ:
                 n += 1; c = b.new_context(viewport={'width': w, 'height': 900}, timezone_id=tz); pg = c.new_page()
-                pg.clock.install(time=datetime.fromisoformat(iso)); pg.goto(B + '/'); pg.wait_for_timeout(6500); t = pg.inner_text('body')
+                pg.clock.install(time=datetime.fromisoformat(iso)); pg.route(re.compile(r'.*(coinbase|coingecko|prices\.json|history\.json|paperstreet-quotes).*'), frozen); pg.goto(B + '/'); pg.wait_for_timeout(6500); t = pg.inner_text('body')
                 bt = pg.inner_text('#btcTime'); yl = pg.inner_text('#ytdLbl').upper(); chips = ' '.join(pg.eval_on_selector_all('.pulse-chg', 'e=>e.map(x=>x.innerText)'))
                 over = pg.evaluate("[...document.querySelectorAll('.pulse-card,.pf-card')].filter(e=>e.scrollWidth>e.clientWidth+1).length")
                 nz = [x for x in re.findall(r'\b\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?(?:\s?ET)?', t) if not x.endswith('ET')]
@@ -31,30 +73,27 @@ with sync_playwright() as p:
                 if state == 'open' and 'today' not in chips: bad(name, w, tz, 'open session should say today', chips[:60])
                 if w == 390 and tz in ('America/New_York', 'Asia/Tokyo'): pg.screenshot(path=f'{OUT}/home-{name}-{w}-{tz.split("/")[1]}.png')
                 c.close()
-    vals = {}; import urllib.request, time as _t
-    SNAP = {k: urllib.request.urlopen(f'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/{k}?t={int(_t.time())}', timeout=30).read() for k in ('prices.json', 'history.json')}
-    def frozen(route):   # identical data for every zone: the 5-min prices.json refresh must not make zones differ
-        u = route.request.url
-        for k, body in SNAP.items():
-            if k in u: return route.fulfill(status=200, body=body, headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
-        return route.abort()
+    vals = {}
     for tz in TZ:
         c = b.new_context(timezone_id=tz); pg = c.new_page(); pg.clock.install(time=datetime.fromisoformat('2026-10-24T19:00:00+00:00'))
-        pg.route(re.compile(r'.*(coinbase|coingecko|prices\.json|history\.json).*'), frozen); pg.goto(B + '/'); pg.wait_for_timeout(6000)
+        pg.route(re.compile(r'.*(coinbase|coingecko|prices\.json|history\.json|paperstreet-quotes).*'), frozen); pg.goto(B + '/'); pg.wait_for_timeout(6000)
         vals[tz] = pg.eval_on_selector_all('.pf-card .pf-val, .pulse-val', 'e=>e.map(x=>x.innerText)'); c.close()
     n += 1
     if len({json.dumps(v) for v in vals.values()}) != 1: bad('values differ by zone', vals)
     # SL cycle-1 #6: a stale prices.json (10 days old) must never be labelled live, in or out of market hours
     ST = json.loads(SNAP['prices.json']); ST['updated'] = '2026-10-23T20:50:00Z'; STB = json.dumps(ST).encode()
+    STALE_WORKER_BODY = json.dumps({'btc': ST['btc']}).encode()
     def stale(route):
         u = route.request.url
+        if 'paperstreet-quotes.schadha08.workers.dev/err' in u or 'paperstreet-quotes.schadha08.workers.dev/ev' in u: return route.fulfill(status=204, body='')
+        if 'paperstreet-quotes.schadha08.workers.dev/' in u: return route.fulfill(status=200, body=STALE_WORKER_BODY, headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
         if 'prices.json' in u: return route.fulfill(status=200, body=STB, headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
         if 'history.json' in u: return route.fulfill(status=200, body=SNAP['history.json'], headers={'content-type': 'application/json', 'access-control-allow-origin': '*'})
         return route.abort()
     for lab, iso in (('Nov 2 7:30 PM EST', '2026-11-03T00:30:00+00:00'), ('Nov 2 11:00 AM EST (market open)', '2026-11-02T16:00:00+00:00')):
         for tz in ('America/New_York', 'Asia/Tokyo'):
             n += 1; c = b.new_context(viewport={'width': 390, 'height': 900}, timezone_id=tz); pg = c.new_page(); pg.clock.install(time=datetime.fromisoformat(iso))
-            pg.route(re.compile(r'.*(coinbase|coingecko|kraken|prices\.json|history\.json).*'), stale); pg.goto(B + '/'); pg.wait_for_timeout(6500)
+            pg.route(re.compile(r'.*(coinbase|coingecko|kraken|prices\.json|history\.json|paperstreet-quotes).*'), stale); pg.goto(B + '/'); pg.wait_for_timeout(6500)
             t = pg.inner_text('body'); yl = pg.inner_text('#ytdLbl').upper()
             print('stale', lab, tz, '|', yl, flush=True)
             if 'Live value now' in t or 'Live market value' in t: bad('stale prices.json labelled live', lab, tz, yl)
@@ -80,7 +119,13 @@ with sync_playwright() as p:
     if miss: bad('ET missing', miss)
     c.close()
     for w in (390, 1280):
-        n += 1; c = b.new_context(reduced_motion='reduce', viewport={'width': w, 'height': 900}); pg = c.new_page(); pg.goto(B + '/'); pg.wait_for_timeout(6000)
+        n += 1; c = b.new_context(reduced_motion='reduce', viewport={'width': w, 'height': 900}); pg = c.new_page()
+        # INFRA: same frozen route as the zone sections — without it the
+        # home page fetches prices/history live, the sandbox browser
+        # cannot reach raw.githubusercontent.com, no .pf-card renders,
+        # and the click below crashes on a null card.
+        pg.route(re.compile(r'.*(coinbase|coingecko|prices\.json|history\.json|paperstreet-quotes).*'), frozen)
+        pg.goto(B + '/'); pg.wait_for_timeout(6000)
         r = pg.evaluate("""(async()=>{const c=document.querySelector('.pf-card');c.click();await new Promise(r=>setTimeout(r,300));
           window.dispatchEvent(new CustomEvent('btcprice',{detail:{usd:12345,chg:0,src:'t',time:'x'}}));await new Promise(r=>setTimeout(r,400));
           const n=document.querySelector('.pf-card[data-i="'+c.dataset.i+'"]');return {same:n===c,open:c.classList.contains('open')}})()""")

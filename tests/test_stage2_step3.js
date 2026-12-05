@@ -15,8 +15,8 @@
      on the layout kind (redrawNativeLine), guarded on lineDrawn so a scroll
      after switching back to the Chart.js fallback cannot repaint the
      native line over it.
-   - Pin bumped et24 -> et24 (rebase onto main; main also used et24) in Step 4 (panel content changed): all 16
-     HTML callers pin et24, and the stub loads the panel with et24.
+   - Pin bumped et31 -> et31 (rebase onto main; main also used et31) in Step 4 (panel content changed): all 16
+     HTML callers pin et31, and the stub loads the panel with et31.
    - The YTD hero chart (s2.js) is out of scope: it must still use Chart.js.
 */
 const fs = require('fs'), path = require('path');
@@ -36,7 +36,7 @@ chk('panel has yTickDaily (Chart.js yTick callback replicated)', /function yTick
 chk('yTickDaily replicates the compare % format (one decimal, Must-fix 27 Nov 2026 — neighbouring nice ticks must not round to the same label)', /var q=v-100;return \(q>0\?'\+':'\'\)\+\(Math\.abs\(q\)>=1000\?Math\.round\(q\)\.toLocaleString\('en-US'\):q\.toFixed\(1\)\)\+'%';/.test(panel));
 chk('yTickDaily replicates the log mantissa filter', /\[1,2,5\]\.indexOf\(Math\.round\(m\*1000\)\/1000\)<0/.test(panel));
 chk('yTickDaily replicates the log power-of-10 filter', /Math\.abs\(l-Math\.round\(l\)\)>1e-6/.test(panel));
-chk('panel has drawDailyTooltip', /function drawDailyTooltip\(ctx,i,d,cmp,reb,xs,ysMap,W,padT,plotH\)/.test(panel));
+chk('panel has drawDailyTooltip', /function drawDailyTooltip\(ctx,i,d,cmp,reb,xs,ysMap,W,padT,plotH,fullI\)/.test(panel)); /* Pinch-to-zoom: fullI is the full-series hover index for the TA tooltip lookup (the geometry is full-series); i indexes the window-sliced tooltip data. */
 chk('drawDailyTooltip shows Now (live) on the last point', /'Now \(live\) · '\+d\[i\]\[0\]/.test(panel));
 chk('drawDailyTooltip shows each comparison line with % change', /'S&P 500 '\+cmp\.S\[i\]\.toLocaleString/.test(panel) && /'Gold '\+curSym\(\)\+curVal\(cmp\.G\[i\]\)/.test(panel) && /'MSTR '\+curSym\(\)\+curVal\(cmp\.M\[i\]\)/.test(panel));
 chk('drawDailyTooltip draws colour chips in compare mode', /ctx\.fillRect\(lx,ty\+6\+j\*14\+2,8,8\)/.test(panel));
@@ -59,11 +59,14 @@ chk('drawDaily draws natively, lineFail() on failure, floor + MA passed through'
 chk('drawDaily has no Chart.js guard', /function drawDaily\(\)\{if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}clearCandState\(\);/.test(panel));
 chk('draw-failure isolation records __BTC_DRAWERR for the daily line', /window\.__BTC_DRAWERR=\{where:'drawDailyNative'/.test(panel));
 
-/* Comparison rebasing + log scale */
-chk('BTC rebased to 100 at the first close', /btcY=d\.map\(function\(p\)\{return 100\*p\[1\]\/a;\}\);/.test(panel));
-chk('S&P rebased to 100 at its first non-null value', /spxY=cmp\.S\?cmp\.S\.map\(function\(v\)\{return v!=null&&cmp\.s0\?100\*v\/cmp\.s0:null;\}\):null;/.test(panel));
-chk('Gold rebased to 100 at its first non-null value', /gldY=cmp\.G\?cmp\.G\.map\(function\(v\)\{return v!=null&&cmp\.g0\?100\*v\/cmp\.g0:null;\}\):null;/.test(panel));
-chk('MSTR rebased to 100 at its first non-null value', /mstrY=cmp\.M\?cmp\.M\.map\(function\(v\)\{return v!=null&&cmp\.m0\?100\*v\/cmp\.m0:null;\}\):null;/.test(panel));
+/* Comparison rebasing + log scale.
+   Pinch-to-zoom (pepper-pinch-to-zoom): the rebase maps the VISIBLE window
+   (vd/vS/vG/vM); the anchor a is still the full-range first close, and
+   the live Now dot draws only when the last point is in view (viewLive). */
+chk('BTC rebased to 100 at the first close', /btcY=vd\.map\(function\(p\)\{return 100\*p\[1\]\/a;\}\);/.test(panel));
+chk('S&P rebased to 100 at its first non-null value', /spxY=vS\?vS\.map\(function\(v\)\{return v!=null&&cmp\.s0\?100\*v\/cmp\.s0:null;\}\):null;/.test(panel));
+chk('Gold rebased to 100 at its first non-null value', /gldY=vG\?vG\.map\(function\(v\)\{return v!=null&&cmp\.g0\?100\*v\/cmp\.g0:null;\}\):null;/.test(panel));
+chk('MSTR rebased to 100 at its first non-null value', /mstrY=vM\?vM\.map\(function\(v\)\{return v!=null&&cmp\.m0\?100\*v\/cmp\.m0:null;\}\):null;/.test(panel));
 chk('log scale maps log10 values to the plot', /Y=function\(v\)\{return T\+ih\*\(1-\(Math\.log10\(v\)-llo\)\/\(lhi-llo\)\);};/.test(panel));
 chk('log ticks at 1/2/5 x 10^k within range', /\[1,2,5\]\.forEach\(function\(m\)\{var tv=m\*pw;if\(tv>=lo\*\(1-1e-9\)&&tv<=hi\*\(1\+1e-9\)\)yTicks\.push\(tv\);\}\);/.test(panel));
 chk('y-axis label margin: longest label measured and L widened (Max+compare labels fit)', /maxLabW/.test(panel) && /Math\.max\(62,Math\.ceil\(maxLabW\)\+12\)/.test(panel));
@@ -76,7 +79,7 @@ chk('S&P and MSTR bridge nulls (spanGaps true)', /traceDS\(spxYs,true\)/.test(pa
 chk('Gold breaks at nulls (spanGaps false)', /traceDS\(gldYs,false\)/.test(panel));
 chk('fill only when non-compare and linear', /if\(!sx&&!LOG\)\{/.test(panel));
 chk('comparison line colours match Chart.js', /ctx\.strokeStyle='#c4b5fd';ctx\.lineWidth=1\.6;traceDS\(spxYs,true\);/.test(panel) && /ctx\.strokeStyle='#facc15';ctx\.lineWidth=1\.6;traceDS\(gldYs,false\);/.test(panel) && /ctx\.strokeStyle='#f97316';ctx\.lineWidth=1\.6;traceDS\(mstrYs,true\);/.test(panel));
-chk('live Now dot on the BTC line when hasLive', /if\(hasLive\)\{ctx\.beginPath\(\);ctx\.arc\(xs\[n-1\],btcYs\[n-1\],4,0,Math\.PI\*2\);ctx\.fillStyle='#22d3ee';ctx\.fill\(\);\}/.test(panel));
+chk('live Now dot on the BTC line when hasLive', /if\(viewLive\)\{ctx\.beginPath\(\);ctx\.arc\(xs\[n-1\],btcYs\[n-1\],4,0,Math\.PI\*2\);ctx\.fillStyle='#22d3ee';ctx\.fill\(\);\}/.test(panel));
 chk('hovered dots on every visible dataset at the hovered index', /var dots=\[\['#22d3ee',btcYs\],\['#c4b5fd',spxYs\],\['#facc15',gldYs\],\['#f97316',mstrYs\]\];/.test(panel));
 chk('daily parity hook carries kind, sx and log', /window\.__BTC_LINE_LAYOUT=\{kind:'daily'/.test(panel) && /sx:sx,log:LOG\};/.test(panel));
 
@@ -93,8 +96,8 @@ chk('panel keeps drawCandles1D + drawCandlesRange', /function drawCandles1D\(/.t
 chk('panel keeps endPress (round-3 pill fix)', /function endPress\(\)/.test(panel));
 chk('needChart removed with Chart.js', !/needChart/.test(panel));
 
-/* Chart.js removal (20 Nov 2026): loader + panel et29 -> ta3 -> ta4 (Stage 4, 21 Nov 2026) -> ta5 (candle default, 21 Nov 2026) -> ta6 ($NaN label fix, 21 Nov 2026) -> wr1 (weekly rollover fix, 21 Nov 2026) -> wr2 (TA Beta label, 21 Nov 2026) -> wr3 (drawing fixes Stage 1, 21 Nov 2026) -> wr4 (drawing fixes Job 1, 21 Nov 2026) -> wr5 (drawing fixes Job 2, 21 Nov 2026) -> wr6 (drawing fixes Job 3, 22 Nov 2026) -> ta12/wr7 (drawing fixes Job 4, 22 Nov 2026) -> ta13/wr8 (drawing fixes Job 5, 22 Nov 2026) -> ta15/wr10 (drawing fixes Job 6, 22 Nov 2026) -> ta16/wr11 (drawing fixes Job 9, 22 Nov 2026) -> ta17/wr12 (drawing fixes Job 11, 22 Nov 2026) -> ta18/wr13 (drawing fixes Job 12, 22 Nov 2026) -> wr14 (drawing fixes Job 10, 22 Nov 2026) -> wr17/wr18 + ta19 (follow-ups, 28 Nov 2026) -> wr19 (TA 2.0 floor rebase, 28 Nov 2026) -> wr20 (TA 2.0 MA200 rebase, 28 Nov 2026) -> wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) -> wr26 (future-proofing YTD/Max, 29 Nov 2026) */
-chk('stub loads the panel with wr26', /btcchart-panel\.js\?v=wr26/.test(stub));
+/* Chart.js removal (20 Nov 2026): loader + panel et29 -> ta3 -> ta4 (Stage 4, 21 Nov 2026) -> ta5 (candle default, 21 Nov 2026) -> ta6 ($NaN label fix, 21 Nov 2026) -> wr1 (weekly rollover fix, 21 Nov 2026) -> wr2 (TA Beta label, 21 Nov 2026) -> wr3 (drawing fixes Stage 1, 21 Nov 2026) -> wr4 (drawing fixes Job 1, 21 Nov 2026) -> wr5 (drawing fixes Job 2, 21 Nov 2026) -> wr6 (drawing fixes Job 3, 22 Nov 2026) -> ta12/wr7 (drawing fixes Job 4, 22 Nov 2026) -> ta13/wr8 (drawing fixes Job 5, 22 Nov 2026) -> ta15/wr10 (drawing fixes Job 6, 22 Nov 2026) -> ta16/wr11 (drawing fixes Job 9, 22 Nov 2026) -> ta17/wr12 (drawing fixes Job 11, 22 Nov 2026) -> ta18/wr13 (drawing fixes Job 12, 22 Nov 2026) -> wr14 (drawing fixes Job 10, 22 Nov 2026) -> wr17/wr18 + ta19 (follow-ups, 28 Nov 2026) -> wr19 (TA 2.0 floor rebase, 28 Nov 2026) -> wr20 (TA 2.0 MA200 rebase, 28 Nov 2026) -> wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) -> wr26 (pinch-to-zoom, 28 Nov 2026) -> wr27 (future-proofing YTD/Max, 4 Dec 2026) */
+chk('stub loads the panel with wr27', /btcchart-panel\.js\?v=wr27/.test(stub));
 chk('stub does not load the panel with et20', !/btcchart-panel\.js\?v=et20/.test(stub));
 const pages = ['index.html', 'screener.html', 'compare/index.html', 'clock/index.html', 'recap/index.html',
   'recap/2026-01/index.html', 'recap/2026-02/index.html', 'recap/2026-03/index.html', 'recap/2026-04/index.html',
@@ -104,9 +107,9 @@ let wr14 = 0, other = [];
 pages.forEach(function (p) {
   const html = fs.readFileSync(path.join(R, p), 'utf8');
   const m = html.match(/btcchart\.js\?v=([a-z0-9]+)/g) || [];
-  m.forEach(function (x) { if (x === 'btcchart.js?v=wr26') wr14++; else other.push(p + ':' + x); });
+  m.forEach(function (x) { if (x === 'btcchart.js?v=wr27') wr14++; else other.push(p + ':' + x); });
 });
-chk('all 16 callers pin wr26', wr14 === 16 && other.length === 0, 'wr26=' + wr14 + ' other=' + JSON.stringify(other));
+chk('all 16 callers pin wr27', wr14 === 16 && other.length === 0, 'wr27=' + wr14 + ' other=' + JSON.stringify(other));
 /* YTD hero chart out of scope: still Chart.js */
 chk('s2.js has no Chart.js fallback (removed 20 Nov 2026)', !/new Chart\s*\(/.test(s2) && !/typeof Chart/.test(s2));
 

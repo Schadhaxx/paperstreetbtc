@@ -110,8 +110,15 @@ try:
 finally:
     shutil.rmtree(td2)
 
-shipped = os.path.join(ROOT, 'assets/data/cmp-daily.json')
-code5, out5, err5 = run(['--check-only', '--out', shipped, '--pack', os.path.join(ROOT, 'assets/data/screener-pack.json'), '--weekly-dir', os.path.join(ROOT, 'assets/data')])
+# INFRA r1: the shipped-file checks run against a FROZEN snapshot of the
+# published files (cmp-daily.json as regenerated to 2026-11-27 plus the
+# pack / stock-daily / ind-daily / stock-weekly files from the same
+# moment), not the live assets/data/, which main refreshes every few
+# minutes and which therefore drifts out from under a data-independent
+# suite. Refresh the fixture dir deliberately if the file formats change.
+FROZEN = os.path.join(ROOT, 'tests', 'fixtures', 'site-data-2026-11-27')
+shipped = os.path.join(FROZEN, 'cmp-daily.json')
+code5, out5, err5 = run(['--check-only', '--out', shipped, '--pack', os.path.join(FROZEN, 'screener-pack.json'), '--weekly-dir', FROZEN])
 chk('shipped file passes check-only', code5 == 0, err5 or out5)
 
 doc = json.load(open(shipped))
@@ -169,6 +176,49 @@ fb3 = []
 got3 = cd.closes_from_yahoo_payload('TSLA', _payload_tsla_null_jan6(), 'nyse',
                                     history={'2026-01-06': {'TSLA': 103.456}}, shipped={}, fallbacks=fb3)
 chk('history value rounded to cents', got3[dt.date(2026, 1, 6)] == 103.46, str(got3.get(dt.date(2026, 1, 6))))
+
+# Daily-file fallback (third tier): a null Yahoo close is filled from
+# the published per-symbol daily files. This is what unblocks IBIT —
+# history has no IBIT entry and the shipped cmp-daily ends Nov 25,
+# but stock-daily-IBIT.json already published Nov 27 = 33.86.
+def _payload_ibit_null_nov27():
+    sess = ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27']
+    ts, cl = [], []
+    for i, d in enumerate(sess):
+        y, m, dd = map(int, d.split('-'))
+        ts.append(int(dt.datetime(y, m, dd, 12, tzinfo=sw.NY).timestamp()))
+        cl.append(34.0 + i * 0.1)
+    cl[3] = None  # Nov 27 null (the Yahoo gap that stuck cmp-daily at Nov 25)
+    return {'meta': {'currency': 'USD'}, 'indicators': {'quote': [{'close': cl}]}, 'timestamp': ts}
+
+fb_d = []
+got_d = cd.closes_from_yahoo_payload('IBIT', _payload_ibit_null_nov27(), 'nyse',
+                                     history={}, shipped={}, fallbacks=fb_d,
+                                     daily={'IBIT': {dt.date(2026, 11, 27): 33.86}})
+chk('IBIT null close filled from stock-daily file', got_d[dt.date(2026, 11, 27)] == 33.86)
+chk('daily fallback recorded with source', len(fb_d) == 1 and fb_d[0][0] == 'IBIT' and fb_d[0][3] == 'shipped stock-daily file', str(fb_d))
+fb_d2 = []
+got_d2 = cd.closes_from_yahoo_payload('IBIT', _payload_ibit_null_nov27(), 'nyse',
+                                      history={}, shipped={'IBIT': {dt.date(2026, 11, 27): 33.90}}, fallbacks=fb_d2,
+                                      daily={'IBIT': {dt.date(2026, 11, 27): 33.86}})
+chk('shipped file beats daily file', got_d2[dt.date(2026, 11, 27)] == 33.90 and fb_d2[0][3] == 'shipped cmp-daily file', str(fb_d2))
+try:
+    cd.closes_from_yahoo_payload('IBIT', _payload_ibit_null_nov27(), 'nyse',
+                                 history={}, shipped={}, fallbacks=[], daily={})
+    chk('IBIT null close with no daily value fails loud', False)
+except RuntimeError as e:
+    chk('IBIT null close with no daily value fails loud', 'null close' in str(e), str(e))
+# Loader: the real published daily files in this tree.
+_real_daily = cd.load_shipped_daily(FROZEN)
+chk('daily loader reads stock-daily-IBIT.json (Nov 27 = 33.86)',
+    _real_daily.get('IBIT', {}).get(dt.date(2026, 11, 27)) == 33.86,
+    _real_daily.get('IBIT', {}).get(dt.date(2026, 11, 27)))
+chk('daily loader covers all sixteen stocks',
+    all(s in _real_daily for s in ('TSLA', 'PLTR', 'MSTR', 'IBIT', 'MU', 'META', 'SPCX', 'BRK.B', 'AAPL', 'AMZN', 'MSFT', 'NFLX', 'SPOT', 'XYZ', 'GOOGL', 'NVDA')),
+    sorted(_real_daily.keys()))
+chk('daily loader maps ind-daily-gold to GOLD',
+    _real_daily.get('GOLD', {}).get(dt.date(2026, 11, 27)) == 3668.5,
+    _real_daily.get('GOLD', {}).get(dt.date(2026, 11, 27)))
 
 # Yahoo-symbol mapping: the fallback sources are keyed by the SITE
 # symbol, but the Yahoo path passes the Yahoo symbol. BTC-USD and
@@ -262,7 +312,7 @@ try:
     e2e_ship_missing = os.path.join(td5, 'nonesuch.json')
     e2e_out = os.path.join(td5, 'cmp-daily.json')
 
-    def _stub_fetch(spec, history=None, shipped=None, fallbacks=None):
+    def _stub_fetch(spec, history=None, shipped=None, fallbacks=None, daily=None):
         pairs = []
         base_day = dt.date.fromisoformat(spec['base'])
         if spec['calendar'] == 'utc':
@@ -279,7 +329,7 @@ try:
                 if spec['yahoo'] == 'TSLA' and d == dt.date(2026, 1, 6):
                     close = None
                 pairs.append((stamp, close))
-        return cd.closes_from_pairs(spec['yahoo'], pairs, spec['calendar'], history, shipped, fallbacks)
+        return cd.closes_from_pairs(spec['yahoo'], pairs, spec['calendar'], history, shipped, fallbacks, daily)
 
     _real_fetch = cd.fetch_yahoo
     cd.fetch_yahoo = _stub_fetch
@@ -295,7 +345,52 @@ try:
             e2e_doc['symbols']['TSLA']['closes'][e2e_doc['symbols']['TSLA']['dates'].index('2026-01-06')] == 103.0)
         chk('e2e FALLBACK line printed', 'FALLBACK TSLA: 2026-01-06 close 103.0 from site history' in e2e_log, e2e_log)
         chk('e2e all 19 symbols built', set(cd.ORDER) <= set(e2e_doc['symbols']))
+        # r1 fix (a): fallback counts surfaced outside the run log
+        # (job summary + --status-out JSON); never fails the job.
         os.remove(e2e_out)
+        e2e_sum = os.path.join(td5, 'summary.md')
+        e2e_stat = os.path.join(td5, 'status.json')
+        _old_sum = os.environ.get('GITHUB_STEP_SUMMARY')
+        os.environ['GITHUB_STEP_SUMMARY'] = e2e_sum
+        try:
+            bufs = io.StringIO()
+            with contextlib.redirect_stdout(bufs), contextlib.redirect_stderr(bufs):
+                rc_s = cd.main(['--history', e2e_hist, '--shipped', e2e_ship_missing,
+                                '--pack', e2e_pack, '--out', e2e_out, '--weekly-dir', td5, '--now', e2e_now,
+                                '--status-out', e2e_stat])
+            chk('e2e summary run still exits 0 with a fallback', rc_s == 0, bufs.getvalue())
+            sum_txt = open(e2e_sum).read() if os.path.exists(e2e_sum) else ''
+            chk('job summary reports 1 fallback', '1 Yahoo-null fallback(s) used' in sum_txt, sum_txt)
+            chk('job summary lists symbol, date, close, source',
+                '| TSLA | 2026-01-06 | 103.0 | site history |' in sum_txt, sum_txt)
+            chk('log carries the by-source count', 'fallbacks by source: site history=1' in bufs.getvalue(), bufs.getvalue())
+            st = json.load(open(e2e_stat))
+            chk('status JSON count + bySource', st['fallbacks']['count'] == 1
+                and st['fallbacks']['bySource'] == {'site history': 1}, st)
+            chk('status JSON item', st['fallbacks']['items'] == [{'symbol': 'TSLA', 'date': '2026-01-06',
+                'close': 103.0, 'source': 'site history'}], st)
+            os.remove(e2e_out)
+            # reporting errors never fail the job: summary + status paths unwritable
+            os.environ['GITHUB_STEP_SUMMARY'] = os.path.join(td5, 'no', 'such', 'dir', 's.md')
+            bufu = io.StringIO()
+            with contextlib.redirect_stdout(bufu), contextlib.redirect_stderr(bufu):
+                rc_u = cd.main(['--history', e2e_hist, '--shipped', e2e_ship_missing,
+                                '--pack', e2e_pack, '--out', e2e_out, '--weekly-dir', td5, '--now', e2e_now,
+                                '--status-out', os.path.join(td5, 'no', 'such', 'st.json')])
+            chk('unwritable summary/status paths do not fail the job', rc_u == 0 and os.path.exists(e2e_out), bufu.getvalue())
+            chk('unwritable paths only warn', 'WARNING could not write job summary' in bufu.getvalue()
+                and 'WARNING could not write status file' in bufu.getvalue(), bufu.getvalue())
+        finally:
+            if _old_sum is None:
+                os.environ.pop('GITHUB_STEP_SUMMARY', None)
+            else:
+                os.environ['GITHUB_STEP_SUMMARY'] = _old_sum
+        # zero fallbacks: summary still says so (an absent section = tool did not run)
+        rep0 = cd.surface_fallbacks([], None, os.path.join(td5, 'sum0.md'))
+        chk('zero-fallback report', rep0 == {'count': 0, 'bySource': {}, 'items': []}, rep0)
+        chk('zero-fallback summary written', '0 Yahoo-null fallbacks used' in open(os.path.join(td5, 'sum0.md')).read())
+        if os.path.exists(e2e_out):
+            os.remove(e2e_out)
         buf2 = io.StringIO()
         with contextlib.redirect_stdout(buf2), contextlib.redirect_stderr(buf2):
             rc_e2e2 = cd.main(['--shipped', e2e_ship_missing,
