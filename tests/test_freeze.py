@@ -286,7 +286,7 @@ def btcd_file(rows, h, now_iso, ybars=None, prov=None, use_h=True, cbars=None, h
     if prov: j0['provisional'] = prov
     json.dump(j0, open(bd, 'w')); json.dump(h, open(hp, 'w'))
     yb = json.dumps({'chart': {'result': [{'timestamp': [int(dt.datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp()) for d in sorted(ybars or {})], 'indicators': {'quote': [{'close': [ybars[d] for d in sorted(ybars or {})]}]}}]}})
-    cbx = json.dumps([[int(dt.datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp()), 0, 0, 0, v, 0] for d, v in sorted((cbars or {}).items())])
+    cbx = json.dumps([[int(dt.datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp()), 0, v, 0, v, 1.0] for d, v in sorted((cbars or {}).items())])   # realistic Coinbase bar: volume > 0 and not O=H=L=C (the old [ts,0,0,0,v,0] placeholder is skipped by the zero-volume / degenerate guard, so check 22 failed)
     code = (f"import json,sys,io,urllib.request,time,datetime as _d\n_YBX={yb!r}\n_CBX={cbx!r}\n"
             f"def fake(req,*a,**k):\n    u=req.full_url if hasattr(req,'full_url') else req\n    if 'finance.yahoo.com' in u and {bool(ybars)!r}: return io.BytesIO(_YBX.encode())\n    if 'coinbase.com' in u and {bool(cbars)!r}: return io.BytesIO(_CBX.encode())\n    raise OSError('offline')\n"
             f"urllib.request.urlopen=fake; time.sleep=lambda s: None\n"
