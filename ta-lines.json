@@ -1,22 +1,22 @@
 {
  "v": 1,
  "kind": "ta-lines",
- "asOf": "2026-12-05T12:22:31Z",
+ "asOf": "2026-12-05T13:22:28Z",
  "timeframes": {
   "1h": {
-   "asOf": "2026-12-05T12:00:00Z",
-   "lastClose": 42658.76,
-   "atr": 1413.75,
+   "asOf": "2026-12-05T13:00:00Z",
+   "lastClose": 41440.3,
+   "atr": 1483.67,
    "levels": [
     {
-     "price": 50812.81,
+     "price": 50542.21,
      "kind": "resistance",
-     "score": 1.687,
-     "rawScore": 3.753,
-     "distAtr": 5.77,
-     "touches": 2,
-     "lastTouch": "2026-12-03T19:00:00Z",
-     "ageCandles": 41,
+     "score": 1.916,
+     "rawScore": 4.485,
+     "distAtr": 6.13,
+     "touches": 3,
+     "lastTouch": "2026-12-04T08:00:00Z",
+     "ageCandles": 29,
      "broken": true,
      "held": false,
      "extreme": false
@@ -24,12 +24,12 @@
     {
      "price": 41679.0,
      "kind": "support",
-     "score": 3.555,
-     "rawScore": 3.914,
-     "distAtr": 0.69,
+     "score": 3.821,
+     "rawScore": 3.908,
+     "distAtr": 0.16,
      "touches": 1,
      "lastTouch": "2026-12-04T23:00:00Z",
-     "ageCandles": 13,
+     "ageCandles": 14,
      "broken": false,
      "held": false,
      "extreme": true
@@ -44,25 +44,25 @@
       "price": 58639.9
      },
      "touches": 10,
-     "score": 6.578,
-     "rawScore": 7.772,
-     "distAtr": 1.2,
-     "priceNow": 40958.44,
+     "score": 7.385,
+     "rawScore": 7.765,
+     "distAtr": 0.36,
+     "priceNow": 40903.01,
      "broken": false,
      "held": false
     },
     {
      "kind": "support",
-     "slope": -61.6774,
+     "slope": -53.4407,
      "anchor": {
-      "t": "2026-11-24T03:00:00Z",
-      "price": 59367.46
+      "t": "2026-11-15T16:00:00Z",
+      "price": 64231.88
      },
-     "touches": 6,
-     "score": 6.015,
-     "rawScore": 6.092,
-     "distAtr": 0.09,
-     "priceNow": 42529.52,
+     "touches": 9,
+     "score": 5.24,
+     "rawScore": 6.744,
+     "distAtr": 1.82,
+     "priceNow": 38740.69,
      "broken": false,
      "held": false
     }
@@ -152,15 +152,15 @@
   },
   "1d": {
    "asOf": "2026-12-05T00:00:00Z",
-   "lastClose": 42660.89,
-   "atr": 3871.24,
+   "lastClose": 41628.46,
+   "atr": 3951.09,
    "levels": [
     {
      "price": 65610.42,
      "kind": "resistance",
-     "score": 3.762,
+     "score": 3.689,
      "rawScore": 8.557,
-     "distAtr": 5.93,
+     "distAtr": 6.07,
      "touches": 15,
      "lastTouch": "2026-11-23T00:00:00Z",
      "ageCandles": 12,
@@ -171,9 +171,9 @@
     {
      "price": 58010.18,
      "kind": "resistance",
-     "score": 2.943,
+     "score": 2.87,
      "rawScore": 5.1,
-     "distAtr": 3.96,
+     "distAtr": 4.15,
      "touches": 4,
      "lastTouch": "2026-11-25T00:00:00Z",
      "ageCandles": 10,
@@ -184,9 +184,9 @@
     {
      "price": 69732.73,
      "kind": "resistance",
-     "score": 2.028,
+     "score": 1.994,
      "rawScore": 5.346,
-     "distAtr": 6.99,
+     "distAtr": 7.11,
      "touches": 4,
      "lastTouch": "2026-04-01T00:00:00Z",
      "ageCandles": 248,
@@ -198,33 +198,33 @@
    "sloped": [
     {
      "kind": "support",
-     "slope": -86.659,
+     "slope": -109.8709,
      "anchor": {
-      "t": "2025-04-28T00:00:00Z",
-      "price": 92829.44
+      "t": "2026-03-22T00:00:00Z",
+      "price": 67332.05
      },
-     "touches": 8,
-     "score": 6.612,
-     "rawScore": 6.759,
-     "distAtr": 0.16,
-     "priceNow": 42047.26,
+     "touches": 11,
+     "score": 6.723,
+     "rawScore": 7.377,
+     "distAtr": 0.67,
+     "priceNow": 38985.35,
      "broken": false,
      "held": false
     },
     {
      "kind": "support",
-     "slope": -96.0507,
+     "slope": -100.314,
      "anchor": {
-      "t": "2025-05-06T00:00:00Z",
-      "price": 93363.28
+      "t": "2025-04-28T00:00:00Z",
+      "price": 92829.44
      },
-     "touches": 6,
-     "score": 5.093,
-     "rawScore": 6.052,
-     "distAtr": 1.24,
-     "priceNow": 37845.98,
+     "touches": 5,
+     "score": 4.376,
+     "rawScore": 5.71,
+     "distAtr": 1.92,
+     "priceNow": 34045.43,
      "broken": false,
-     "held": true
+     "held": false
     }
    ],
    "missingSupport": true,
