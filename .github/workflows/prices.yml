@@ -820,9 +820,13 @@ jobs:
     needs: fetch
     if: always() && needs.fetch.result == 'success' && needs.fetch.outputs.final_close == '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 10, not 5: the screener-pack step alone may take up to 3 min on a
+    # slow Yahoo FX fetch, and the job must still have room to commit
+    # and push after it. The step's own 3-min cap is the guard.
+    timeout-minutes: 10
     permissions:
       contents: write
+      issues: write   # strc_autoadd opens a GitHub issue on a hold / guard trip
       pages: write
     concurrency:
       group: recap-main
@@ -834,6 +838,38 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
           persist-credentials: true
+      - name: STRC dividend auto-add (validated; never blocks the recap or prices)
+        id: strc_autoadd
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          # Appends each newly declared daily STRC record from the Portfolio
+          # mirror (assets/data/strc_dividends_applied.csv) to the three
+          # dividend lists (assets/js/ledger.js, assets/js/compare.js and
+          # the live recap pages). Runs BEFORE the staging copy, so the
+          # recap values below already include any new record. The tool is
+          # fail-safe: on any problem it changes nothing and exits 1, and
+          # the lists must agree before it appends — a drifted list skips
+          # the update for the night (changed=0) rather than publishing a
+          # half-fresh ledger. With --fetch-yahoo it also extends the
+          # mirror itself: each date's rate and pay date come from the
+          # declared schedule (assets/data/strc_declared_schedule.csv),
+          # Yahoo only as the declared-through date (never for amounts),
+          # missing-date hold + amount-jump guard (alerts via an issue) — see
+          # tools/strc_autoadd.py. New Yahoo rows go to the mirror CSV as
+          # well, and the commit below includes the CSV, so the mirror
+          # update rides along with the ledger. A MIRROR STALE warning in
+          # this log means the mirror lags today by 2+ days.
+          set +e
+          python3 tools/strc_autoadd.py --fetch-yahoo 2>&1 | tee /tmp/strc-autoadd.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::strc auto-add skipped; the dividend lists keep the last good state"
+            echo "changed=0" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          if ! git diff --quiet -- assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv recap/; then echo "updated strc lists"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
       - name: Build in a staging copy, validate and test, then move into place
         id: gen
         run: |
@@ -961,17 +997,48 @@ jobs:
             exit 0
           fi
           if ! cmp -s /tmp/cmp-daily.json assets/data/cmp-daily.json; then cp /tmp/cmp-daily.json assets/data/cmp-daily.json.tmp && mv assets/data/cmp-daily.json.tmp assets/data/cmp-daily.json; echo "updated cmp-daily.json"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
+      - name: Screener pack refresh (validated; never blocks the recap or prices)
+        id: screener_pack
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          # Regenerates assets/data/screener-pack.json (Desk tile baseline
+          # + displayed asOf) from the fresh cmp-daily / ind-daily files
+          # the steps above just built. The pack had NO producer: no tool
+          # or step ever regenerated it, so it sat at 23 Nov 2026 while
+          # every other daily file refreshed — and the commit step below
+          # never even staged it. USDCAD/DXY come from Yahoo (no daily
+          # file covers them); a failed fetch or a source disagreement
+          # skips the update for the night (changed=0) rather than
+          # publishing a stale or half-fresh pack.
+          set +e
+          python3 tools/screener_pack.py --out /tmp/screener-pack.json --pack assets/data/screener-pack.json --cmp assets/data/cmp-daily.json --daily-dir assets/data 2>&1 | tee /tmp/screener-pack.log
+          gen_rc=${PIPESTATUS[0]}
+          chk_rc=0
+          if [ "$gen_rc" -eq 0 ]; then
+            python3 tools/screener_pack.py --check-only --out /tmp/screener-pack.json --pack assets/data/screener-pack.json --cmp assets/data/cmp-daily.json --daily-dir assets/data
+            chk_rc=$?
+          fi
+          set -e
+          if [ "$gen_rc" -ne 0 ] || [ "$chk_rc" -ne 0 ]; then
+            echo "::warning::screener-pack update skipped; the Desk keeps the last good pack"
+            echo "changed=0" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          if ! cmp -s /tmp/screener-pack.json assets/data/screener-pack.json; then cp /tmp/screener-pack.json assets/data/screener-pack.json.tmp && mv assets/data/screener-pack.json.tmp assets/data/screener-pack.json; echo "updated screener-pack.json"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
       - name: Commit and push (fast-forward only, retries)
         id: push
-        if: steps.gen.outputs.changed == '1' || steps.opens.outputs.changed == '1' || steps.vehicle.outputs.changed == '1' || steps.screener_daily.outputs.changed == '1' || steps.cmp_daily.outputs.changed == '1'
+        if: steps.gen.outputs.changed == '1' || steps.opens.outputs.changed == '1' || steps.vehicle.outputs.changed == '1' || steps.screener_daily.outputs.changed == '1' || steps.cmp_daily.outputs.changed == '1' || steps.screener_pack.outputs.changed == '1' || steps.strc_autoadd.outputs.changed == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- recap/ sitemap.xml assets/data/btc-daily.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
+          git add -- recap/ sitemap.xml assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv assets/data/btc-daily.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
           msg=""; [ "${{ steps.gen.outputs.changed }}" = 1 ] && msg="recap/btc-daily"; [ "${{ steps.opens.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }opens"
           [ "${{ steps.vehicle.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }vehicle"
           [ "${{ steps.screener_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }screener-daily"
           [ "${{ steps.cmp_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }cmp-daily"
+          [ "${{ steps.screener_pack.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }screener-pack"
+          [ "${{ steps.strc_autoadd.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }strc-dividends"
           git commit -q -m "$msg: refresh from final closes $(date -u +%FT%TZ)"
           for wait in 0 5 15 30; do
             sleep $wait
