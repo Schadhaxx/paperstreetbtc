@@ -60,7 +60,17 @@ VAL, EV = ledger(C, D, strc_from_ledger(get(BASE + '/assets/js/ledger.js')))
 R = []
 LJ = strc_from_ledger(get(BASE + '/assets/js/ledger.js'))
 pair = lambda t: [(x, z, float(w)) for x, z, w in re.findall(r"\['(\d{4}-\d\d-\d\d)','(\d{4}-\d\d-\d\d)',([\d.]+)\]", t)]
-CJ = pair(get(BASE + '/assets/js/compare.js')); RJ = pair(get(BASE + '/recap/2026-10/'))
+CJS = get(BASE + '/assets/js/compare.js')
+# compare.js is derived (§9): it builds its STRC list from window.PSLEDGER
+# (ledger.js) — `(P.strc||[]).map(function(e){return [e[1],e[2],e[3]];})` —
+# so there is no literal list to regex-parse. Assert the derivation is
+# present; when it is, the ledger list IS the compare list. When it is
+# not, CJ stays empty so the equality checks fail loud instead of being
+# built from an empty parse.
+_derived = 'window.PSLEDGER' in CJS and '.map(function(e){return [e[1],e[2],e[3]];})' in CJS
+R.append(('ledger', 'DIV-NOV', 'compare.js derives its STRC list from ledger.js (window.PSLEDGER)', 1, 1 if _derived else 0, 0))
+CJ = LJ if _derived else []
+RJ = pair(get(BASE + '/recap/2026-10/'))
 nov = [e for e in LJ if e[0].startswith('2026-11')]
 R.append(('ledger', 'DIV-NOV', 'ledger.js has 30 November STRC records', 30, len(nov), 0))
 R.append(('ledger', 'DIV-NOV', 'November $/share sums to $1.00', 1.0, sum(e[2] for e in nov), 1e-5))
@@ -110,7 +120,12 @@ with sync_playwright() as p:
             n = 'Spot BTC' if h3.startswith('Spot BTC') else h3
             if n not in S: fails.append((m, 'unknown card', h3)); continue
             v = S[n]
-            R += [(m, n, 'value', v[ME], num(big), 1), (m, n, 'month %', pc(v[PM], v[ME]), num(rows[1]), 0.006), (m, n, 'YTD %', pc(v['2025-12-31'], v[ME]), num(rows[3]), 0.006)]
+            # YTD % is the year's return (§6): vs the year base — the
+            # last session on or before 31 Dec of the prior year.
+            # In 2026 that is the launch base (2025-12-31); from 2027
+            # it is the prior year-end.
+            yb = max((d for d in D if d <= f'{y-1}-12-31'), default='2025-12-31')
+            R += [(m, n, 'value', v[ME], num(big), 1), (m, n, 'month %', pc(v[PM], v[ME]), num(rows[1]), 0.006), (m, n, 'YTD %', pc(v[yb], v[ME]), num(rows[3]), 0.006)]
         rows = pg.evaluate("[...document.querySelectorAll('#divs tr')].slice(1).map(r=>[...r.children].map(c=>c.textContent))")
         ev = [e for e in EV if e[2] >= m + '-01' and e[2] <= ME]
         R += [(m, 'divs', 'rows (one per sleeve per pay date)', len({(e[0], e[2]) for e in ev}), len(rows), 0), (m, 'divs', 'cash (sum of the page\'s cent-rounded rows)', sum(round(sum(e[3] for e in ev if (e[0], e[2]) == g), 2) for g in {(e[0], e[2]) for e in ev}), sum(num(r[4]) for r in rows), 0.011)]
@@ -137,10 +152,12 @@ with sync_playwright() as p:
     R.append(('home', 'cards', 'same card node + open state survive a live update', 1, 1 if same else 0, 0))
     # CR-005: Custom-page extra contributions are bought at the trading day's OPEN (assets/data/opens.json), weekend/holiday
     # dates held to the next trading day's open, STRC dividends on them reinvested at the pay day's open; valued at the latest close.
+    # The STRC list is the ledger list: compare.js derives it from
+    # window.PSLEDGER (§9, checked above), so there is no literal list
+    # in compare.js to regex-parse.
     try: OPN = fetch_json(BASE + '/assets/data/opens.json')['o']
     except Exception as e: OPN = {}; fails.append(('custom', 'CR-005 opens.json unreadable', str(e)[:60]))
-    CJS = get(BASE + '/assets/js/compare.js')
-    CST = [(x, z, float(w)) for x, z, w in re.findall(r"\['(\d{4}-\d\d-\d\d)','(\d{4}-\d\d-\d\d)',([\d.]+)\]", CJS)]
+    CST = LJ
     LST = D[-1]; fo = lambda d: next((x for x in D if x >= d), None)
     def lump(k, d, c, px):
         w, dv = SL[k][1], SL[k][2]; h = {a: c * w[a] / px(d, a) for a in w}; rec = []

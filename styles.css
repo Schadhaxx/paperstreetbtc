@@ -934,7 +934,7 @@ h2 {
 }
 .tracker-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 1rem;
   margin-bottom: 1.25rem;
 }
@@ -958,6 +958,9 @@ h2 {
 }
 @media (max-width: 600px) {
   .tracker-stats { grid-template-columns: repeat(2, 1fr); }
+  /* Five stats in a 2-column grid: the last one spans both columns
+     so it reads as a summary line instead of sitting alone. */
+  .tracker-stats .stat:nth-child(5) { grid-column: span 2; }
 }
 
 /* Benchmark selector */

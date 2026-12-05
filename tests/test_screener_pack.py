@@ -66,7 +66,11 @@ def make_fixtures(td, ind_end='2026-12-02', base_override=None,
         else:
             closes = [100.0 + i, 101.0 + i, 102.0 + i]
         syms[s] = {'kind': 'stock', 'dates': list(DATES), 'closes': closes,
-                   'baseClose': base[s]}
+                   'baseClose': base[s],
+                   # Faithful to the real cmp-daily shape: the guard
+                   # resolves the pack base date from baseDate/basis.
+                   'baseDate': '2026-06-12' if s == 'SPCX' else '2025-12-31',
+                   'basis': 'listing' if s == 'SPCX' else 'launch'}
     syms['QQQ'] = {'kind': 'stock', 'dates': list(DATES),
                    'closes': [600.00, 608.45, 651.03], 'baseClose': 614.31}
     cmp_doc = {'asOf': '2026-12-02', 'symbols': syms}
@@ -226,6 +230,92 @@ try:
         chk('FX refusal writes nothing', not os.path.exists(out5))
     finally:
         shutil.rmtree(td5)
+
+    # January rollover (review item 2): cmp-daily asOf Mon 4 Jan 2027
+    # whose series includes the Dec 31, 2026 close. The rolled pack
+    # (baseClose = the Dec 31 close, ytdBasis added by the roll) must
+    # pass the guard and keep ytdBasis; the pre-roll pack (baseClose =
+    # the launch close, no ytdBasis — the 2026 state) must also pass
+    # (one roll behind is legitimate) rather than refusing.
+    def make_rollover_fixtures(td, pack_base, with_basis):
+        D27 = ['2026-12-30', '2026-12-31', '2027-01-04']
+        LAUNCH, DEC31, JAN4 = 90.0, 110.0, 112.0
+        old = {'asOf': '2026-12-31', 'pack': 'maple-leaf-screener', 'removable': True,
+               'version': 17, 'sources': 'old',
+               'rows': [{'symbol': s, 'name': 'Test ' + s, 'baseClose': pack_base,
+                         'price': DEC31, 'prevClose': DEC31, 'dayChange': 0.0,
+                         'dayChangePct': 0.0, 'ytdPct': 0.0,
+                         **({'ytdBasis': 'ytd'} if with_basis else {})} for s in STOCKS],
+               'indicators': [{'symbol': s, 'name': 'Test ' + s,
+                               'baseClose': 0.7302 if s == 'USDCAD' else None,
+                               'unit': UNITS[s], 'price': 1.0, 'prevClose': 1.0,
+                               'dayChange': 0.0, 'dayChangePct': 0.0, 'ytdPct': None}
+                              for s in INDS]}
+        pack_path = os.path.join(td, 'pack.json')
+        json.dump(old, open(pack_path, 'w'))
+        syms = {}
+        for s in STOCKS:
+            syms[s] = {'kind': 'stock', 'dates': list(D27),
+                       'closes': [100.0, DEC31, JAN4], 'baseClose': LAUNCH,
+                       'baseDate': '2026-06-12' if s == 'SPCX' else '2025-12-31',
+                       'basis': 'listing' if s == 'SPCX' else 'launch'}
+        syms['QQQ'] = {'kind': 'stock', 'dates': list(D27),
+                       'closes': [600.0, 610.0, 615.0], 'baseClose': 614.31,
+                       'baseDate': '2025-12-31', 'basis': 'launch'}
+        cmp_doc = {'asOf': '2027-01-04', 'symbols': syms}
+        cmp_path = os.path.join(td, 'cmp-daily.json')
+        json.dump(cmp_doc, open(cmp_path, 'w'))
+        daily_dir = os.path.join(td, 'daily')
+        os.makedirs(daily_dir, exist_ok=True)
+        ind_series = {'WTI': [('2026-12-30', 78.5), ('2026-12-31', 79.0), ('2027-01-04', 80.25)],
+                      'GOLD': [('2026-12-30', 3500.0), ('2026-12-31', 3515.4), ('2027-01-04', 3634.4)],
+                      'US10Y': [('2026-12-30', 4.900), ('2026-12-31', 4.912), ('2027-01-04', 4.918)],
+                      'VIX': [('2026-12-30', 20.00), ('2026-12-31', 19.26), ('2027-01-04', 18.38)],
+                      'DIA': [('2026-12-30', 480.00), ('2026-12-31', 481.08), ('2027-01-04', 495.8)]}
+        for s, fname in [('WTI', 'ind-daily-wti.json'), ('GOLD', 'ind-daily-gold.json'),
+                         ('US10Y', 'ind-daily-us10y.json'), ('VIX', 'ind-daily-vix.json'),
+                         ('DIA', 'ind-daily-dia.json')]:
+            doc = {'asOf': '2027-01-04', 'days': [{'date': d, 'close': c} for d, c in ind_series[s]]}
+            json.dump(doc, open(os.path.join(daily_dir, fname), 'w'))
+        for s in STOCKS:
+            doc = {'asOf': '2027-01-04',
+                   'days': [{'date': '2026-12-31', 'close': DEC31},
+                            {'date': '2027-01-04', 'close': JAN4}]}
+            json.dump(doc, open(os.path.join(daily_dir, f'stock-daily-{s}.json'), 'w'))
+        fx = {'USDCAD': [['2026-12-30', 0.6980], ['2026-12-31', 0.6972], ['2027-01-04', 0.6962]],
+              'DXY': [['2026-12-30', 103.50], ['2026-12-31', 103.81], ['2027-01-04', 104.34]]}
+        fx['USDCAD'].append(['2027-01-05', 0.6900])  # after asOf: must be ignored
+        fx_path = os.path.join(td, 'fx.json')
+        json.dump(fx, open(fx_path, 'w'))
+        return pack_path, cmp_path, daily_dir, fx_path, os.path.join(td, 'out.json')
+
+    td6 = tempfile.mkdtemp(prefix='packfix6-')
+    try:
+        p6, c6, d6, fx6, out6 = make_rollover_fixtures(td6, 110.0, True)
+        code, _, err = run(['--out', out6, '--pack', p6, '--cmp', c6,
+                            '--daily-dir', d6, '--fx-fixture', fx6])
+        chk('rolled pack: Jan 4 run exits 0', code == 0, err)
+        doc6 = json.load(open(out6))
+        chk('rolled pack: asOf advances to Jan 4', doc6['asOf'] == '2027-01-04', doc6['asOf'])
+        tsla6 = [r for r in doc6['rows'] if r['symbol'] == 'TSLA'][0]
+        chk('rolled pack: ytdPct vs the Dec 31 base', tsla6['ytdPct'] == 1.82, tsla6)
+        chk('rolled pack: ytdBasis preserved', tsla6.get('ytdBasis') == 'ytd', tsla6)
+        chk('rolled pack: baseClose stays the Dec 31 close', tsla6['baseClose'] == 110.0, tsla6)
+    finally:
+        shutil.rmtree(td6)
+
+    td7 = tempfile.mkdtemp(prefix='packfix7-')
+    try:
+        p7, c7, d7, fx7, out7 = make_rollover_fixtures(td7, 90.0, False)
+        code, _, err = run(['--out', out7, '--pack', p7, '--cmp', c7,
+                            '--daily-dir', d7, '--fx-fixture', fx7])
+        chk('pre-roll pack: Jan 4 run exits 0 (one roll behind)', code == 0, err)
+        doc7 = json.load(open(out7))
+        tsla7 = [r for r in doc7['rows'] if r['symbol'] == 'TSLA'][0]
+        chk('pre-roll pack: ytdPct vs the launch base', tsla7['ytdPct'] == 24.44, tsla7)
+        chk('pre-roll pack: no ytdBasis invented', 'ytdBasis' not in tsla7, tsla7)
+    finally:
+        shutil.rmtree(td7)
 finally:
     shutil.rmtree(td)
 

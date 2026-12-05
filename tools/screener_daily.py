@@ -146,32 +146,32 @@ IND_FINAL_HM = (18, 0)   # indicators: today's bar (ET) is final at/after 18:00 
 
 # key -> (yahoo symbol, decimals, unit, basis, first session, output file)
 STOCKS = {
-    'TSLA': ('TSLA', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-TSLA.json'),
-    'PLTR': ('PLTR', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-PLTR.json'),
-    'MSTR': ('MSTR', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-MSTR.json'),
-    'IBIT': ('IBIT', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-IBIT.json'),
-    'MU':   ('MU', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-MU.json'),
-    'META': ('META', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-META.json'),
+    'TSLA': ('TSLA', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-TSLA.json'),
+    'PLTR': ('PLTR', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-PLTR.json'),
+    'MSTR': ('MSTR', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-MSTR.json'),
+    'IBIT': ('IBIT', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-IBIT.json'),
+    'MU':   ('MU', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-MU.json'),
+    'META': ('META', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-META.json'),
     'SPCX': ('SPCX', 2, 'usd', 'listing', '2026-06-12', 'stock-daily-SPCX.json'),
     # New Desk stocks (9 Nov 2026). BRK.B's Yahoo symbol is BRK-B
     # (hyphen), same as tools/stock_weekly.py YAHOO_MAP; a raw 'BRK.B'
     # fetch would 404. The other eight are 1:1 with their tickers.
-    'BRK.B': ('BRK-B', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-BRK.B.json'),
-    'AAPL': ('AAPL', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-AAPL.json'),
-    'AMZN': ('AMZN', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-AMZN.json'),
-    'MSFT': ('MSFT', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-MSFT.json'),
-    'NFLX': ('NFLX', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-NFLX.json'),
-    'SPOT': ('SPOT', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-SPOT.json'),
-    'XYZ':  ('XYZ', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-XYZ.json'),
-    'GOOGL': ('GOOGL', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-GOOGL.json'),
-    'NVDA': ('NVDA', 2, 'usd', 'ytd', '2026-01-02', 'stock-daily-NVDA.json'),
+    'BRK.B': ('BRK-B', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-BRK.B.json'),
+    'AAPL': ('AAPL', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-AAPL.json'),
+    'AMZN': ('AMZN', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-AMZN.json'),
+    'MSFT': ('MSFT', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-MSFT.json'),
+    'NFLX': ('NFLX', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-NFLX.json'),
+    'SPOT': ('SPOT', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-SPOT.json'),
+    'XYZ':  ('XYZ', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-XYZ.json'),
+    'GOOGL': ('GOOGL', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-GOOGL.json'),
+    'NVDA': ('NVDA', 2, 'usd', 'launch', '2026-01-02', 'stock-daily-NVDA.json'),
 }
 INDICATORS = {
-    'WTI':   ('CL%3DF', 2, 'usd', 'ytd', '2026-01-02', 'ind-daily-wti.json'),
-    'GOLD':  ('GC%3DF', 2, 'usd', 'ytd', '2026-01-02', 'ind-daily-gold.json'),
-    'US10Y': ('%5ETNX', 3, 'pct', 'ytd', '2026-01-02', 'ind-daily-us10y.json'),
-    'VIX':   ('%5EVIX', 2, 'pts', 'ytd', '2026-01-02', 'ind-daily-vix.json'),
-    'DIA':   ('DIA', 2, 'usd', 'ytd', '2026-01-02', 'ind-daily-dia.json'),
+    'WTI':   ('CL%3DF', 2, 'usd', 'launch', '2026-01-02', 'ind-daily-wti.json'),
+    'GOLD':  ('GC%3DF', 2, 'usd', 'launch', '2026-01-02', 'ind-daily-gold.json'),
+    'US10Y': ('%5ETNX', 3, 'pct', 'launch', '2026-01-02', 'ind-daily-us10y.json'),
+    'VIX':   ('%5EVIX', 2, 'pts', 'launch', '2026-01-02', 'ind-daily-vix.json'),
+    'DIA':   ('DIA', 2, 'usd', 'launch', '2026-01-02', 'ind-daily-dia.json'),
 }
 WEEKLY_FILES = {
     'TSLA': 'stock-weekly-TSLA.json', 'PLTR': 'stock-weekly-PLTR.json',
@@ -514,7 +514,10 @@ def build_doc(key, closes, now, weekly_weeks, weekly_asof=None):
         head = ('Daily closes since listing. YTD names start at the first '
                 'session (12 Jun 2026); nothing before listing is included.')
     else:
-        head = ('Daily closes, YTD 2026. First session 2 Jan 2026. '
+        # Launch-based (§4 item 17): the file is cumulative since
+        # launch, so the note names the launch, not the current year —
+        # "YTD {asof.year}" would be wrong once the file spans two years.
+        head = ('Daily closes since launch. First session 2 Jan 2026. '
                 'Unadjusted Yahoo closes, ET dates for stocks, UTC dates for indicators.')
     tail = f' Latest completed session {dlabel(asof)}.'
     if mismatches:

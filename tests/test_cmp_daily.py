@@ -303,7 +303,11 @@ try:
     e2e_hist = os.path.join(td5, 'history.json')
     json.dump({'closes': {'2026-01-06': {'TSLA': 103.0}}}, open(e2e_hist, 'w'))
     e2e_pack = os.path.join(td5, 'pack.json')
-    e2e_rows = [{'symbol': s, 'baseClose': 100.0} for s in cd.ORDER if cd.SPECS[s]['kind'] == 'stock']
+    # the pack needs a price per row: write_pack (§4) recomputes
+    # ytdPct against it when it rolls the base. The stub's last close
+    # is 100 + the index of the last session.
+    e2e_last = 100 + len(e2e_nyse_days) - 1
+    e2e_rows = [{'symbol': s, 'baseClose': 100.0, 'price': float(e2e_last)} for s in cd.ORDER if cd.SPECS[s]['kind'] == 'stock']
     json.dump({'asOf': '2026-06-30', 'rows': e2e_rows}, open(e2e_pack, 'w'))
     e2e_ship_missing = os.path.join(td5, 'nonesuch.json')
     e2e_out = os.path.join(td5, 'cmp-daily.json')

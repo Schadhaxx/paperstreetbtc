@@ -15,6 +15,28 @@ Fails loud. A missing session, a null close, a Yahoo error, or a stock
 baseline that disagrees with the pack by more than one cent aborts with
 exit 1 and does not write. Closes are never invented or interpolated.
 
+Pack roll (future-proofing §4, one-time build). After the daily file
+is written, this tool also rolls the pack (assets/data/screener-pack.json,
+the Desk tiles' YTD base) to the current year: each stock row's
+baseClose becomes the close on the pack base date — the last close of
+the prior year, or the listing close for a symbol listed after it —
+ytdPct is recomputed against the row's stored price, and ytdBasis is
+set ('listing' in 2026 for SPCX, 'ytd' from the first 2027 session).
+Only baseClose/ytdPct/ytdBasis are touched. The year is derived from
+the latest session (the daily file's asOf), so the roll happens on
+the first run of the new year, once the Dec 31 close is final. The
+daily file itself keeps the launch base (31 Dec 2025) — only the
+pack rolls. The pack check (build_symbol and validate_doc) compares
+the pack's baseClose against the current year's base-date close, not
+the launch close. A pack exactly one roll behind (the stored baseClose
+is the previous year's base-date close) is also accepted — the roll
+happens later in this run — so the first 2027 pack write does not stop
+the daily and weekly jobs; anything else still fails loud. The pack
+write is atomic and only happens
+when something changed. --no-pack-write disables it; --check-only
+and --fixture never write the pack. prices.yml already adds the pack
+to its git-add list (line 1035), so the rolled pack is committed.
+
 History fallback (never invents a number). When Yahoo's close for a
 bar is null, the Yahoo parser first looks the value up in the site's
 own history (--history history.json, the ledger engine's daily closes,
@@ -46,7 +68,7 @@ run) and, with --status-out FILE, a small JSON file
 Writing either never changes the exit code: a fallback is by design.
 
 usage:
-  python3 tools/cmp_daily.py [--out assets/data/cmp-daily.json] [--pack assets/data/screener-pack.json] [--history history.json] [--shipped assets/data/cmp-daily.json] [--status-out FILE]
+  python3 tools/cmp_daily.py [--out assets/data/cmp-daily.json] [--pack assets/data/screener-pack.json] [--history history.json] [--shipped assets/data/cmp-daily.json] [--status-out FILE] [--no-pack-write]
   python3 tools/cmp_daily.py --fixture bars.json --pack pack.json --out FILE [--now ISO]
   python3 tools/cmp_daily.py --check-only [--out assets/data/cmp-daily.json] [--pack ...] [--weekly-dir assets/data]
 """
@@ -55,30 +77,31 @@ import json, math, os, sys, time, datetime as dt, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_weekly as sw
 
-# kind stock|benchmark, calendar nyse|utc, basis ytd|listing.
+# kind stock|benchmark, calendar nyse|utc, basis launch|listing.
+# 'launch' is the 31 Dec 2025 base (since launch); 'listing' is the first session.
 SPECS = {
-    'TSLA': {'kind': 'stock', 'yahoo': 'TSLA', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'PLTR': {'kind': 'stock', 'yahoo': 'PLTR', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'MSTR': {'kind': 'stock', 'yahoo': 'MSTR', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'IBIT': {'kind': 'stock', 'yahoo': 'IBIT', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'MU':   {'kind': 'stock', 'yahoo': 'MU',   'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'META': {'kind': 'stock', 'yahoo': 'META', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'TSLA': {'kind': 'stock', 'yahoo': 'TSLA', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'PLTR': {'kind': 'stock', 'yahoo': 'PLTR', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'MSTR': {'kind': 'stock', 'yahoo': 'MSTR', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'IBIT': {'kind': 'stock', 'yahoo': 'IBIT', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'MU':   {'kind': 'stock', 'yahoo': 'MU',   'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'META': {'kind': 'stock', 'yahoo': 'META', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
     'SPCX': {'kind': 'stock', 'yahoo': 'SPCX', 'calendar': 'nyse', 'basis': 'listing', 'base': '2026-06-12', 'first': '2026-06-12'},
     # New Desk stocks added 9 Nov 2026 (same YTD baseline as the original
     # seven). BRK.B's Yahoo symbol is BRK-B (hyphen) — a raw 'BRK.B'
     # fetch would 404, same as tools/stock_weekly.py YAHOO_MAP.
-    'BRK.B': {'kind': 'stock', 'yahoo': 'BRK-B', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'AAPL': {'kind': 'stock', 'yahoo': 'AAPL', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'AMZN': {'kind': 'stock', 'yahoo': 'AMZN', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'MSFT': {'kind': 'stock', 'yahoo': 'MSFT', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'NFLX': {'kind': 'stock', 'yahoo': 'NFLX', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'SPOT': {'kind': 'stock', 'yahoo': 'SPOT', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'XYZ':  {'kind': 'stock', 'yahoo': 'XYZ', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'GOOGL': {'kind': 'stock', 'yahoo': 'GOOGL', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'NVDA': {'kind': 'stock', 'yahoo': 'NVDA', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'SPY':  {'kind': 'benchmark', 'yahoo': 'SPY', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'QQQ':  {'kind': 'benchmark', 'yahoo': 'QQQ', 'calendar': 'nyse', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-02'},
-    'BTC':  {'kind': 'benchmark', 'yahoo': 'BTC-USD', 'calendar': 'utc', 'basis': 'ytd', 'base': '2025-12-31', 'first': '2026-01-01'},
+    'BRK.B': {'kind': 'stock', 'yahoo': 'BRK-B', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'AAPL': {'kind': 'stock', 'yahoo': 'AAPL', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'AMZN': {'kind': 'stock', 'yahoo': 'AMZN', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'MSFT': {'kind': 'stock', 'yahoo': 'MSFT', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'NFLX': {'kind': 'stock', 'yahoo': 'NFLX', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'SPOT': {'kind': 'stock', 'yahoo': 'SPOT', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'XYZ':  {'kind': 'stock', 'yahoo': 'XYZ', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'GOOGL': {'kind': 'stock', 'yahoo': 'GOOGL', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'NVDA': {'kind': 'stock', 'yahoo': 'NVDA', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'SPY':  {'kind': 'benchmark', 'yahoo': 'SPY', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'QQQ':  {'kind': 'benchmark', 'yahoo': 'QQQ', 'calendar': 'nyse', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-02'},
+    'BTC':  {'kind': 'benchmark', 'yahoo': 'BTC-USD', 'calendar': 'utc', 'basis': 'launch', 'base': '2025-12-31', 'first': '2026-01-01'},
 }
 ORDER = ['TSLA', 'PLTR', 'MSTR', 'IBIT', 'MU', 'META', 'SPCX', 'BRK.B', 'AAPL', 'AMZN', 'MSFT', 'NFLX', 'SPOT', 'XYZ', 'GOOGL', 'NVDA', 'SPY', 'QQQ', 'BTC']
 
@@ -311,6 +334,42 @@ def expected_days(spec, first, last):
     return sw.expected_sessions(first, last)
 
 
+def pack_base_date(sym, cutoff):
+    """The date whose close the pack's baseClose must equal (the MUST
+    in report §4): the last close of the prior year for the year of
+    the latest session (cutoff), or the listing date for a symbol
+    listed after that date. The pack's baseClose is the tile-YTD
+    base — it rolls every January — while the daily file keeps the
+    launch base (2025-12-31) in its own baseClose. The year is
+    derived from the latest session, so the roll happens on the
+    first run of the new year, once the Dec 31 close is final."""
+    spec = SPECS[sym]
+    year_base = dt.date(cutoff.year - 1, 12, 31)
+    if spec['basis'] == 'listing':
+        listing = dt.date.fromisoformat(spec['base'])
+        return max(year_base, listing)
+    return year_base
+
+
+def pack_close_matches(sym, closes, pack_base, cutoff):
+    """True when the pack's baseClose equals the close on the pack base
+    date for the cutoff's year, or on the previous year's pack base
+    date. The second case is the legitimate January transition: the
+    pack is rolled by write_pack, which runs AFTER this check, so on
+    the first run of a new year the stored pack is exactly one roll
+    behind. A pack matching neither is a data error and still fails
+    loud (the MUST in report §4). `closes` maps date -> close and
+    must include the launch-base close under the base date (the daily
+    file keeps it in baseClose, not in the series)."""
+    pbd = pack_base_date(sym, cutoff)
+    if pbd in closes and abs(closes[pbd] - float(pack_base)) <= 0.01:
+        return True
+    prev = pack_base_date(sym, dt.date(cutoff.year - 1, 1, 15))
+    if prev != pbd and prev in closes and abs(closes[prev] - float(pack_base)) <= 0.01:
+        return True
+    return False
+
+
 def build_symbol(sym, closes, now, pack_row):
     spec = SPECS[sym]
     now = sw.parse_now(now)
@@ -331,8 +390,16 @@ def build_symbol(sym, closes, now, pack_row):
         pack_base = pack_row.get('baseClose')
         if not isinstance(pack_base, (int, float)) or isinstance(pack_base, bool):
             raise RuntimeError(f'{sym}: pack baseClose missing')
-        if abs(base_close - float(pack_base)) > 0.01:
-            raise RuntimeError(f'{sym}: baseline {base_day} close {base_close} != pack baseClose {pack_base} — not writing')
+        # MUST (§4): the pack's baseClose is the tile-YTD base — the
+        # current year's base-date close — not the launch close the
+        # daily file keeps in its own baseClose. One roll behind is
+        # legitimate (the pack is rolled by write_pack later in this
+        # run); anything else is a data error.
+        pbd = pack_base_date(sym, cutoff)
+        if pbd not in closes:
+            raise RuntimeError(f'{sym}: missing pack base session {pbd} — not writing')
+        if not pack_close_matches(sym, closes, pack_base, cutoff):
+            raise RuntimeError(f'{sym}: pack base {pbd} close {closes[pbd]} != pack baseClose {pack_base} — not writing')
     dates, vals = [], []
     for d in sorted(closes):
         if first <= d <= cutoff:
@@ -445,8 +512,19 @@ def validate_doc(doc, pack_rows, weekly_dir=None, require_all=False):
             bad.append(f'{sym}: first close {closes[0]} != listing base {base}')
         if sym in (pack_rows or {}):
             pb = pack_rows[sym].get('baseClose')
-            if isinstance(pb, (int, float)) and not isinstance(pb, bool) and isinstance(base, (int, float)) and abs(float(base) - float(pb)) > 0.01:
-                bad.append(f'{sym}: baseClose {base} != pack {pb}')
+            if isinstance(pb, (int, float)) and not isinstance(pb, bool):
+                # MUST (§4): the pack holds the current year's
+                # base-date close, not the launch base the file keeps.
+                # The launch base date's close is the file's baseClose
+                # (the series starts at firstSession); a later year
+                # base is a date in the series. One roll behind is
+                # legitimate (see pack_close_matches) — the run rolls
+                # the pack after this check.
+                cd = {dt.date.fromisoformat(d): c for d, c in zip(dates, closes)}
+                cd[dt.date.fromisoformat(s['baseDate'])] = s['baseClose']
+                if not pack_close_matches(sym, cd, pb, dt.date.fromisoformat(doc['asOf'])):
+                    ybd = pack_base_date(sym, dt.date.fromisoformat(doc['asOf']))
+                    bad.append(f'{sym}: pack base {ybd} close {cd.get(ybd)} != pack {pb}')
         if weekly_dir and spec['kind'] == 'stock':
             path = os.path.join(weekly_dir, f'stock-weekly-{sym}.json')
             if os.path.exists(path):
@@ -527,10 +605,77 @@ def surface_fallbacks(fallbacks, status_path=None, summary_path=None):
     return rep
 
 
+def write_pack(pack_path, pack, built, as_of):
+    """Roll the pack's tile-YTD base to the current year (§4 item 1).
+    For each stock row, baseClose becomes the close on the pack base
+    date (the last close of the prior year, or the listing close for
+    a symbol listed after it), ytdPct is recomputed against the
+    row's stored price, and ytdBasis is set ('listing' while the
+    year base predates the listing, 'ytd' otherwise). Only
+    baseClose/ytdPct/ytdBasis are touched — price, prevClose,
+    dayChange, name and symbol are preserved, as are the indicators
+    and the pack's top-level fields. The write is atomic (temp file
+    + rename) and only happens when something actually changed, so
+    a run in the same year is a no-op. Every number is checked
+    finite and positive before writing. Returns a list of change
+    descriptions (empty when nothing changed). Raises on a bad
+    number or a missing base session — the caller fails loud and
+    does not publish a half-updated state."""
+    as_of_d = dt.date.fromisoformat(as_of)
+    rows = pack.get('rows') or []
+    by_sym = {r['symbol']: r for r in rows if isinstance(r, dict) and 'symbol' in r}
+    changes = []
+    for sym in ORDER:
+        spec = SPECS[sym]
+        if spec['kind'] != 'stock':
+            continue
+        if sym not in built or sym not in by_sym:
+            continue
+        s = built[sym]
+        pbd = pack_base_date(sym, as_of_d)
+        # The pack base close: the launch base date's close lives in
+        # the file's baseClose (the series starts at firstSession),
+        # any later year base is a date in the series.
+        if pbd.isoformat() == s.get('baseDate'):
+            new_base = s.get('baseClose')
+        elif pbd.isoformat() in s['dates']:
+            new_base = s['closes'][s['dates'].index(pbd.isoformat())]
+        else:
+            raise RuntimeError(f'{sym}: pack base session {pbd} not in daily series — not writing pack')
+        row = by_sym[sym]
+        price = row.get('price')
+        if not isinstance(price, (int, float)) or isinstance(price, bool) or not math.isfinite(price) or price <= 0:
+            raise RuntimeError(f'{sym}: pack price missing or bad — not writing pack')
+        if not (isinstance(new_base, (int, float)) and math.isfinite(new_base) and new_base > 0):
+            raise RuntimeError(f'{sym}: bad pack baseClose {new_base} — not writing pack')
+        new_ytd = round((price / new_base - 1) * 100, 2)
+        if not math.isfinite(new_ytd):
+            raise RuntimeError(f'{sym}: bad pack ytdPct — not writing pack')
+        # pbd == the listing date exactly when the year base predates
+        # the listing (pack_base_date takes the max), so 'listing'
+        # applies to 2026 only; from the first 2027 session pbd is
+        # the Dec 31 2026 close and the basis flips to 'ytd'.
+        new_basis = 'listing' if (spec['basis'] == 'listing' and pbd == dt.date.fromisoformat(spec['base'])) else 'ytd'
+        old_base, old_ytd, old_basis = row.get('baseClose'), row.get('ytdPct'), row.get('ytdBasis')
+        if old_base != new_base or old_ytd != new_ytd or old_basis != new_basis:
+            changes.append(f'{sym}: baseClose {old_base} -> {new_base}, ytdPct {old_ytd} -> {new_ytd}, ytdBasis {old_basis!r} -> {new_basis!r}')
+            row['baseClose'] = new_base
+            row['ytdPct'] = new_ytd
+            row['ytdBasis'] = new_basis
+    if not changes:
+        return []
+    tmp = pack_path + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(pack, f, indent=2)
+        f.write('\n')
+    os.replace(tmp, pack_path)
+    return changes
+
+
 def main(argv):
-    out, pack_path, fixture, now, check_only, weekly_dir, history_path, shipped_path = (
+    out, pack_path, fixture, now, check_only, weekly_dir, history_path, shipped_path, no_pack_write = (
         'assets/data/cmp-daily.json', 'assets/data/screener-pack.json', None, None, False, 'assets/data',
-        None, 'assets/data/cmp-daily.json')
+        None, 'assets/data/cmp-daily.json', False)
     status_out = None
     i = 0
     while i < len(argv):
@@ -553,6 +698,8 @@ def main(argv):
             status_out = argv[i + 1]; i += 2
         elif a == '--check-only':
             check_only = True; i += 1
+        elif a == '--no-pack-write':
+            no_pack_write = True; i += 1
         else:
             print(f'unknown arg {a}', file=sys.stderr); return 2
     try:
@@ -630,6 +777,27 @@ def main(argv):
         print('cmp-daily: no file written', file=sys.stderr)
         return 1
     write_doc(out, doc)
+    # Pack roll (§4 item 1): the tile-YTD base follows the current
+    # year. Only in the real run — never on a fixture or --check-only
+    # (a fixture is the operator's exact bars, and a check must not
+    # write anything). A pack-write failure fails loud: the daily
+    # file is already on disk, but the run returns 1 so the workflow
+    # does not publish a half-updated state. (prices.yml's git-add
+    # already includes assets/data/screener-pack.json, so the rolled
+    # pack is committed.)
+    if fx is None and not no_pack_write:
+        try:
+            changes = write_pack(pack_path, pack, built, doc['asOf'])
+        except Exception as e:
+            print(f'FAILED pack write: {e}', file=sys.stderr)
+            print('cmp-daily: daily file written, pack NOT written', file=sys.stderr)
+            return 1
+        if changes:
+            print('pack rolled:')
+            for c in changes:
+                print('  ' + c)
+        else:
+            print('pack unchanged (already on the current year base)')
     for sym in want:
         s = built[sym]
         print(f'{sym} days={len(s["dates"])} {s["dates"][0]}..{s["dates"][-1]} base={s["baseClose"]} last={s["closes"][-1]}')

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Lazy BTC panel split (7 Nov 2026, rebuilt from main c9340ef7): btcchart.js is the eager pill only;
-   the chart panel lives in btcchart-panel.js?v=wr26 and loads on first
+   the chart panel lives in btcchart-panel.js?v=wr30 and loads on first
    open (or on page load on /clock/). Forked from btcchart.js et15 —
    live-feel, 1W 4H candles, FLIP morph, CAD and inline mount must survive.
    s2.js / the YTD chart are NOT part of this split (separate candidate). */
@@ -29,7 +29,7 @@ chk('eager: no panel code (drawDaily/getData/build/CB4H/morph/mountInline)',
 chk('eager: no bare early return killing the clock (inline host path kept)',
   !/if\s*\(!pill\)\s*return;/.test(pill) && /INLINEHOST/.test(pill) &&
   /if\(!pill&&!INLINEHOST\)return;/.test(pill) && /if\(INLINE\)loadPanel/.test(pill));
-chk('eager: lazy-loads panel at wr26', /btcchart-panel\.js\?v=wr26/.test(pill));
+chk('eager: lazy-loads panel at wr30', /btcchart-panel\.js\?v=wr30/.test(pill));
 chk('eager: dedupes open while loading (pendingFrom + shared loadPanel)',
   /pendingFrom/.test(pill) && /loadPanel\(\)\.then/.test(pill) && /if\(P\.panelP\)return P\.panelP/.test(pill));
 chk('eager: accessible load error (role=alert, tabindex -1, focus, retry)',
@@ -75,7 +75,7 @@ chk('panel: _needChart test hook removed with Chart.js', !/_needChart/.test(pane
 chk('s2.js has no Chart.js fallback (no new Chart, no typeof Chart)',
   !/new Chart\s*\(/.test(s2) && !/typeof Chart/.test(s2));
 
-// --- pins: all 16 HTML refs on wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) -> wr26 (pinch-to-zoom, 28 Nov 2026), panel pin wr26 ---
+// --- pins: all 16 HTML refs on wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) -> wr26 (pinch-to-zoom, 28 Nov 2026) -> wr27 (future-proofing YTD/Max, 4 Dec 2026) -> wr28 (year-pill More menu, 5 Dec 2026) -> wr29 (year-boundary one rule, 5 Dec 2026) -> wr30 (YTD pill label, 5 Dec 2026), panel pin wr30 ---
 const htmls = [];
 (function walk(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -90,10 +90,10 @@ for (const h of htmls) {
   const t = fs.readFileSync(h, 'utf8');
   if (!/btcchart\.js/.test(t)) continue;
   refs++;
-  if (!/btcchart\.js\?v=wr26/.test(t)) { bad++; console.log('FAIL stale btcchart pin', path.relative(R, h)); }
+  if (!/btcchart\.js\?v=wr30/.test(t)) { bad++; console.log('FAIL stale btcchart pin', path.relative(R, h)); }
   if (/btcchart\.js\?v=et15/.test(t)) { bad++; console.log('FAIL still et15', path.relative(R, h)); }
 }
-chk('all btcchart.html refs use ?v=wr26 (17 files)', bad === 0 && refs === 17);
+chk('all btcchart.html refs use ?v=wr30 (17 files)', bad === 0 && refs === 17);
 chk('no burned btcchart pins (et5/et6/et7/et8/et12/et13/et14/et15/et21/et22/et23) in new files',
   !/btcchart(?:-panel)?\.js\?v=et(?:5|6|7|8|12|13|14|15|21|22|23)\b/.test(pill + panel));
 

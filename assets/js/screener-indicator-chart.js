@@ -205,7 +205,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     return (v > 0 ? '+' : '') + v.toFixed(2) + '%';
   }
 
-  var state = { cfg: null, weeks: [], loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false };
+  var state = { cfg: null, weeks: [], loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false };
 
 
   // --- Experimental live feel: pure helpers (also exposed for harness) ---
@@ -655,13 +655,61 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // Default weekly — the switch only appears while Bollinger is on,
   // and a symbol change resets it to weekly.
   var bollMode = 'weekly';
+  /* Year for the modal (§4): the year of the loaded weeks' last
+     session — the weekly file is YTD, so the weeks are the current
+     year. Derived from the data, never the wall clock. Before the
+     file loads there is no year and the title keeps the shipped
+     "YTD". The slice keeps the modal to the selected year (the
+     current year — no year switcher yet): in 2027 the file holds
+     2026 + 2027 weeks, and without the slice the "YTD" modal would
+     draw both years. Weeks are keyed by their Sunday, so the first
+     week of a year (Monday in late December) still belongs to the
+     new year. */
+  function modalYear() {
+    if (!state.weeks.length) return null;
+    var last = state.weeks[state.weeks.length - 1];
+    var d = last && last.sunday;
+    if (d instanceof Date) return d.getUTCFullYear();
+    if (typeof d === 'string') return +d.slice(0, 4);
+    return null;
+  }
+  function sliceYear(weeks) {
+    if (!weeks.length) return weeks;
+    var last = weeks[weeks.length - 1];
+    var d = last && last.sunday;
+    var yy = (d instanceof Date) ? d.getUTCFullYear() : (typeof d === 'string' ? +d.slice(0, 4) : null);
+    if (!yy) return weeks;
+    return weeks.filter(function (w) {
+      var s = w.sunday;
+      var wy = (s instanceof Date) ? s.getUTCFullYear() : (typeof s === 'string' ? +s.slice(0, 4) : null);
+      return wy === yy;
+    });
+  }
+  /* SPCX is "since listing" only while the modal year is its listing
+     year. From the first session of the next year the year base is
+     after its listing, so it takes the year title like every stock. */
+  function listingRolled() {
+    if (!state.cfg || state.cfg.basis !== 'listing') return false;
+    var y = modalYear();
+    var ly = state.baseSession ? +String(state.baseSession).slice(0, 4) : null;
+    return !!(y && ly && y > ly);
+  }
+  function yearTitle() {
+    if (!state.cfg) return '';
+    var y = modalYear();
+    if (!y) return state.cfg.title;
+    if (state.cfg.basis === 'listing') {
+      return listingRolled() ? (state.cfg.symbol + ' — ' + y + ' weekly candles') : state.cfg.title;
+    }
+    return state.cfg.title.replace('YTD', String(y));
+  }
   /* Batch B bug 7: the dialog title is the candle mode ('YTD weekly
      candles'), but the Daily switch only changes the Bollinger bands to
      daily closes — the candles stay weekly. Say so in the title, so the
      mode and the title cannot disagree. */
   function syncTitle() {
     var t = el('ind-title');
-    if (t && state.cfg) t.textContent = state.cfg.title + (bollMode === 'daily' ? ' \u00b7 daily Bollinger' : '');
+    if (t && state.cfg) t.textContent = yearTitle() + (bollMode === 'daily' ? ' \u00b7 daily Bollinger' : '');
   }
   function syncBollModeUI() {
     var sw = el('ind-boll-mode');
@@ -837,7 +885,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var row = null;
     (state.rows || []).forEach(function (r) { if (r.symbol === state.cfg.symbol) row = r; });
     if (!row || typeof row.price !== 'number' || !isFinite(row.price)) { node.style.display = 'none'; node.textContent = ''; return; }
-    var ytdLabel = row.ytdBasis === 'listing' ? 'Since listing' : 'YTD';
+    var ytdLabel = row.ytdBasis === 'listing' ? 'Since listing' : (modalYear() ? modalYear() + ' YTD' : 'YTD');
     var ytd = cardPct(row.ytdPct);
     node.textContent = '';
     node.appendChild(document.createTextNode('Current ' + cardMoney(row.price) + '  ' + ytdLabel + ' '));
@@ -864,7 +912,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       ? { value: data.baseClose, label: data.baseLabel || 'Baseline' } : null;
     state.progressNote = data.inProgress || null;
     var asOf = data.asOfLabel || data.asOf || '';
-    var line = cfg.basis === 'listing'
+    /* "Since listing" is 2026-only: once the modal year is past the
+       listing year the line is the plain YTD line, like every stock. */
+    var line = (cfg.basis === 'listing' && !listingRolled())
       ? 'Since listing 12 Jun 2026, not 31 Dec 2025. Data to ' + asOf + '. Tap a candle for its week.'
       : 'Weekly candles, data to ' + asOf + '. Tap a candle for its week.';
     if (state.progressNote && Array.isArray(data.weeks) && weekCoversToday(data.weeks[data.weeks.length - 1])) line = line.replace('Tap a candle for its week.', 'Latest week in progress. Tap a candle for its week.');
@@ -985,8 +1035,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       .then(function (res) { if (!res.ok) throw new Error('no static file'); return res.json(); })
       .then(function (data) {
         if (token !== state.loadToken || !state.cfg || state.cfg.symbol !== cfg.symbol) return; // stale response: ignore
-        state.weeks = weeksFromStatic(data);
+        state.weeks = sliceYear(weeksFromStatic(data));
+        state.baseSession = data.baseSession || null;
         state.loadedSymbol = cfg.symbol;
+        syncTitle(); /* the year is known only once the file lands */
+        var mm = el('ind-modal');
+        if (mm) mm.setAttribute('aria-label', cfg.stock ? yearTitle() : 'Indicator ' + (modalYear() ? modalYear() + ' ' : '') + 'weekly candle chart');
         // In-progress marking is not stock-only: indicator files carry
         // inProgress too when their last week is partial (see the
         // current-week-candle branch). Set it here for every symbol,

@@ -3,7 +3,7 @@
   "asOf": "2026-11-27",
   "asOfLabel": "27 Nov 2026",
   "unit": "usd",
-  "basis": "ytd",
+  "basis": "launch",
   "baseClose": 483.62,
   "baseSession": "2025-12-31",
   "baseLabel": "31 Dec close",

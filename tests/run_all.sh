@@ -89,7 +89,7 @@ run candle_date_guardrail node tests/test_candle_date_guardrail.js             #
 run desk_clock node tests/test_desk_clock.js                                  # Desk follow-ups: CME halt/early-close, FX hours, UTC indicator weeks, et.js fail-closed
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
-run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr26 loader, wr26 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
+run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr27 loader, wr27 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
 run btc_chart_fixes node tests/test_btc_chart_fixes.js                     # BTC chart fixes: 1H/4H clock alignment, stale-price display, first-open gating + try again, 8s timeouts, line-view day rollover
 runf ta_floor_py python3 tests/test_ta_floor.py                              # skunkworks floor: tools/ta_floor.py reproduces the verified floor numbers + break rule
 runf ta_floor_js node tests/test_ta_floor.js                                 # skunkworks floor: panel floorAt/floorBroken (P._floor hook) vs the ta-floor.json fixture
@@ -111,6 +111,7 @@ run cmp_share node tests/test_cmp_share.js                                  # sh
 run pins python3 tests/test_pins.py                                         # INFRA: version pins — one value per file, loader/panel pairs match, files exist (no live pin values changed)
 run pins_selftest python3 tests/test_pins_selftest.py                      # INFRA r1 (fix c): the pin check is keyed by full path — synthetic trees prove it
 run strc_ledger python3 tests/test_strc_ledger.py                          # STRC dividend fix (Dec 2026): ledger/compare/recap lists match Portfolio's strc_dividends_applied.csv mirror; fails when the ledger lags the mirror
+run year_rollover python3 tests/test_year_rollover.py                    # Future-proofing (§4/§10): the first 2027 session rolls the pack's tile-YTD base in the real nightly order (synthetic bars, no network)
 run clock_worker_memo node tests/test_clock_worker_memo.js                  # INFRA r1 (item 3 + fix b): /clock/ shared Worker fetch — one fetch per cycle, failures never cached
 run orphan_anomaly python3 tests/test_anomaly.py                            # INFRA: orphan suites run_all.sh used to omit (Python supercharge slices + misc)
 run orphan_backtest python3 tests/test_backtest.py

@@ -58,7 +58,7 @@ for (const p of PAGES) {
   beaconRefs += beacons;
   if (beacons !== 1) console.log('FAIL beacon ref count', p, beacons);
   if (!BEACON_LOADER.test(t)) console.log('FAIL beacon is not behind the opt-out loader', p);
-  if (/btcchart\.js\?v=wr26/.test(t)) loaderPins++;
+  if (/btcchart\.js\?v=wr30/.test(t)) loaderPins++;
   if (/btcchart\.js\?v=wr14/.test(t)) console.log('FAIL stale wr14 loader pin', p);
   /* INFRA: the old check here failed on any ps-ev.js tag — written
      when Stage 3 was not live yet. Stage 3 went live Fri 27 Nov 2026
@@ -70,11 +70,11 @@ for (const p of PAGES) {
 chk('exactly one ps-err.js?v=err1 tag on each of the 16 pages', hookTags === 16, 'tags=' + hookTags);
 chk('exactly one beacon.min.js reference on each of the 16 pages', beaconRefs === 16, 'refs=' + beaconRefs);
 chk('beacon loader checks the opt-out flag on every page', true);
-chk('all 16 pages use btcchart.js?v=wr26', loaderPins === 16, 'wr26=' + loaderPins);
+chk('all 16 pages use btcchart.js?v=wr30', loaderPins === 16, 'wr30=' + loaderPins);
 chk('Stage 3 ps-ev.js?v=ev1 tag on each of the 16 pages', evTags === 16, 'ev1=' + evTags);
 
 const stub = fs.readFileSync(path.join(R, 'assets/js/btcchart.js'), 'utf8');
-chk('btcchart.js loads the panel at wr26', /btcchart-panel.js\?v=wr26/.test(stub));
+chk('btcchart.js loads the panel at wr30', /btcchart-panel.js\?v=wr30/.test(stub));
 const panel = fs.readFileSync(path.join(R, 'assets/js/btcchart-panel.js'), 'utf8');
 chk('panel lineFail reports through the guarded __psErr hook', /function lineFail\(\)\{[\s\S]*?__psErr\('lineFail'/.test(panel));
 chk('panel lineFail keeps the clear-and-retry behaviour', /function lineFail\(\)\{[\s\S]*?lineRetry=true/.test(panel));

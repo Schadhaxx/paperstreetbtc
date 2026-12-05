@@ -12,7 +12,10 @@ amount; the mirror gains a row when Portfolio applies a new record):
      list agree with ledger.js (ex, pay, amount) — the three lists stay in
      sync (tools/datatest.py DIV-NOV checks the same as served; this checks
      it in the tree, offline). A frozen month page keeps its as-of list,
-     which must be a strict prefix of the ledger.
+     which must be a strict prefix of the ledger. compare.js may instead
+     derive its list from ledger.js (window.PSLEDGER, §8 de-dup); the
+     derived list is in sync by construction and the auto-add appends
+     nothing there.
   3. record dates are unique and strictly increasing; record < pay and
      ex < pay; amounts in (0, 1]
   4. tools/strc_autoadd.py --dry-run reports up to date — i.e. the
@@ -20,7 +23,8 @@ amount; the mirror gains a row when Portfolio applies a new record):
   5. the auto-add appends cleanly: on a temp copy of the lists + mirror
      with one extra mirror row, the tool appends exactly that row to
      ledger.js, compare.js and the live recap pages (frozen pages
-     untouched), and the result still parses
+     untouched), and the result still parses. A derived compare.js is
+     left untouched by the append (it follows ledger.js on its own).
   6. the mirror-staleness signal: tools/strc_autoadd.mirror_lag_days
      reports the lag in days — fresh at 0-1 (latest record today or
      yesterday), stale at 2+. The lag is the signal the workflow log
@@ -31,7 +35,7 @@ amount; the mirror gains a row when Portfolio applies a new record):
      Dec 7, $0.03) and Dec 6 (pay Dec 7, $0.04) to ledger.js, compare.js,
      the live recap pages AND the mirror CSV — at the rates in the
      declared schedule, never Yahoo's amounts (the Dec 4 event of $0.10
-     covers Dec 4+5+6).
+     covers Dec 4+5+6). A derived compare.js is left untouched.
   8. the amount-jump guard: with a fixture declaring a Dec 4 event of
      $0.20 — exactly 2x the scheduled $0.10 for the Dec 4-6 bundle —
      the tool holds (rc 1), warns, and the ledger is unchanged; exactly
@@ -82,6 +86,8 @@ def main():
     ap.add_argument('--repo', default=ROOT)
     a = ap.parse_args()
     repo = a.repo
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import strc_autoadd
     fails = []
     n = [0]
 
@@ -149,8 +155,13 @@ def main():
         return [(e, p, float(x)) for e, p, x in
                 ENTRY_3.findall(text[m.start():m.end()])]
 
+    cmp_text = open(os.path.join(repo, 'assets/js/compare.js')).read()
     cmp_rows = list3(os.path.join(repo, 'assets/js/compare.js'))
-    chk('compare.js list == ledger.js list', cmp_rows == led3)
+    # §8 de-dup: compare.js may derive its STRC list from ledger.js
+    # (window.PSLEDGER) instead of carrying a literal list; the derived
+    # list is in sync by construction.
+    chk('compare.js list == ledger.js list (or derived from ledger.js)',
+        cmp_rows == led3 or strc_autoadd.is_derived_compare(cmp_text))
     import glob
     n_live = 0
     n_frozen = 0
@@ -220,9 +231,17 @@ def main():
             chk('appended ledger parses with the new row last',
                 len(led2) == len(led) + 1 and led2[-1][0] == str(nxt) and
                 led2[:-1] == led)
-            cmp2 = list3(os.path.join(tmp, 'assets/js/compare.js'))
-            chk('appended compare.js == appended ledger',
-                cmp2 == [(e, p, float(x)) for _, e, p, x in led2])
+            cmp2_text = open(os.path.join(tmp, 'assets/js/compare.js')).read()
+            if strc_autoadd.is_derived_compare(cmp2_text):
+                # derived compare.js: the tool leaves it alone (it picks
+                # the new rows up from ledger.js on its own)
+                chk('derived compare.js untouched by the append',
+                    cmp2_text == open(os.path.join(
+                        repo, 'assets/js/compare.js')).read())
+            else:
+                cmp2 = list3(os.path.join(tmp, 'assets/js/compare.js'))
+                chk('appended compare.js == appended ledger',
+                    cmp2 == [(e, p, float(x)) for _, e, p, x in led2])
             ok_live = ok_frozen = True
             for p in sorted(glob.glob(os.path.join(tmp, 'recap', '20*',
                                                    'index.html'))):
@@ -312,9 +331,15 @@ def main():
                 len(csv3) == len(mirror) + 2 and
                 csv3[-2][0] == '2026-12-05' and csv3[-1][0] == '2026-12-06',
                 csv3[-2:])
-            cmp3 = list3(os.path.join(tmp, 'assets/js/compare.js'))
-            chk('appended compare.js == appended ledger',
-                cmp3 == [(e, p, float(x)) for _, e, p, x in led3])
+            cmp3_text = open(os.path.join(tmp, 'assets/js/compare.js')).read()
+            if strc_autoadd.is_derived_compare(cmp3_text):
+                chk('derived compare.js untouched by the append',
+                    cmp3_text == open(os.path.join(
+                        repo, 'assets/js/compare.js')).read())
+            else:
+                cmp3 = list3(os.path.join(tmp, 'assets/js/compare.js'))
+                chk('appended compare.js == appended ledger',
+                    cmp3 == [(e, p, float(x)) for _, e, p, x in led3])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # (8) the amount-jump guard, end to end: the Dec 4 event of $0.10
@@ -424,7 +449,10 @@ def main():
                                       timeout=60).returncode == 0
             finally:
                 os.unlink(tmp_js)
-        return bool(re.search(r"strc:\[\[.*?\]\]\};", text, re.S))
+        # no node: the strc-list tail check; a derived compare.js has no
+        # literal list, so there is no tail to check
+        return (bool(re.search(r"strc:\[\[.*?\]\]\};", text, re.S))
+                if 'strc:[[' in text else True)
 
     # (10a) the splice itself, on a minimal snippet: one row appended,
     # exactly two closing brackets at the end of the list.

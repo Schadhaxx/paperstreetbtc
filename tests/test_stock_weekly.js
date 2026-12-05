@@ -69,7 +69,7 @@ SYMS.forEach((sym) => {
 YTD.forEach((sym) => {
   const doc = JSON.parse(fs.readFileSync(path.join(R, 'assets/data', 'stock-weekly-' + sym + '.json'), 'utf8'));
   const w0 = doc.weeks[0];
-  chk(sym + ' basis ytd', doc.basis === 'ytd' && doc.baseSession === '2025-12-31' && doc.baseLabel === '31 Dec close');
+  chk(sym + ' basis launch', doc.basis === 'launch' && doc.baseSession === '2025-12-31' && doc.baseLabel === '31 Dec close');
   chk(sym + ' first week partial 29 Dec x1', w0.monday === '2025-12-29' && w0.days === 1 && w0.sunday === '2026-01-04');
   chk(sym + ' 31 Dec close is not the first candle close', w0.close !== doc.baseClose, [w0.close, doc.baseClose]);
 });

@@ -30,7 +30,7 @@ try:
     chk('second week Mon 5 Jan, 5 days', w1['monday'] == '2026-01-05' and w1['days'] == 5 and w1['open'] == 453.00 and w1['close'] == 460.50)
     chk('week high is max, low is min', w1['high'] == 462.50 and w1['low'] == 449.80)
     chk('Saturday run is a finished week', doc['inProgress'] is None and doc['asOf'] == '2026-01-09')
-    chk('unit and basis', doc['unit'] == 'usd' and doc['basis'] == 'ytd')
+    chk('unit and basis', doc['unit'] == 'usd' and doc['basis'] == 'launch')
     chk('31 Dec is not inside a candle session count', w0['days'] == 1)
     first_bytes = open(os.path.join(td, 'stock-weekly-TSLA.json'), 'rb').read()
     code2, out2, err2 = run_cli(['--fixture', os.path.join(FIX, 'bars.json'), '--pack', os.path.join(FIX, 'pack.json'), '--out-dir', td])
@@ -73,7 +73,7 @@ try:
     S.build_doc('TSLA', raw, '2026-01-10T11:00:00-05:00', wrong)
     chk('pack baseline mismatch raises', False)
 except RuntimeError as e:
-    chk('pack baseline mismatch raises', 'baseline' in str(e), str(e))
+    chk('pack baseline mismatch raises', 'pack base' in str(e), str(e))
 
 # Shared asOf: last close must equal the pack price, else the validator complains.
 match = dict(rows['TSLA'], _packAsOf='2026-01-09', price=460.50)

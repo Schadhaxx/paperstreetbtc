@@ -42,9 +42,14 @@ check('spot note visible (Spot BTC book, not the ETF vehicle)',
   html.includes('Spot BTC book') && html.includes('not the selected ETF vehicle'), 'spot');
 // The explanatory note from stats.json renders in-page, not just in code.
 check('explanatory note rendered in-page', html.includes(stats.note), stats.note);
-// every series' headline numbers appear, formatted as the render does
+// every series' headline numbers appear, formatted as the render does.
+// The year column shows year_pct and the Since-launch column shows
+// since_launch_pct; both fall back to ytd_pct for an old stats.json.
 for (const [k, s] of Object.entries(stats.series)) {
-  check('series ' + k + ' YTD ' + pc(s.ytd_pct), html.includes(pc(s.ytd_pct)), s.ytd_pct);
+  const y = s.year_pct !== undefined ? s.year_pct : s.ytd_pct;
+  check('series ' + k + ' year ' + pc(y), html.includes(pc(y)), y);
+  const sl = s.since_launch_pct !== undefined ? s.since_launch_pct : s.ytd_pct;
+  check('series ' + k + ' since launch ' + pc(sl), html.includes(pc(sl)), sl);
   check('series ' + k + ' drawdown ' + pc(s.drawdown_pct), html.includes(pc(s.drawdown_pct)), s.drawdown_pct);
   check('series ' + k + ' vol ' + pc(s.vol_ann_pct), html.includes(pc(s.vol_ann_pct)), s.vol_ann_pct);
   if (s.best_day) check('series ' + k + ' best day', html.includes(pc(s.best_day.pct)), s.best_day);

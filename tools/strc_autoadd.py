@@ -66,7 +66,10 @@ code.
 Lists updated — all must stay identical (tools/datatest.py DIV-NOV checks
 compare.js and recap/2026-10 against ledger.js):
   assets/js/ledger.js          [record, ex, pay, $], one record per line
-  assets/js/compare.js         [ex, pay, $] on the single strc line
+  assets/js/compare.js         [ex, pay, $] on the single strc line — or
+                               derived from ledger.js (window.PSLEDGER,
+                               §8 de-dup), in which case the tool appends
+                               nothing there; the list follows the ledger
   recap/2026-*/index.html      [ex, pay, $] inline list, every live page
   carrying one (a frozen month page keeps its as-of list — a historical
   snapshot — and is left alone; a new month page clones the previous
@@ -108,6 +111,28 @@ LEDGER_4 = re.compile(
 STRCLIST_3 = re.compile(r"strc:\[\[(.*?)\]\]", re.S)
 ENTRY_3 = re.compile(
     r"\['(\d{4}-\d\d-\d\d)','(\d{4}-\d\d-\d\d)',([\d.]+)\]")
+DERIVED_COMPARE = re.compile(r"strc:\s*\(P\.strc\|\|\[\]\)\.map\(")
+# The 4->3 mapping: ledger.js tuples are [record, ex, pay, dps] and
+# compare.js works in [ex, pay, amt] form, so the map must return
+# [e[1],e[2],e[3]] in that order. A regex that only sees ".map(" would
+# still pass if someone reordered the indices (and the derivation would
+# silently pay the wrong amounts), so check the mapping, not just the shape.
+DERIVED_MAP = re.compile(
+    r"\.map\(\s*function\s*\(\s*e\s*\)\s*\{\s*return\s*\[\s*e\[1\]\s*,\s*e\[2\]\s*,\s*e\[3\]\s*\]\s*;\s*\}\s*\)")
+
+
+def is_derived_compare(text):
+    """True when compare.js derives its STRC list from ledger.js
+    (window.PSLEDGER) instead of carrying a literal strc:[[...]] list
+    (§8 de-dup), AND the derivation maps the ledger's 4-element
+    [record, ex, pay, dps] tuples to compare.js's 3-element
+    [ex, pay, amt] form ([e[1],e[2],e[3]]). The derived list is in sync
+    with the ledger by construction and needs no append; a compare.js
+    whose mapping is wrong (or missing) is NOT treated as derived, so
+    the tool falls back to maintaining its literal list."""
+    return ('window.PSLEDGER' in text
+            and bool(DERIVED_COMPARE.search(text))
+            and bool(DERIVED_MAP.search(text)))
 
 
 def _parse_date(s, where):
@@ -599,12 +624,19 @@ def main(argv=None):
         led_text, led_rows = read_ledger(led_path)
         check_rows(led_rows, 'ledger.js')
         cmp_path = os.path.join(repo, 'assets/js/compare.js')
-        cmp_text, cmp_rows = read_list3(cmp_path)
+        cmp_text = open(cmp_path).read()
         led3 = [(e, p, a) for _, e, p, a in led_rows]
-        if [(e, p, float(x)) for e, p, x in cmp_rows] != \
-           [(e, p, float(x)) for e, p, x in led3]:
-            raise ValueError('compare.js strc list != ledger.js strc list; '
-                             'reconcile by hand first')
+        if is_derived_compare(cmp_text):
+            # §8 de-dup: compare.js derives its STRC list from ledger.js
+            # (window.PSLEDGER) at runtime, so it is in sync by
+            # construction and the tool has nothing to append there.
+            cmp_rows = None
+        else:
+            _, cmp_rows = read_list3(cmp_path)
+            if [(e, p, float(x)) for e, p, x in cmp_rows] != \
+               [(e, p, float(x)) for e, p, x in led3]:
+                raise ValueError('compare.js strc list != ledger.js strc '
+                                 'list; reconcile by hand first')
         recap_paths = sorted(
             p for p in glob.glob(os.path.join(repo, 'recap', '20*', 'index.html'))
             if 'strc:[[' in open(p).read())
@@ -655,8 +687,11 @@ def main(argv=None):
             return 2
         writes = []
         if missing:
-            writes += [(led_path, append_ledger(led_text, missing)),
-                       (cmp_path, append_list3(cmp_text, missing))]
+            writes += [(led_path, append_ledger(led_text, missing))]
+            if cmp_rows is not None:
+                # literal list: append to it; a derived compare.js picks
+                # the new rows up from ledger.js on its own
+                writes.append((cmp_path, append_list3(cmp_text, missing)))
             writes += [(p, append_list3(t, missing)) for p, t in recap]
         if csv_new:
             csv_text = open(csv_path).read()
