@@ -3,6 +3,12 @@
 Source: Yahoo Finance BTC-USD daily bars (same source as the file and as history.json); Coinbase BTC-USD daily candles fill any day Yahoo leaves empty. A UTC day counts as final
 20 minutes after it ends. Only dates after the file's last date are added (backfills any gap); nothing is rewritten.
 Exit 0 = ok (changed or not), 1 = fetch/validation failed (file untouched),
+1 also = STALE (freshness, no-history/weekend runs only): a final UTC day
+    that ended >48 h ago is missing from the file (both sources down,
+    nothing written) — the run fails so the workflow alerts instead of
+    silently no-op'ing on "up to date". The weekday run (history.json) is
+    excluded (it fills from history.json and has its own stall/hold
+    alarms); a stall (exit 3) takes precedence over this check.
 3 = STALLED: a BTC day is still on a fallback source (Coinbase/CoinGecko) more than 48 h after its UTC day ended, because Yahoo never
     published its final bar. Days before it are still appended; the recap job turns RED (::error::) but keeps publishing.
     Manual way out (BP; the manual-correction path is paused until Tiingo): see bp/ROLLOUT.md "Stall" (reviewed PR, Code Owners).
@@ -11,6 +17,10 @@ BP HEAL (generic, no hard-coded dates/values): every EXISTING date is re-synced 
     provenance is a fallback (coinbase/coingecko/...) keeps its value but is listed in "provisional" (not final) until Yahoo's final bar replaces it.
     Without history.json, provisional dates heal from Yahoo's own final bar. With history.json, a provisional date history.json never covers
     (e.g. a market holiday) heals the same way, before the stall check runs.
+    Weekend (no-history) runs write newly fetched days as PROVISIONAL until
+    the weekday run confirms them from history.json — a weekend-written FINAL
+    row has no fallback record, so a Monday Yahoo revision would refuse the
+    heal (exit 4); as provisional it heals outside R-s (R-q band only).
 R-s: a FINAL (non-provisional) row is rewritten only if ALL hold: (1) the date is on record as fallback-sourced: history.json revisions_ignored has a
     'fallback (...) replaced by primary' BTC entry for it, or it is in the one-time heal list kept in DATA (--heal-list PATH: a JSON list of dates,
     no values; data branch btc-heal-once.json); (2) a revision-log record counts only if src starts with 'fallback (', date and symbol match and kept == today's history value, and
@@ -124,6 +134,10 @@ try:
                 if dict(j['d']).get(d_) != YB[d_]: HEAL[d_] = YB[d_]
         for d_, v_ in j['d']:                                # R-s (6): a FINAL row heals here only via the one-time DATA list, same cap
             if d_ in HLIST and d_ not in PROV0 and d_ in YB and v_ != YB[d_]: HEAL[d_] = YB[d_]
+        for d_ in bars:   # weekend: a Yahoo-filled day is PROVISIONAL until the weekday run confirms it from history.json. A weekend-written FINAL row has no history.json fallback record, so if Monday's Yahoo print differed, the R-s heal of a FINAL row would refuse (exit 4) and turn the recap red. As provisional it heals outside R-s (R-q band only) — Monday confirms it (PROV.discard) or corrects it without a refusal.
+            if d_ > last: PROV.add(d_)
+        for d_ in sorted(PROV):   # a provisional date Yahoo never replaces stalls (same 48 h rule as the history path). Without this the no-history run exits 0 on a stale provisional, so the weekend workflow's "stall fails loudly" claim would be false.
+            if d_ <= last and now - (dt.datetime.fromisoformat(d_).replace(tzinfo=dt.timezone.utc) + dt.timedelta(days=1)) > dt.timedelta(hours=STALL_H): STALL.append(d_)
     today_et = now.astimezone(zoneinfo.ZoneInfo('America/New_York')).date(); Bd0 = dict(j['d'])
     for d_ in sorted(HEAL):   # R-s: rewriting a FINAL row needs a record (DATA list, or a matching fallback log entry within 7 days of the date) AND <= 0.5% in cents
         if d_ in PROV0: continue                                          # R-s (5): provisional (fallback-filled) rows heal from Yahoo as before (R-q band only)
@@ -146,7 +160,13 @@ try:
     while new and d.isoformat() <= new[-1]: want.append(d.isoformat()); d += dt.timedelta(days=1)
     if new and want != new: print('gap in Yahoo bars, not appending:', sorted(set(want) - set(new))); sys.exit(1)
     PROV = {d_ for d_ in PROV if d_ <= (new[-1] if new else last)}
-    if not new and not HEAL and sorted(PROV) == PROV0: print(f'btc-daily up to date (through {last})' + (f'; provisional (fallback, waiting for Yahoo): {sorted(PROV)}' if PROV else '')); done(0)
+    if not new and not HEAL and sorted(PROV) == PROV0:
+        if len(sys.argv) <= 2 and not STALL:   # freshness (weekend, no-history run only): the file must hold every final UTC day that ended >48 h ago. If both sources fail, bars is empty and the tool would otherwise print "up to date" and exit 0 with days missing — a no-op run that goes unnoticed. Fail (exit 1) so the workflow alerts (deduped issue). A day that ended <48 h ago is not yet stale; it can still be filled by the next run. The weekday run (history.json) is excluded: it fills from history.json and has its own stall/hold alarms, and a stall (exit 3) takes precedence over this check.
+            _cutoff = (now - dt.timedelta(hours=STALL_H)).date() - dt.timedelta(days=1)   # latest final UTC day that ended >48 h ago
+            if dt.date.fromisoformat(last) < _cutoff:
+                print(f'::error title=btc-daily stale::final UTC day {_cutoff.isoformat()} (ended >{STALL_H} h ago) is missing from {F}; last date is {last}. Both sources may be down — see the run log.')
+                sys.exit(1)
+        print(f'btc-daily up to date (through {last})' + (f'; provisional (fallback, waiting for Yahoo): {sorted(PROV)}' if PROV else '')); done(0)
     for d_, v_ in HEAL.items():                               # sanity: a heal is never a large jump vs. the neighbouring stored closes
         nb = [v for x, v in j['d'] if x != d_ and abs((dt.date.fromisoformat(x) - dt.date.fromisoformat(d_)).days) == 1]
         if not v_ > 0 or any(not (0.5 * n_ < v_ < 2 * n_) for n_ in nb): print('implausible heal', d_, v_); sys.exit(1)
