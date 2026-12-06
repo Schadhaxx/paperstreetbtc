@@ -49,16 +49,11 @@ html[data-theme="light"] .tracker-visual {
   color: #334155;
 }
 html[data-theme="light"] .principles-banner,
-html[data-theme="light"] .phil-card,
 html[data-theme="light"] .ytd-head,
 html[data-theme="light"] .xrp {
   background: #ffffff;
   border-color: #e2e8f0;
   color: #0f172a;
-}
-html[data-theme="light"] .phil-card {
-  background: #ffffff;
-  border-left-color: #22d3ee;
 }
 html[data-theme="light"] .banner {
   background: #ffffff;
