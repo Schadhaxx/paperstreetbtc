@@ -398,15 +398,6 @@ h2 {
 }
 
 /* Principles */
-.philosophy-visual {
-  margin: 32px 0 40px;
-  border-radius: var(--radius);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  max-width: 900px;
-}
-.philosophy-img { width: 100%; height: auto; display: block; }
-
 .principles-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -989,8 +980,6 @@ h2 {
   color: #22d3ee;
 }
 
-/* Philosophy graphic */
-.philosophy-visual { margin: 1.5rem 0; }
 .phil-card {
   display: flex;
   align-items: center;
