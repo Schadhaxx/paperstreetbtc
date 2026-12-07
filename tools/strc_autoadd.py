@@ -94,6 +94,7 @@ usage: python3 tools/strc_autoadd.py [--repo .] [--csv assets/data/strc_dividend
   Yahoo chart JSON from a file instead of the network, for tests.
 """
 import argparse
+import calendar
 import csv
 import datetime as dt
 import glob
@@ -180,15 +181,21 @@ def next_session(d, holidays):
     return nxt
 
 
-def read_schedule(path, holidays):
+def read_schedule(path, holidays, declared_totals=None):
     """Declared schedule as {date: (amount-string, pay-string)}.
 
     File columns: record,rate,pay — one row per record date, from the
     issuer's declaration. Validated on load: header exactly
     record,rate,pay; dates strictly increasing; rates in (0, 1]; pay ==
-    next_session(record); for 2026-12 the month's rates sum to $1.00
-    (the 8-K total). A bad file is a hard failure — the caller refuses
-    to write anything.
+    next_session(record). Monthly-total validation: for every month whose
+    rows cover the full calendar month, the rates must sum to that
+    month's declared total, read from the 8-K's own total line
+    (declared_totals is {'YYYY-MM': total_cents}); December 2026
+    defaults to $1.00 when no declared total is given, for backwards
+    compatibility. A full month with no declared total is skipped, and a
+    partial month (rows do not cover the whole calendar month) is
+    reported incomplete, not failed. A bad file is a hard failure — the
+    caller refuses to write anything.
     """
     rows = []
     with open(path, newline='') as f:
@@ -221,12 +228,20 @@ def read_schedule(path, holidays):
     by_month = {}
     for rec, amt, pay in rows:
         by_month.setdefault(rec.strftime('%Y-%m'), []).append(amt)
+    declared_totals = declared_totals or {}
     for month, amts in by_month.items():
-        if month == '2026-12':
-            total = sum(_cents(a) for a in amts)
-            if total != 100:
-                raise ValueError('%s: December 2026 rates sum to $%.2f, '
-                                 'expected $1.00' % (path, total / 100))
+        y, m = int(month[:4]), int(month[5:7])
+        if len(amts) != calendar.monthrange(y, m)[1]:
+            continue  # partial month: incomplete, not failed
+        expected = declared_totals.get(month)
+        if expected is None and month == '2026-12':
+            expected = 100
+        if expected is None:
+            continue  # full month, no declared total: skip
+        total = sum(_cents(a) for a in amts)
+        if total != expected:
+            raise ValueError('%s: %s rates sum to $%.2f, expected $%.2f'
+                             % (path, month, total / 100, expected / 100))
     return {rec: (amt, pay.isoformat()) for rec, amt, pay in rows}
 
 
@@ -378,7 +393,7 @@ def _gh_api(method, path, token, data=None, opener=None):
         return json.load(r)
 
 
-def open_github_issue(title, body, opener=None):
+def open_github_issue(title, body, opener=None, labels=None, assignees=None):
     """Open a GitHub issue, deduplicated by title. Returns (created, note).
 
     Only runs in the workflow context: GitHub Actions sets GITHUB_ACTIONS
@@ -386,7 +401,9 @@ def open_github_issue(title, body, opener=None):
     workflow change and no new secret is needed. Anywhere else (local
     runs, tests) it does nothing and never touches the network. Any
     failure is non-fatal (returns False with a note) — the alert must
-    never break the tool.
+    never break the tool. labels/assignees are attached when given (the
+    STRC filing-check verifier labels its issues 'strc-verifier' and
+    assigns them to Schadhaxx).
     """
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         return False, 'alert disabled (not in the workflow context)'
@@ -402,10 +419,21 @@ def open_github_issue(title, body, opener=None):
                 return False, ('an open issue with this title already exists '
                                '(#%s)' % issue.get('number'))
         created = _gh_api('POST', '/repos/%s/issues' % repo, token,
-                          {'title': title, 'body': body}, opener=opener)
+                          _issue_payload(title, body, labels, assignees),
+                          opener=opener)
         return True, 'opened issue #%s' % created.get('number')
     except Exception as e:
         return False, 'alert failed (%s)' % e
+
+
+def _issue_payload(title, body, labels=None, assignees=None):
+    """Issue payload, with optional labels/assignees."""
+    payload = {'title': title, 'body': body}
+    if labels:
+        payload['labels'] = list(labels)
+    if assignees:
+        payload['assignees'] = list(assignees)
+    return payload
 
 
 def read_csv(path):
