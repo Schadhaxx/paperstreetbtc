@@ -60,7 +60,7 @@ window.PSLEDGER = {
     ['2026-11-28', '2026-11-28', '2026-11-30', 0.0333333333],
     ['2026-11-29', '2026-11-29', '2026-11-30', 0.0333333333],
     ['2026-11-30', '2026-11-30', '2026-12-01', 0.0333333333],
-    /* December daily records from Dec 1, $0.03/share Dec 1-2 (Portfolio strc_dividends_applied.csv). */
+    /* December daily records from Dec 1 ($0.03 Dec 1-2, $0.04 Dec 3, alternating per the declared schedule — see assets/data/strc_declared_schedule.csv). */
     ['2026-12-01', '2026-12-01', '2026-12-02', 0.03],
     ['2026-12-02', '2026-12-02', '2026-12-03', 0.03],
     ['2026-12-03', '2026-12-03', '2026-12-04', 0.04],
