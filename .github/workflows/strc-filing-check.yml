@@ -1,0 +1,74 @@
+# STRC filing-check verifier (stage 1, Dec 2026): verify the site's STRC
+# dividend schedule against Strategy's own SEC filing (EDGAR) and report
+# any mismatch as a deduplicated GitHub issue. Stage 1 writes nothing.
+#
+# What it checks, daily: the 8-K that declares the month's daily STRC
+# rates (December 2026: 8-K filed Nov 16, 2026, accession
+# 0001193125-26-462151) against assets/data/strc_declared_schedule.csv
+# (full month) and assets/data/strc_dividends_applied.csv (only dates
+# the mirror covers), plus the monthly total against the 8-K's own stated
+# total, plus an advisory Yahoo cross-check. STRC only — the quarterly
+# table (STRF/STRE/STRK/STRD) in the same 8-K is ignored.
+#
+# Trigger: cron-job.org dispatches this daily at 8:00 AM ET (13:00 UTC)
+# via workflow_dispatch, plus a second daily run Dec 14-17 (the January
+# 8-K is expected then). The GitHub schedule below is the backup in case
+# a cron-job.org dispatch is missed; the concurrency group queues a
+# double fire rather than running two copies at once. The cron-job.org
+# job is set up at go-live, not by this file.
+#
+# Permissions are contents: read + issues: write ONLY. The tool reads
+# two CSVs, fetches EDGAR, prints the comparison, and calls the GitHub
+# issues API only on a problem — it runs no git commands and writes no
+# files (a test proves the no-write property). Checkout stores no
+# credentials, so this job cannot push even if it tried. No freeze guard
+# is needed: the job never pushes or deploys, so a manual run inside the
+# 8:00-9:30 PM ET freeze is harmless.
+#
+# NOTE: this file cannot be pushed by the GitHub App (it returns 403
+# on workflow files). If the API refuses it, add it via the GitHub
+# website as Schadhaxx. Do not merge the code branch without it — the
+# job would not exist.
+name: strc-filing-check
+on:
+  schedule:
+    - cron: '0 13 * * *'   # Daily 13:00 UTC = 8:00 AM ET (backup; cron-job.org dispatches it)
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  filing-check:
+    # Verify the STRC schedule against EDGAR; open a deduped issue on a
+    # mismatch, an unreachable EDGAR, or a missing declaration table.
+    # Never writes a file, never touches any other job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: strc-filing-check
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2, pinned
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check STRC filing vs site schedule
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          python3 tools/strc_filing_check.py
+      # Alert backup: if the tool crashed before opening its own issue,
+      # open a generic deduped issue so a failed run is not invisible.
+      # Skipped when a specific "STRC filing check:" issue is already
+      # open (the tool's own issue covers a handled failure).
+      - name: Alert — open a deduped issue if the check failed without one
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq '.[] | select(.title | startswith("STRC filing check:")) | .number' 2>/dev/null | grep -q .; then
+            echo "an open STRC filing check issue already exists — not duplicating"
+            exit 0
+          fi
+          gh api "repos/${{ github.repository }}/issues" -X POST -f title="STRC filing check failed" -f body="The STRC filing check failed before it could open its own issue. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. See the run log for the failing step — the check may not have verified the schedule against EDGAR." -f labels[]=strc-verifier -f assignees[]=Schadhaxx --jq .number
