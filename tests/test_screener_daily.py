@@ -233,6 +233,54 @@ class TestIndicatorBuild(unittest.TestCase):
         out = sd.closes_from_payload('VIX', payload, False)
         self.assertEqual(sorted(out), [dt.date(2026, 1, 2), dt.date(2026, 1, 5)])
 
+    def test_indicator_null_close_on_today_before_1800_is_skipped(self):
+        # US10Y, 7 Dec 2026: the 08:30 ET prices run failed on a null
+        # ^TNX close for today's bar, which Yahoo serves from the
+        # early session until it ticks. A null close on today's bar
+        # before 18:00 ET — or on a future-dated bar — is skipped,
+        # not failed: build_doc never ships an unfinal bar.
+        # Timestamps are UTC midnights: Dec 4 (Fri), Dec 7 (Mon),
+        # Dec 8 (Tue) 2026.
+        payload = {
+            'timestamp': [1796342400, 1796601600],
+            'indicators': {'quote': [{'close': [4.100, None]}]},
+        }
+        out = sd.closes_from_payload('US10Y', payload, False, {}, {}, [],
+                                     '2026-12-07T08:30:00-05:00')
+        self.assertEqual(out, {dt.date(2026, 12, 4): 4.1})
+        future = {
+            'timestamp': [1796342400, 1796688000],
+            'indicators': {'quote': [{'close': [4.100, None]}]},
+        }
+        out = sd.closes_from_payload('US10Y', future, False, {}, {}, [],
+                                     '2026-12-07T08:30:00-05:00')
+        self.assertEqual(out, {dt.date(2026, 12, 4): 4.1})
+
+    def test_indicator_null_close_still_fails_on_finished_bar_or_after_1800(self):
+        # The skip is narrow: a null on a finished bar, or on today's
+        # bar at/after 18:00 ET, still fails loud (after the
+        # fallback). With now=None the old behaviour is kept. This
+        # is what keeps the recurring WTI/GOLD nightly nulls — which
+        # land after 18:00 ET on the just-finished UTC day — failing
+        # hard.
+        # Timestamps are UTC midnights: Dec 4 (Fri), Dec 7 (Mon) 2026.
+        finished = {
+            'timestamp': [1796342400, 1796601600],
+            'indicators': {'quote': [{'close': [None, 4.100]}]},
+        }
+        with self.assertRaises(RuntimeError):
+            sd.closes_from_payload('US10Y', finished, False, {}, {}, [],
+                                   '2026-12-07T08:30:00-05:00')
+        today_late = {
+            'timestamp': [1796342400, 1796601600],
+            'indicators': {'quote': [{'close': [4.100, None]}]},
+        }
+        for now in ('2026-12-07T18:00:00-05:00', '2026-12-07T19:30:00-05:00'):
+            with self.assertRaises(RuntimeError, msg=now):
+                sd.closes_from_payload('US10Y', today_late, False, {}, {}, [], now)
+        with self.assertRaises(RuntimeError):
+            sd.closes_from_payload('US10Y', today_late, False, {}, {}, [])
+
     def test_stock_payload_null_close_is_hard_error(self):
         payload = {
             'timestamp': [1767312000, 1767398400],
@@ -240,6 +288,54 @@ class TestIndicatorBuild(unittest.TestCase):
         }
         with self.assertRaises(RuntimeError):
             sd.closes_from_payload('TSLA', payload, True)
+
+
+class TestMainPassesNow(unittest.TestCase):
+    def test_main_without_now_uses_current_clock(self):
+        # The live prices run calls the tool with no --now. main()
+        # must still pass a real clock to the parser, or the
+        # unfinal-null skip would be dead in production. A null on
+        # today's bar is skipped before 18:00 ET (run succeeds) and
+        # fails the run at/after 18:00 ET. The expectation is read
+        # off the same clock the tool uses, so the test is
+        # deterministic whenever it runs.
+        now_et = sd.parse_now(None)
+        today = now_et.date()
+        done_today = (now_et.hour, now_et.minute) >= sd.IND_FINAL_HM
+        prior = today - dt.timedelta(days=1)
+        while prior.weekday() >= 5 or prior.isoformat() in sd.HOLIDAYS:
+            prior -= dt.timedelta(days=1)
+
+        def ts(d):
+            return int(dt.datetime(d.year, d.month, d.day, tzinfo=dt.timezone.utc).timestamp())
+
+        payload = {
+            'timestamp': [ts(prior), ts(today)],
+            'indicators': {'quote': [{'close': [4.100, None]}]},
+        }
+        mon = prior - dt.timedelta(days=prior.weekday())
+        weeks = [{'monday': mon.isoformat(),
+                  'sunday': (mon + dt.timedelta(days=6)).isoformat(),
+                  'close': 4.1}]
+        orig = sd.fetch_yahoo
+        try:
+            sd.fetch_yahoo = lambda ysym: payload
+            with tempfile.TemporaryDirectory() as td:
+                with open(os.path.join(td, 'us10y-weekly.json'), 'w') as f:
+                    json.dump({'weeks': weeks, 'asOf': prior.isoformat()}, f)
+                rc = sd.main(['--symbol', 'US10Y', '--out-dir', td, '--weekly-dir', td])
+                out_path = os.path.join(td, 'ind-daily-us10y.json')
+                if done_today:
+                    self.assertEqual(rc, 1)
+                    self.assertFalse(os.path.exists(out_path))
+                else:
+                    self.assertEqual(rc, 0)
+                    with open(out_path) as f:
+                        doc = json.load(f)
+                    self.assertEqual(doc['asOf'], prior.isoformat())
+                    self.assertEqual([r['date'] for r in doc['days']], [prior.isoformat()])
+        finally:
+            sd.fetch_yahoo = orig
 
 
 class TestCheckOnly(unittest.TestCase):

@@ -88,6 +88,18 @@ history entry, so for them only the shipped file can fill a null
 bar — and only for a date already shipped. A null bar on a new
 session with no site-held value still fails loud, as before.
 
+Unfinal null (US10Y, 7 Dec 2026). When Yahoo's close for an
+indicator bar is null and the bar is not final — today's bar before
+18:00 ET, or a future-dated bar — the parser skips it instead of
+failing: Yahoo serves the in-progress bar from the early session
+with a null close until it ticks (the 08:30 ET prices run failed on
+a null ^TNX close for 2026-12-07), and build_doc never ships an
+unfinal bar. A null on a finished bar, or on today's bar at or after
+18:00 ET, still fails loud (after the history/shipped fallback).
+With no --now (now=None) the old behaviour is kept. This does not
+cover the recurring WTI/GOLD nightly nulls, which land after
+18:00 ET on the just-finished UTC day and still fail hard by design.
+
 Refresh route: the recap job in .github/workflows/prices.yml runs this
 tool on final closes (continue-on-error, never blocks recap or prices)
 and commits any changed stock-daily-*.json / ind-daily-*.json files.
@@ -347,7 +359,24 @@ def _fallback_value(key, day, history, shipped, nd):
     return None, None
 
 
-def closes_from_payload(key, payload, is_stock, history=None, shipped=None, fallbacks=None):
+def _unfinal_indicator_null(day, now_dt):
+    """True when an indicator bar dated `day` (UTC) is not final at
+    `now_dt` (ET): a future-dated bar, or today's bar before 18:00 ET
+    (IND_FINAL_HM). A bar dated before today, or today's bar at/after
+    18:00 ET, is final. `now_dt` None means the caller supplied no
+    clock, so nothing is unfinal (the old behaviour: every null close
+    on a trading day fails loud unless a fallback fills it)."""
+    if now_dt is None:
+        return False
+    today = now_dt.date()
+    if day > today:
+        return True
+    if day == today and (now_dt.hour, now_dt.minute) < IND_FINAL_HM:
+        return True
+    return False
+
+
+def closes_from_payload(key, payload, is_stock, history=None, shipped=None, fallbacks=None, now=None):
     """Pure parser. Returns {date: close}. Dates are ET (stocks) or UTC (indicators).
     `history` is the history.json closes dict ({date: {symbol: close}});
     `shipped` is the already shipped daily file's {date: close} for this
@@ -355,8 +384,18 @@ def closes_from_payload(key, payload, is_stock, history=None, shipped=None, fall
     falls back to those sources (history first, shipped second) and
     records each use in `fallbacks` (a list of (key, date, close,
     source)); with neither source holding the value it raises, as
-    before. `fallbacks` may be None, in which case uses are discarded."""
+    before. `fallbacks` may be None, in which case uses are discarded.
+    `now` is the run time (anything parse_now accepts) or None. For
+    indicators, a null close on a bar that is not final at `now` —
+    today's bar before 18:00 ET, or a future-dated bar — is skipped,
+    not failed: Yahoo serves the in-progress bar with a null close
+    until it ticks, and build_doc never ships an unfinal bar. A null
+    on a finished bar, or on today's bar at/after 18:00 ET, still
+    fails loud (after the fallback). With `now` None the old
+    behaviour is kept: every null close on a trading day fails loud
+    unless a fallback fills it."""
     ysym, nd, unit, basis, first, _ = ALL[key]
+    now_dt = parse_now(now) if now is not None else None
     try:
         q = payload['indicators']['quote'][0]
         ts = payload['timestamp']
@@ -396,6 +435,20 @@ def closes_from_payload(key, payload, is_stock, history=None, shipped=None, fall
                 # null bar without maintaining a pre-2026 holiday list.
                 continue
             if day.weekday() >= 5 or day.isoformat() in IND_HOLIDAYS:
+                continue
+            if _unfinal_indicator_null(day, now_dt):
+                # Not a missing close, just not final yet: Yahoo serves
+                # today's bar with a null close from the early session
+                # until it ticks (US10Y, 7 Dec 2026: the 08:30 ET
+                # prices run failed on a null ^TNX close for a bar
+                # that had not ticked), and a future-dated bar is the
+                # next session. Skip it — build_doc never ships an
+                # unfinal bar. A null on a finished bar, or on today's
+                # bar at/after 18:00 ET, falls through to the fallback
+                # and fails loud with no source. This does not cover
+                # the recurring WTI/GOLD nightly nulls, which land
+                # after 18:00 ET on the just-finished UTC day and
+                # still fail hard by design.
                 continue
             v, src = _fallback_value(key, day, history, shipped, nd)
             if v is None:
@@ -752,7 +805,7 @@ def main(argv):
             else:
                 payload = fetch_yahoo(ALL[k][0])
                 shipped = load_shipped_daily(weekly_dir, k)
-                closes = closes_from_payload(k, payload, k in STOCKS, history, shipped, fallbacks)
+                closes = closes_from_payload(k, payload, k in STOCKS, history, shipped, fallbacks, parse_now(now))
             docs[k], mism = build_doc(k, closes, now, weeks, wasof)
             if mism:
                 print(f'NOTE {k}: weekly-consistency notes (reported, not fatal): ' + '; '.join(mism))
