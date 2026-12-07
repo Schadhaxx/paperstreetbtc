@@ -3,22 +3,22 @@
   "indicators": [
     {
       "baseClose": null,
-      "dayChange": -1.29,
-      "dayChangePct": -1.53,
+      "dayChange": -1.21,
+      "dayChangePct": -1.43,
       "name": "WTI Crude Oil",
       "prevClose": 84.36,
-      "price": 83.07,
+      "price": 83.15,
       "symbol": "WTI",
       "unit": "usd-barrel",
       "ytdPct": null
     },
     {
       "baseClose": null,
-      "dayChange": 49.2,
-      "dayChangePct": 1.3,
+      "dayChange": 12.4,
+      "dayChangePct": 0.33,
       "name": "Gold (COMEX futures)",
       "prevClose": 3770.9,
-      "price": 3820.1,
+      "price": 3783.3,
       "symbol": "GOLD",
       "unit": "usd-oz",
       "ytdPct": null
@@ -80,11 +80,11 @@
     },
     {
       "baseClose": null,
-      "dayChange": -0.1,
-      "dayChangePct": -0.1,
+      "dayChange": -0.14,
+      "dayChangePct": -0.13,
       "name": "US Dollar Index (DXY)",
       "prevClose": 105.04,
-      "price": 104.94,
+      "price": 104.9,
       "symbol": "DXY",
       "unit": "points",
       "ytdPct": null
@@ -254,6 +254,6 @@
       "ytdPct": -25.57
     }
   ],
-  "sources": "4 Dec 2026 closes (latest completed session; prev close 3 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 4 Dec 2026 by the recap job (was 3 Dec 2026 closes).",
-  "version": 17
+  "sources": "4 Dec 2026 closes (latest completed session; prev close 3 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 4 Dec 2026 by the recap job (was 4 Dec 2026 closes).",
+  "version": 18
 }
