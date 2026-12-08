@@ -80,11 +80,11 @@
     },
     {
       "baseClose": null,
-      "dayChange": -0.14,
-      "dayChangePct": -0.13,
+      "dayChange": -0.26,
+      "dayChangePct": -0.25,
       "name": "US Dollar Index (DXY)",
-      "prevClose": 105.04,
-      "price": 104.9,
+      "prevClose": 104.9,
+      "price": 104.64,
       "symbol": "DXY",
       "unit": "points",
       "ytdPct": null
@@ -254,6 +254,6 @@
       "ytdPct": -29.83
     }
   ],
-  "sources": "7 Dec 2026 closes (latest completed session; prev close 4 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 7 Dec 2026 by the recap job (was 4 Dec 2026 closes).",
-  "version": 19
+  "sources": "7 Dec 2026 closes (latest completed session; prev close 4 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 7 Dec 2026 by the recap job (was 7 Dec 2026 closes).",
+  "version": 20
 }
