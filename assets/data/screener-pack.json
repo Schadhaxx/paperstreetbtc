@@ -1,82 +1,82 @@
 {
-  "asOf": "2026-12-04",
+  "asOf": "2026-12-07",
   "indicators": [
     {
       "baseClose": null,
-      "dayChange": -1.21,
-      "dayChangePct": -1.43,
+      "dayChange": -1.56,
+      "dayChangePct": -1.88,
       "name": "WTI Crude Oil",
-      "prevClose": 84.36,
-      "price": 83.15,
+      "prevClose": 83.15,
+      "price": 81.59,
       "symbol": "WTI",
       "unit": "usd-barrel",
       "ytdPct": null
     },
     {
       "baseClose": null,
-      "dayChange": 12.4,
-      "dayChangePct": 0.33,
+      "dayChange": 1.5,
+      "dayChangePct": 0.04,
       "name": "Gold (COMEX futures)",
-      "prevClose": 3770.9,
-      "price": 3783.3,
+      "prevClose": 3783.3,
+      "price": 3784.8,
       "symbol": "GOLD",
       "unit": "usd-oz",
       "ytdPct": null
     },
     {
       "baseClose": null,
-      "dayChange": -0.054,
-      "dayChangePct": -1.06,
+      "dayChange": -0.018,
+      "dayChangePct": -0.36,
       "name": "10-Year Treasury Yield",
-      "prevClose": 5.076,
-      "price": 5.022,
+      "prevClose": 5.022,
+      "price": 5.004,
       "symbol": "US10Y",
       "unit": "pct",
       "ytdPct": null
     },
     {
       "baseClose": null,
-      "dayChange": 3.21,
-      "dayChangePct": 17.39,
+      "dayChange": 1.59,
+      "dayChangePct": 7.34,
       "name": "CBOE Volatility Index (VIX)",
-      "prevClose": 18.46,
-      "price": 21.67,
+      "prevClose": 21.67,
+      "price": 23.26,
       "symbol": "VIX",
       "unit": "points",
       "ytdPct": null
     },
     {
       "baseClose": null,
-      "dayChange": -4.17,
-      "dayChangePct": -0.81,
+      "dayChange": -3.14,
+      "dayChangePct": -0.62,
       "name": "DIA (SPDR Dow Jones ETF)",
-      "prevClose": 511.73,
-      "price": 507.56,
+      "prevClose": 507.56,
+      "price": 504.42,
       "symbol": "DIA",
       "unit": "usd",
       "ytdPct": null
     },
     {
       "baseClose": null,
-      "dayChange": -17.75,
-      "dayChangePct": -2.64,
+      "dayChange": -10.25,
+      "dayChangePct": -1.57,
       "name": "Invesco QQQ Trust",
-      "prevClose": 672.16,
-      "price": 654.41,
+      "prevClose": 654.41,
+      "price": 644.16,
       "symbol": "QQQ",
       "unit": "usd",
       "ytdPct": null
     },
     {
       "baseClose": 0.7302,
-      "dayChange": -0.002,
-      "dayChangePct": -0.28,
+      "dayChange": 0.0021,
+      "dayChangePct": 0.3,
       "name": "CAD/USD",
-      "prevClose": 0.7026,
-      "price": 0.7006,
+      "prevClose": 0.7006,
+      "price": 0.7027,
       "symbol": "USDCAD",
       "unit": "fx",
-      "ytdPct": -4.05
+      "ytdPct": -3.77
     },
     {
       "baseClose": null,
@@ -95,165 +95,165 @@
   "rows": [
     {
       "baseClose": 449.72,
-      "dayChange": -14.11,
-      "dayChangePct": -3.32,
+      "dayChange": -42.53,
+      "dayChangePct": -10.36,
       "name": "Tesla",
-      "prevClose": 424.76,
-      "price": 410.65,
+      "prevClose": 410.65,
+      "price": 368.12,
       "symbol": "TSLA",
-      "ytdPct": -8.69
+      "ytdPct": -18.14
     },
     {
       "baseClose": 177.75,
-      "dayChange": -3.85,
-      "dayChangePct": -2.12,
+      "dayChange": -0.36,
+      "dayChangePct": -0.2,
       "name": "Palantir",
-      "prevClose": 181.77,
-      "price": 177.92,
+      "prevClose": 177.92,
+      "price": 177.56,
       "symbol": "PLTR",
-      "ytdPct": 0.1
+      "ytdPct": -0.11
     },
     {
       "baseClose": 151.95,
-      "dayChange": -6.56,
-      "dayChangePct": -9.24,
+      "dayChange": 0.67,
+      "dayChangePct": 1.04,
       "name": "Strategy",
-      "prevClose": 70.96,
-      "price": 64.4,
+      "prevClose": 64.4,
+      "price": 65.07,
       "symbol": "MSTR",
-      "ytdPct": -57.62
+      "ytdPct": -57.18
     },
     {
       "baseClose": 49.65,
-      "dayChange": -2.12,
-      "dayChangePct": -7.15,
+      "dayChange": -0.59,
+      "dayChangePct": -2.14,
       "name": "iShares Bitcoin Trust",
-      "prevClose": 29.67,
-      "price": 27.55,
+      "prevClose": 27.55,
+      "price": 26.96,
       "symbol": "IBIT",
-      "ytdPct": -44.51
+      "ytdPct": -45.7
     },
     {
       "baseClose": 285.41,
-      "dayChange": -34.02,
-      "dayChangePct": -4.47,
+      "dayChange": -48.96,
+      "dayChangePct": -6.73,
       "name": "Micron Technology",
-      "prevClose": 761.1,
-      "price": 727.08,
+      "prevClose": 727.08,
+      "price": 678.12,
       "symbol": "MU",
-      "ytdPct": 154.75
+      "ytdPct": 137.6
     },
     {
       "baseClose": 160.95,
-      "dayChange": -6.73,
-      "dayChangePct": -4.85,
+      "dayChange": -3.81,
+      "dayChangePct": -2.89,
       "name": "Space Exploration Technologies",
-      "prevClose": 138.74,
-      "price": 132.01,
+      "prevClose": 132.01,
+      "price": 128.2,
       "symbol": "SPCX",
-      "ytdPct": -17.98
+      "ytdPct": -20.35
     },
     {
       "baseClose": 660.09,
-      "dayChange": -1.81,
-      "dayChangePct": -0.29,
+      "dayChange": 24.9,
+      "dayChangePct": 3.98,
       "name": "Meta Platforms",
-      "prevClose": 627.51,
-      "price": 625.7,
+      "prevClose": 625.7,
+      "price": 650.6,
       "symbol": "META",
-      "ytdPct": -5.21
+      "ytdPct": -1.44
     },
     {
       "baseClose": 502.65,
-      "dayChange": 7.49,
-      "dayChangePct": 1.3,
+      "dayChange": -5.67,
+      "dayChangePct": -0.97,
       "name": "Berkshire Hathaway Class B",
-      "prevClose": 574.46,
-      "price": 581.95,
+      "prevClose": 581.95,
+      "price": 576.28,
       "symbol": "BRK.B",
-      "ytdPct": 15.78
+      "ytdPct": 14.65
     },
     {
       "baseClose": 271.86,
-      "dayChange": -0.98,
-      "dayChangePct": -0.28,
+      "dayChange": 3.59,
+      "dayChangePct": 1.04,
       "name": "Apple",
-      "prevClose": 346.85,
-      "price": 345.87,
+      "prevClose": 345.87,
+      "price": 349.46,
       "symbol": "AAPL",
-      "ytdPct": 27.22
+      "ytdPct": 28.54
     },
     {
       "baseClose": 230.82,
-      "dayChange": -4.26,
-      "dayChangePct": -1.65,
+      "dayChange": 0.74,
+      "dayChangePct": 0.29,
       "name": "Amazon",
-      "prevClose": 258.78,
-      "price": 254.52,
+      "prevClose": 254.52,
+      "price": 255.26,
       "symbol": "AMZN",
-      "ytdPct": 10.27
+      "ytdPct": 10.59
     },
     {
       "baseClose": 483.62,
-      "dayChange": -17.11,
-      "dayChangePct": -3.66,
+      "dayChange": 8.57,
+      "dayChangePct": 1.9,
       "name": "Microsoft",
-      "prevClose": 467.11,
-      "price": 450.0,
+      "prevClose": 450.0,
+      "price": 458.57,
       "symbol": "MSFT",
-      "ytdPct": -6.95
+      "ytdPct": -5.18
     },
     {
       "baseClose": 93.76,
-      "dayChange": -1.8,
-      "dayChangePct": -3.01,
+      "dayChange": 1.0,
+      "dayChangePct": 1.72,
       "name": "Netflix",
-      "prevClose": 59.78,
-      "price": 57.98,
+      "prevClose": 57.98,
+      "price": 58.98,
       "symbol": "NFLX",
-      "ytdPct": -38.16
+      "ytdPct": -37.09
     },
     {
       "baseClose": 580.71,
-      "dayChange": 0.63,
-      "dayChangePct": 0.1,
+      "dayChange": 9.08,
+      "dayChangePct": 1.44,
       "name": "Spotify",
-      "prevClose": 629.89,
-      "price": 630.52,
+      "prevClose": 630.52,
+      "price": 639.6,
       "symbol": "SPOT",
-      "ytdPct": 8.58
+      "ytdPct": 10.14
     },
     {
       "baseClose": 65.09,
-      "dayChange": -1.18,
-      "dayChangePct": -1.51,
+      "dayChange": 0.93,
+      "dayChangePct": 1.21,
       "name": "Block",
-      "prevClose": 78.12,
-      "price": 76.94,
+      "prevClose": 76.94,
+      "price": 77.87,
       "symbol": "XYZ",
-      "ytdPct": 18.21
+      "ytdPct": 19.63
     },
     {
       "baseClose": 313.0,
-      "dayChange": -6.32,
-      "dayChangePct": -2.17,
+      "dayChange": 2.36,
+      "dayChangePct": 0.83,
       "name": "Alphabet Class A",
-      "prevClose": 291.71,
-      "price": 285.39,
+      "prevClose": 285.39,
+      "price": 287.75,
       "symbol": "GOOGL",
-      "ytdPct": -8.82
+      "ytdPct": -8.07
     },
     {
       "baseClose": 186.5,
-      "dayChange": -11.76,
-      "dayChangePct": -7.81,
+      "dayChange": -7.94,
+      "dayChangePct": -5.72,
       "name": "Nvidia",
-      "prevClose": 150.57,
-      "price": 138.81,
+      "prevClose": 138.81,
+      "price": 130.87,
       "symbol": "NVDA",
-      "ytdPct": -25.57
+      "ytdPct": -29.83
     }
   ],
-  "sources": "4 Dec 2026 closes (latest completed session; prev close 3 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 4 Dec 2026 by the recap job (was 4 Dec 2026 closes).",
-  "version": 18
+  "sources": "7 Dec 2026 closes (latest completed session; prev close 4 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 7 Dec 2026 by the recap job (was 4 Dec 2026 closes).",
+  "version": 19
 }
