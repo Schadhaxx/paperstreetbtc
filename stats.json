@@ -16,36 +16,36 @@
   "per_share_note": "Modelled \u2014 the per-day $/share is approximate, pending source-confirmed payable precision; the declared monthly total stands.",
   "upcoming": []
  },
- "generated": "2026-12-08T22:30:34Z",
+ "generated": "2026-12-08T23:00:38Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-08",
  "history_sessions": 236,
- "history_sha256": "2b67cd010dba79bbd300af453b70d1ec25dcb17130cf8f8a2bfcb85a9799c87f",
+ "history_sha256": "2d8edc33ab941bf626ffcdc1e7ab3c32b77ab9ebd9ec154eb1c3d9586283b7fe",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
-   "above_start": -23953.32,
-   "above_start_pct": -23.95,
-   "below_peak": 27848.26,
+   "above_start": -23893.71,
+   "above_start_pct": -23.89,
+   "below_peak": 27788.65,
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 76046.68
+   "value": 76106.29
   },
   "hf": {
-   "above_start": -45613.49,
-   "above_start_pct": -45.61,
-   "below_peak": 57968.06,
+   "above_start": -45535.85,
+   "above_start_pct": -45.54,
+   "below_peak": 57890.42,
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "value": 54386.51
+   "value": 54464.15
   },
   "hodlr": {
-   "above_start": -43768.52,
-   "above_start_pct": -43.77,
-   "below_peak": 55035.01,
+   "above_start": -43669.01,
+   "above_start_pct": -43.67,
+   "below_peak": 54935.5,
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 56231.48
+   "value": 56330.99
   },
   "saylor": {
    "above_start": -30391.1,
@@ -62,7 +62,7 @@
     "date": "2026-02-06",
     "pct": 7.23
    },
-   "drawdown_pct": -26.8,
+   "drawdown_pct": -26.75,
    "kind": "sleeve",
    "max_drawdown_date": "2026-06-25",
    "max_drawdown_pct": -28.14,
@@ -78,20 +78,20 @@
     "2026-09": 2.41,
     "2026-10": -0.19,
     "2026-11": -9.07,
-    "2026-12": -11.51
+    "2026-12": -11.44
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -11.51,
+   "mtd_pct": -11.44,
    "name": "Berkshire Killer",
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 76046.68,
+   "value": 76106.29,
    "vol_ann_pct": 33.04,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -7.63
    },
-   "ytd_pct": -23.95
+   "ytd_pct": -23.89
   },
   "brk": {
    "best_day": {
@@ -134,7 +134,7 @@
     "date": "2026-02-06",
     "pct": 12.52
    },
-   "drawdown_pct": -51.1,
+   "drawdown_pct": -50.97,
    "kind": "benchmark",
    "max_drawdown_date": "2026-12-04",
    "max_drawdown_pct": -53.2,
@@ -150,20 +150,20 @@
     "2026-09": 6.37,
     "2026-10": -7.61,
     "2026-11": -22.88,
-    "2026-12": -20.38
+    "2026-12": -20.18
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -20.38,
+   "mtd_pct": -20.18,
    "name": "Spot BTC",
    "peak_date": "2026-01-14",
    "peak_value": 110.77,
-   "value": 54.17,
+   "value": 54.31,
    "vol_ann_pct": 47.29,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -14.13
    },
-   "ytd_pct": -45.83
+   "ytd_pct": -45.69
   },
   "gold": {
    "best_day": {
@@ -206,7 +206,7 @@
     "date": "2026-02-06",
     "pct": 16.17
    },
-   "drawdown_pct": -51.59,
+   "drawdown_pct": -51.52,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-04",
    "max_drawdown_pct": -53.01,
@@ -222,27 +222,27 @@
     "2026-09": 9.05,
     "2026-10": -9.39,
     "2026-11": -25.87,
-    "2026-12": -18.17
+    "2026-12": -18.06
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -18.17,
+   "mtd_pct": -18.06,
    "name": "Hedge Fund Killer",
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "value": 54386.51,
+   "value": 54464.15,
    "vol_ann_pct": 54.3,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -14.04
    },
-   "ytd_pct": -45.61
+   "ytd_pct": -45.54
   },
   "hodlr": {
    "best_day": {
     "date": "2026-02-06",
     "pct": 14.21
    },
-   "drawdown_pct": -49.46,
+   "drawdown_pct": -49.37,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-04",
    "max_drawdown_pct": -51.22,
@@ -258,20 +258,20 @@
     "2026-09": 7.74,
     "2026-10": -8.26,
     "2026-11": -23.45,
-    "2026-12": -18.41
+    "2026-12": -18.27
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -18.41,
+   "mtd_pct": -18.27,
    "name": "Hodler Jam Sandwich",
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 56231.48,
+   "value": 56330.99,
    "vol_ann_pct": 48.91,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -13.6
    },
-   "ytd_pct": -43.77
+   "ytd_pct": -43.67
   },
   "mstr": {
    "best_day": {
