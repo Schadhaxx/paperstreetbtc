@@ -69,6 +69,7 @@ skips the vendor cross-check.
 """
 import argparse
 import datetime as dt
+import gzip
 import html.parser
 import json
 import os
@@ -127,7 +128,23 @@ def _fetch(url, timeout=30, tries=3, opener=None):
             req = urllib.request.Request(url, headers={
                 'User-Agent': EDGAR_UA, 'Accept-Encoding': 'gzip'})
             with open_fn(req, timeout=timeout) as resp:
-                return resp.read()
+                raw = resp.read()
+                # We ask for gzip, so decompress when the server obliges
+                # (checked via the header, with the gzip magic bytes as
+                # a fallback — a gzipped body fed to the JSON parser is
+                # what failed the first live run, Dec 8 2026).
+                try:
+                    encoding = resp.headers.get('Content-Encoding', '')
+                except AttributeError:
+                    encoding = ''
+                if ((encoding or '').strip().lower() == 'gzip'
+                        or raw[:2] == b'\x1f\x8b'):
+                    try:
+                        raw = gzip.decompress(raw)
+                    except (OSError, EOFError) as e:
+                        raise EdgarUnreachable(
+                            'EDGAR %s -> bad gzip body: %s' % (url, e))
+                return raw
         except urllib.error.HTTPError as e:
             last = e
             if e.code in (429, 500, 502, 503, 504) and i < tries - 1:
