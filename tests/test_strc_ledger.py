@@ -27,11 +27,11 @@ amount; the mirror gains a row when Portfolio applies a new record):
      carries when Portfolio has not published a newer record; the check
      uses relative dates so it is deterministic whenever it runs.
   7. the Yahoo extension appends: on a temp copy, with a fixture Yahoo
-     chart JSON declaring through Dec 6, the tool appends Dec 5 (pay
-     Dec 7, $0.03) and Dec 6 (pay Dec 7, $0.04) to ledger.js, compare.js,
-     the live recap pages AND the mirror CSV — at the rates in the
-     declared schedule, never Yahoo's amounts (the Dec 4 event of $0.10
-     covers Dec 4+5+6).
+     chart JSON declaring through Dec 8, the tool appends Dec 8 (pay
+     Dec 9, $0.03) to ledger.js, compare.js, the live recap pages AND
+     the mirror CSV — at the rates in the declared schedule, never
+     Yahoo's amounts. (The Dec 5+6 bundle case lives at (9)(b)/(e):
+     the Dec 4 event of $0.10 covers Dec 4+5+6.)
   8. the amount-jump guard: with a fixture declaring a Dec 4 event of
      $0.20 — exactly 2x the scheduled $0.10 for the Dec 4-6 bundle —
      the tool holds (rc 1), warns, and the ledger is unchanged; exactly
@@ -41,7 +41,10 @@ amount; the mirror gains a row when Portfolio applies a new record):
      and Dec 31 → Jan 4, 2027), the Dec 4-6 bundle (schedule
      0.03/0.03/0.04 = $0.10, so a Yahoo Dec 4 event of $0.10 does NOT
      trip), a missing-date hold (a gap in the schedule, and the month
-     boundary), and exact 2x failing.
+     boundary), and exact 2x failing. Declared-through is the last
+     record date any Yahoo payment covers, not the max event date: a
+     lone Dec 4 event of $0.10 already declares through Dec 6 (e), and
+     the live Dec 4+Dec 7 events declare through Dec 7 (f).
   10. every file the tool writes parses as valid JS. The bracket bug
      (Dec 3, live): append_list3 left one extra ``]`` in compare.js and
      the live recap pages (``0.03]]]};`` — a SyntaxError) while all 36
@@ -49,9 +52,9 @@ amount; the mirror gains a row when Portfolio applies a new record):
      ENTRY_3, which is blind to a stray bracket. So the written files
      are now checked as JS, not just as rows: node --check where node
      exists, plus a tail check that pins the exact ``]]};`` ending.
-  11. a Yahoo 0.06 day never changes the written rate: with a fixture
-     declaring Dec 5 at $0.06 (inside the jump guard's band, so no
-     skip), the tool still appends Dec 5 at the schedule's $0.03 —
+  11. a Yahoo 0.05 day never changes the written rate: with a fixture
+     declaring Dec 8 at $0.05 (inside the jump guard's band, so no
+     skip), the tool still appends Dec 8 at the schedule's $0.03 —
      Yahoo's amounts are never copied.
   12. the alert path, offline with a stubbed opener: disabled outside
      the workflow context (no network), dedup by title (an already-open
@@ -290,28 +293,25 @@ def main():
         tmp = _temp_tree()
         fx = os.path.join(tmp, 'yahoo.json')
         with open(fx, 'w') as f:
-            _json.dump(_yahoo_fixture({D(2026, 12, 3): 0.04,
-                                       D(2026, 12, 4): 0.10,
-                                       D(2026, 12, 6): 0.04}), f)
+            _json.dump(_yahoo_fixture({D(2026, 12, 7): 0.03,
+                                       D(2026, 12, 8): 0.03}), f)
         r = subprocess.run([sys.executable, tool, '--repo', tmp,
                             '--yahoo-file', fx],
                            capture_output=True, text=True, timeout=60)
-        chk('Yahoo extension appends Dec 5+6 from the schedule (temp copy)',
+        chk('Yahoo extension appends Dec 8 from the schedule (temp copy)',
             r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
         if r.returncode == 0:
             led3 = LEDGER_4.findall(
                 open(os.path.join(tmp, 'assets/js/ledger.js')).read())
-            chk('appended ledger ends Dec 5 at 0.03 (pay Dec 7), Dec 6 at 0.04 (pay Dec 7)',
-                len(led3) == len(led) + 2 and
-                led3[-2] == ('2026-12-05', '2026-12-05', '2026-12-07', '0.03') and
-                led3[-1] == ('2026-12-06', '2026-12-06', '2026-12-07', '0.04'),
-                led3[-2:])
+            chk('appended ledger ends Dec 8 at 0.03 (pay Dec 9)',
+                len(led3) == len(led) + 1 and
+                led3[-1] == ('2026-12-08', '2026-12-08', '2026-12-09', '0.03'),
+                led3[-1:])
             csv3 = read_csv(os.path.join(
                 tmp, 'assets/data/strc_dividends_applied.csv'))
-            chk('appended mirror CSV gains Dec 5+6 too',
-                len(csv3) == len(mirror) + 2 and
-                csv3[-2][0] == '2026-12-05' and csv3[-1][0] == '2026-12-06',
-                csv3[-2:])
+            chk('appended mirror CSV gains Dec 8 too',
+                len(csv3) == len(mirror) + 1 and csv3[-1][0] == '2026-12-08',
+                csv3[-1:])
             cmp3 = list3(os.path.join(tmp, 'assets/js/compare.js'))
             chk('appended compare.js == appended ledger',
                 cmp3 == [(e, p, float(x)) for _, e, p, x in led3])
@@ -389,6 +389,30 @@ def main():
         sched, {D(2026, 12, 4): 0.20, D(2026, 12, 6): 0.04}, hol)
     chk('exact 2x failing: Yahoo $0.20 vs scheduled $0.10 trips the guard',
         rows_x == [] and held_x == 'guard', (rows_x, warns_x, held_x))
+    # (e) declared-through is the payment coverage end, not the max event
+    # date — the live Dec 8 stall: Yahoo posts ONE event per payment, so
+    # the real feed has no Dec 5 or Dec 6 event, only Dec 4 ($0.10,
+    # covering Dec 4+5+6). The old max-event-date rule read that as
+    # declared-through Dec 4 and derived nothing; the coverage end
+    # (Dec 6) derives Dec 5 and Dec 6.
+    rows_e, warns_e, held_e = strc_autoadd.derive_schedule_rows(
+        [('2026-12-04', '2026-12-04', '2026-12-07', '0.03')],
+        sched, {D(2026, 12, 4): 0.10}, hol)
+    chk('coverage-end rule: lone Dec 4 event ($0.10) declares through Dec 6, writes Dec 5+6',
+        held_e is None and rows_e == [
+            ('2026-12-05', '2026-12-05', '2026-12-07', '0.03'),
+            ('2026-12-06', '2026-12-06', '2026-12-07', '0.04')],
+        (rows_e, warns_e, held_e))
+    # (f) the live Dec 8 case: Dec 4 + Dec 7 events, mirror ends Dec 4.
+    rows_f, warns_f, held_f = strc_autoadd.derive_schedule_rows(
+        [('2026-12-04', '2026-12-04', '2026-12-07', '0.03')],
+        sched, {D(2026, 12, 4): 0.10, D(2026, 12, 7): 0.03}, hol)
+    chk('live Dec 8 case: Dec 4+Dec 7 events write Dec 5, 6 and 7',
+        held_f is None and rows_f == [
+            ('2026-12-05', '2026-12-05', '2026-12-07', '0.03'),
+            ('2026-12-06', '2026-12-06', '2026-12-07', '0.04'),
+            ('2026-12-07', '2026-12-07', '2026-12-08', '0.03')],
+        (rows_f, warns_f, held_f))
 
     # (10) every file the tool writes parses as valid JS. The bracket bug
     # (Dec 3, live): append_list3 left one extra ``]`` in compare.js and
@@ -464,28 +488,28 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    # (11) a Yahoo 0.06 day never changes the written rate. Dec 5 at
-    # $0.06 is inside the jump guard's band (not 2x or half the scheduled
-    # $0.07 for Dec 5+6), so the extension is NOT skipped — but the
-    # written rate must still be the schedule's $0.03, never Yahoo's $0.06.
+    # (11) a Yahoo 0.05 day never changes the written rate. Dec 8 at
+    # $0.05 is inside the jump guard's band (not 2x or half the scheduled
+    # $0.03 for Dec 8), so the extension is NOT skipped — but the
+    # written rate must still be the schedule's $0.03, never Yahoo's $0.05.
     try:
         tmp = _temp_tree()
         fx = os.path.join(tmp, 'yahoo.json')
         with open(fx, 'w') as f:
-            _json.dump(_yahoo_fixture({D(2026, 12, 5): 0.06,
-                                       D(2026, 12, 6): 0.04}), f)
+            _json.dump(_yahoo_fixture({D(2026, 12, 8): 0.05,
+                                       D(2026, 12, 9): 0.04}), f)
         r = subprocess.run([sys.executable, tool, '--repo', tmp,
                             '--yahoo-file', fx],
                            capture_output=True, text=True, timeout=60)
-        chk('Yahoo 0.06 day appends at the schedule rate, not 0.06 (temp copy)',
+        chk('Yahoo 0.05 day appends at the schedule rate, not 0.05 (temp copy)',
             r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
         if r.returncode == 0:
             led5 = LEDGER_4.findall(
                 open(os.path.join(tmp, 'assets/js/ledger.js')).read())
-            chk('appended ledger ends Dec 5 at 0.03, Dec 6 at 0.04, never 0.06',
+            chk('appended ledger ends Dec 8 at 0.03, Dec 9 at 0.04, never 0.05',
                 len(led5) == len(led) + 2 and
-                led5[-2] == ('2026-12-05', '2026-12-05', '2026-12-07', '0.03') and
-                led5[-1] == ('2026-12-06', '2026-12-06', '2026-12-07', '0.04'),
+                led5[-2] == ('2026-12-08', '2026-12-08', '2026-12-09', '0.03') and
+                led5[-1] == ('2026-12-09', '2026-12-09', '2026-12-10', '0.04'),
                 led5[-2:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

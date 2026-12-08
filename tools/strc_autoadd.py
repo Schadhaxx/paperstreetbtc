@@ -25,8 +25,10 @@ only per-date source, and the tool validates it on load (strictly
 increasing dates, rates in (0, 1], pay == next NYSE session, December
 total $1.00). A mirror row whose date is in the schedule must agree with
 it (rate and pay) or the tool refuses — a human reconciles first.
-Yahoo is used ONLY as the "declared through" date — the latest date its
-STRC dividend feed declares (its events.dividends). Its amounts are NEVER
+Yahoo is used ONLY as the "declared through" date — the last record date
+any payment in its STRC dividend feed declares (its events.dividends:
+one event per payment, covering every record date sharing that pay
+date). Its amounts are NEVER
 copied and a row is never invented past what Yahoo declares. Yahoo's
 amounts are per-PAYMENT totals, not per-record-date rates: one event
 bundles every record date sharing a pay date (the Dec 4 event of $0.10
@@ -282,15 +284,25 @@ def derive_schedule_rows(mirror_rows, schedule, events, holidays):
     """New STRC records from the declared schedule, up to Yahoo's
     declared-through date. Pure function.
 
-    Yahoo is used ONLY as the "declared through" date (max event date) —
-    it never invents a row and its amounts are never copied. Each new
-    record takes its rate AND pay date from the schedule file.
-    Returns (new_rows, warnings, held): new_rows are 4-tuples
-    (record, ex, pay, amount-string); held is None when rows were
-    derived (or nothing was due), 'missing' when a date in the range
-    is absent from the schedule, 'guard' when the amount-jump guard
-    tripped. On a hold the caller writes nothing, warns visibly and
-    raises the alert.
+    Yahoo is used ONLY as the "declared through" date — the last record
+    date any Yahoo payment covers (an event on ex-date E covers E
+    through the day before the next NYSE session after E — see
+    coverage_sum). Yahoo posts ONE event per payment, and a payment
+    covers every record date sharing its pay date (the Dec 4 event of
+    $0.10 covers Dec 4+5+6 = 0.03+0.03+0.04), so the max EVENT date
+    understates what Yahoo has declared: the Dec 4 event alone declares
+    through Dec 6, not Dec 4. Reading the max event date hid Dec 5-6
+    until the NEXT event (dated Dec 7) appeared — the site fell behind
+    by a whole payment group after every weekend/holiday. The coverage
+    end is exactly as trustworthy as the event date: the jump guard
+    below verifies each event's amount against the schedule sum over
+    the record dates its payment covers. Each new record takes its rate
+    AND pay date from the schedule file. Returns (new_rows, warnings,
+    held): new_rows are 4-tuples (record, ex, pay, amount-string); held
+    is None when rows were derived (or nothing was due), 'missing' when
+    a date in the range is absent from the schedule, 'guard' when the
+    amount-jump guard tripped. On a hold the caller writes nothing,
+    warns visibly and raises the alert.
     Guard: for each Yahoo event whose payment covers a record date being
     written, compare the event's amount (integer cents) against the sum
     of the schedule rates over the record dates that payment covers.
@@ -302,7 +314,17 @@ def derive_schedule_rows(mirror_rows, schedule, events, holidays):
     latest = max(dt.date.fromisoformat(r[0]) for r in mirror_rows)
     if not events:
         return [], ['no Yahoo dividend events found; skipping the Yahoo extension'], 'missing'
-    declared = max(events)
+    # Declared-through is the last record date any Yahoo payment covers
+    # (next session after the event date, minus one day) — NOT the max
+    # event date. Yahoo posts one event per payment: the Dec 4 event of
+    # $0.10 covers Dec 4+5+6, so it declares through Dec 6, and Dec 5-6
+    # are derivable as soon as that event is in the feed instead of
+    # waiting for the next event (dated Dec 7) to appear. The guard
+    # below verifies each event's amount against the schedule sum over
+    # its covered dates, so the coverage end carries the same trust as
+    # the event date.
+    declared = max(next_session(e, holidays) - dt.timedelta(days=1)
+                   for e in events)
     if declared <= latest:
         return [], [], None
     # missing-date hold: every calendar date being written must be in
