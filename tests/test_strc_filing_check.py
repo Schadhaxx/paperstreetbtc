@@ -11,6 +11,7 @@ Usage: python3 tests/test_strc_filing_check.py [--repo .]
 """
 import argparse
 import datetime as dt
+import gzip
 import hashlib
 import json
 import os
@@ -210,6 +211,45 @@ def main():
         sorted(d.day for d, _, amt in jan_rows if amt == 4)
         == [2, 5, 9, 12, 16, 20, 23, 27, 30],
         sorted(d.day for d, _, amt in jan_rows if amt == 4))
+
+    # (3b) gzip regression (Dec 8 2026: the first live run failed because
+    # _fetch asks EDGAR for gzip but handed the raw gzipped bytes to the
+    # JSON parser). A gzipped body must come back decompressed, whether
+    # the header says gzip or only the magic bytes do.
+    class _GzipOpener:
+        def __init__(self, body, encoding):
+            self.body = body
+            self.encoding = encoding
+
+        def __call__(self, req, timeout=30):
+            outer = self
+
+            class _Resp:
+                headers = {'Content-Encoding': outer.encoding} \
+                    if outer.encoding is not None else {}
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *exc):
+                    return False
+
+                def read(self):
+                    return outer.body
+
+            return _Resp()
+
+    _payload = b'{"cik": "1050446"}'
+    _gz = gzip.compress(_payload)
+    chk('_fetch decompresses a gzip body with Content-Encoding: gzip',
+        sfc._fetch('https://data.sec.gov/x',
+                   opener=_GzipOpener(_gz, 'gzip')) == _payload)
+    chk('_fetch decompresses a gzip body by magic bytes without the header',
+        sfc._fetch('https://data.sec.gov/x',
+                   opener=_GzipOpener(_gz, None)) == _payload)
+    chk('_fetch passes a plain body through unchanged',
+        sfc._fetch('https://data.sec.gov/x',
+                   opener=_GzipOpener(_payload, None)) == _payload)
 
     # (4) EDGAR down: retries, then a loud failure that opens only the
     # "EDGAR unreachable" issue, never a mismatch issue.
