@@ -16,11 +16,11 @@
   "per_share_note": "Modelled \u2014 the per-day $/share is approximate, pending source-confirmed payable precision; the declared monthly total stands.",
   "upcoming": []
  },
- "generated": "2026-12-09T02:00:36Z",
+ "generated": "2026-12-09T02:30:28Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-08",
  "history_sessions": 236,
- "history_sha256": "390cf32ca552c8e5580ff59c2ce96ee6cb8aec7e3c6a2e2185042757f36877ad",
+ "history_sha256": "9289f6483e8ac45c4a996750941c34041f52ad8621728f8bf5277615d2bc821a",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
