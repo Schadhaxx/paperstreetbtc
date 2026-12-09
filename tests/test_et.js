@@ -28,7 +28,7 @@ chk('2028 New Year not observed (Jan 1 is Saturday)',!E.holiday('2028-01-01')&&E
 const y=fs.readFileSync(path.join(R,'.github/workflows/prices.yml'),'utf8'),g=fs.readFileSync(path.join(R,'tools/recap_gen.py'),'utf8'),e=fs.readFileSync(path.join(R,'assets/js/et.js'),'utf8');
 const P=(y.match(/NYSE_HOLIDAYS = \{([^}]*)\}/)[1].match(/\d{4}-\d\d-\d\d/g)||[]).sort().join(),G=(g.match(/HOL = \{([^}]*)\}/)[1].match(/\d{4}-\d\d-\d\d/g)||[]).sort().join(),J=(e.match(/var HOL=\{([^}]*)\}/)[1].match(/\d{4}-\d\d-\d\d/g)||[]).sort().join();
 chk('holiday lists identical in et.js, prices.yml, recap_gen.py',P===J&&G===J);
-/* expiry guard: KNOWN LIMIT, the lists end with 2027. Fails 60 days before the last listed year ends. Override "now" with ET_TEST_NOW for testing. */
+/* expiry guard: KNOWN LIMIT, the lists end with 2028. Fails 60 days before the last listed year ends. Override "now" with ET_TEST_NOW for testing. */
 const last=J.split(',').pop().slice(0,4),end=Date.parse((+last)+'-12-31T23:59:59-05:00'),now=process.env.ET_TEST_NOW?Date.parse(process.env.ET_TEST_NOW):Date.now();
 chk('holiday list valid for >= 60 more days (ends '+last+'-12-31)',end-now>=60*864e5,{daysLeft:Math.floor((end-now)/864e5)});
 console.log('ET TESTS',n,'FAIL',f,'TZ',process.env.TZ||'(system)');process.exit(f?1:0);

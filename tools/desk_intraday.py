@@ -574,8 +574,11 @@ def refresh_note(note, tail, pattern):
     """Swap the existing latest-week sentence for `tail`, in place if one
     exists, appended if the file never had one. Everything else — the
     head, the preserved-weeks sentences, the dated-snapshot line — is
-    left untouched."""
+    left untouched. A carried-over 'YTD YYYY' in the head becomes
+    'since launch' (§4 item 17): the files are cumulative since launch,
+    so the year would be wrong once the file spans two years."""
     note = note or ''
+    note = re.sub(r'YTD \d{4}', 'since launch', note)
     if pattern.search(note):
         return pattern.sub(' ' + tail.strip(), note, count=1)
     return (note + ' ' + tail) if note else tail
@@ -744,6 +747,12 @@ def refresh_stock(sym, out_dir, now, fixture_bars, check_only):
     else:
         note = _set_gap(note, None)
     doc['note'] = note
+    # Basis rename (future-proofing r3): the weekly files are only ever
+    # rewritten here, so the legacy 'ytd' basis is migrated to 'launch'
+    # on the same write that turns the note's 'YTD YYYY' into 'since
+    # launch'. 'listing' (SPCX) is untouched.
+    if 'basis' in doc:
+        doc['basis'] = SW.norm_basis(doc['basis'])
     if check_only:
         print(f'{sym}: would {action} current week to {candle}')
         return action, True

@@ -9,8 +9,9 @@ CADUSD = CADUSD=X, USD per 1 CAD, DXY = DX-Y.NYB).
 
 Source: Yahoo chart API, unadjusted daily OHLC (quote open/high/low/close,
 never adjclose), fetched server-side by this tool — never in the browser.
-Weeks are UTC Monday-Sunday, YTD 2026, first week Mon 29 Dec 2025
-(one trading day, 2 Jan 2026), matching the shipped 30 Oct 2026 files.
+Weeks are UTC Monday-Sunday, YTD (the year follows the latest week;
+the shipped files said YTD 2026, first week Mon 29 Dec 2025, one
+trading day, 2 Jan 2026), matching the shipped 30 Oct 2026 files.
 
 Append-only by design. The shipped weeks are NEVER rewritten: the tool
 loads the existing file, keeps every shipped week verbatim, and only
@@ -65,10 +66,17 @@ MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov
 # which would otherwise repeat while a flagged discrepancy persists.
 _LATEST_WEEK_RE = re.compile(r' Latest week \([^)]*\) (?:refreshed in progress|is in progress) as of [^;]*; its close is not a final close\.')
 _PRESERVED_RE = re.compile(r' Preserved shipped weeks \(not overwritten\): [^.]*\.')
+_YTD_YEAR_RE = re.compile(r'YTD \d{4}')
 def _set_latest_week(note, sentence):
     return _LATEST_WEEK_RE.sub('', note).rstrip() + ' ' + sentence
 def _set_preserved(note, sentence):
     return _PRESERVED_RE.sub('', note).rstrip() + ' ' + sentence
+def _set_ytd_year(note, year):
+    """Launch-based note (§4 item 17): the files are append-only since
+    launch, so a carried-over 'YTD YYYY' becomes 'since launch' — the
+    year in the note would be wrong once the file spans two years.
+    One-time rewrite: a note already saying 'since launch' is untouched."""
+    return _YTD_YEAR_RE.sub('since launch', note)
 
 # symbol key -> (Yahoo symbol, decimals, source blurb, unit)
 SPECS = {
@@ -227,7 +235,7 @@ def build(key, out_dir, check_only):
             doc['weeks'] = weeks[:-1] + [refreshed]
             doc['asOf'] = asof_label
             doc['inProgress'] = f'in progress, as of {asof_label}'
-            doc['note'] = _set_latest_week(old.get('note', ''), f'Latest week ({refreshed["label"]}) refreshed in progress as of {asof_label}; its close is not a final close.')
+            doc['note'] = _set_ytd_year(_set_latest_week(old.get('note', ''), f'Latest week ({refreshed["label"]}) refreshed in progress as of {asof_label}; its close is not a final close.'), int(refreshed['sunday'][:4]))
             if check_only:
                 print(f'{key}: would refresh current week to {refreshed}')
                 return doc
@@ -261,7 +269,7 @@ def build(key, out_dir, check_only):
         note = _set_preserved(note, 'Preserved shipped weeks (not overwritten): ' + '; '.join(preserved) + '.')
     if in_progress:
         note = _set_latest_week(note, f'Latest week ({new_weeks[-1]["label"]}) is in progress as of {asof_label}; its close is not a final close.')
-    doc['note'] = note
+    doc['note'] = _set_ytd_year(note, int(new_weeks[-1]['sunday'][:4]))
     if check_only:
         print(f'{key}: would append {len(new_weeks)} week(s), last={new_weeks[-1]}, inProgress={in_progress}')
         return doc

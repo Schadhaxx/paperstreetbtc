@@ -146,6 +146,71 @@ def load_fx_fixture(path):
     return out
 
 
+# Same grace window as tools/stock_weekly.py PACK_ROLL_GRACE_DAYS.
+PACK_ROLL_GRACE_DAYS = 7
+
+
+def _close_on(s, d):
+    """Close on date d (a dt.date) from a cmp-daily symbol, or None.
+    The launch base date's close is the file's baseClose (the series
+    starts at firstSession)."""
+    if d.isoformat() == s.get('baseDate'):
+        return s.get('baseClose')
+    dates, closes = s.get('dates') or [], s.get('closes') or []
+    if d.isoformat() in dates:
+        return closes[dates.index(d.isoformat())]
+    return None
+
+
+def pack_base_close_ok(base, s, asof):
+    """The pack's baseClose must equal the close on the pack base date
+    for asOf's year — or on the previous year's pack base date (the
+    pack is exactly one roll behind; cmp_daily's write_pack rolls it
+    later in the nightly run). cmp-daily's own baseClose is the launch
+    base (31 Dec 2025), not the tile-YTD base, so comparing the two
+    directly fails from the first 2027 session. Returns True when base
+    matches either roll, or when base is None (no pack value to check).
+    A base that matches neither is a data error."""
+    if base is None:
+        return True
+    asof_d = dt.date.fromisoformat(asof)
+    for year in (asof_d.year, asof_d.year - 1):
+        yb = dt.date(year - 1, 12, 31)
+        if s.get('basis') == 'listing':
+            pbd = max(yb, dt.date.fromisoformat(s['baseDate']))
+        else:
+            pbd = yb
+        c = _close_on(s, pbd)
+        if c is not None and abs(float(c) - float(base)) <= 0.01:
+            if year != asof_d.year and (asof_d - dt.date(asof_d.year, 1, 1)).days > PACK_ROLL_GRACE_DAYS:
+                print(f'::warning::pack baseClose {base} is still on the {year - 1} year-end base on {asof} — the January pack roll (cmp_daily write_pack) has not run; tile YTD is stale')
+            return True
+    return False
+
+
+def roll_indicator_base(sym, base, ps, asof):
+    """Indicator tiles with a numeric baseClose (USDCAD today; QQQ if it
+    ever gets one) roll their tile-YTD base here, the same rule the
+    stock rows follow in cmp_daily write_pack: from 2027 the base is the
+    last close on or before 31 Dec of the prior year. cmp_daily only
+    rolls kind 'stock' rows, so without this the indicator base would
+    stay on the launch close forever — wrong YTD from 2027 and, for
+    QQQ (checked by pack_base_close_ok), a guard failure in 2028.
+    A null base stays null. In 2026 the base is the launch close and is
+    left exactly as shipped. If the year-end bar is missing the old base
+    is kept and a warning printed (a stale tile beats no pack)."""
+    if base is None or isinstance(base, bool) or not isinstance(base, (int, float)):
+        return base
+    if asof.year <= 2026:
+        return base
+    yend = dt.date(asof.year - 1, 12, 31)
+    at = [c for d, c in ps if d <= yend]
+    if not at:
+        print(f'::warning::{sym}: no close on or before {yend} — indicator baseClose {base} not rolled')
+        return base
+    return rnd(at[-1], DECIMALS[sym])
+
+
 def build_row(sym, price_raw, prev_raw, base_close):
     nd = DECIMALS[sym]
     price = rnd(price_raw, nd)
@@ -191,10 +256,15 @@ def derive(pack_path, cmp_path, daily_dir, fx_fixture):
         if s['dates'][-1] != cmp_doc['asOf']:
             raise RuntimeError(f'cmp-daily: {sym} last {s["dates"][-1]} != asOf {cmp_doc["asOf"]}')
         # Baseline guard: the pack's baseClose must agree with cmp-daily.
+        # The pack holds the tile-YTD base (the prior year-end close,
+        # rolled every January); cmp-daily's own baseClose is the launch
+        # base (31 Dec 2025). Comparing the two directly fails from the
+        # first 2027 session, so compare against the close on the pack
+        # base date derived from cmp-daily's series instead (one roll
+        # behind is also accepted — the pack may not have rolled yet).
         base = old_rows[sym]['baseClose'] if sym in old_rows else old_inds[sym]['baseClose']
-        cmp_base = s.get('baseClose')
-        if base is not None and cmp_base != base:
-            raise RuntimeError(f'{sym}: pack baseClose {base} != cmp-daily baseClose {cmp_base} — not writing')
+        if not pack_base_close_ok(base, s, cmp_doc['asOf']):
+            raise RuntimeError(f'{sym}: pack baseClose {base} matches neither the current nor the prior pack base close in cmp-daily — not writing')
         pairs[sym] = [(dt.date.fromisoformat(d), c) for d, c in zip(s['dates'], s['closes'])]
         last_dates.append(pairs[sym][-1][0])
     for sym, fname in IND_DAILY_FILE.items():
@@ -257,15 +327,23 @@ def derive(pack_path, cmp_path, daily_dir, fx_fixture):
     for sym in STOCK_SYMS:
         old_row = old_rows[sym]
         r = build_row(sym, closes[sym][1], closes[sym][0], old_row.get('baseClose'))
-        rows.append({'baseClose': old_row.get('baseClose'), 'dayChange': r['dayChange'],
-                     'dayChangePct': r['dayChangePct'], 'name': old_row.get('name'),
-                     'prevClose': r['prevClose'], 'price': r['price'],
-                     'symbol': sym, 'ytdPct': r['ytdPct']})
+        row = {'baseClose': old_row.get('baseClose'), 'dayChange': r['dayChange'],
+               'dayChangePct': r['dayChangePct'], 'name': old_row.get('name'),
+               'prevClose': r['prevClose'], 'price': r['price'],
+               'symbol': sym, 'ytdPct': r['ytdPct']}
+        # ytdBasis is owned by the nightly pack roll (cmp_daily
+        # write_pack); this tool only carries it through so a rewrite
+        # does not drop it (review item 2). Appended last, matching
+        # write_pack's key order.
+        if old_row.get('ytdBasis') is not None:
+            row['ytdBasis'] = old_row['ytdBasis']
+        rows.append(row)
     inds = []
     for sym in IND_SYMS:
         old_row = old_inds[sym]
-        r = build_row(sym, closes[sym][1], closes[sym][0], old_row.get('baseClose'))
-        inds.append({'baseClose': old_row.get('baseClose'), 'dayChange': r['dayChange'],
+        ind_base = roll_indicator_base(sym, old_row.get('baseClose'), pairs.get(sym) or [], asof)
+        r = build_row(sym, closes[sym][1], closes[sym][0], ind_base)
+        inds.append({'baseClose': ind_base, 'dayChange': r['dayChange'],
                      'dayChangePct': r['dayChangePct'], 'name': old_row.get('name'),
                      'prevClose': r['prevClose'], 'price': r['price'],
                      'symbol': sym, 'unit': old_row.get('unit'), 'ytdPct': r['ytdPct']})
@@ -283,7 +361,7 @@ def derive(pack_path, cmp_path, daily_dir, fx_fixture):
                f"Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). "
                f"WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). "
                f"CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). "
-               f"Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). "
+               f"Base closes are the tile-YTD bases rolled by the nightly pack step (the prior year-end close, or the listing close for a symbol listed after it). "
                f"Regenerated {dlabel(asof)} by the recap job (was {dlabel(dt.date.fromisoformat(old_asof))} closes).")
     doc = {'asOf': asof.isoformat(), 'indicators': inds, 'pack': old.get('pack'),
            'removable': old.get('removable'), 'rows': rows, 'sources': sources,
