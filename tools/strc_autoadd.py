@@ -9,7 +9,7 @@ is missing from the lists below, so the site picks up each newly declared
 daily record automatically (e.g. from the daily recap job in
 .github/workflows/prices.yml).
 
-Updater design (Dec 2026):
+Updater design (Dec 2026, revised Dec 9):
 The per-record-date rate comes from the DECLARED SCHEDULE, a CSV in this
 repo at assets/data/strc_declared_schedule.csv (columns record,rate,pay —
 one row per record date), transcribed from Strategy's dividend declaration
@@ -25,17 +25,23 @@ only per-date source, and the tool validates it on load (strictly
 increasing dates, rates in (0, 1], pay == next NYSE session, December
 total $1.00). A mirror row whose date is in the schedule must agree with
 it (rate and pay) or the tool refuses — a human reconciles first.
-Yahoo is used ONLY as the "declared through" date — the last record date
-any payment in its STRC dividend feed declares (its events.dividends:
-one event per payment, covering every record date sharing that pay
-date). Its amounts are NEVER
-copied and a row is never invented past what Yahoo declares. Yahoo's
-amounts are per-PAYMENT totals, not per-record-date rates: one event
-bundles every record date sharing a pay date (the Dec 4 event of $0.10
-covers Dec 4+5+6 = 0.03+0.03+0.04), which is why copying them would break
-the unit match with Portfolio's books. Pay for each new record comes from
-the schedule (which the loader already verified is the next NYSE session
-after the ex date). Guards, all fail-safe (warn, append nothing new):
+The schedule is also the source for WHICH rows must exist: every schedule
+date with record date <= today (America/New_York) must be in the lists.
+derive_due_rows() computes them from the ledger's last record — no Yahoo
+needed. Yahoo is an ADVISORY cross-check only: when --fetch-yahoo (what
+the workflow passes) succeeds, each Yahoo event covering a due date is
+verified against the schedule sum over its covered dates (the amount-jump
+guard, integer cents, exactly 2x / exactly half fails). When the Yahoo
+fetch fails (429, late event, any error) the tool warns and continues —
+a Yahoo problem must never again block rows the schedule declares.
+Yahoo's amounts are NEVER copied and a row is never invented past what
+the schedule declares. Yahoo's amounts are per-PAYMENT totals, not
+per-record-date rates: one event bundles every record date sharing a pay
+date (the Dec 4 event of $0.10 covers Dec 4+5+6 = 0.03+0.03+0.04), which
+is why copying them would break the unit match with Portfolio's books.
+Pay for each new record comes from the schedule (which the loader already
+verified is the next NYSE session after the ex date). Guards, all fail-safe
+(warn, append nothing new):
   - missing-date hold: every calendar date being written must be in the
     schedule. If one is missing — including a whole new month, whose
     schedule is added by hand — the tool holds: it writes nothing and
@@ -49,21 +55,32 @@ after the ex date). Guards, all fail-safe (warn, append nothing new):
     cents, so the boundary is exact. The old comparison against a
     per-date flat rate false-tripped on legitimate bundles (the Dec 4
     $0.10 event vs a $0.03/$0.04 daily rate), so it is gone.
-Alert: on a hold or a guard trip the tool opens a GitHub issue (deduped
-by title — an already-open issue with the same title is left alone), so
-a human sees it even with every bot offline. It only runs in the
-workflow context: GitHub Actions sets GITHUB_ACTIONS and provides
-GITHUB_TOKEN + GITHUB_REPOSITORY automatically, so no workflow change
-and no new secret is needed. Anywhere else (local runs, tests) it does
-nothing and never touches the network, and any alert failure is
+  - fail loudly on a missing declared row: after the tool's attempt, if
+    the schedule declares any row with record date <= today that is
+    still missing from the ledger and nothing is about to write it, the
+    tool opens a GitHub issue (deduped by title) and exits 1. It never
+    logs "up to date" and passes green while a declared row is missing.
+    (Dec 8, 2026: the old code did exactly that — the mirror lagged,
+    the Yahoo fetch was skipped, and the run passed green with Dec 8
+    undeclared in the lists.) The same due-check runs on the exception
+    path (best-effort), so a block of any kind alerts instead of
+    passing silently.
+Alert: on a hold, a guard trip, or a missing declared row the tool opens
+a GitHub issue (deduped by title — an already-open issue with the same
+title is left alone), so a human sees it even with every bot offline. It
+only runs in the workflow context: GitHub Actions sets GITHUB_ACTIONS and
+provides GITHUB_TOKEN + GITHUB_REPOSITORY automatically, so no workflow
+change and no new secret is needed. Anywhere else (local runs, tests) it
+does nothing and never touches the network, and any alert failure is
 non-fatal — the alert must never break the tool.
-The mirror itself is still hand-updated by Portfolio. The Yahoo extension
-is opt-in (--fetch-yahoo, what the workflow passes); without it the tool
-is mirror-only, exactly as before, and fully testable offline. New rows
-are written to the mirror CSV as well as the three lists, so the CSV
-stays the record of what was applied. A MIRROR STALE warning (stderr)
-means the mirror itself lags today by 2+ days; it never changes the exit
-code.
+The mirror is the record of what was applied. The tool writes every new
+row to the mirror CSV as well as the three lists, and it backfills ledger
+rows the mirror lacks (each verified against the schedule first) — a
+hand-added ledger row belongs in the mirror too. The Yahoo extension is
+opt-in (--fetch-yahoo, what the workflow passes); without it the tool is
+schedule-driven and fully testable offline. A MIRROR STALE warning
+(stderr) means the mirror itself lags today by 2+ days; it never changes
+the exit code.
 
 Lists updated — all must stay identical (tools/datatest.py DIV-NOV checks
 compare.js and recap/2026-10 against ledger.js):
@@ -85,15 +102,19 @@ a transient failure never blocks the recap or the prices. Rules:
   - writes are all-or-nothing: everything is validated first, then each
     file is rewritten via a .tmp file + os.replace
 
-usage: python3 tools/strc_autoadd.py [--repo .] [--csv assets/data/strc_dividends_applied.csv] [--schedule assets/data/strc_declared_schedule.csv] [--dry-run] [--fetch-yahoo] [--yahoo-file PATH]
+usage: python3 tools/strc_autoadd.py [--repo .] [--csv assets/data/strc_dividends_applied.csv] [--schedule assets/data/strc_declared_schedule.csv] [--dry-run] [--fetch-yahoo] [--yahoo-file PATH] [--today YYYY-MM-DD]
   exit 0: lists already complete, or new rows appended
-  exit 1: nothing written (see the warning)
-  exit 2 (dry-run only): rows are pending — the lists lag the mirror
+  exit 1: nothing written (see the warning) — hold, guard trip, missing
+          declared row, or any other failure
+  exit 2 (dry-run only): rows are pending — the lists lag the schedule
   A MIRROR STALE warning (stderr) means the mirror itself lags today by
   2+ days; it never changes the exit code.
-  --fetch-yahoo extends the lists from the declared schedule up to
-  Yahoo's declared-through date (see above); --yahoo-file PATH reads
-  Yahoo chart JSON from a file instead of the network, for tests.
+  --fetch-yahoo is an advisory cross-check only (the amount-jump guard
+  over Yahoo events covering due dates); a failed fetch never blocks a
+  row the schedule declares. --yahoo-file PATH reads Yahoo chart JSON
+  from a file instead of the network, for tests. --today YYYY-MM-DD
+  overrides today's date for the due check; tests only — the workflow
+  never passes it.
 """
 import argparse
 import calendar
@@ -280,6 +301,85 @@ def coverage_sum(schedule, event_date, holidays):
     return total, end
 
 
+def today_et():
+    """Today's date in America/New_York (the market calendar)."""
+    try:
+        import zoneinfo
+        return dt.datetime.now(dt.timezone.utc).astimezone(
+            zoneinfo.ZoneInfo('America/New_York')).date()
+    except Exception:
+        return dt.date.today()
+
+
+def guard_check(events, schedule, latest, holidays):
+    """(warnings, tripped) — the amount-jump guard over Yahoo events.
+
+    Each event whose payment covers a record date after `latest` is
+    verified against the SUM of the schedule rates over the record dates
+    it covers (integer cents; exactly 2x and exactly half both fail).
+    Pure function; the caller decides what a trip means (hold + alert).
+    """
+    for e in sorted(events):
+        cov_end = next_session(e, holidays) - dt.timedelta(days=1)
+        if cov_end <= latest:
+            continue  # this payment covers only dates already written
+        total, _end = coverage_sum(schedule, e, holidays)
+        if total is None:
+            continue  # cannot verify this event; the missing-date hold
+            # already covers every date being written.
+        amt_c = _cents(events[e])
+        if amt_c >= 2 * total or 2 * amt_c <= total:
+            return (['Yahoo STRC amount $%s on %s is >= 2x or <= half '
+                     'the scheduled $%.2f for the record dates it covers; '
+                     'skipping the extension — the rate may have changed '
+                     'or the feed may be wrong'
+                     % (events[e], e, total / 100)], True)
+    return [], False
+
+
+def derive_due_rows(schedule, latest, today, holidays):
+    """New STRC records from the declared schedule, through `today`.
+    Pure function — the schedule is the source for which rows must exist,
+    so no Yahoo fetch is needed. `latest` is the last record date already
+    in the ledger (a date). Returns (new_rows, warnings, held) like
+    derive_schedule_rows: held is None, or 'missing' when a date in the
+    range is absent from the schedule — including `today` being past the
+    schedule's last date, i.e. a new month's schedule is needed before
+    the auto-add can continue.
+    """
+    if today <= latest:
+        return [], [], None
+    missing = [d for d in _daterange(latest + dt.timedelta(days=1), today)
+               if d not in schedule]
+    if missing:
+        first = missing[0]
+        last_sched = max(schedule)
+        if first > last_sched:
+            msg = ('schedule ends %s; %s is beyond it — a new month\'s '
+                   'schedule is needed before the auto-add can continue'
+                   % (last_sched, first))
+        else:
+            msg = ('schedule missing rate for %s; holding — the declared '
+                   'schedule has a gap' % first)
+        return [], [msg], 'missing'
+    rows = []
+    for d in _daterange(latest + dt.timedelta(days=1), today):
+        amt_str, pay_str = schedule[d]
+        rows.append((d.isoformat(), d.isoformat(), pay_str, amt_str))
+    return rows, [], None
+
+
+def due_pending(schedule, led_rows, writing, today):
+    """Record dates the schedule declares through `today` that are still
+    missing from the ledger AND not about to be written. Pure function —
+    the fail-loudly check: a non-empty result means the tool must alert
+    and exit 1, never log "up to date" and pass green."""
+    have = {r[0] for r in led_rows}
+    return [d.isoformat() for d in sorted(schedule)
+            if d <= today and d.isoformat() not in have
+            and d.isoformat() not in writing]
+
+
 def derive_schedule_rows(mirror_rows, schedule, events, holidays):
     """New STRC records from the declared schedule, up to Yahoo's
     declared-through date. Pure function.
@@ -344,22 +444,9 @@ def derive_schedule_rows(mirror_rows, schedule, events, holidays):
                    'schedule has a gap' % first)
         return [], [msg], 'missing'
     # jump guard (integer cents; exactly 2x and exactly half both fail).
-    for e in sorted(events):
-        cov_end = next_session(e, holidays) - dt.timedelta(days=1)
-        if cov_end <= latest:
-            continue  # this payment covers only dates already written
-        total, _end = coverage_sum(schedule, e, holidays)
-        if total is None:
-            continue  # cannot verify this event; the hold above already
-            # covers every date being written, so an unverifiable event
-            # here only spans dates past declared-through.
-        amt_c = _cents(events[e])
-        if amt_c >= 2 * total or 2 * amt_c <= total:
-            return [], ['Yahoo STRC amount $%s on %s is >= 2x or <= half '
-                        'the scheduled $%.2f for the record dates it covers; '
-                        'skipping the extension — the rate may have changed '
-                        'or the feed may be wrong'
-                        % (events[e], e, total / 100)], 'guard'
+    warns, tripped = guard_check(events, schedule, latest, holidays)
+    if tripped:
+        return [], warns, 'guard'
     rows = []
     for d in _daterange(latest + dt.timedelta(days=1), declared):
         amt_str, pay_str = schedule[d]
@@ -586,69 +673,45 @@ def main(argv=None):
                     default='assets/data/strc_declared_schedule.csv')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--fetch-yahoo', action='store_true',
-                    help='extend the lists from the declared schedule up to '
-                         'Yahoo declared-through (workflow)')
+                    help='advisory Yahoo cross-check: run the amount-jump '
+                         'guard over Yahoo events covering due dates '
+                         '(workflow)')
     ap.add_argument('--yahoo-file',
                     help='read Yahoo chart JSON from a file instead of the network (tests)')
+    ap.add_argument('--today', default=None,
+                    help='override today (YYYY-MM-DD) for the due check; '
+                         'tests only — the workflow never passes it')
     a = ap.parse_args(argv)
     repo = a.repo
     csv_path = os.path.join(repo, a.csv)
     sched_path = os.path.join(repo, a.schedule)
+    led_path = os.path.join(repo, 'assets/js/ledger.js')
+    cmp_path = os.path.join(repo, 'assets/js/compare.js')
+    try:
+        today = (_parse_date(a.today, '--today') if a.today
+                 else today_et())
+    except ValueError as e:
+        print('strc_autoadd: WARNING %s' % e, file=sys.stderr)
+        return 3
     try:
         mirror = read_csv(csv_path)
         lag = mirror_lag_days(mirror)
         if lag > 1:
             # Lag signal, not a failure: the mirror itself is behind
-            # Portfolio, so the site will fall behind until a human (or the
-            # Yahoo extension below) adds the row. The exit code is
-            # unchanged; the step still appends whatever the mirror has,
-            # and the workflow still commits the lists.
+            # Portfolio. The site no longer falls behind with it — the
+            # schedule-driven derive appends due rows regardless, and
+            # backfills the mirror. The exit code is unchanged.
             print('strc_autoadd: WARNING MIRROR STALE — latest record %s '
-                  'is %d day(s) old; Portfolio has not published a newer '
-                  'record, so the site will fall behind until the mirror '
-                  'gains a row' % (max(r[0] for r in mirror), lag),
+                  'is %d day(s) old; the mirror lags Portfolio'
+                  % (max(r[0] for r in mirror), lag),
                   file=sys.stderr)
         check_rows(mirror, 'mirror')
         schedule = read_schedule(sched_path, load_holidays())
         check_mirror_vs_schedule(mirror, schedule)
-        yahoo_rows = []
-        if a.fetch_yahoo or a.yahoo_file:
-            if a.yahoo_file:
-                try:
-                    with open(a.yahoo_file) as f:
-                        events = parse_yahoo_dividends(json.load(f))
-                    fetch_err = None
-                except Exception as e:
-                    events, fetch_err = {}, 'cannot read %s (%s)' % (a.yahoo_file, e)
-            else:
-                events, fetch_err = fetch_yahoo_dividends()
-            if fetch_err:
-                print('strc_autoadd: WARNING Yahoo extension skipped (%s); '
-                      'mirror-only' % fetch_err, file=sys.stderr)
-            else:
-                yahoo_rows, warns, held = derive_schedule_rows(
-                    mirror, schedule, events, load_holidays())
-                for w in warns:
-                    print('strc_autoadd: WARNING %s' % w, file=sys.stderr)
-                if held:
-                    kind = 'HOLD' if held == 'missing' else 'guard trip'
-                    title = ('STRC auto-add %s: %s'
-                             % (kind, warns[0] if warns else held))
-                    body = ('\n'.join(warns) +
-                            '\n\nTool: tools/strc_autoadd.py (prices.yml '
-                            'recap job). No records were written. A human '
-                            'needs to reconcile the declared schedule, the '
-                            'mirror and the Yahoo feed.')
-                    created, note = open_github_issue(title, body)
-                    print('strc_autoadd: alert %s' % note, file=sys.stderr)
-                    return 1
-                if yahoo_rows:
-                    check_rows(mirror + yahoo_rows, 'mirror+schedule')
-                    mirror = mirror + yahoo_rows
-        led_path = os.path.join(repo, 'assets/js/ledger.js')
+        # Read the lists first: the schedule-driven derive resumes from
+        # the ledger's last record.
         led_text, led_rows = read_ledger(led_path)
         check_rows(led_rows, 'ledger.js')
-        cmp_path = os.path.join(repo, 'assets/js/compare.js')
         cmp_text, cmp_rows = read_list3(cmp_path)
         led3 = [(e, p, a) for _, e, p, a in led_rows]
         if [(e, p, float(x)) for e, p, x in cmp_rows] != \
@@ -672,6 +735,56 @@ def main(argv=None):
                 raise ValueError('%s strc list is neither the ledger list '
                                  'nor a prefix of it; reconcile by hand first'
                                  % os.path.relpath(p, repo))
+        # The declared schedule is the source for which rows must exist.
+        last = led_rows[-1][0]
+        last_d = dt.date.fromisoformat(last)
+        due, warns, held = derive_due_rows(schedule, last_d, today,
+                                           load_holidays())
+        for w in warns:
+            print('strc_autoadd: WARNING %s' % w, file=sys.stderr)
+        if held:
+            title = ('STRC auto-add HOLD: %s' % (warns[0] if warns else held))
+            body = ('\n'.join(warns) +
+                    '\n\nTool: tools/strc_autoadd.py (prices.yml '
+                    'recap job). No records were written. A human '
+                    'needs to reconcile the declared schedule and the '
+                    'mirror.')
+            created, note = open_github_issue(title, body)
+            print('strc_autoadd: alert %s' % note, file=sys.stderr)
+            return 1
+        # Yahoo is advisory only: run the amount-jump guard over events
+        # covering due dates. A failed fetch never blocks a row the
+        # schedule declares; a trip holds and alerts.
+        if a.fetch_yahoo or a.yahoo_file:
+            if a.yahoo_file:
+                try:
+                    with open(a.yahoo_file) as f:
+                        events = parse_yahoo_dividends(json.load(f))
+                    fetch_err = None
+                except Exception as e:
+                    events, fetch_err = {}, 'cannot read %s (%s)' % (a.yahoo_file, e)
+            else:
+                events, fetch_err = fetch_yahoo_dividends()
+            if fetch_err:
+                print('strc_autoadd: WARNING Yahoo advisory cross-check '
+                      'skipped (%s); schedule-driven' % fetch_err,
+                      file=sys.stderr)
+            else:
+                warns, tripped = guard_check(events, schedule, last_d,
+                                             load_holidays())
+                for w in warns:
+                    print('strc_autoadd: WARNING %s' % w, file=sys.stderr)
+                if tripped:
+                    title = ('STRC auto-add guard trip: %s'
+                             % (warns[0] if warns else 'guard'))
+                    body = ('\n'.join(warns) +
+                            '\n\nTool: tools/strc_autoadd.py (prices.yml '
+                            'recap job). No records were written. A human '
+                            'needs to reconcile the declared schedule, the '
+                            'mirror and the Yahoo feed.')
+                    created, note = open_github_issue(title, body)
+                    print('strc_autoadd: alert %s' % note, file=sys.stderr)
+                    return 1
         have = {r: (e, p, a) for r, e, p, a in led_rows}
         for r in mirror:
             if r[0] in have and have[r[0]] != (r[1], r[2], r[3]):
@@ -679,51 +792,107 @@ def main(argv=None):
                     'mirror row %s disagrees with ledger.js (%s vs %s); '
                     'reconcile by hand first' % (r[0], r[1:], have[r[0]]))
         missing = [r for r in mirror if r[0] not in have]
-        last = led_rows[-1][0]
         for r in missing:
             if r[0] <= last:
                 raise ValueError('mirror row %s is not after the last ledger '
                                  'record %s; no backfill' % (r[0], last))
-        # Schedule rows the ledger already has (hand-added): they still belong
-        # in the mirror CSV, unless they disagree with the ledger.
-        csv_new = []
-        for r in yahoo_rows:
-            if r[0] in have and have[r[0]] != (r[1], r[2], r[3]):
-                raise ValueError(
-                    'schedule row %s disagrees with ledger.js (%s vs %s); '
-                    'reconcile by hand first' % (r[0], r[1:], have[r[0]]))
-            if r[0] not in have:
+        # New rows to write to the lists: due schedule rows first, then
+        # mirror rows the ledger lacks (a shared record date must agree
+        # — both already agree with the schedule, so this is a safety
+        # net, not a new rule).
+        to_write = list(due)
+        by_rec = {r[0]: r for r in to_write}
+        for r in missing:
+            if r[0] in by_rec:
+                if by_rec[r[0]][1:] != r[1:]:
+                    raise ValueError(
+                        'mirror row %s disagrees with the declared schedule '
+                        '(%s vs %s); reconcile by hand first'
+                        % (r[0], r[1:], by_rec[r[0]][1:]))
+            else:
+                to_write.append(r)
+                by_rec[r[0]] = r
+        check_rows(led_rows + to_write, 'ledger+new')
+        # The mirror gains every row being written, plus ledger rows it
+        # lacks (hand-added rows belong in the mirror too — each verified
+        # against the schedule first). The CSV is rebuilt sorted, so a
+        # backfilled older row can never land out of order.
+        mirror_recs = {r[0] for r in mirror}
+        csv_new = [r for r in to_write if r[0] not in mirror_recs]
+        for r in led_rows:
+            if r[0] in mirror_recs or r[0] in by_rec:
+                continue
+            d = dt.date.fromisoformat(r[0])
+            if d in schedule and schedule[d] == (r[3], r[2]):
                 csv_new.append(r)
-        if not missing and not csv_new:
+        # Fail loudly: a schedule-declared row <= today that is still
+        # missing from the ledger and nothing is about to write must
+        # never pass green as "up to date".
+        pending = due_pending(schedule, led_rows,
+                              {r[0] for r in to_write}, today)
+        if pending:
+            msg = ('declared STRC row(s) missing from the ledger: %s'
+                   % ', '.join(pending))
+            print('strc_autoadd: WARNING %s' % msg, file=sys.stderr)
+            if a.dry_run:
+                return 2
+            title = ('STRC auto-add: declared row(s) missing: %s'
+                     % ', '.join(pending))
+            body = (msg + '\n\nThe schedule declares these record dates '
+                    'on or before %s, but the ledger lacks them after the '
+                    'tool\'s attempt (guard trip, hold, or another block). '
+                    'A human needs to reconcile the declared schedule, the '
+                    'mirror and the ledger.' % today)
+            created, note = open_github_issue(title, body)
+            print('strc_autoadd: alert %s' % note, file=sys.stderr)
+            return 1
+        if not to_write and not csv_new:
             print('strc_autoadd: up to date (%d records)' % len(led_rows))
             return 0
         if a.dry_run:
             print('strc_autoadd: would append %d record(s)%s: %s'
-                  % (len(missing),
-                     ' (%d from schedule)' % len(csv_new) if csv_new else '',
-                     ', '.join(r[0] for r in missing)))
+                  % (len(to_write),
+                     ' (%d to the mirror)' % len(csv_new) if csv_new else '',
+                     ', '.join(r[0] for r in to_write)))
             return 2
         writes = []
-        if missing:
-            writes += [(led_path, append_ledger(led_text, missing)),
-                       (cmp_path, append_list3(cmp_text, missing))]
-            writes += [(p, append_list3(t, missing)) for p, t in recap]
+        if to_write:
+            writes += [(led_path, append_ledger(led_text, to_write)),
+                       (cmp_path, append_list3(cmp_text, to_write))]
+            writes += [(p, append_list3(t, to_write)) for p, t in recap]
         if csv_new:
-            csv_text = open(csv_path).read()
-            if not csv_text.endswith('\n'):
-                csv_text += '\n'
+            all_csv = sorted(mirror + csv_new, key=lambda r: r[0])
             writes.append((csv_path,
-                           csv_text + ''.join('%s,%s,%s,%s\n' % r
-                                              for r in csv_new)))
+                           'record,ex,pay,amount\n' +
+                           ''.join('%s,%s,%s,%s\n' % r for r in all_csv)))
         write_all_or_nothing(writes)
         print('strc_autoadd: appended %d record(s)%s: %s'
-              % (len(missing),
-                 ' (%d from schedule)' % len(csv_new) if csv_new else '',
-                 ', '.join(r[0] for r in missing)))
+              % (len(to_write),
+                 ' (%d to the mirror)' % len(csv_new) if csv_new else '',
+                 ', '.join(r[0] for r in to_write)))
         return 0
     except Exception as e:  # fail-safe: warn, change nothing
         print('strc_autoadd: WARNING skipped (%s); lists unchanged' % e,
               file=sys.stderr)
+        # Best-effort fail-loudly: if a declared row <= today is missing
+        # from the ledger, alert even though the run failed — a block of
+        # any kind must not pass silently.
+        try:
+            sched = read_schedule(sched_path, load_holidays())
+            _t, _rows = read_ledger(led_path)
+            pend = due_pending(sched, _rows, set(), today)
+            if pend:
+                title = ('STRC auto-add: declared row(s) missing: %s'
+                         % ', '.join(pend))
+                body = ('The tool failed (%s) and the schedule declares '
+                        'these record dates on or before %s that the ledger '
+                        'lacks: %s. A human needs to reconcile the declared '
+                        'schedule, the mirror and the ledger.'
+                        % (e, today, ', '.join(pend)))
+                _c, note = open_github_issue(title, body)
+                print('strc_autoadd: alert %s' % note, file=sys.stderr)
+        except Exception:
+            pass
         return 1
 
 

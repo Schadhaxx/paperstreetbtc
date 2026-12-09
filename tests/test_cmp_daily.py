@@ -220,6 +220,65 @@ chk('daily loader maps ind-daily-gold to GOLD',
     _real_daily.get('GOLD', {}).get(dt.date(2026, 11, 27)) == 3668.5,
     _real_daily.get('GOLD', {}).get(dt.date(2026, 11, 27)))
 
+# Frozen history wins over a Yahoo bar (P5: one canonical value).
+# Dec 9, 2026: BTC 2026-12-08 — Yahoo says $47,297.52, the data-branch
+# heal (Tiingo final $47,287.28) is the frozen value, so cmp-daily must
+# keep $47,287.28 on the next run instead of re-pulling Yahoo's bar.
+def _payload_btc_dec8():
+    sess = ['2026-12-07', '2026-12-08', '2026-12-09']
+    ts, cl = [], []
+    for i, d in enumerate(sess):
+        y, m, dd = map(int, d.split('-'))
+        ts.append(int(dt.datetime(y, m, dd, 12, tzinfo=dt.timezone.utc).timestamp()))
+        cl.append([47403.43, 47297.52, 47000.0][i])
+    return {'meta': {'currency': 'USD'}, 'indicators': {'quote': [{'close': cl}]}, 'timestamp': ts}
+
+fb_f = []
+got_f = cd.closes_from_yahoo_payload('BTC-USD', _payload_btc_dec8(), 'utc',
+                                     history={'2026-12-08': {'BTC': 47287.280696}},
+                                     shipped={}, fallbacks=fb_f,
+                                     frozen={('BTC', '2026-12-08')})
+chk('frozen history overrides Yahoo bar', got_f[dt.date(2026, 12, 8)] == 47287.28,
+    str(got_f.get(dt.date(2026, 12, 8))))
+chk('frozen override recorded with source',
+    len(fb_f) == 1 and fb_f[0][0] == 'BTC' and fb_f[0][3] == 'site history (frozen)', str(fb_f))
+chk('non-frozen dates keep Yahoo bar',
+    got_f[dt.date(2026, 12, 7)] == 47403.43 and got_f[dt.date(2026, 12, 9)] == 47000.0, str(got_f))
+fb_f2 = []
+got_f2 = cd.closes_from_yahoo_payload('BTC-USD', _payload_btc_dec8(), 'utc',
+                                      history={'2026-12-08': {'BTC': 47287.280696}},
+                                      shipped={}, fallbacks=fb_f2,
+                                      frozen=set())
+chk('no frozen set: Yahoo bar wins', got_f2[dt.date(2026, 12, 8)] == 47297.52 and not fb_f2,
+    str(got_f2.get(dt.date(2026, 12, 8))))
+fb_f3 = []
+got_f3 = cd.closes_from_yahoo_payload('BTC-USD', _payload_btc_dec8(), 'utc',
+                                      history={'2026-12-08': {'BTC': 47297.519531}},
+                                      shipped={}, fallbacks=fb_f3,
+                                      frozen={('BTC', '2026-12-08')})
+chk('frozen value equal to Yahoo bar: no fallback logged',
+    got_f3[dt.date(2026, 12, 8)] == 47297.52 and not fb_f3, str(fb_f3))
+
+# load_history_frozen: frozen = in closes, not provisional, not a
+# non-Yahoo fallback. A 'yahoo-unchecked-frozen' entry is a Yahoo value
+# the rebuild froze, so it counts; a Coinbase fallback does not.
+_frozen_doc = {'closes': {'2026-12-08': {'BTC': 47297.519531, 'MSTR': 64.4},
+                          '2026-12-07': {'BTC': 47403.433594},
+                          '2026-12-06': {'BTC': 46000.0}},
+               'btc_provisional': ['2026-12-07'],
+               'fallback_sources': {'2026-12-06': {'BTC': 'coinbase-unchecked'},
+                                    '2026-12-08': {'MSTR': 'yahoo-unchecked-frozen'}}}
+with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as _tf:
+    json.dump(_frozen_doc, _tf)
+    _frozen_path = _tf.name
+_frozen_set = cd.load_history_frozen(_frozen_path)
+chk('load_history_frozen: primary value frozen', ('BTC', '2026-12-08') in _frozen_set, _frozen_set)
+chk('load_history_frozen: yahoo-unchecked-frozen counts', ('MSTR', '2026-12-08') in _frozen_set, _frozen_set)
+chk('load_history_frozen: provisional BTC not frozen', ('BTC', '2026-12-07') not in _frozen_set, _frozen_set)
+chk('load_history_frozen: coinbase fallback not frozen', ('BTC', '2026-12-06') not in _frozen_set, _frozen_set)
+chk('load_history_frozen: unreadable file is empty set',
+    cd.load_history_frozen('/nonexistent/history.json') == set())
+
 # Yahoo-symbol mapping: the fallback sources are keyed by the SITE
 # symbol, but the Yahoo path passes the Yahoo symbol. BTC-USD and
 # BRK-B must be looked up as BTC and BRK.B, or the fallback silently
@@ -308,7 +367,7 @@ try:
     e2e_ship_missing = os.path.join(td5, 'nonesuch.json')
     e2e_out = os.path.join(td5, 'cmp-daily.json')
 
-    def _stub_fetch(spec, history=None, shipped=None, fallbacks=None, daily=None):
+    def _stub_fetch(spec, history=None, shipped=None, fallbacks=None, daily=None, frozen=None):
         pairs = []
         base_day = dt.date.fromisoformat(spec['base'])
         if spec['calendar'] == 'utc':
@@ -325,7 +384,7 @@ try:
                 if spec['yahoo'] == 'TSLA' and d == dt.date(2026, 1, 6):
                     close = None
                 pairs.append((stamp, close))
-        return cd.closes_from_pairs(spec['yahoo'], pairs, spec['calendar'], history, shipped, fallbacks, daily)
+        return cd.closes_from_pairs(spec['yahoo'], pairs, spec['calendar'], history, shipped, fallbacks, daily, frozen)
 
     _real_fetch = cd.fetch_yahoo
     cd.fetch_yahoo = _stub_fetch
@@ -356,7 +415,7 @@ try:
                                 '--status-out', e2e_stat])
             chk('e2e summary run still exits 0 with a fallback', rc_s == 0, bufs.getvalue())
             sum_txt = open(e2e_sum).read() if os.path.exists(e2e_sum) else ''
-            chk('job summary reports 1 fallback', '1 Yahoo-null fallback(s) used' in sum_txt, sum_txt)
+            chk('job summary reports 1 fallback', '1 fallback(s) used' in sum_txt, sum_txt)
             chk('job summary lists symbol, date, close, source',
                 '| TSLA | 2026-01-06 | 103.0 | site history |' in sum_txt, sum_txt)
             chk('log carries the by-source count', 'fallbacks by source: site history=1' in bufs.getvalue(), bufs.getvalue())
@@ -384,7 +443,7 @@ try:
         # zero fallbacks: summary still says so (an absent section = tool did not run)
         rep0 = cd.surface_fallbacks([], None, os.path.join(td5, 'sum0.md'))
         chk('zero-fallback report', rep0 == {'count': 0, 'bySource': {}, 'items': []}, rep0)
-        chk('zero-fallback summary written', '0 Yahoo-null fallbacks used' in open(os.path.join(td5, 'sum0.md')).read())
+        chk('zero-fallback summary written', '0 fallbacks used' in open(os.path.join(td5, 'sum0.md')).read())
         if os.path.exists(e2e_out):
             os.remove(e2e_out)
         buf2 = io.StringIO()

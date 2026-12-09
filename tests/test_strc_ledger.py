@@ -16,26 +16,31 @@ amount; the mirror gains a row when Portfolio applies a new record):
   3. record dates are unique and strictly increasing; record < pay and
      ex < pay; amounts in (0, 1]
   4. tools/strc_autoadd.py --dry-run reports up to date — i.e. the
-     auto-add has nothing left to append
+     auto-add has nothing left to append. Pinned with --today <ledger
+     last date> so the check is deterministic whenever it runs: without
+     the pin, the schedule-driven derive would find the next day due
+     the morning after this lands.
   5. the auto-add appends cleanly: on a temp copy of the lists + mirror
      with one extra mirror row, the tool appends exactly that row to
      ledger.js, compare.js and the live recap pages (frozen pages
-     untouched), and the result still parses
+     untouched), and the result still parses. Pinned with --today
+     <ledger last date> (same determinism as (4)).
   6. the mirror-staleness signal: tools/strc_autoadd.mirror_lag_days
      reports the lag in days — fresh at 0-1 (latest record today or
      yesterday), stale at 2+. The lag is the signal the workflow log
      carries when Portfolio has not published a newer record; the check
      uses relative dates so it is deterministic whenever it runs.
-  7. the Yahoo extension appends: on a temp copy, with a fixture Yahoo
-     chart JSON declaring through Dec 8, the tool appends Dec 8 (pay
-     Dec 9, $0.03) to ledger.js, compare.js, the live recap pages AND
-     the mirror CSV — at the rates in the declared schedule, never
+  7. the Yahoo advisory cross-check, end to end on a temp copy with a
+     fixture Yahoo chart JSON (deterministic, no network): with a Dec 10
+     event of $0.03 and --today 2026-12-10, the tool appends Dec 10
+     (pay Dec 11, $0.03) to ledger.js, compare.js, the live recap pages
+     AND the mirror CSV — at the rates in the declared schedule, never
      Yahoo's amounts. (The Dec 5+6 bundle case lives at (9)(b)/(e):
      the Dec 4 event of $0.10 covers Dec 4+5+6.)
-  8. the amount-jump guard: with a fixture declaring a Dec 4 event of
-     $0.20 — exactly 2x the scheduled $0.10 for the Dec 4-6 bundle —
-     the tool holds (rc 1), warns, and the ledger is unchanged; exactly
-     half ($0.05) trips too.
+  8. the amount-jump guard: with a fixture declaring a Dec 10 event of
+     $0.06 — exactly 2x the scheduled $0.03 for Dec 10 — the tool holds
+     (rc 1), warns, and the ledger is unchanged; exactly half ($0.02
+     on Dec 15, whose scheduled rate is $0.04) trips too.
   9. the derive pure function + the schedule loader: the December
      schedule (31 dates, $1.00 total, pay dates incl. Dec 4/5/6 → Dec 7
      and Dec 31 → Jan 4, 2027), the Dec 4-6 bundle (schedule
@@ -53,12 +58,30 @@ amount; the mirror gains a row when Portfolio applies a new record):
      are now checked as JS, not just as rows: node --check where node
      exists, plus a tail check that pins the exact ``]]};`` ending.
   11. a Yahoo 0.05 day never changes the written rate: with a fixture
-     declaring Dec 8 at $0.05 (inside the jump guard's band, so no
-     skip), the tool still appends Dec 8 at the schedule's $0.03 —
+     declaring Dec 10 at $0.05 (inside the jump guard's band, so no
+     skip), the tool still appends Dec 10 at the schedule's $0.03 —
      Yahoo's amounts are never copied.
   12. the alert path, offline with a stubbed opener: disabled outside
      the workflow context (no network), dedup by title (an already-open
      issue is left alone), creates once, and any failure is non-fatal.
+  13. the schedule drives the append with no Yahoo at all: on a temp
+     copy, with --today 2026-12-10 and no --yahoo-file/--fetch-yahoo,
+     the tool appends Dec 10 (pay Dec 11, $0.03) to the lists and the
+     mirror. A Yahoo 429 or a late Yahoo event must no longer block
+     rows the schedule declares (Dec 8, 2026: the old code passed
+     green with Dec 8 undeclared because the Yahoo fetch was skipped).
+  14. fail loudly on a missing declared row: (a) end to end, a guard
+     trip alerts and exits 1, and the run never logs "up to date";
+     (b) the due_pending pure function: a schedule-declared date <=
+     today that is missing from the ledger and not about to be written
+     is pending, and it clears once the row is in the ledger or in the
+     write set; (c) the derive_due_rows pure function: due rows come
+     from the schedule through today, a gap holds, and a today past
+     the schedule's last date holds as a new-month schedule is needed.
+  15. the mirror backfill: on a temp copy whose mirror CSV lacks a row
+     the ledger already has (the Dec 5–7 hand-add case), the tool
+     backfills that row into the mirror — verified against the schedule
+     first — without touching the ledger.
 
 When check 1 fails, the fix is to add the missing row(s) to the mirror and
 let the auto-add (or a hand edit of the three lists) catch the ledger up;
@@ -177,9 +200,13 @@ def main():
 
     # (4) the auto-add has nothing left to append. The tool ships with
     # this test, so it is resolved against the test's own repo root,
-    # while the lists under test come from --repo.
+    # while the lists under test come from --repo. --today is pinned to
+    # the ledger's last record: the derive is schedule-driven, so
+    # without the pin the next calendar day would be due the morning
+    # after this lands and the check would go red for a correct tree.
     tool = os.path.join(ROOT, 'tools/strc_autoadd.py')
-    r = subprocess.run([sys.executable, tool, '--repo', repo, '--dry-run'],
+    r = subprocess.run([sys.executable, tool, '--repo', repo, '--dry-run',
+                        '--today', led[-1][0]],
                        capture_output=True, text=True, timeout=60)
     chk('strc_autoadd --dry-run reports up to date',
         r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
@@ -189,9 +216,10 @@ def main():
     # first half of the list's own ``]]`` terminator). The tool is
     # imported here (it is also used by (6) and (9) below); the temp
     # mirror row's pay comes from next_session, which is what the
-    # declared schedule says (Dec 5 is a Saturday, so its pay is Dec 7,
-    # not Dec 6) — the tool refuses a mirror row that disagrees with
-    # the schedule.
+    # declared schedule says — the tool refuses a mirror row that
+    # disagrees with the schedule. --today is pinned to the ledger's
+    # last record so the schedule-driven derive adds nothing of its
+    # own and exactly the one mirror row is appended.
     sys.path.insert(0, os.path.join(ROOT, 'tools'))
     import strc_autoadd
     import datetime as dt
@@ -210,10 +238,14 @@ def main():
         last_rec = dt.date.fromisoformat(led[-1][0])
         nxt = last_rec + dt.timedelta(days=1)
         pay = strc_autoadd.next_session(nxt, strc_autoadd.load_holidays())
+        _sched5 = strc_autoadd.read_schedule(
+            os.path.join(repo, 'assets/data/strc_declared_schedule.csv'),
+            strc_autoadd.load_holidays())
         with open(os.path.join(tmp, 'assets/data/strc_dividends_applied.csv'),
                   'a') as f:
-            f.write('%s,%s,%s,0.03\n' % (nxt, nxt, pay))
-        r = subprocess.run([sys.executable, tool, '--repo', tmp],
+            f.write('%s,%s,%s,%s\n' % (nxt, nxt, pay, _sched5[nxt][0]))
+        r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                            '--today', led[-1][0]],
                            capture_output=True, text=True, timeout=60)
         chk('strc_autoadd appends one extra mirror row (temp copy)',
             r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
@@ -263,8 +295,8 @@ def main():
         strc_autoadd.mirror_lag_days(_rows(_today - _dt.timedelta(days=3)),
                                      _today) == 3)
 
-    # (7)+(8) the Yahoo extension, end to end on temp copies with a
-    # fixture Yahoo chart JSON (deterministic, no network).
+    # (7)+(8) the Yahoo advisory cross-check, end to end on temp copies
+    # with a fixture Yahoo chart JSON (deterministic, no network).
     import json as _json
 
     def _yahoo_fixture(amounts):
@@ -288,49 +320,56 @@ def main():
                         os.path.join(tmp, 'recap'), dirs_exist_ok=True)
         return tmp
 
+    # (7) the Yahoo advisory cross-check, end to end on a temp copy
+    # with a fixture Yahoo chart JSON (deterministic, no network). The
+    # schedule drives the append; Yahoo only verifies the amount. With
+    # a Dec 10 event of $0.03 and --today 2026-12-10, the tool appends
+    # Dec 10 (pay Dec 11, $0.03) to the lists and the mirror.
     D = _dt.date
     try:
         tmp = _temp_tree()
         fx = os.path.join(tmp, 'yahoo.json')
         with open(fx, 'w') as f:
-            _json.dump(_yahoo_fixture({D(2026, 12, 7): 0.03,
-                                       D(2026, 12, 8): 0.03}), f)
+            _json.dump(_yahoo_fixture({D(2026, 12, 10): 0.03}), f)
         r = subprocess.run([sys.executable, tool, '--repo', tmp,
-                            '--yahoo-file', fx],
+                            '--yahoo-file', fx, '--today', '2026-12-10'],
                            capture_output=True, text=True, timeout=60)
-        chk('Yahoo extension appends Dec 8 from the schedule (temp copy)',
+        chk('Yahoo advisory present: schedule appends Dec 10 (temp copy)',
             r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
         if r.returncode == 0:
             led3 = LEDGER_4.findall(
                 open(os.path.join(tmp, 'assets/js/ledger.js')).read())
-            chk('appended ledger ends Dec 8 at 0.03 (pay Dec 9)',
+            chk('appended ledger ends Dec 10 at 0.03 (pay Dec 11)',
                 len(led3) == len(led) + 1 and
-                led3[-1] == ('2026-12-08', '2026-12-08', '2026-12-09', '0.03'),
+                led3[-1] == ('2026-12-10', '2026-12-10', '2026-12-11', '0.03'),
                 led3[-1:])
             csv3 = read_csv(os.path.join(
                 tmp, 'assets/data/strc_dividends_applied.csv'))
-            chk('appended mirror CSV gains Dec 8 too',
-                len(csv3) == len(mirror) + 1 and csv3[-1][0] == '2026-12-08',
+            chk('appended mirror CSV gains Dec 10 too',
+                len(csv3) == len(mirror) + 1 and csv3[-1][0] == '2026-12-10',
                 csv3[-1:])
             cmp3 = list3(os.path.join(tmp, 'assets/js/compare.js'))
             chk('appended compare.js == appended ledger',
                 cmp3 == [(e, p, float(x)) for _, e, p, x in led3])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    # (8) the amount-jump guard, end to end: the Dec 4 event of $0.10
-    # covers Dec 4+5+6 = 0.03+0.03+0.04, so exactly 2x that sum ($0.20)
-    # and exactly half ($0.05) both trip — the tool holds (rc 1), warns,
-    # and the ledger is unchanged.
-    for amt, label in ((0.20, 'exactly 2x ($0.20 vs $0.10)'),
-                       (0.05, 'exactly half ($0.05 vs $0.10)')):
+    # (8) the amount-jump guard, end to end: the Dec 10 event of $0.06
+    # is exactly 2x the scheduled $0.03 for Dec 10, and the Dec 15
+    # event of $0.02 is exactly half the scheduled $0.04 for Dec 15 —
+    # both trip, the tool holds (rc 1), warns, and the ledger is
+    # unchanged.
+    for amt, day, today, label in (
+            (0.06, D(2026, 12, 10), '2026-12-10',
+             'exactly 2x ($0.06 vs $0.03)'),
+            (0.02, D(2026, 12, 15), '2026-12-15',
+             'exactly half ($0.02 vs $0.04)')):
         try:
             tmp = _temp_tree()
             fx = os.path.join(tmp, 'yahoo.json')
             with open(fx, 'w') as f:
-                _json.dump(_yahoo_fixture({D(2026, 12, 4): amt,
-                                           D(2026, 12, 6): 0.04}), f)
+                _json.dump(_yahoo_fixture({day: amt}), f)
             r = subprocess.run([sys.executable, tool, '--repo', tmp,
-                                '--yahoo-file', fx],
+                                '--yahoo-file', fx, '--today', today],
                                capture_output=True, text=True, timeout=60)
             led4 = LEDGER_4.findall(
                 open(os.path.join(tmp, 'assets/js/ledger.js')).read())
@@ -464,10 +503,14 @@ def main():
         tmp = _temp_tree()
         nxt10 = dt.date.fromisoformat(led[-1][0]) + dt.timedelta(days=1)
         pay10 = strc_autoadd.next_session(nxt10, strc_autoadd.load_holidays())
+        _sched10 = strc_autoadd.read_schedule(
+            os.path.join(repo, 'assets/data/strc_declared_schedule.csv'),
+            strc_autoadd.load_holidays())
         with open(os.path.join(tmp, 'assets/data/strc_dividends_applied.csv'),
                   'a') as f:
-            f.write('%s,%s,%s,0.03\n' % (nxt10, nxt10, pay10))
-        r = subprocess.run([sys.executable, tool, '--repo', tmp],
+            f.write('%s,%s,%s,%s\n' % (nxt10, nxt10, pay10, _sched10[nxt10][0]))
+        r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                            '--today', led[-1][0]],
                            capture_output=True, text=True, timeout=60)
         chk('temp-copy append for the JS check runs clean',
             r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
@@ -488,28 +531,29 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    # (11) a Yahoo 0.05 day never changes the written rate. Dec 8 at
+    # (11) a Yahoo 0.05 day never changes the written rate. Dec 10 at
     # $0.05 is inside the jump guard's band (not 2x or half the scheduled
-    # $0.03 for Dec 8), so the extension is NOT skipped — but the
+    # $0.03 for Dec 10), so the guard does NOT trip — but the
     # written rate must still be the schedule's $0.03, never Yahoo's $0.05.
+    # Dec 11 has no Yahoo event at all: it is appended from the schedule
+    # alone, at $0.03.
     try:
         tmp = _temp_tree()
         fx = os.path.join(tmp, 'yahoo.json')
         with open(fx, 'w') as f:
-            _json.dump(_yahoo_fixture({D(2026, 12, 8): 0.05,
-                                       D(2026, 12, 9): 0.04}), f)
+            _json.dump(_yahoo_fixture({D(2026, 12, 10): 0.05}), f)
         r = subprocess.run([sys.executable, tool, '--repo', tmp,
-                            '--yahoo-file', fx],
+                            '--yahoo-file', fx, '--today', '2026-12-11'],
                            capture_output=True, text=True, timeout=60)
         chk('Yahoo 0.05 day appends at the schedule rate, not 0.05 (temp copy)',
             r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
         if r.returncode == 0:
             led5 = LEDGER_4.findall(
                 open(os.path.join(tmp, 'assets/js/ledger.js')).read())
-            chk('appended ledger ends Dec 8 at 0.03, Dec 9 at 0.04, never 0.05',
+            chk('appended ledger ends Dec 10 at 0.03, Dec 11 at 0.03, never 0.05',
                 len(led5) == len(led) + 2 and
-                led5[-2] == ('2026-12-08', '2026-12-08', '2026-12-09', '0.03') and
-                led5[-1] == ('2026-12-09', '2026-12-09', '2026-12-10', '0.04'),
+                led5[-2] == ('2026-12-10', '2026-12-10', '2026-12-11', '0.03') and
+                led5[-1] == ('2026-12-11', '2026-12-11', '2026-12-14', '0.03'),
                 led5[-2:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -591,6 +635,117 @@ def main():
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+    # (13) the schedule drives the append with no Yahoo at all (Dec 9,
+    # 2026: the old code passed green with Dec 8 undeclared because the
+    # Yahoo fetch was skipped). On a temp copy, --today 2026-12-10 and
+    # no --yahoo-file/--fetch-yahoo appends Dec 10 from the schedule.
+    try:
+        tmp = _temp_tree()
+        r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                            '--today', '2026-12-10'],
+                           capture_output=True, text=True, timeout=60)
+        chk('schedule-driven append with no Yahoo (temp copy)',
+            r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
+        if r.returncode == 0:
+            led6 = LEDGER_4.findall(
+                open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+            chk('schedule appends Dec 10 at 0.03 (pay Dec 11) without Yahoo',
+                len(led6) == len(led) + 1 and
+                led6[-1] == ('2026-12-10', '2026-12-10', '2026-12-11', '0.03'),
+                led6[-1:])
+            csv6 = read_csv(os.path.join(
+                tmp, 'assets/data/strc_dividends_applied.csv'))
+            chk('schedule append gains the mirror CSV too',
+                len(csv6) == len(mirror) + 1 and csv6[-1][0] == '2026-12-10',
+                csv6[-1:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # (14) fail loudly on a missing declared row.
+    # (14a) end to end: a guard trip alerts and exits 1, and the run
+    # never logs "up to date".
+    try:
+        tmp = _temp_tree()
+        fx = os.path.join(tmp, 'yahoo.json')
+        with open(fx, 'w') as f:
+            _json.dump(_yahoo_fixture({D(2026, 12, 10): 0.06}), f)
+        r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                            '--yahoo-file', fx, '--today', '2026-12-10'],
+                           capture_output=True, text=True, timeout=60)
+        led7 = LEDGER_4.findall(
+            open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+        chk('guard trip alerts, exits 1, never logs up to date',
+            r.returncode == 1 and led7 == led and
+            'alert' in r.stderr and 'up to date' not in r.stdout,
+            (r.stdout + r.stderr).strip()[:200])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # (14b) the due_pending pure function: Dec 9 is pending when the
+    # ledger ends Dec 8 and nothing is about to write it; it clears
+    # once the row is in the ledger, or in the write set.
+    _led8 = led[:-1]  # ledger through Dec 8
+    _pend = strc_autoadd.due_pending(sched, _led8, set(), D(2026, 12, 9))
+    chk('due_pending: Dec 9 pending when ledger ends Dec 8',
+        _pend == ['2026-12-09'], _pend)
+    chk('due_pending: clears when Dec 9 is about to be written',
+        strc_autoadd.due_pending(sched, _led8, {'2026-12-09'},
+                                 D(2026, 12, 9)) == [])
+    chk('due_pending: nothing pending when the ledger is current',
+        strc_autoadd.due_pending(sched, led, set(), D(2026, 12, 9)) == [])
+    # (14c) the derive_due_rows pure function: due rows come from the
+    # schedule through today; a gap holds; a today past the schedule's
+    # last date holds as a new-month schedule is needed.
+    _rows_d, _warns_d, _held_d = strc_autoadd.derive_due_rows(
+        sched, D(2026, 12, 7), D(2026, 12, 9), hol)
+    chk('derive_due_rows: ledger ends Dec 7, today Dec 9 -> Dec 8 + Dec 9',
+        _held_d is None and _rows_d == [
+            ('2026-12-08', '2026-12-08', '2026-12-09', '0.03'),
+            ('2026-12-09', '2026-12-09', '2026-12-10', '0.04')],
+        (_rows_d, _warns_d, _held_d))
+    _sched_gap2 = {d: v for d, v in sched.items() if d != D(2026, 12, 8)}
+    _rows_g2, _warns_g2, _held_g2 = strc_autoadd.derive_due_rows(
+        _sched_gap2, D(2026, 12, 7), D(2026, 12, 9), hol)
+    chk('derive_due_rows: schedule gap (Dec 8) holds, writes nothing',
+        _rows_g2 == [] and _held_g2 == 'missing' and
+        any('schedule missing rate for 2026-12-08' in w for w in _warns_g2),
+        (_rows_g2, _warns_g2, _held_g2))
+    _rows_j, _warns_j, _held_j = strc_autoadd.derive_due_rows(
+        sched, D(2026, 12, 31), D(2027, 1, 1), hol)
+    chk('derive_due_rows: today past the schedule holds (new month)',
+        _rows_j == [] and _held_j == 'missing' and
+        any('new month' in w for w in _warns_j),
+        (_rows_j, _warns_j, _held_j))
+
+    # (15) the mirror backfill: on a temp copy whose mirror CSV lacks a
+    # row the ledger already has (the Dec 5–7 hand-add case), the tool
+    # backfills that row into the mirror — verified against the schedule
+    # first — without touching the ledger.
+    try:
+        tmp = _temp_tree()
+        _csv_path = os.path.join(tmp,
+                                 'assets/data/strc_dividends_applied.csv')
+        _lines = open(_csv_path).read().splitlines()
+        _kept = [ln for ln in _lines if not ln.startswith('2026-12-09,')]
+        assert len(_kept) == len(_lines) - 1, _lines[-3:]
+        open(_csv_path, 'w').write('\n'.join(_kept) + '\n')
+        r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                            '--today', '2026-12-09'],
+                           capture_output=True, text=True, timeout=60)
+        chk('mirror backfill runs clean (temp copy)',
+            r.returncode == 0, (r.stdout + r.stderr).strip()[:200])
+        if r.returncode == 0:
+            _csv8 = read_csv(_csv_path)
+            _led8b = LEDGER_4.findall(
+                open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+            chk('mirror backfill restores Dec 9 to the mirror CSV',
+                len(_csv8) == len(mirror) and _csv8[-1] == (
+                    '2026-12-09', '2026-12-09', '2026-12-10', '0.04'),
+                _csv8[-1:])
+            chk('mirror backfill leaves the ledger untouched',
+                _led8b == led)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
     print('STRC-LEDGER %d checks, %d FAIL' % (n[0], len(fails)))
     return 1 if fails else 0
