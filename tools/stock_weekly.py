@@ -198,11 +198,12 @@ def bars_from_fixture_rows(sym, rows):
         out[day] = bar_from_raw(sym, day, row['open'], row['high'], row['low'], row['close'])
     return out
 
-# Legacy basis name (future-proofing r3): files shipped before the
-# launch rename say 'ytd' for the same since-launch series. The nightly
-# daily/cmp writers emit 'launch'; the weekly files are migrated in place
-# by desk_intraday (MIGRATE_BASIS). Until then 'ytd' is read as 'launch'
-# so the shipped data still validates. Never hand-edit the shipped JSONs.
+# Legacy basis name (future-proofing r3): files written before the
+# launch rename say 'ytd' for the same since-launch series, and that
+# 'ytd' is read as 'launch'. The nightly daily/cmp writers emit
+# 'launch'; the weekly files are migrated in place by desk_intraday
+# (MIGRATE_BASIS). Until then the old files still validate because
+# 'ytd' is read as launch. Never hand-edit the data JSONs.
 LEGACY_BASIS = {'ytd': 'launch'}
 
 

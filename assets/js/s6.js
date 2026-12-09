@@ -50,7 +50,8 @@
      prices.json monthEnd and not yet be in BK.dates. */
   function mePrior(){var i=BK.dates.indexOf(ME_D);if(i>0)return BK.dates[i-1];var out=null;for(var j=0;j<BK.dates.length;j++){if(BK.dates[j]<ME_D)out=BK.dates[j];else break;}return out||ME_D;}
   /* 'today' only while today's NYSE session is open (pre-market through after-hours end, 5 PM on early-close days); once the session has ended, the honest 'since <prior close>' */
-  function chgLabel(){if(mode==='me')return 'since '+fmtD(mePrior());return (ASOF===todayET()&&ET.session(ASOF)&&mktOpen())?'today':'since '+fmtD(PRIOR);}
+  /* Pepper (Dec 9): 'since Dec 8, 2026' joined with &nbsp; so it never splits at 390px (no extra spans — datatest reads the first .pf-sub span). */
+  function chgLabel(){if(mode==='me')return 'since&nbsp;'+fmtD(mePrior()).replace(/ /g,'&nbsp;');return (ASOF===todayET()&&ET.session(ASOF)&&mktOpen())?'today':'since&nbsp;'+fmtD(PRIOR).replace(/ /g,'&nbsp;');}
   /* '(live)' only while stocks are trading or the BTC price is fresh (< 3 min) */
   /* one rule for every label: stock quotes count as live only while the market is open AND prices.json is < 30 min old */
   function stocksFresh(){return mktOpen()&&cacheUpd>0&&Date.now()-cacheUpd<30*60*1000&&Object.keys(src).some(function(k){return src[k];});}

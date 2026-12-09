@@ -176,9 +176,9 @@ try:
 finally:
     shutil.rmtree(td)
 
-# (6) r3: legacy basis alias. Shipped files from before the rename say
-# 'ytd' for the same since-launch series; the validators read it as
-# 'launch' so the shipped data still validates (never hand-edited).
+# (6) r3: legacy basis alias. Files written before the rename say 'ytd'
+# for the same since-launch series; the validators read it as launch,
+# so the existing data still validates (never hand-edited).
 chk("norm_basis('ytd') == 'launch'", sw.norm_basis('ytd') == 'launch')
 chk("norm_basis keeps 'launch'/'listing'", sw.norm_basis('launch') == 'launch' and sw.norm_basis('listing') == 'listing')
 _fx = os.path.join(ROOT, 'tests/fixtures/site-data-2026-11-27/stock-weekly-TSLA.json')

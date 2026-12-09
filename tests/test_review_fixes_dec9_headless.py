@@ -8,7 +8,11 @@ Mocked 1-5 Jan 2027 (history ends 31 Dec 2026; 2027 sessions only in E):
   A 31 Dec 6 pm ET, btc-daily end 30 Dec           -> 2026 everywhere
   B 1 Jan noon ET,  btc-daily end 31 Dec (no 2027 row) -> 2026 (S6 keeps 2026)
   C 2 Jan noon ET,  btc-daily end 1 Jan (2027 row)    -> 2027 (S6 flips)
+  C2 3 Jan (Sun) noon, btc-daily end 2 Jan           -> 2027 (NYSE closed 1-3 Jan)
+  D0 4 Jan 9 am ET (pre-open), btc-daily end 3 Jan    -> 2027
   D 4 Jan noon ET,  btc-daily end 3 Jan               -> 2027
+For every scenario the hero year must equal the S6 card year (Pepper:
+the Jan 1-4 hero/card mismatch, NYSE closed Jan 1-3 2027).
   E 5 Jan 6 pm ET,  history has 4 + 5 Jan             -> 2027
 For each: the s2 hero label / heading / start label and the S6 card meta
 lines name the SAME year; the hero chart draws (single-point in C/D);
@@ -65,6 +69,8 @@ def btcd(end):
 SC = [('A Dec31 6pm', '2026-12-31T23:00:00Z', [], '2026-12-30', 2026),
       ('B Jan1 noon, no 2027 btc-daily row', '2027-01-01T17:00:00Z', [], '2026-12-31', 2026),
       ('C Jan2 noon, 2027 btc-daily row', '2027-01-02T17:00:00Z', [], '2027-01-01', 2027),
+      ('C2 Jan3 (Sun) noon, NYSE closed', '2027-01-03T17:00:00Z', [], '2027-01-02', 2027),
+      ('D0 Jan4 9am pre-open', '2027-01-04T14:00:00Z', [], '2027-01-03', 2027),
       ('D Jan4 noon', '2027-01-04T17:00:00Z', [], '2027-01-03', 2027),
       ('E Jan5 6pm', '2027-01-05T23:00:00Z', ['2027-01-04', '2027-01-05'], '2027-01-05', 2027)]
 
@@ -113,6 +119,12 @@ with sync_playwright() as p:
         chk(f'{name}: hero heading is {yr}', hm['head'] == 'Year to Date — ' + yr, hm['head'])
         chk(f'{name}: hero start label is {yr}', hm['startLbl'] == 'Start of ' + yr, hm['startLbl'])
         chk(f'{name}: S6 card labels say {yr} YTD (same as the hero)', len(hm['cards']) == 4 and all((yr + ' YTD') in t for t in hm['cards']), hm['cards'])
+        # Pepper (Dec 9): Jan 1-4 2027 (NYSE closed Jan 1-3, no 2027 session
+        # yet) — the hero year and the card year must be the SAME year.
+        import re as _re
+        _hy = (_re.match(r'(\d{4})', hm['lbl'] or '') or [None, None])[1]
+        _cy = sorted({m for t in hm['cards'] for m in _re.findall(r'(\d{4}) YTD', t)})
+        chk(f'{name}: hero year == card year (Jan 1-4 mismatch guard)', _hy is not None and _cy == [_hy], (_hy, _cy))
         chk(f'{name}: hero chart drawn', hm['drawn'])
         chk(f'{name}: calculator accepts 1 Jan 2027', cm is not None and cm['rs'] not in ('–', None, ''), cm)
         chk(f'{name}: no page errors', not errs, errs)
