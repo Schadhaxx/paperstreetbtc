@@ -56,20 +56,20 @@
    }
   ]
  },
- "generated": "2026-12-09T13:58:34Z",
+ "generated": "2026-12-09T16:56:00Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-08",
  "history_sessions": 236,
- "history_sha256": "203445dac5d4540c67aed702e19c40d1a5260d4d342b397c4e8fabb6e371e879",
+ "history_sha256": "598cf53ff4f7658cab06bed4e24dd88e016f21763e1211d7be60ee0f469c4766",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
-   "above_start": -24002.78,
+   "above_start": -24002.8,
    "above_start_pct": -24.0,
-   "below_peak": 27897.72,
+   "below_peak": 27897.74,
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 75997.22
+   "value": 75997.2
   },
   "hf": {
    "above_start": -45682.79,
@@ -80,12 +80,12 @@
    "value": 54317.21
   },
   "hodlr": {
-   "above_start": -43858.2,
+   "above_start": -43858.21,
    "above_start_pct": -43.86,
-   "below_peak": 55124.69,
+   "below_peak": 55124.7,
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 56141.8
+   "value": 56141.79
   },
   "saylor": {
    "above_start": -30375.91,
@@ -125,13 +125,15 @@
    "name": "Berkshire Killer",
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 75997.22,
-   "vol_ann_pct": 33.04,
+   "since_launch_pct": -24.0,
+   "value": 75997.2,
+   "vol_ann_pct": 33.03,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -7.63
    },
-   "ytd_pct": -24.0
+   "year_base": "2025-12-31",
+   "year_pct": -24.0
   },
   "brk": {
    "best_day": {
@@ -161,13 +163,15 @@
    "name": "Berkshire (BRK.B)",
    "peak_date": "2026-11-13",
    "peak_value": 117.96,
+   "since_launch_pct": 14.87,
    "value": 114.87,
    "vol_ann_pct": 15.21,
    "worst_day": {
     "date": "2026-03-02",
     "pct": -4.91
    },
-   "ytd_pct": 14.87
+   "year_base": "2025-12-31",
+   "year_pct": 14.87
   },
   "btc": {
    "best_day": {
@@ -177,7 +181,7 @@
    "drawdown_pct": -51.21,
    "kind": "benchmark",
    "max_drawdown_date": "2026-12-04",
-   "max_drawdown_pct": -53.2,
+   "max_drawdown_pct": -53.12,
    "monthly": {
     "2026-01": -3.86,
     "2026-02": -21.69,
@@ -197,13 +201,15 @@
    "name": "Spot BTC",
    "peak_date": "2026-01-14",
    "peak_value": 110.77,
+   "since_launch_pct": -45.96,
    "value": 54.04,
-   "vol_ann_pct": 47.29,
+   "vol_ann_pct": 47.22,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -14.13
    },
-   "ytd_pct": -45.96
+   "year_base": "2025-12-31",
+   "year_pct": -45.96
   },
   "gold": {
    "best_day": {
@@ -233,13 +239,15 @@
    "name": "Gold (GLD)",
    "peak_date": "2026-01-29",
    "peak_value": 125.13,
+   "since_launch_pct": -13.05,
    "value": 86.95,
    "vol_ann_pct": 30.19,
    "worst_day": {
     "date": "2026-01-30",
     "pct": -10.27
    },
-   "ytd_pct": -13.05
+   "year_base": "2025-12-31",
+   "year_pct": -13.05
   },
   "hf": {
    "best_day": {
@@ -249,7 +257,7 @@
    "drawdown_pct": -51.66,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-04",
-   "max_drawdown_pct": -53.01,
+   "max_drawdown_pct": -52.96,
    "monthly": {
     "2026-01": -2.53,
     "2026-02": -16.35,
@@ -269,13 +277,15 @@
    "name": "Hedge Fund Killer",
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
+   "since_launch_pct": -45.68,
    "value": 54317.21,
-   "vol_ann_pct": 54.31,
+   "vol_ann_pct": 54.28,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -14.04
    },
-   "ytd_pct": -45.68
+   "year_base": "2025-12-31",
+   "year_pct": -45.68
   },
   "hodlr": {
    "best_day": {
@@ -285,7 +295,7 @@
    "drawdown_pct": -49.54,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-04",
-   "max_drawdown_pct": -51.22,
+   "max_drawdown_pct": -51.16,
    "monthly": {
     "2026-01": -2.89,
     "2026-02": -17.58,
@@ -305,13 +315,15 @@
    "name": "Hodler Jam Sandwich",
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 56141.8,
-   "vol_ann_pct": 48.91,
+   "since_launch_pct": -43.86,
+   "value": 56141.79,
+   "vol_ann_pct": 48.87,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -13.6
    },
-   "ytd_pct": -43.86
+   "year_base": "2025-12-31",
+   "year_pct": -43.86
   },
   "mstr": {
    "best_day": {
@@ -341,13 +353,15 @@
    "name": "MSTR",
    "peak_date": "2026-05-11",
    "peak_value": 128.95,
+   "since_launch_pct": -57.62,
    "value": 42.38,
    "vol_ann_pct": 86.79,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -17.12
    },
-   "ytd_pct": -57.62
+   "year_base": "2025-12-31",
+   "year_pct": -57.62
   },
   "qqq": {
    "best_day": {
@@ -377,13 +391,15 @@
    "name": "QQQ (total return)",
    "peak_date": "2026-10-06",
    "peak_value": 124.08,
+   "since_launch_pct": 6.12,
    "value": 106.12,
    "vol_ann_pct": 24.29,
    "worst_day": {
     "date": "2026-11-05",
     "pct": -6.49
    },
-   "ytd_pct": 6.12
+   "year_base": "2025-12-31",
+   "year_pct": 6.12
   },
   "saylor": {
    "best_day": {
@@ -413,13 +429,15 @@
    "name": "Saylor Moon",
    "peak_date": "2026-05-11",
    "peak_value": 117747.28,
+   "since_launch_pct": -30.38,
    "value": 69624.09,
    "vol_ann_pct": 49.58,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -10.3
    },
-   "ytd_pct": -30.38
+   "year_base": "2025-12-31",
+   "year_pct": -30.38
   },
   "spy": {
    "best_day": {
@@ -449,18 +467,21 @@
    "name": "S&P 500 (SPY, total return)",
    "peak_date": "2026-10-06",
    "peak_value": 115.14,
+   "since_launch_pct": 7.05,
    "value": 107.05,
    "vol_ann_pct": 15.43,
    "worst_day": {
     "date": "2026-11-05",
     "pct": -4.41
    },
-   "ytd_pct": 7.05
+   "year_base": "2025-12-31",
+   "year_pct": 7.05
   }
  },
  "source": "history.json (data branch) + ledger.js (STRC dividends)",
  "spot_note": "Spot BTC book \u2014 these figures use the Spot BTC book, not the selected ETF vehicle (IBIT/FBTC).",
  "start_value": 100000.0,
  "v": 1,
- "validation": "Generate only after slice 1's validate gate passes on the history used here, and only when that validated history changes."
+ "validation": "Generate only after slice 1's validate gate passes on the history used here, and only when that validated history changes.",
+ "year_base": "2025-12-31"
 }
