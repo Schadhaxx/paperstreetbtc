@@ -121,6 +121,24 @@ try:
     chk('second roll in the same year is a no-op',
         cd.write_pack(pack_path, json.load(open(pack_path)), {'TSLA': built}, '2027-01-04') == [])
 
+    # (2b) Review fix (Dec 9, Ping Bot #2): validate BEFORE writing — a
+    # rolled pack that fails validation never replaces the pack file
+    # and leaves no temp file behind.
+    json.dump(pre_pack, open(pack_path, 'w'))
+    _before = open(pack_path).read()
+    try:
+        cd.write_pack(pack_path, json.load(open(pack_path)), {'TSLA': built}, '2027-01-04', validate=lambda r: ['boom'])
+        _raised = False
+    except RuntimeError as e:
+        _raised = 'failed validation' in str(e)
+    chk('write_pack: failed validation raises', _raised)
+    chk('write_pack: failed validation leaves the pack file unchanged', open(pack_path).read() == _before)
+    chk('write_pack: failed validation leaves no temp file', not os.path.exists(pack_path + '.tmp'))
+    _seen = []
+    cd.write_pack(pack_path, json.load(open(pack_path)), {'TSLA': built}, '2027-01-04', validate=lambda r: (_seen.append(r[0]['baseClose']) or []))
+    chk('write_pack: validator sees the ROLLED rows before the rename', _seen == [DEC31_2026], _seen)
+    chk('write_pack: clean validation writes the roll', json.load(open(pack_path))['rows'][0]['baseClose'] == DEC31_2026)
+
     # (3) with the rolled pack, the daily run succeeds and the daily
     # file keeps the launch base (only the pack rolls).
     code, _, err = run_cd(['--fixture', fx_path, '--pack', pack_path, '--out', out, '--weekly-dir', td])
@@ -183,6 +201,21 @@ with contextlib.redirect_stdout(_buf), contextlib.redirect_stderr(io.StringIO())
 chk('one roll behind on Jan 4 2027: no warning (the roll runs later this run)', w_early == '')
 chk('one roll behind on Jan 20 2027: warning', 'has not run' in w_late and '::warning::' in _buf.getvalue(), w_late)
 chk('rolled pack on Jan 20 2027: no warning', w_rolled == '')
+# Review fix (Dec 9, Portfolio #3): "past Jan 7" — silent on 7 Jan,
+# warns from 8 Jan (the old rule first warned on 9 Jan).
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+    w_j7 = sw.pack_roll_behind_warning('TSLA', _cl, LAUNCH_BASE, dt.date(2027, 1, 7), cd.pack_base_date)
+    w_j8 = sw.pack_roll_behind_warning('TSLA', _cl, LAUNCH_BASE, dt.date(2027, 1, 8), cd.pack_base_date)
+chk('grace: one roll behind on Jan 7 2027: no warning', w_j7 == '', w_j7)
+chk('grace: one roll behind on Jan 8 2027: warning (past Jan 7)', 'has not run' in w_j8, w_j8)
+import screener_pack as _sp0
+_sq = {'basis': 'launch', 'baseDate': '2025-12-31', 'baseClose': 600.0, 'dates': ['2026-12-31', '2027-01-07', '2027-01-08'], 'closes': [610.0, 611.0, 612.0]}
+for _day, _want in (('2027-01-07', False), ('2027-01-08', True)):
+    _b = io.StringIO()
+    with contextlib.redirect_stdout(_b):
+        _sp0.pack_base_close_ok(600.0, _sq, _day)
+    chk('grace: screener_pack one roll behind on %s warns=%s' % (_day, _want), ('::warning::' in _b.getvalue()) == _want, _b.getvalue())
+chk('grace: screener_pack shares stock_weekly constant', _sp0.PACK_ROLL_GRACE_DAYS is sw.PACK_ROLL_GRACE_DAYS and _sp0.pack_roll_grace_over is sw.pack_roll_grace_over)
 
 # (8) r3: indicator tile bases (USDCAD; QQQ if it ever gets one) roll
 # like the stock rows, so the QQQ guard cannot deadlock in 2028.
@@ -191,6 +224,17 @@ _ps = [(dt.date(2025, 12, 31), 0.7302), (dt.date(2026, 12, 31), 0.7411), (dt.dat
 chk('USDCAD base unchanged in 2026', sp.roll_indicator_base('USDCAD', 0.7302, _ps[:1], dt.date(2026, 12, 8)) == 0.7302)
 chk('USDCAD base rolls to the Dec 31 2026 close in 2027', sp.roll_indicator_base('USDCAD', 0.7302, _ps, dt.date(2027, 1, 4)) == 0.7411)
 chk('null indicator base stays null', sp.roll_indicator_base('QQQ', None, _ps, dt.date(2027, 1, 4)) is None)
+# Review fix (Dec 9, Portfolio #2): a missing 31 Dec bar is never taken
+# silently — the earlier bar is used and a ::warning:: names its date.
+_b = io.StringIO()
+with contextlib.redirect_stdout(_b):
+    _r = sp.roll_indicator_base('USDCAD', 0.7302, [(dt.date(2025, 12, 31), 0.7302), (dt.date(2026, 12, 30), 0.7400), (dt.date(2027, 1, 4), 0.7420)], dt.date(2027, 1, 4))
+chk('USDCAD missing Dec 31 bar: rolls to the Dec 30 close', _r == 0.74, _r)
+chk('USDCAD missing Dec 31 bar: ::warning:: names 2026-12-30', '::warning::USDCAD: no 2026-12-31 bar (missing)' in _b.getvalue() and '2026-12-30' in _b.getvalue(), _b.getvalue())
+_b = io.StringIO()
+with contextlib.redirect_stdout(_b):
+    sp.roll_indicator_base('USDCAD', 0.7302, _ps, dt.date(2027, 1, 4))
+chk('USDCAD with the Dec 31 bar: no warning', _b.getvalue() == '', _b.getvalue())
 _s = {'basis': 'launch', 'baseDate': '2025-12-31', 'baseClose': 600.0,
       'dates': ['2026-12-31', '2027-12-31', '2028-01-03'], 'closes': [610.0, 700.0, 705.0]}
 chk('QQQ base rolled each year passes the 2028 guard', sp.pack_base_close_ok(700.0, _s, '2028-01-03'))
