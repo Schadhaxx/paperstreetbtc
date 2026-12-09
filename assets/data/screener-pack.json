@@ -145,13 +145,13 @@
     },
     {
       "baseClose": 160.95,
-      "dayChange": 6.92,
-      "dayChangePct": 5.4,
+      "dayChange": 6.93,
+      "dayChangePct": 5.41,
       "name": "Space Exploration Technologies",
       "prevClose": 128.2,
-      "price": 135.12,
+      "price": 135.13,
       "symbol": "SPCX",
-      "ytdPct": -16.05
+      "ytdPct": -16.04
     },
     {
       "baseClose": 660.09,
@@ -254,6 +254,6 @@
       "ytdPct": -30.37
     }
   ],
-  "sources": "8 Dec 2026 closes (latest completed session; prev close 7 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 8 Dec 2026 by the recap job (was 7 Dec 2026 closes).",
-  "version": 21
+  "sources": "8 Dec 2026 closes (latest completed session; prev close 7 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes unchanged from the prior pack (31 Dec 2025, except SPCX listing 12 Jun 2026). Regenerated 8 Dec 2026 by the recap job (was 8 Dec 2026 closes).",
+  "version": 22
 }
