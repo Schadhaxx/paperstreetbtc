@@ -723,7 +723,7 @@ jobs:
           print('final_close=' + flag)
           import sys; print(f'newest final close: before {old or "-"}, now {new or "-"}; recap lagging: {lag}; btc-daily end {bd_end} lagging: {bd_lag}; stock-daily lagging: {sd_lag}; ind-daily lagging: {ind_lag}; final_close={flag}', file=sys.stderr)
           PY
-      - name: Stats + CSV (only when validated history changed)
+      - name: Stats + CSV (only when validated history changed, or stats is stale vs published history)
         id: stats
         if: success() && steps.gate.outputs.run == '1'
         run: |
@@ -732,7 +732,23 @@ jobs:
             echo "no published history.json; skipping stats"
             exit 0
           fi
-          if [ -f "$PREV/history.json" ] && cmp -s "$PREV/history.json" work/history.json; then
+          # stats.json records the SHA-256 of the history.json it was built
+          # from. A direct data-branch push (e.g. a history.json heal)
+          # changes the published history without producing a candidate
+          # diff in this run, so the cmp below would see nothing and stats
+          # + CSV would stay stale — as the Dec 8, 2026 heal did. If the
+          # published history's SHA differs from the one stats was built
+          # from, stats is stale and must rebuild even with no diff here.
+          # A missing stats.json is stale too: rebuild to create it.
+          stale=0
+          if [ ! -f work/stats.json ]; then
+            stale=1
+          else
+            prev_sha=$(python3 -c "import json;print(json.load(open('work/stats.json')).get('history_sha256',''))" 2>/dev/null || echo '')
+            cur_sha=$(sha256sum work/history.json | cut -d' ' -f1)
+            [ -n "$prev_sha" ] && [ "$prev_sha" != "$cur_sha" ] && stale=1
+          fi
+          if [ "$stale" = 0 ] && [ -f "$PREV/history.json" ] && cmp -s "$PREV/history.json" work/history.json; then
             echo "hist_changed=0" >> "$GITHUB_OUTPUT"
             echo "validated history unchanged; skipping stats + CSV"
             exit 0
@@ -838,36 +854,38 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
           persist-credentials: true
-      - name: STRC dividend auto-add (validated; never blocks the recap or prices)
+      - name: STRC dividend auto-add (validated; a missing declared row fails the recap)
         id: strc_autoadd
-        continue-on-error: true
         timeout-minutes: 2
         run: |
-          # Appends each newly declared daily STRC record from the Portfolio
-          # mirror (assets/data/strc_dividends_applied.csv) to the three
-          # dividend lists (assets/js/ledger.js, assets/js/compare.js and
-          # the live recap pages). Runs BEFORE the staging copy, so the
-          # recap values below already include any new record. The tool is
-          # fail-safe: on any problem it changes nothing and exits 1, and
-          # the lists must agree before it appends — a drifted list skips
-          # the update for the night (changed=0) rather than publishing a
-          # half-fresh ledger. With --fetch-yahoo it also extends the
-          # mirror itself: each date's rate and pay date come from the
-          # declared schedule (assets/data/strc_declared_schedule.csv),
-          # Yahoo only as the declared-through date (never for amounts),
-          # missing-date hold + amount-jump guard (alerts via an issue) — see
-          # tools/strc_autoadd.py. New Yahoo rows go to the mirror CSV as
-          # well, and the commit below includes the CSV, so the mirror
-          # update rides along with the ledger. A MIRROR STALE warning in
-          # this log means the mirror lags today by 2+ days.
+          # Appends each newly declared daily STRC record from the declared
+          # schedule (assets/data/strc_declared_schedule.csv, Nov 16 8-K)
+          # to the three dividend lists (assets/js/ledger.js,
+          # assets/js/compare.js and the live recap pages). Runs BEFORE the
+          # staging copy, so the recap values below already include any new
+          # record. The schedule is the source for which rows must exist;
+          # Yahoo is advisory only: with --fetch-yahoo the tool cross-checks
+          # each due date against Yahoo's events (amount-jump guard, integer
+          # cents) and a failed fetch never blocks a schedule-declared row.
+          # Yahoo's amounts are NEVER copied. The tool opens a deduped
+          # GitHub issue and exits 1 on a missing declared row, a guard
+          # trip, a hold, or a drifted list — and this step fails visibly on
+          # that exit (no continue-on-error, no exit-0 swallowing), so the
+          # recap does not publish until the row is fixed. The lists must
+          # agree before it appends — a drifted list is refused, a human
+          # reconciles it first — and writes are all-or-nothing rather than
+          # publishing a half-fresh ledger. New schedule rows go to the
+          # mirror CSV as well, and the commit below includes the CSV, so the
+          # mirror update rides along with the ledger. A MIRROR STALE warning
+          # in this log means the mirror lags today by 2+ days.
           set +e
           python3 tools/strc_autoadd.py --fetch-yahoo 2>&1 | tee /tmp/strc-autoadd.log
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" -ne 0 ]; then
-            echo "::warning::strc auto-add skipped; the dividend lists keep the last good state"
+            echo "::error::strc auto-add failed (see log; the tool opens a deduped issue on a missing declared row or guard trip); the recap does not publish until the row is fixed"
             echo "changed=0" >> $GITHUB_OUTPUT
-            exit 0
+            exit 1
           fi
           if ! git diff --quiet -- assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv recap/; then echo "updated strc lists"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
       - name: Build in a staging copy, validate and test, then move into place
