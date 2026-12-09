@@ -871,7 +871,11 @@ jobs:
           # GitHub issue and exits 1 on a missing declared row, a guard
           # trip, a hold, or a drifted list — and this step fails visibly on
           # that exit (no continue-on-error, no exit-0 swallowing), so the
-          # recap does not publish until the row is fixed. The lists must
+          # recap does not publish until the row is fixed. A schedule that
+          # has simply run out (today past its last record date, e.g. from
+          # 1 Jan 2027 until January's rates are added) is NOT a failure:
+          # the tool prints a ::warning::, opens the deduped issue and
+          # exits 0, so the recap still publishes. The lists must
           # agree before it appends — a drifted list is refused, a human
           # reconciles it first — and writes are all-or-nothing rather than
           # publishing a half-fresh ledger. New schedule rows go to the

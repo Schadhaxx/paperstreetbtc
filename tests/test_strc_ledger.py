@@ -739,12 +739,102 @@ def main():
         _rows_g2 == [] and _held_g2 == 'missing' and
         any('schedule missing rate for 2026-12-08' in w for w in _warns_g2),
         (_rows_g2, _warns_g2, _held_g2))
+    # Review fix (Dec 9, Portfolio #1): today past the schedule's last
+    # date is a RUN-OUT, not a hold — nothing to derive past the end,
+    # held stays None, and schedule_ended() carries the notice.
     _rows_j, _warns_j, _held_j = strc_autoadd.derive_due_rows(
         sched, D(2026, 12, 31), D(2027, 1, 1), hol)
-    chk('derive_due_rows: today past the schedule holds (new month)',
-        _rows_j == [] and _held_j == 'missing' and
-        any('new month' in w for w in _warns_j),
+    chk('derive_due_rows: today past the schedule end is not a hold',
+        _rows_j == [] and _held_j is None and _warns_j == [],
         (_rows_j, _warns_j, _held_j))
+    _rows_k, _warns_k, _held_k = strc_autoadd.derive_due_rows(
+        sched, D(2026, 12, 29), D(2027, 1, 2), hol)
+    chk('derive_due_rows: run-out still derives the declared Dec 30 + 31',
+        _held_k is None and [r[0] for r in _rows_k] == ['2026-12-30', '2026-12-31'],
+        (_rows_k, _warns_k, _held_k))
+    _sched_gap3 = {d: v for d, v in sched.items() if d != D(2026, 12, 30)}
+    _rows_g3, _warns_g3, _held_g3 = strc_autoadd.derive_due_rows(
+        _sched_gap3, D(2026, 12, 29), D(2027, 1, 2), hol)
+    chk('derive_due_rows: a gap inside the schedule still holds past the end',
+        _rows_g3 == [] and _held_g3 == 'missing', (_rows_g3, _warns_g3, _held_g3))
+    chk('schedule_ended: None on the last schedule day',
+        strc_autoadd.schedule_ended(sched, max(sched)) is None)
+    _end_msg = strc_autoadd.schedule_ended(sched, D(2027, 1, 2))
+    chk('schedule_ended: notice on 2 Jan 2027 names the schedule end',
+        _end_msg and 'ends %s' % max(sched) in _end_msg and 'still publishes' in _end_msg, _end_msg)
+
+    # (14d) simulate 2 Jan 2027 end to end (temp copy): the schedule ends
+    # at the 31 Dec record. The run appends every declared row through
+    # 31 Dec, prints a ::warning::, opens the deduped run-out issue (title
+    # names only the schedule end, so it is the same every night), and
+    # exits 0 — the recap step publishes.
+    import io, contextlib
+    try:
+        tmp = _temp_tree()
+        _issues = []
+        _orig_open = strc_autoadd.open_github_issue
+        strc_autoadd.open_github_issue = lambda t, b, **k: (_issues.append(t) or (True, 'opened issue #1'))
+        _out, _err = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(_out), contextlib.redirect_stderr(_err):
+                _rc = strc_autoadd.main(['--repo', tmp, '--today', '2027-01-02'])
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                _rc2 = strc_autoadd.main(['--repo', tmp, '--today', '2027-01-03'])
+        finally:
+            strc_autoadd.open_github_issue = _orig_open
+        _ledj = LEDGER_4.findall(open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+        chk('2 Jan 2027: run-out exits 0 (recap publishes)', _rc == 0,
+            (_out.getvalue() + _err.getvalue())[-300:])
+        chk('2 Jan 2027: ledger ends at the 31 Dec declared record',
+            _ledj and _ledj[-1][0] == max(sched).isoformat() and
+            len(_ledj) == len(led) + sum(1 for d in sched if d.isoformat() > led[-1][0]),
+            _ledj[-1:])
+        chk('2 Jan 2027: ::warning:: printed for the run-out',
+            '::warning::strc auto-add: declared schedule ends %s' % max(sched) in _out.getvalue(),
+            _out.getvalue()[-300:])
+        chk('2 Jan 2027: run-out issue opened, title stable night to night',
+            len(_issues) == 2 and _issues[0] == _issues[1] and
+            _issues[0] == "STRC auto-add: declared schedule ends %s — add the next month's rates" % max(sched),
+            _issues)
+        chk('3 Jan 2027: the next night also exits 0', _rc2 == 0, _rc2)
+        with contextlib.redirect_stdout(io.StringIO()) as _o3, contextlib.redirect_stderr(io.StringIO()):
+            _rc3 = strc_autoadd.main(['--repo', tmp, '--dry-run', '--today', '2027-01-01'])
+        chk('1 Jan 2027 dry run (ledger current to 31 Dec): exits 0 with the ::warning::',
+            _rc3 == 0 and '::warning::strc auto-add: declared schedule ends' in _o3.getvalue(), (_rc3, _o3.getvalue()[-200:]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # (14e) 2 Jan 2027 with a declared row due but missing (a gap at
+    # 30 Dec): still fails loudly — exit 1, nothing written.
+    try:
+        tmp = _temp_tree()
+        _sp = os.path.join(tmp, 'assets/data/strc_declared_schedule.csv')
+        _sl = open(_sp).read().splitlines()
+        # dropping one row breaks the month-sum validation (loud failure
+        # by design); either way the run must exit 1 and write nothing.
+        open(_sp, 'w').write('\n'.join(ln for ln in _sl if not ln.startswith('2026-12-30,')) + '\n')
+        r = subprocess.run([sys.executable, tool, '--repo', tmp, '--today', '2027-01-02'],
+                           capture_output=True, text=True, timeout=60)
+        _ledg = LEDGER_4.findall(open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+        chk('2 Jan 2027 with a declared row missing: exits 1, writes nothing',
+            r.returncode == 1 and _ledg == led and '::warning::strc auto-add: declared schedule ends' not in r.stdout,
+            (r.stdout + r.stderr).strip()[-300:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # (14f) 2 Jan 2027 with a guard trip on a due date still fails loudly.
+    try:
+        tmp = _temp_tree()
+        fx = os.path.join(tmp, 'yahoo.json')
+        with open(fx, 'w') as f:
+            _json.dump(_yahoo_fixture({D(2026, 12, 10): 0.06}), f)
+        r = subprocess.run([sys.executable, tool, '--repo', tmp,
+                            '--yahoo-file', fx, '--today', '2027-01-02'],
+                           capture_output=True, text=True, timeout=60)
+        _ledf = LEDGER_4.findall(open(os.path.join(tmp, 'assets/js/ledger.js')).read())
+        chk('2 Jan 2027 with a guard trip: exits 1, writes nothing',
+            r.returncode == 1 and _ledf == led and '>= 2x or <= half' in r.stderr,
+            (r.stdout + r.stderr).strip()[-300:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
     # (15) the mirror backfill: on a temp copy whose mirror CSV lacks a
     # row the ledger already has (the Dec 5–7 hand-add case), the tool

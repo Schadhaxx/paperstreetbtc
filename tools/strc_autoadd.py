@@ -43,9 +43,16 @@ Pay for each new record comes from the schedule (which the loader already
 verified is the next NYSE session after the ex date). Guards, all fail-safe
 (warn, append nothing new):
   - missing-date hold: every calendar date being written must be in the
-    schedule. If one is missing — including a whole new month, whose
-    schedule is added by hand — the tool holds: it writes nothing and
-    raises the alert below, instead of guessing a rate.
+    schedule. If a date INSIDE the schedule is missing (a gap) the tool
+    holds: it writes nothing and raises the alert below, instead of
+    guessing a rate.
+  - schedule run-out (review fix, Dec 9): when today is simply past the
+    schedule's last record date (a new month's rates are added by hand,
+    e.g. 2 Jan 2027 with the schedule ending at the 31 Dec record), the
+    tool still writes every declared row up to the end, prints a
+    ::warning::, opens the deduped issue (title names only the schedule
+    end) and exits 0 — the recap keeps publishing. A due declared row
+    that is missing, or a guard trip, still fails loudly (exit 1).
   - amount jump: for each Yahoo event whose payment covers a record date
     being written, compare the event's amount against the SUM of the
     schedule rates over the record dates that payment covers (an event
@@ -377,22 +384,40 @@ def derive_due_rows(schedule, latest, today, holidays):
         return [], [], None
     missing = [d for d in _daterange(latest + dt.timedelta(days=1), today)
                if d not in schedule]
-    if missing:
-        first = missing[0]
-        last_sched = max(schedule)
-        if first > last_sched:
-            msg = ('schedule ends %s; %s is beyond it — a new month\'s '
-                   'schedule is needed before the auto-add can continue'
-                   % (last_sched, first))
-        else:
-            msg = ('schedule missing rate for %s; holding — the declared '
-                   'schedule has a gap' % first)
+    last_sched = max(schedule)
+    if missing and missing[0] <= last_sched:
+        # A gap INSIDE the declared schedule: hold (fail loudly).
+        msg = ('schedule missing rate for %s; holding — the declared '
+               'schedule has a gap' % missing[0])
         return [], [msg], 'missing'
+    # Review fix (Dec 9, Portfolio #1): the schedule having simply RUN
+    # OUT (today past its last record date, e.g. 2 Jan 2027 with the
+    # schedule ending at the 31 Dec record) is not a failure. Every
+    # declared date up to the schedule end is still derived; the caller
+    # warns (::warning::) and opens the deduped issue (schedule_ended),
+    # and the recap still publishes. held stays None.
+    end = min(today, last_sched)
     rows = []
-    for d in _daterange(latest + dt.timedelta(days=1), today):
+    for d in _daterange(latest + dt.timedelta(days=1), end):
         amt_str, pay_str = schedule[d]
         rows.append((d.isoformat(), d.isoformat(), pay_str, amt_str))
     return rows, [], None
+
+
+def schedule_ended(schedule, today):
+    """The run-out notice, or None. Pure function: when `today` is past
+    the declared schedule's last record date, a new month's rates are
+    needed (added by hand). Not a failure — the recap still publishes
+    with every declared row; the caller warns and opens a deduped issue
+    whose title names only the schedule end, so it is opened once."""
+    last_sched = max(schedule)
+    if today <= last_sched:
+        return None
+    return ('declared schedule ends %s; today (%s) is past it — the next '
+            'month\'s rates must be added to assets/data/'
+            'strc_declared_schedule.csv by hand. Records after %s are not '
+            'auto-added until then; the recap still publishes.'
+            % (last_sched, today, last_sched))
 
 
 def due_pending(schedule, led_rows, writing, today):
@@ -775,6 +800,19 @@ def main(argv=None):
                                            load_holidays())
         for w in warns:
             print('strc_autoadd: WARNING %s' % w, file=sys.stderr)
+        ended = schedule_ended(schedule, today)
+        if ended and not held:
+            # Run-out, not a failure: warn in the Actions log, open (or
+            # keep) the deduped issue, and carry on — the recap publishes.
+            print('::warning::strc auto-add: %s' % ended)
+            title = ('STRC auto-add: declared schedule ends %s — add the '
+                     'next month\'s rates' % max(schedule))
+            body = (ended + '\n\nTool: tools/strc_autoadd.py (prices.yml '
+                    'recap job). The recap keeps publishing; rows after the '
+                    'schedule end are added once the rates are in the '
+                    'schedule file.')
+            created, note = open_github_issue(title, body)
+            print('strc_autoadd: alert %s' % note, file=sys.stderr)
         if held:
             title = ('STRC auto-add HOLD: %s' % (warns[0] if warns else held))
             body = ('\n'.join(warns) +
