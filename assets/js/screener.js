@@ -383,10 +383,15 @@
   // them with explicit timestamps instead of the live clock.
   window.__psDeskClock = { marketOpenNow: marketOpenNow, futuresOpenNow: futuresOpenNow, fxOpenNow: fxOpenNow, indicatorLiveFn: indicatorLiveFn, etParts: etParts };
 
+  // Phase 3 speed (1): one delivery path only. The direct
+  // ScreenerChartUpdate call and the 'screener-rows' event below
+  // reached the same comparison-chart render, so every tick rendered
+  // the chart twice with the same rows. The event stays: it also feeds
+  // the indicator chart's state.rows (and the modal's live refresh),
+  // which the direct call never did. window.ScreenerChartUpdate is
+  // left defined in screener-chart.js as a legacy hook; nothing calls
+  // it now.
   function notifyChart() {
-    if (typeof window.ScreenerChartUpdate === 'function') {
-      window.ScreenerChartUpdate(rows);
-    }
     if (typeof CustomEvent !== 'undefined') {
       window.dispatchEvent(new CustomEvent('screener-rows', { detail: rows }));
       // Live-feel (experimental): the candle modal also needs the
@@ -619,16 +624,50 @@
     return !!(eff && eff.stocks && typeof eff.stocks === 'object' && Object.keys(eff.stocks).length > 0);
   }
 
+  // Phase 3 speed (4): skip the re-render when a tick changes
+  // nothing. The signature is the full JSON of both row lists plus
+  // pricesFailed, so it covers every field render() / statusLine() /
+  // notifyChart() and the chart's live-feel read can see: price,
+  // prevClose, dayChange, dayChangePct, ytdPct, _src, _closeDate — and
+  // the live-feel inputs (row._src + row.price drive state.liveOn in
+  // the indicator chart). A whole-row compare is deliberate: a future
+  // row field cannot silently escape a hand-listed subset. mergeList
+  // rebuilds rows in a fixed key order, so the JSON is deterministic
+  // across ticks. The desk-live today-point refresh in refreshLive is
+  // NOT skipped: it fetches its own file on its own cadence, so
+  // unchanged tick quotes do not imply an unchanged point.
+  var lastTickSig = null;
+  // Optional args are the test seam: with none it signs the live rows.
+  function tickSignature(r, ir, pf) {
+    return JSON.stringify([
+      r === undefined ? rows : r,
+      ir === undefined ? indRows : ir,
+      pf === undefined ? pricesFailed : pf
+    ]);
+  }
+  // Merge one fetched quote set into the rows and paint only if the
+  // painted state actually changed. Returns true when it rendered.
+  function applyTick(eff) {
+    pricesFailed = !hasQuotes(eff);
+    rows = mergeList(packRows, eff);
+    indRows = mergeList(packIndicators, eff, indicatorLiveFn);
+    setSpyBridge(eff);
+    var sig = tickSignature();
+    if (sig === lastTickSig) return false;
+    lastTickSig = sig;
+    render();
+    notifyChart();
+    return true;
+  }
+  // Test hook (same pattern as window.__psDeskSpark above): the
+  // tick-skip decision is pure given rows / indRows / pricesFailed.
+  window.__psDeskTick = { signature: tickSignature, applyTick: applyTick };
+
   function refreshLive() {
     if (!packRows.length) return;
     Promise.all([fetchWorker(), fetchPrices()]).then(function (pair) {
       var eff = mergeQuotes(pair[0], pair[1]);
-      pricesFailed = !hasQuotes(eff);
-      rows = mergeList(packRows, eff);
-      indRows = mergeList(packIndicators, eff, indicatorLiveFn);
-      setSpyBridge(eff);
-      render();
-      notifyChart();
+      applyTick(eff);
       // The comparison chart's desk-live/Worker today-point is fetched
       // once at load; re-fetch it on the same 5-min tick so the point
       // does not go stale ~20 min after load while the cards keep
@@ -647,7 +686,43 @@
     window.__psSpy = (spyQ && typeof spyQ.c === 'number' && spyQ.c > 0) ? { c: spyQ.c, t: spyQ.t } : null;
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  // Phase 3 speed (6): the 5-min refresh timer runs only while the tab
+  // is visible. A hidden tab kept polling every 5 min (the old
+  // visibilitychange handler only refreshed on return — it never
+  // stopped the timer). Hide clears the timer; show refreshes at once
+  // and restarts it. The timer starts only after the first successful
+  // load (startRefreshTimer no-ops until packRows exists), so a failed
+  // load never leaves a polling timer behind.
+  var refreshTimer = null;
+  function startRefreshTimer() {
+    if (refreshTimer !== null || !packRows.length) return;
+    refreshTimer = setInterval(refreshLive, 5 * 60 * 1000);
+  }
+  function stopRefreshTimer() {
+    if (refreshTimer !== null) { clearInterval(refreshTimer); refreshTimer = null; }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stopRefreshTimer(); return; }
+    // Tab return (SHOULD #4): refresh the tiles too, not just the
+    // comparison chart — refreshLive() re-fetches the Worker +
+    // prices.json for the cards/tiles AND re-fetches the chart's
+    // today-point (the desk-live refresh inside refreshLive),
+    // so a tab left open overnight is current on return instead of
+    // waiting for the next 5-min tick. The shared Worker promise
+    // dedupes this with any in-flight fetch.
+    if (packRows.length) { refreshLive(); startRefreshTimer(); }
+  });
+
+  // Phase 3 speed (5): start the data fetches at script-eval time (the
+  // script tag sits at the end of <body>, so the tile containers already
+  // exist), not after DOMContentLoaded — the pack + quote fetches overlap
+  // the rest of the page parse instead of queueing behind it. Every DOM
+  // touch in the chain is guarded (render() / renderStatus() no-op when
+  // their elements are absent; restoreScrollY() no-ops with nothing
+  // saved; the error path checks its elements), so an early resolve is
+  // safe even if the script tag ever moves above the containers.
+  // DOMContentLoaded below now only wires event bindings.
+  function startDataLoad() {
     /* Sparklines (enhancements 6): one slim combined file, fetched in
        parallel with the pack; a missing or stale pack just means no
        sparklines — tiles render as before. */
@@ -659,7 +734,7 @@
         }
       })
       .catch(function () { /* no sparklines */ });
-    fetchPack('assets/data/screener-pack.json?v=dia3')
+    return fetchPack('assets/data/screener-pack.json?v=dia3')
       .then(function (data) {
         packRows = data.rows || [];
         packIndicators = data.indicators || [];
@@ -668,12 +743,7 @@
       })
       .then(function (pair) {
         var eff = mergeQuotes(pair[0], pair[1]);
-        pricesFailed = !hasQuotes(eff);
-        rows = mergeList(packRows, eff);
-        indRows = mergeList(packIndicators, eff, indicatorLiveFn);
-        setSpyBridge(eff);
-        render();
-        notifyChart();
+        applyTick(eff);
         // First render populated the tile grids, so the document is
         // near full height: restore the saved scroll position now.
         // This runs once — a later render() (e.g. the 5-min refresh)
@@ -691,17 +761,7 @@
         // CLS fix reserves the grid heights, the first restore is
         // already against the full height and this is a no-op.
         setTimeout(function () { if (!userMoved) restoreScrollY(); }, 2000);
-        setInterval(refreshLive, 5 * 60 * 1000);
-        // Tab return (SHOULD #4): refresh the tiles too, not just the
-        // comparison chart — refreshLive() re-fetches the Worker +
-        // prices.json for the cards/tiles AND re-fetches the chart's
-        // today-point (ScreenerChartRefreshDeskLive inside refreshLive),
-        // so a tab left open overnight is current on return instead of
-        // waiting for the next 5-min tick. The shared Worker promise
-        // dedupes this with any in-flight fetch.
-        document.addEventListener('visibilitychange', function () {
-          if (!document.hidden) refreshLive();
-        });
+        startRefreshTimer();
       })
       .catch(function () {
         var b = document.getElementById('screener-body');
@@ -709,6 +769,10 @@
         var ib = document.getElementById('indicators-body');
         if (ib) { ib.innerHTML = '<p>Screener data could not be loaded.</p>'; ib.classList.remove('is-loading'); }
       });
+  }
+  startDataLoad();
+
+  document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('.note-btn') : null;
       if (btn) { toggleNotePill(btn); return; }
@@ -823,7 +887,16 @@
     });
     window.addEventListener('resize', closeNotePill);
     var search = document.getElementById('screener-search');
-    if (search) search.addEventListener('input', function (e) { state.q = e.target.value; render(); });
+    // Phase 3 speed (2): debounce the search render ~150 ms — every
+    // keystroke re-rendered both tile grids, so fast typing queued a
+    // render per key. state.q updates at once (a later render always
+    // reads the latest query); only the render waits for the pause.
+    var searchTimer = null;
+    if (search) search.addEventListener('input', function (e) {
+      state.q = e.target.value;
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(render, 150);
+    });
     document.querySelectorAll('[data-filter]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.filter = btn.getAttribute('data-filter');
