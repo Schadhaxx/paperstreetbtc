@@ -21,7 +21,9 @@ the Desk tiles' YTD base) to the current year: each stock row's
 baseClose becomes the close on the pack base date — the last close of
 the prior year, or the listing close for a symbol listed after it —
 ytdPct is recomputed against the row's stored price, and ytdBasis is
-set ('listing' in 2026 for SPCX, 'ytd' from the first 2027 session).
+set: 'listing' while the year base predates the listing (SPCX in
+2026), 'ytd' otherwise — so write_pack already writes 'ytd' for every
+other stock row today, not only from 2027.
 Only baseClose/ytdPct/ytdBasis are touched. The year is derived from
 the latest session (the daily file's asOf), so the roll happens on
 the first run of the new year, once the Dec 31 close is final. The
@@ -35,7 +37,8 @@ the daily and weekly jobs; anything else still fails loud. The pack
 write is atomic and only happens
 when something changed. --no-pack-write disables it; --check-only
 and --fixture never write the pack. prices.yml already adds the pack
-to its git-add list (line 1035), so the rolled pack is committed.
+to its git-add list (the "Commit and push (fast-forward only,
+retries)" step), so the rolled pack is committed.
 
 History fallback (never invents a number). When Yahoo's close for a
 bar is null, the Yahoo parser first looks the value up in the site's

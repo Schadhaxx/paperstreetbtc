@@ -100,6 +100,11 @@
   }
   function mp(v){return v.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});}
   function m(v){return v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});}
+  /* Review fix (Dec 9, Site Launch b): the card meta line is three
+     no-wrap segments (<i>, so .pf-sub span still finds the first pct);
+     the ' · ' separator is each segment's ::before, and the segment that
+     starts a line has its dot clipped (styles.css .pf-segs), so a
+     wrapped line never ends — or starts — with a dangling '·'. */
   function pct(x){return '<span class="'+(x>=0?'up':'down')+'">'+(x>=0?'+':'')+(x*100).toFixed(2)+'%</span>';}
   /* Shared valuation: used by tracker cards AND the pulse strip */
   /* holdings + receivable actually held: at the month-end session in month-end mode, as of today (ET) in live mode */
@@ -166,7 +171,7 @@
         rows+='<tr><td>'+an+'</td><td>'+mp(px(a))+' <em>'+lbl(a)+'</em>'+'</td><td>'+m(val)+'</td><td>'+(ow[a]!=null?ow[a]+'%':'')+'</td><td>'+(val/v*100).toFixed(1)+'%</td></tr>';});
       rows+='<tr><td>STRC div receivable (cash)</td><td></td><td>'+m(q.cash)+'</td><td></td><td>'+(q.cash/v*100).toFixed(1)+'%</td></tr>';
       html+='<div class="pf-card'+(open[i]?' open':'')+'" data-i="'+i+'" role="button" tabindex="0" aria-expanded="'+(open[i]?'true':'false')+'"><div class="pf-head"><span class="pf-name">'+p.name+'</span><span class="pf-val">'+m(v)+'</span>'+
-        '<span class="pf-sub">'+chgLabel()+'&nbsp;'+pct(v/navPrior(p)-1)+' &middot; '+ytdLabel().replace(/ /g,'&nbsp;')+'&nbsp;'+pct(v/navYearBase(p)-1)+' &middot; Since&nbsp;launch&nbsp;'+pct(v/navLaunch(p)-1)+'</span></div>'+
+        '<span class="pf-sub"><i class="pf-segs"><i class="pf-seg">'+chgLabel()+'&nbsp;'+pct(v/navPrior(p)-1)+'</i> <i class="pf-seg">'+ytdLabel().replace(/ /g,'&nbsp;')+'&nbsp;'+pct(v/navYearBase(p)-1)+'</i> <i class="pf-seg">Since&nbsp;launch&nbsp;'+pct(v/navLaunch(p)-1)+'</i></i></span></div>'+
         '<div class="pf-tbl-wrap"><table class="pf-tbl"><tr><th>Asset</th><th>Price</th><th>Value</th><th>Original</th><th>Live</th></tr>'+rows+'</table></div><p class="pf-start">Launched January 2026 with $100,000 (priced at the 31 Dec 2025 close): '+p.start+'.</p><span class="pf-toggle" aria-hidden="true"><svg class="pf-chev" viewBox="0 0 16 16" width="16" height="16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div>';
     });
     patch(root.querySelector('.pf-grid'),html,'.pf-card','i',['.pf-val','.pf-sub','.pf-tbl-wrap','.pf-start']);
