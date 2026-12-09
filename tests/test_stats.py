@@ -181,9 +181,11 @@ def real():
     hist = json.load(open(REAL_HISTORY))
     with open(REAL_LEDGER) as f:
         base, start, sleeves, strc = S.parse_ledger(f.read())
-    check("real ledger: 4 sleeves, 48 STRC events",
+    # 53 records as of Dec 9, 2026 (Dec 8 + Dec 9 rows, PR #58); bump
+    # when the ledger grows — the count tracks the live ledger size.
+    check("real ledger: 4 sleeves, 53 STRC events",
           list(sleeves) == ["berkshire", "hodlr", "hf", "saylor"]
-          and len(strc) == 48, (list(sleeves), len(strc)))
+          and len(strc) == 53, (list(sleeves), len(strc)))
     dates = sorted(hist["closes"])
     # INFRA: every expectation below is derived from the history actually
     # read (last session / session count), not the 2026-11-06 snapshot
