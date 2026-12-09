@@ -68,7 +68,8 @@ with sync_playwright() as p:
                 print(name, w, tz, '|', bt, '|', yl, '|', chips[:40], flush=True)
                 if not bt.endswith(' ET') or nz: bad(name, w, tz, 'time without ET', bt, nz)
                 if over: bad(name, w, tz, 'overflow', over)
-                if state == 'closed' and ('today' in chips or yl == 'YTD (LIVE)' or 'Live market value' in t): bad(name, w, tz, 'live/today on a closed day', yl, chips[:60])
+                if state == 'closed' and ('today' in chips or 'Live value now' in t or 'Live market value' in t): bad(name, w, tz, 'live/today on a closed day', yl, chips[:60])
+                if not re.match(r'^\d{4} YTD( \(LIVE\)| \(BTC LIVE\))?$', yl): bad(name, w, tz, 'YTD label is not year-derived', yl)
                 if state == 'open' and 'today' not in chips: bad(name, w, tz, 'open session should say today', chips[:60])
                 if w == 390 and tz in ('America/New_York', 'Asia/Tokyo'): pg.screenshot(path=f'{OUT}/home-{name}-{w}-{tz.split("/")[1]}.png')
                 c.close()
@@ -95,7 +96,8 @@ with sync_playwright() as p:
             pg.route(re.compile(r'.*(coinbase|coingecko|kraken|prices\.json|history\.json|paperstreet-quotes).*'), stale); pg.goto(B + '/'); pg.wait_for_timeout(6500)
             t = pg.inner_text('body'); yl = pg.inner_text('#ytdLbl').upper()
             print('stale', lab, tz, '|', yl, flush=True)
-            if 'YTD (LIVE)' == yl or 'Live market value' in t: bad('stale prices.json labelled live', lab, tz, yl)
+            if 'Live value now' in t or 'Live market value' in t: bad('stale prices.json labelled live', lab, tz, yl)
+            if not re.match(r'^\d{4} YTD( \(LIVE\)| \(BTC LIVE\))?$', yl): bad('stale prices.json: YTD label is not year-derived', lab, tz, yl)
             pg.screenshot(path=f'{OUT}/home-stale-{"open" if "AM" in lab else "evening"}-{tz.split("/")[1]}.png'); c.close()
     for w in (360, 1280):
         for mode in ('blocked', 'normal', 'missing-symbol'):

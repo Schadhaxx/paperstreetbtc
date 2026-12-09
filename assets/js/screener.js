@@ -491,6 +491,21 @@
     var body = document.getElementById('screener-body');
     if (body) {
       var list = visible();
+      /* Year in the YTD label (§4): derived from the pack's asOf (the
+         latest session), so the tiles read "2027 YTD" once 2027 data
+         lands — the pack-writing step keeps baseClose at the prior
+         year-end, so the % beside the label is already that year's. */
+      var ytdYear = String(packAsOf || '').slice(0, 4);
+      var ytdLbl = ytdYear ? ytdYear + ' YTD' : 'YTD';
+      /* "About YTD" note (§4): the SPCX exception is 2026-only — from
+         the first 2027 session SPCX uses the 31 Dec 2026 base, so the
+         clause drops out. */
+      var ytdNote = document.getElementById('ytd-about-note');
+      if (ytdNote) {
+        ytdNote.textContent = ytdYear
+          ? ytdLbl + ' is vs the 31 Dec ' + (+ytdYear - 1) + ' close' + (ytdYear <= '2026' ? ', except SPCX (since listing 12 Jun 2026)' : '') + '. Tap a card for weekly candles.'
+          : 'YTD is vs the 31 Dec 2025 close, except SPCX (since listing 12 Jun 2026). Tap a card for weekly candles.';
+      }
       noteBySymbol = {};
       body.innerHTML = list.map(function (r) {
         if (r.note) noteBySymbol[r.symbol] = r.note;
@@ -499,11 +514,11 @@
         var sp = sparkFor(r.symbol);
         var chartLabel = (r.ytdBasis === 'listing')
           ? ('Open ' + r.symbol + ' chart since listing')
-          : ('Open ' + r.symbol + ' YTD chart');
+          : ('Open ' + r.symbol + ' ' + ytdLbl + ' chart');
         return '<article class="card' + ((r.dayChangePct !== null && r.dayChangePct !== undefined && r.dayChangePct <= -5) ? ' loser' : '') + '" data-symbol="' + escapeHtml(r.symbol) + '" tabindex="0" aria-label="' + escapeHtml(chartLabel) + '">'
           + '<div class="top"><div><div class="sym">' + escapeHtml(r.symbol) + '</div><div class="nm">' + escapeHtml(r.name) + noteBtn + '</div></div>'
           + '<div><div class="price">' + money(r.price) + '</div><span class="day-pill ' + cls + '">' + dayText(r) + '</span></div></div>'
-          + '<div class="meta"><span class="ytd">' + (r.ytdBasis === 'listing' ? 'Since listing' : 'YTD') + ' <b class="' + signCls(r.ytdPct) + '">' + pct(r.ytdPct) + '</b>'
+          + '<div class="meta"><span class="ytd">' + (r.ytdBasis === 'listing' ? 'Since listing' : ytdLbl) + ' <b class="' + signCls(r.ytdPct) + '">' + pct(r.ytdPct) + '</b>'
           + (r.ytdBasis === 'listing' ? '<div class="row-note">Since listing 12 Jun 2026</div>' : '') + '</span>'
           + sp
           + '<span class="card-chart" aria-hidden="true">' + CHART_ICON + '</span></div></article>';

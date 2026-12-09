@@ -23,7 +23,16 @@ from recap_lib import SL, ledger as _ledger
 HOL = {"2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25","2026-06-19","2026-07-03","2026-09-07","2026-11-26","2026-12-25",
        "2027-01-01","2027-01-18","2027-02-15","2027-03-26","2027-05-31","2027-06-18","2027-07-05","2027-09-06","2027-11-25","2027-12-24",
        "2028-01-17","2028-02-21","2028-04-14","2028-05-29","2028-06-19","2028-07-04","2028-09-04","2028-11-23","2028-12-25"}
-BASE = '2025-12-31'
+BASE = '2025-12-31'  # launch base (the $100,000 start); the funding base in recap_lib.py stays as-is
+def year_base(D, year):
+    """The year base for a recap of `year` (§6): the last session on
+    or before 31 Dec of (year - 1). In 2026 that is the launch base
+    (2025-12-31); from 2027 it is the prior year-end. D is the
+    sorted list of final-close dates. Past-year months are frozen,
+    so each month's YTD is its own year's."""
+    cutoff = f'{year - 1}-12-31'
+    yb = max((d for d in D if d <= cutoff), default=None)
+    return yb if yb is not None else BASE
 URL = 'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json'
 SITE = 'https://paperstreetbtc.com'
 
@@ -95,6 +104,157 @@ def stale_finalized(H):
         if bad: out.append((pf.split('/')[1], me, bad))
     return out
 
+
+def year_page_due(year):
+    """A year page for `year` is due when its December page exists and
+    is finalized (no 'month to date' in the title) and the year page
+    itself does not exist yet. A completed year never changes, so an
+    existing year page is never rebuilt (delete it to regenerate)."""
+    dec = f'recap/{year}-12/index.html'
+    if not os.path.exists(dec) or os.path.exists(f'recap/{year}/index.html'):
+        return False
+    cur = open(dec).read()
+    return 'month to date' not in cur.split('</title>')[0]
+
+def build_year_page(year, history_url):
+    """Generate recap/{year}/index.html — "{year} in review" (§6 item 2).
+    Built from the finalized December page's shell, with the year's
+    aggregates computed here in Python (no client-side ledger): the
+    year's return per sleeve and for BTC, best/worst months, the year's
+    high/low closes, STRC dividends paid in the year, year-end dollar
+    values. The year page is static; the monthly CL/ledger/card script
+    is replaced by a minimal live ticker. Also adds a RECAP_YEARS entry
+    to months.js and the year URL to sitemap.xml. Returns the list of
+    files written."""
+    H = load(history_url); prov = set(H.get('btc_provisional') or [])
+    tf = set(H.get('tiingo_final') or {})
+    C = {d: v for d, v in H['closes'].items() if d not in prov or d in tf}; D = sorted(C)
+    ledjs = open('assets/js/ledger.js').read()
+    strc = [(x, z, float(w)) for _, x, z, w in re.findall(r"\['(\d{4}-\d\d-\d\d)',\s*'(\d{4}-\d\d-\d\d)',\s*'(\d{4}-\d\d-\d\d)',\s*([\d.]+)\]", ledjs)]
+    VAL, EV = ledger(C, D, strc)
+    B = {k: v for k, v in json.load(open('assets/data/btc-daily.json'))['d']}
+    for d in D:
+        if d not in B: B[d] = C[d]['BTC']
+    YB = year_base(D, year)
+    dec_days = [d for d in D if d.startswith(f'{year}-12')]
+    YE = dec_days[-1]
+    bo, bc = B[YB], B[YE]; chg = pc(bo, bc)
+    ydays = sorted(d for d in B if d.startswith(str(year)) and d <= YE)
+    hi = max(ydays, key=B.get); lo = min(ydays, key=B.get)
+    # per sleeve: year's return, year-end value, vs BTC, since launch
+    sl = []
+    for k, (n, _, _) in SL.items():
+        yr = pc(VAL[k][YB], VAL[k][YE]); v = VAL[k][YE]; sl.append((n, yr, v, yr - chg, pc(VAL[k][BASE], VAL[k][YE])))
+    best = max(sl, key=lambda x: x[1]); worst = min(sl, key=lambda x: x[1])
+    # month by month
+    months = []
+    for mo in range(1, 13):
+        mslug = f'{year}-{mo:02d}'
+        mes = [d for d in D if d.startswith(mslug)]
+        if not mes: continue
+        me_m = mes[-1]; pm_cal = (dt.date(year, mo, 1) - dt.timedelta(days=1)).isoformat()
+        pm_m = max(d for d in D if d <= pm_cal)
+        btc_m = pc(B[pm_m], B[me_m])
+        sl_m = [(n, pc(VAL[k][pm_m], VAL[k][me_m])) for k, (n, _, _) in SL.items()]
+        months.append((calendar.month_name[mo], me_m, btc_m, sl_m, max(sl_m, key=lambda x: x[1])))
+    # STRC dividends paid in the year (lump-sum rule: one lump per
+    # record day at the declared rate). EV is (sleeve, ex, payD, cash)
+    # tuples; the $/share total dedupes the record across sleeves.
+    ev_y = [e for e in EV if e[2].startswith(str(year))]
+    div_cash = {k: sum(e[3] for e in ev_y if e[0] == k) for k in SL}
+    fo = lambda d: next((x for x in D if x >= d), None)
+    amt_by = {}
+    for ex, pay, amt in strc:
+        fx, fp = fo(ex), fo(pay)
+        if fx and fp: amt_by[(fx, fp)] = amt
+    dps_total = sum(amt_by[e] for e in {(x[1], x[2]) for x in ev_y})
+    # --- build the page from the December page's shell ---
+    dec = open(f'recap/{year}-12/index.html').read()
+    s = dec
+    s = sub1(s, r'<title>[^<]*</title>', f'<title>{year} in Review · Paperstreet BTC</title>')
+    s = sub1(s, r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{SITE}/recap/{year}/">')
+    def cls(x): return 'pos' if x >= 0 else 'neg'
+    def fp(x): return ('+' if x >= 0 else '') + f'{x:.2f}%'
+    def usd(x, m=0): return '$' + f'{x:,.{m}f}'
+    cards = ''.join(
+        f'<div class="card sl"><h3>{n}</h3><div class="big">{usd(v)}</div>'
+        f'<div class="row"><span>{year} return</span><span class="{cls(yr)}">{fp(yr)}</span></div>'
+        f'<div class="row"><span>vs spot BTC ({year})</span><span class="{cls(vs)}">{("+" if vs >= 0 else "")}{vs:.2f} pts</span></div>'
+        f'<div class="row"><span>Since launch</span><span class="{cls(since)}">{fp(since)}</span></div></div>'
+        for n, yr, v, vs, since in sl)
+    cards += (f'<div class="card sl" style="border-color:var(--orange)"><h3>Spot BTC (hurdle)</h3><div class="big">{usd(bc)}</div>'
+              f'<div class="row"><span>{year} return</span><span class="{cls(chg)}">{fp(chg)}</span></div>'
+              f'<div class="row"><span>Open (Dec 31, {year - 1} close)</span><span>{usd(bo)}</span></div></div>')
+    div_rows = ''.join(
+        f'<tr><td>{n}</td><td>{usd(div_cash[k], 2)}</td></tr>'
+        for k, (n, _, _) in SL.items())
+    month_rows = ''.join(
+        f'<tr><td>{mn}</td><td class="{cls(btc_m)}">{fp(btc_m)}</td>'
+        + ''.join(f'<td class="{cls(r)}">{fp(r)}</td>' for _, r in sl_m)
+        + f'<td>{bn}</td></tr>'
+        for mn, _, btc_m, sl_m, (bn, _) in months)
+    main = (f'<main class="c">\n<div class="hero"><div class="eyebrow">Year in review</div><h1>{year} in Review</h1>\n'
+            f'<p class="sub">How the four sleeves did in {year} against spot BTC, year-end close {nicey(YE)}. $100,000 per sleeve funded at the Dec 31, 2025 close, buy-and-hold, STRC dividends DCA\'d per the site ledger. Sleeves run continuously from launch; {year} is a window onto that series, not a reset.</p></div>\n'
+            f'<div class="banner"><img src="../assets/owl-220.png" alt=""><p>Four sleeves for passive Bitcoin stacking. Spot BTC is the hurdle. DCA dividends into Bitcoin. Leave it alone.</p></div>\n'
+            f'\n<section><h2>Bitcoin in {year}</h2><div class="card"><div style="overflow-x:auto"><table class="btcm">'
+            f'<tr><th>Open (Dec 31, {year - 1} close)</th><th>Close ({nice(YE)})</th><th>Change</th><th>High close (in {year})</th><th>Low close (in {year})</th></tr>'
+            f'<tr><td>{usd(bo)}</td><td>{usd(bc)}</td><td class="{cls(chg)}">{fp(chg)}</td><td>{usd(B[hi])} · {nice(hi)}</td><td>{usd(B[lo])} · {nice(lo)}</td></tr></table></div>'
+            f'<p class="note">BTC-USD daily closes (UTC day) from the site\'s BTC history (Yahoo Finance). High/low are the highest and lowest daily closes, not intraday extremes. The year\'s return is vs the Dec 31, {year - 1} close.</p></div></section>\n'
+            f'\n<section><h2>Sleeves in {year}</h2><p class="note" style="margin-bottom:12px">{year} return is vs the Dec 31, {year - 1} close; Since launch is vs the Dec 31, 2025 close ($100,000 start). The dollar value is continuous from launch.</p><div class="grid">{cards}</div>\n'
+            f'<div class="card" style="margin-top:16px"><h3>STRC dividends paid in {year}</h3><p class="note">Cash = STRC shares held at ex-date × $/share, buying the sleeve\'s dividend assets at the pay-date close. Total declared in {year}: ${dps_total:.2f} per share.</p><div style="overflow-x:auto"><table><tr><th>Sleeve</th><th>Cash received</th></tr>{div_rows}</table></div></div></section>\n'
+            f'\n<section><h2>Month by month in {year}</h2><div class="card"><div style="overflow-x:auto"><table>'
+            f'<tr><th>Month</th><th>Spot BTC</th>' + ''.join(f'<th>{n}</th>' for n, _, _, _, _ in sl) + '<th>Best sleeve</th></tr>'
+            f'{month_rows}</table></div><p class="note">Month returns are vs the prior month-end close; {year} returns above are vs the Dec 31, {year - 1} close.</p></div></section>\n'
+            f'\n<nav class="pn" style="display:flex;justify-content:space-between;gap:12px;margin:24px 0 8px;font-weight:600"><a href="../{year}-12/index.html">← December {year}</a><a href="../index.html">All recaps →</a></nav>\n</main>')
+    s = re.sub(r'<main class="c">.*?</main>', lambda _: main, s, count=1, flags=re.S)
+    s = sub1(s, r'through \d{4}-\d\d-\d\d; live BTC', f'through {YE}; live BTC')
+    # the monthly page's inline ledger/cards script is month machinery;
+    # the year page is static, so replace it (and the recap chart) with
+    # a minimal live ticker (BTC + MSTR/STRC from prices.json).
+    ticker = ('<script>\nconst tk=document.getElementById(\'ticker\');\nlet PXL=null,live=null,lastT=\'\';\n'
+              'const pct=(a,b)=>(b/a-1)*100,fp=x=>(x>=0?\'+\':\'\')+x.toFixed(2)+\'%\',cls=x=>x>=0?\'pos\':\'neg\',usd=(x,m=0)=>\'$\'+x.toLocaleString(\'en-US\',{minimumFractionDigits:m,maximumFractionDigits:m});\n'
+              'function rT(){const S=(PXL&&PXL.stocks)||{};const one=a=>{const q=S[a];if(!q||!q.c)return `<span class="tk"><b>${a}</b>—<small>no data</small></span>`;const ch=(q.pc>0)?` <span class="${cls(q.c-q.pc)}">${fp(pct(q.pc,q.c))}</span>`:``;return `<span class="tk"><b>${a}</b>${usd(q.c,2)}${ch}<small>${PXL.u?\'as of \'+ET.stamp(new Date(PXL.u)):\'saved\'}</small></span>`};tk.innerHTML=`<span class="tk"><b>BTC</b>${live?usd(live,2):\'…\'}<small>${live?\'live · Coinbase · \'+lastT:\'loading\'}</small></span>`+[\'MSTR\',\'STRC\'].map(one).join(\'\')}\n'
+              'async function pollPX(){try{const r=await fetch(\'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/prices.json?t=\'+Date.now(),{cache:\'no-store\'});if(!r.ok)throw 0;const j=await r.json();const u=Date.parse(j&&j.updated);if(!j||!j.stocks||!(u>0))throw 0;PXL={stocks:j.stocks,u}}catch(e){}rT()}\n'
+              'async function poll(){try{const r=await fetch(\'https://api.coinbase.com/v2/prices/BTC-USD/spot\');const j=await r.json();live=+j.data.amount;rT(lastT=ET.time(new Date(),true))}catch(e){rT()}}\n'
+              'rT();pollPX();poll();setInterval(pollPX,300000);setInterval(poll,15000);\n</script>')
+    s2 = re.sub(r'<script>\nconst CL=.*?</script><script src="../../assets/js/recap-chart\.js[^>]*></script>', lambda _: ticker, s, count=1, flags=re.S)
+    if s2 == s: print(f'WARNING: year {year}: monthly script block not replaced (template drift)'); return []
+    s = s2
+    if 'const CL=' in s or 'recap-chart.js' in s or 'id="cards"' in s: print(f'WARNING: year {year}: monthly machinery left in page'); return []
+    # validate
+    err = []
+    if f'<title>{year} in Review · Paperstreet BTC</title>' not in s: err.append('title')
+    if f'<link rel="canonical" href="{SITE}/recap/{year}/">' not in s: err.append('canonical')
+    if 'NaN' in s or 'undefined' in s: err.append('NaN/undefined')
+    if s.count('<html') != 1 or s.count('</html>') != 1: err.append('html not well-formed')
+    if err: print(f'Year {year} VALIDATION FAILED:', err); return []
+    writes = {}
+    yfile = f'recap/{year}/index.html'
+    os.makedirs(f'recap/{year}', exist_ok=True)
+    writes[yfile] = s
+    # months.js: a separate RECAP_YEARS list (the archive groups by year
+    # later; §6 item 3 is a follow-on, so this is data only for now).
+    ent = "  {slug:'%s',title:'%s in Review',blurb:'%s led the year at %+.2f%%; sleeves vs spot BTC, STRC dividends.',btc:{open:%.2f,close:%.2f,chg:%.2f,hi:%.2f,hid:'%s',lo:%.2f,lod:'%s'},sl:[%s]}" % (
+        year, year, best[0], best[1], bo, bc, chg, B[hi], hi, B[lo], lo, ','.join("{n:'%s',y:%.2f,v:%.0f}" % (n, yr, v) for n, yr, v, _, _ in sl))
+    mj = open('recap/months.js').read()
+    if 'window.RECAP_YEARS=[' in mj:
+        if re.search(r"^  \{slug:'%s'.*$" % year, mj, re.M): mj2 = mj
+        else: mj2 = mj.replace('window.RECAP_YEARS=[\n', 'window.RECAP_YEARS=[\n' + ent + ',\n', 1)
+    else:
+        mj2 = mj.rstrip() + '\n\n// Year summaries: one entry per completed year, newest first.\nwindow.RECAP_YEARS=[\n' + ent + '\n];\n'
+    if mj2 != mj: writes['recap/months.js'] = mj2
+    # sitemap: the year URL, lastmod = the year-end close
+    sm = open('sitemap.xml').read()
+    yurl = SITE + f'/recap/{year}/'
+    if yurl + '</loc>' not in sm:
+        sm2 = sm.replace('</urlset>', '  <url>\n    <loc>' + yurl + '</loc>\n    <lastmod>' + YE + '</lastmod>\n  </url>\n</urlset>', 1)
+        if sm2 != sm: writes['sitemap.xml'] = sm2
+    for p, txt in writes.items():
+        os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
+        open(p, 'w').write(txt)
+    print(f'Year {year} page built: {yfile} ({len(s)} bytes)')
+    return list(writes)
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--history', default=URL); ap.add_argument('--repo', default='.'); ap.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(); os.chdir(a.repo)
@@ -115,6 +275,15 @@ def build(a, H, heal=False):
     pfile = f'recap/{m}/index.html'
     final = next_trading(dt.date.fromisoformat(LASTF)).month != mo
     prev_m = (dt.date(y, mo, 1) - dt.timedelta(days=1)).strftime('%Y-%m')
+    # Yearly summary (§6 item 2): when a December finalizes, its year
+    # page appears automatically. Checked before the monthly early
+    # return, so a year page is not missed when the current month is
+    # already finalized. Writes directly (idempotent: an existing year
+    # page is never rebuilt); --dry-run skips it.
+    if not a.dry_run:
+        for yr in (y - 1, y):
+            if year_page_due(yr):
+                build_year_page(yr, a.history)
     if os.path.exists(pfile):
         cur = open(pfile).read()
         if 'month to date' not in cur.split('</title>')[0] and not heal:
@@ -125,6 +294,16 @@ def build(a, H, heal=False):
         src = cur; new_month = False
     else:
         src = open(f'recap/{prev_m}/index.html').read(); new_month = True
+        # §6: the clone carries the previous month's card JS. It must
+        # compute YTD from the year base (YB=lastOn((YR-1)+'-12-31')),
+        # not from the launch start — a source that still computes
+        # YTD as since-launch would make the new month's cards
+        # disagree with months.js from the first January session.
+        # Fails loud so the bad clone is never published; heal the
+        # source month page first. (The heal path does not clone, so
+        # the frozen 2026-01…2026-10 pages are unaffected.)
+        if "YB=lastOn((YR-1)+'-12-31')" not in src:
+            raise RuntimeError(f'recap/{prev_m}/index.html lacks the year-base card calculation (YB=lastOn((YR-1)+\'-12-31\')) — cannot clone a new month from it')
     # data
     ledjs = open('assets/js/ledger.js').read()
     strc = [(x, z, float(w)) for _, x, z, w in re.findall(r"\['(\d{4}-\d\d-\d\d)',\s*'(\d{4}-\d\d-\d\d)',\s*'(\d{4}-\d\d-\d\d)',\s*([\d.]+)\]", ledjs)]
@@ -170,7 +349,7 @@ def build(a, H, heal=False):
         ((' This month is final on a Tiingo-confirmed close; Yahoo\'s final bar is still pending.') if final and ME in tf else ''), nice(PM), nice(ME))
     s = sub1(s, r'<section><h2>Bitcoin in .*?</section>\n(?=<section><h2>Sleeves vs spot BTC</h2>)', card, re.S)
     s = sub1(s, r'<p class="note" style="margin-bottom:12px">Month = [^<]*',
-             f'<p class="note" style="margin-bottom:12px">Month = {nicey(PM) if PM < "2026-01-01" else nice(PM)} → {nice(ME)} close. YTD = Dec 31, 2025 → {nice(ME)} close.')
+             f'<p class="note" style="margin-bottom:12px">Month = {nicey(PM) if PM < "2026-01-01" else nice(PM)} → {nice(ME)} close. YTD = Dec 31, {y - 1} → {nice(ME)} close.')
     s = sub1(s, r'STRC dividends paid in [A-Za-z]+(?: \(to date\))?', f'STRC dividends paid in {full}' + ('' if final else ' (to date)'))
     s = re.sub(r'<span>[A-Z][a-z]+(?: MTD)?</span>', f'<span>{full}{"" if final else " MTD"}</span>', s)
     s = sub1(s, r'through \d{4}-\d\d-\d\d; live BTC', f'through {ME}; live BTC')
@@ -184,10 +363,13 @@ def build(a, H, heal=False):
     s = sub1(s, r"e\.payD>='\d{4}-\d\d-01'", f"e.payD>='{m}-01'")
     pfull = calendar.month_name[int(prev_m[5:])]
     if not heal: s = sub1(s, r'<nav class="pn"[^>]*>.*?</nav>', f'<nav class="pn" style="display:flex;justify-content:space-between;gap:12px;margin:24px 0 8px;font-weight:600"><a href="../{prev_m}/index.html">← {pfull} {prev_m[:4]}</a><a href="../index.html">All recaps →</a></nav>', re.S)
-    # months.js card
+    # months.js card — `y` is the year's return (§6): the sleeve's
+    # value at ME vs its value at the year base, not vs the launch
+    # base. In 2026 the two are the same; from 2027 they differ.
+    YB = year_base(D, y)
     best = None; sl = []
     for k, (n, _, _) in SL.items():
-        mm, yy = pc(VAL[k][PM], VAL[k][ME]), pc(VAL[k][BASE], VAL[k][ME]); sl.append((n, mm, yy))
+        mm, yy = pc(VAL[k][PM], VAL[k][ME]), pc(VAL[k][YB], VAL[k][ME]); sl.append((n, mm, yy))
         if best is None or mm > best[1]: best = (n, mm)
     ent = "  {slug:'%s',title:'%s',blurb:'%s led with %+.2f%% for the %s; sleeves vs spot BTC, STRC dividends.',btc:{open:%.2f,close:%.2f,chg:%.2f,hi:%.2f,hid:'%s',lo:%.2f,lod:'%s'},sl:[%s]}" % (
         m, title, best[0], best[1], 'month' if final else 'month to date', bo, bc, chg, B[hi], hi, B[lo], lo, ','.join("{n:'%s',m:%.2f,y:%.2f}" % x for x in sl))

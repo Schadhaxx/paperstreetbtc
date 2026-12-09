@@ -60,16 +60,27 @@ window.PSStats = (function () {
           esc(mon(b.date)) + '</span>';
       }).join(' ') + '</p>';
     }
-    // summary table: sleeves, then benchmarks
+    // summary table: sleeves, then benchmarks. The year column is the
+    // current year's return (derived from stats.json's as_of); Since
+    // launch is the return vs the 31 Dec 2025 launch base.
+    var yr = S.as_of ? S.as_of.slice(0, 4) : '';
+    var ytdHead = yr ? yr + ' YTD' : 'YTD';
     h += '<div class="pv-stats-scroll"><table class="pv-stats"><thead><tr>' +
-      '<th>Series</th><th>YTD</th><th>' + esc(monShort(S.series.berkshire.mtd_month)) +
+      '<th>Series</th><th>' + esc(ytdHead) + '</th><th>Since launch</th><th>' + esc(monShort(S.series.berkshire.mtd_month)) +
       '</th><th>Best day</th><th>Worst day</th><th>Drawdown</th><th>Vol</th>' +
       '</tr></thead><tbody>';
     ORDER.forEach(function (k) {
       var s = S.series[k];
       if (!s) return;
+      /* year_pct is the year's return; since_launch_pct is vs the launch
+         base. Old stats.json files carry ytd_pct (the since-launch
+         return under the old name) — use it as the fallback until the
+         next recap run regenerates stats.json. */
+      var ytd = (s.year_pct != null) ? s.year_pct : s.ytd_pct;
+      var sl = (s.since_launch_pct != null) ? s.since_launch_pct : s.ytd_pct;
       h += '<tr><td class="pv-sname">' + esc(s.name || NAMES[k] || k) + '</td>' +
-        '<td class="' + cls(s.ytd_pct) + '">' + pc(s.ytd_pct) + '</td>' +
+        '<td class="' + cls(ytd) + '">' + pc(ytd) + '</td>' +
+        '<td class="' + cls(sl) + '">' + pc(sl) + '</td>' +
         '<td class="' + cls(s.mtd_pct) + '">' + pc(s.mtd_pct) + '</td>' +
         '<td>' + (s.best_day ? '<span class="pos">' + pc(s.best_day.pct) +
           '</span> <span class="note">' + esc(mon(s.best_day.date)) + '</span>' : '—') + '</td>' +
@@ -79,9 +90,11 @@ window.PSStats = (function () {
         '<td>' + pc(s.vol_ann_pct) + '</td></tr>';
     });
     h += '</tbody></table></div>';
-    h += '<p class="note">Pre-computed from the daily closes — YTD and ' +
-      esc(monShort(S.series.berkshire.mtd_month)) +
-      ' are % change from the 31 Dec 2025 close; drawdown is vs the peak; ' +
+    var py = yr ? String(+yr - 1) : '';
+    h += '<p class="note">Pre-computed from the daily closes — ' + esc(ytdHead) +
+      ' is % change from the 31 Dec ' + esc(py) + ' close; Since launch is % change ' +
+      'from the 31 Dec 2025 close; ' + esc(monShort(S.series.berkshire.mtd_month)) +
+      ' is the month\u2019s return vs the prior month-end; drawdown is vs the peak; ' +
       'vol is annualised daily volatility. Benchmarks are indexed to 100.</p>';
     // monthly returns, sleeves only
     var months = Object.keys(S.series.berkshire.monthly || {}).sort();

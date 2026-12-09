@@ -129,6 +129,13 @@
 .bc-rg-hint{display:none}
 .bc-rg button{font:600 .74rem Inter,sans-serif;padding:5px 9px;border-radius:999px;border:1px solid var(--border,#1e293b);color:#94a3b8;background:transparent;cursor:pointer}
 .bc-rg button.on{background:#22d3ee;color:#041018;border-color:#22d3ee}
+/* Year-pill More menu (review item 11): the older years live behind
+   the More button. position:fixed, placed by JS from the button's
+   rect, so it escapes the mobile scroll row and the panel. */
+.bc-more-menu{position:fixed;z-index:62;min-width:110px;max-height:280px;overflow-y:auto;background:var(--surface,#0f172a);border:1px solid var(--border,#1e293b);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.55);padding:4px}
+.bc-more-menu button{display:block;width:100%;text-align:left;font:600 .8rem Inter,sans-serif;padding:8px 12px;border:0;border-radius:6px;color:#cbd5e1;background:transparent;cursor:pointer}
+.bc-more-menu button:hover{background:rgba(34,211,238,.12);color:#22d3ee}
+.bc-more-menu button.on{background:#22d3ee;color:#041018}
 .bc-sc{display:inline-flex;border:1px solid var(--border,#1e293b);border-radius:8px;overflow:hidden;margin-left:auto}
 .bc-sc button{border:0!important;border-radius:0!important;padding:4px 9px!important}
 .bc-sc button.on{background:rgba(34,211,238,.15)!important;color:#22d3ee!important}
