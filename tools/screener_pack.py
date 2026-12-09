@@ -26,10 +26,12 @@ which runs it after the cmp_daily step):
     (same Yahoo bars; a mismatch over one cent is a hard error).
   - WTI/GOLD/US10Y/VIX/DIA: assets/data/ind-daily-*.json (the
     screener_daily step's fresh files).
-  - USDCAD/DXY: Yahoo chart API (CADUSD=X, DX-Y.NYB) — no daily file
-    covers them. The close taken is the last bar dated on or before
-    asOf, never a later bar (FX trades into the weekend; a Sunday
-    bar must not become the pack's Friday close).
+  - USDCAD/DXY: Yahoo chart API (CADUSD=X, DX-Y.NYB) — daily files
+    now exist (ind-daily-usdcad.json, ind-daily-dxy.json) but the pack
+    still takes the live Yahoo close, never the file. The close taken
+    is the last bar dated on or before asOf, never a later bar (FX
+    trades into the weekend; a Sunday bar must not become the pack's
+    Friday close).
 
 Rules. asOf is the newest date every source covers: the indicator
 files lag by a day in practice (WTI/GOLD were a day behind the

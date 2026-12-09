@@ -56,7 +56,8 @@ FILEMAP = {
     'GOOGL': 'stock-daily-GOOGL.json', 'NVDA': 'stock-daily-NVDA.json',
     'WTI': 'ind-daily-wti.json', 'GOLD': 'ind-daily-gold.json',
     'US10Y': 'ind-daily-us10y.json', 'VIX': 'ind-daily-vix.json',
-    'DIA': 'ind-daily-dia.json',
+    'DIA': 'ind-daily-dia.json', 'QQQ': 'ind-daily-qqq.json',
+    'USDCAD': 'ind-daily-usdcad.json', 'DXY': 'ind-daily-dxy.json',
 }
 
 NULL_RE = re.compile(r'null close on (\d{4}-\d{2}-\d{2})')

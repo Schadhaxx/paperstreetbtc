@@ -34,7 +34,8 @@ SCREENER_STEP = _step(
     YML, 'Screener daily closes (validated; never blocks the recap or prices)')
 FINALC_STEP = _step(YML, 'Final-close check (decides whether the recap job runs)')
 IND_FILES = ('ind-daily-wti.json', 'ind-daily-gold.json',
-             'ind-daily-us10y.json', 'ind-daily-vix.json', 'ind-daily-dia.json')
+             'ind-daily-us10y.json', 'ind-daily-vix.json', 'ind-daily-dia.json',
+             'ind-daily-qqq.json', 'ind-daily-usdcad.json', 'ind-daily-dxy.json')
 
 # Extract lagged() (defined in the finalc heredoc) and exec it.
 _L = YML.split('\n')
@@ -116,7 +117,7 @@ class TestLagged(unittest.TestCase):
 
 
 class TestIndLagWiring(unittest.TestCase):
-    def test_all_five_ind_files_fetched(self):
+    def test_all_eight_ind_files_fetched(self):
         for f in IND_FILES:
             self.assertIn(f, FINALC_STEP, f)
 

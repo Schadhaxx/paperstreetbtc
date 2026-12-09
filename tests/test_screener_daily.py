@@ -359,29 +359,29 @@ class TestIndStaleCheck(unittest.TestCase):
             json.dump({'asOf': asof, 'days': []}, f)
 
     def test_stale_check_flags_lagging_file(self):
-        # VIX at Nov 20 while the other four are at Nov 23: exactly the
+        # VIX at Nov 20 while the other seven are at Nov 23: exactly the
         # silent lag the recap job committed without noticing.
         with tempfile.TemporaryDirectory() as td:
-            for k in ('wti', 'gold', 'us10y', 'dia'):
+            for k in ('wti', 'gold', 'us10y', 'dia', 'qqq', 'usdcad', 'dxy'):
                 self._write(td, k, '2026-11-23')
             self._write(td, 'vix', '2026-11-20')
             self.assertEqual(sd.check_ind_stale(td), ['VIX'])
 
     def test_stale_check_ok_when_all_agree(self):
         with tempfile.TemporaryDirectory() as td:
-            for k in ('wti', 'gold', 'us10y', 'vix', 'dia'):
+            for k in ('wti', 'gold', 'us10y', 'vix', 'dia', 'qqq', 'usdcad', 'dxy'):
                 self._write(td, k, '2026-11-23')
             self.assertEqual(sd.check_ind_stale(td), [])
 
     def test_stale_check_missing_file_counts_as_lagging(self):
         with tempfile.TemporaryDirectory() as td:
-            for k in ('wti', 'gold', 'us10y', 'dia'):
+            for k in ('wti', 'gold', 'us10y', 'dia', 'qqq', 'usdcad', 'dxy'):
                 self._write(td, k, '2026-11-23')
             self.assertEqual(sd.check_ind_stale(td), ['VIX'])
 
     def test_stale_check_cli_exit_codes(self):
         with tempfile.TemporaryDirectory() as td:
-            for k in ('wti', 'gold', 'us10y', 'vix', 'dia'):
+            for k in ('wti', 'gold', 'us10y', 'vix', 'dia', 'qqq', 'usdcad', 'dxy'):
                 self._write(td, k, '2026-11-23')
             self.assertEqual(sd.main(['--stale-check', '--out-dir', td]), 0)
             self._write(td, 'vix', '2026-11-20')
@@ -444,9 +444,26 @@ class TestNewDeskStockCoverage(unittest.TestCase):
         self.assertEqual(sd.STOCKS['TSLA'][0], 'TSLA')
 
     def test_new_indicators_are_not_in_daily_tool(self):
-        for k in ('DJIA', 'QQQ', 'USDCAD', 'CADUSD', 'DXY'):
+        # QQQ, USDCAD and DXY joined INDICATORS (Dec 2026 backfill);
+        # DJIA and the CADUSD alias stay out.
+        for k in ('DJIA', 'CADUSD'):
             self.assertNotIn(k, sd.STOCKS)
             self.assertNotIn(k, sd.INDICATORS)
+
+    def test_backfilled_indicators_in_daily_tool(self):
+        self.assertEqual(sd.INDICATORS['QQQ'], ('QQQ', 2, 'usd', 'ytd', '2026-01-02', 'ind-daily-qqq.json'))
+        self.assertEqual(sd.INDICATORS['USDCAD'], ('CADUSD%3DX', 4, 'usd', 'ytd', '2026-01-02', 'ind-daily-usdcad.json'))
+        self.assertEqual(sd.INDICATORS['DXY'], ('DX-Y.NYB', 2, 'pts', 'ytd', '2026-01-02', 'ind-daily-dxy.json'))
+        self.assertEqual(sd.WEEKLY_FILES['QQQ'], 'qqq-weekly.json')
+        self.assertEqual(sd.WEEKLY_FILES['USDCAD'], 'usdcad-weekly.json')
+        self.assertEqual(sd.WEEKLY_FILES['DXY'], 'dxy-weekly.json')
+        root = os.path.join(os.path.dirname(__file__), '..', 'assets', 'data')
+        for fname, unit in (('ind-daily-qqq.json', 'usd'), ('ind-daily-usdcad.json', 'usd'), ('ind-daily-dxy.json', 'pts')):
+            with open(os.path.join(root, fname)) as f:
+                doc = json.load(f)
+            self.assertEqual(doc['firstSession'], '2026-01-02')
+            self.assertEqual(doc['unit'], unit)
+            self.assertTrue(all(isinstance(r['close'], (int, float)) and r['close'] > 0 for r in doc['days']))
 
     def test_dia_daily_is_an_indicator_like_vix(self):
         # DIA (SPDR Dow Jones Industrial Average ETF) replaced the DJIA
