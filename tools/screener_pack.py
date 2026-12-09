@@ -146,8 +146,10 @@ def load_fx_fixture(path):
     return out
 
 
-# Same grace window as tools/stock_weekly.py PACK_ROLL_GRACE_DAYS.
-PACK_ROLL_GRACE_DAYS = 7
+# One shared grace window (tools/stock_weekly.py, also used by
+# cmp_daily): a pack still one roll behind past 7 Jan (from 8 Jan) warns.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from stock_weekly import PACK_ROLL_GRACE_DAYS, pack_roll_grace_over  # noqa: E402,F401
 
 
 def _close_on(s, d):
@@ -182,7 +184,7 @@ def pack_base_close_ok(base, s, asof):
             pbd = yb
         c = _close_on(s, pbd)
         if c is not None and abs(float(c) - float(base)) <= 0.01:
-            if year != asof_d.year and (asof_d - dt.date(asof_d.year, 1, 1)).days > PACK_ROLL_GRACE_DAYS:
+            if year != asof_d.year and pack_roll_grace_over(asof_d):
                 print(f'::warning::pack baseClose {base} is still on the {year - 1} year-end base on {asof} — the January pack roll (cmp_daily write_pack) has not run; tile YTD is stale')
             return True
     return False
@@ -208,6 +210,13 @@ def roll_indicator_base(sym, base, ps, asof):
     if not at:
         print(f'::warning::{sym}: no close on or before {yend} — indicator baseClose {base} not rolled')
         return base
+    # Review fix (Dec 9, Portfolio #2): never take an earlier bar
+    # silently — if there is no bar ON the year-end date, say which
+    # date was used.
+    used = [d for d, c in ps if d <= yend][-1]
+    if used != yend:
+        why = 'a weekend' if yend.weekday() >= 5 else 'missing'
+        print(f'::warning::{sym}: no {yend} bar ({why}) — indicator baseClose rolled to the {used} close {rnd(at[-1], DECIMALS[sym])}')
     return rnd(at[-1], DECIMALS[sym])
 
 

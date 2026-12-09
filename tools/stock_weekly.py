@@ -233,7 +233,16 @@ def pack_base_date(sym, cutoff):
 # failing, so the run says so loudly (a GitHub ::warning:: plus stderr).
 # It does not raise: raising here would stop write_pack too and turn a
 # failing roll into the deadlock the one-behind rule exists to avoid.
+# Review fix (Dec 9, Portfolio #3): the window is 1-7 Jan inclusive and
+# the warning first appears on 8 Jan ("past Jan 7"), as the r3 commit
+# said. The old test, (d - 1 Jan).days > 7, stayed silent through 8 Jan
+# and first warned on 9 Jan. One helper, used by screener_pack too.
 PACK_ROLL_GRACE_DAYS = 7
+
+
+def pack_roll_grace_over(d):
+    """True from 8 Jan (past the 1-7 Jan grace window) of d's year."""
+    return d > dt.date(d.year, 1, PACK_ROLL_GRACE_DAYS)
 
 
 def pack_roll_behind_warning(sym, closes, pack_base, cutoff, base_date_fn):
@@ -246,7 +255,7 @@ def pack_roll_behind_warning(sym, closes, pack_base, cutoff, base_date_fn):
     pbd = base_date_fn(sym, cutoff)
     if pbd in closes and abs(closes[pbd] - float(pack_base)) <= 0.01:
         return ''
-    if (cutoff - dt.date(cutoff.year, 1, 1)).days <= PACK_ROLL_GRACE_DAYS:
+    if not pack_roll_grace_over(cutoff):
         return ''
     msg = (f'{sym}: screener pack baseClose {pack_base} is still on the '
            f'{cutoff.year - 1} base on {cutoff.isoformat()} — the January '

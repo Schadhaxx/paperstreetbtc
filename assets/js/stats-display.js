@@ -67,7 +67,7 @@ window.PSStats = (function () {
     var ytdHead = yr ? yr + ' YTD' : 'YTD';
     h += '<div class="pv-stats-scroll"><table class="pv-stats"><thead><tr>' +
       '<th>Series</th><th>' + esc(ytdHead) + '</th><th>Since launch</th><th>' + esc(monShort(S.series.berkshire.mtd_month)) +
-      '</th><th>Best day</th><th>Worst day</th><th>Drawdown</th><th>Vol</th>' +
+      '</th><th>Best day\u2020</th><th>Worst day\u2020</th><th>Drawdown\u2020</th><th>Vol\u2020</th>' +
       '</tr></thead><tbody>';
     ORDER.forEach(function (k) {
       var s = S.series[k];
@@ -94,8 +94,8 @@ window.PSStats = (function () {
     h += '<p class="note">Pre-computed from the daily closes — ' + esc(ytdHead) +
       ' is % change from the 31 Dec ' + esc(py) + ' close; Since launch is % change ' +
       'from the 31 Dec 2025 close; ' + esc(monShort(S.series.berkshire.mtd_month)) +
-      ' is the month\u2019s return vs the prior month-end; drawdown is vs the peak; ' +
-      'vol is annualised daily volatility. Benchmarks are indexed to 100.</p>';
+      ' is the month\u2019s return vs the prior month-end. \u2020 Since launch (31 Dec 2025): best/worst day, ' +
+      'drawdown (vs the peak) and vol (annualised daily volatility) cover every close since launch, not just ' + esc(yr || 'this year') + '. Benchmarks are indexed to 100.</p>';
     // monthly returns, sleeves only
     var months = Object.keys(S.series.berkshire.monthly || {}).sort();
     if (months.length) {
@@ -122,8 +122,8 @@ window.PSStats = (function () {
         var p = S.pulse[k];
         if (!p) return '';
         var start = p.above_start >= 0
-          ? usd(p.above_start) + ' above the Jan 1 start'
-          : usd(-p.above_start) + ' below the Jan 1 start';
+          ? usd(p.above_start) + ' above the $100,000 launch (31 Dec 2025)'
+          : usd(-p.above_start) + ' below the $100,000 launch (31 Dec 2025)';
         var peak = p.below_peak <= 0.005
           ? 'at its peak'
           : usd(p.below_peak) + ' below its peak (' + usd(p.peak_value) +

@@ -75,7 +75,16 @@ nov = [e for e in LJ if e[0].startswith('2026-11')]
 R.append(('ledger', 'DIV-NOV', 'ledger.js has 30 November STRC records', 30, len(nov), 0))
 R.append(('ledger', 'DIV-NOV', 'November $/share sums to $1.00', 1.0, sum(e[2] for e in nov), 1e-5))
 R.append(('ledger', 'DIV-NOV', 'compare.js list == ledger.js list (ex, pay, $)', 1, 1 if CJ == LJ else 0, 0))
-R.append(('ledger', 'DIV-NOV', 'recap/2026-10 inline list == ledger.js list', 1, 1 if RJ == LJ else 0, 0))
+# Review fix (Dec 9, Ping Bot #3): recap/2026-10 is a FROZEN month page —
+# its inline list is the ledger as of when the page was built (the same
+# rule strc_autoadd applies: a frozen page's list is a prefix of the
+# ledger, only the live page carries the full list). The old equality
+# check failed once the ledger grew past the page (and whenever run_all's
+# recap_gen rebuilt the page from the frozen fixture history). Check
+# what must hold instead: a non-empty prefix of ledger.js that covers
+# every October record.
+_oct = [e for e in LJ if e[0] <= '2026-10-31']
+R.append(('ledger', 'DIV-NOV', 'recap/2026-10 inline list is a prefix of ledger.js list (frozen page) covering every October record', 1, 1 if (RJ and RJ == LJ[:len(RJ)] and len(RJ) >= len(_oct)) else 0, 0))
 R.append(('ledger', 'DIV-NOV', 'no cancelled Nov 15 $0.50 entry', 0, sum(1 for e in LJ if e[1] == '2026-11-15' and abs(e[2] - 0.5) < 1e-9), 0))
 # STRC "Business Day" non-weekend closures used for November pay dates. ONE-LINE CHANGE POINT.
 # Business Day = not Sat/Sun and not a day the NY Fed is closed (STRC CoD, Ex 3.2 to the Oct 29 2026 8-K). Nov 11 = Veterans Day, NY Fed holiday

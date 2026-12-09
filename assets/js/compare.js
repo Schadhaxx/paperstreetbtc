@@ -559,6 +559,11 @@ function parseStartDate(raw){
   const t=new Date(Date.UTC(y,mo-1,dd));
   if(t.getUTCFullYear()!==y||t.getUTCMonth()!==mo-1||t.getUTCDate()!==dd)return bad(raw+' is not a real calendar date. The result is blank until you pick one.');
   if(raw<'2026-01-01')return {ok:true,s0:L.base,msg:'The sleeves launched 31 Dec 2025 — the start moved to the launch date.',snap:'2026-01-01'};
+  /* Review fix (Dec 9): 1 Jan of the year after the latest close (e.g.
+     1 Jan 2027 before the first 2027 close) is that year's base — the
+     31 Dec close — so it is a valid start with nothing to show yet,
+     not an error. */
+  if(raw>LAST&&raw.slice(5)==='01-01'&&+raw.slice(0,4)===+LAST.slice(0,4)+1){const yb=lastOn(raw)||LAST;return {ok:true,s0:yb,msg:'No '+raw.slice(0,4)+' close yet — the start is the '+fmtDate(yb)+' close (the '+raw.slice(0,4)+' year base); the result moves once the first '+raw.slice(0,4)+' close is in.',snap:''};}
   if(raw>LAST)return bad('Start date '+fmtDate(raw)+' is after the latest close ('+fmtDate(LAST)+'). The result is blank until you pick a date on or before it.');
   const s0=lastOn(raw)||L.base;
   /* 1 Jan of any year is the year-base convention (lastOn('2026-01-01')
