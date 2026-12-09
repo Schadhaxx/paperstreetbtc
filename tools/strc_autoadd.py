@@ -92,8 +92,9 @@ compare.js and recap/2026-10 against ledger.js):
   month's page, so it joins the live chain automatically)
 
 Fail-safe: on ANY problem the tool prints a warning, changes nothing, and
-exits 1 — the workflow wraps it with continue-on-error, so a bad mirror or
-a transient failure never blocks the recap or the prices. Rules:
+exits 1 — and the workflow step fails visibly on that exit (no
+continue-on-error), so a missing declared row or a bad mirror blocks the
+recap until a human fixes it. Rules:
   - the three lists must agree with each other before appending; if they
     have drifted, refuse (a human reconciles them first)
   - new rows must be strictly after the last record already in the lists
