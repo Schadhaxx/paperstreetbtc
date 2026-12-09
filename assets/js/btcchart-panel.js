@@ -1274,7 +1274,7 @@ function drawRange(){
        with the window cut off at that year's Dec 31. */
     var lastY=dataYear()?+dataYear():new Date().getUTCFullYear();
     var need,cutEnd=null;
-    if(rng==='YTD')need=Math.ceil((Date.now()-Date.UTC(lastY,0,1))/864e5);
+    if(rng==='YTD'){need=Math.ceil((Date.now()-Date.UTC(lastY,0,1))/864e5);cutEnd=Date.UTC(lastY,11,31);} /* review fix (Dec 9): same data-year window as the line view */
     else if(isYearRng(rng)){need=Math.ceil((Date.now()-Date.UTC(+rng,0,1))/864e5);cutEnd=Date.UTC(+rng,11,31);}
     else if(rng==='Max'){var firstDay=(DATA&&DATA.length)?DATA[0][0]:'2010-08-18';need=Math.ceil((Date.now()-Date.parse(firstDay+'T00:00:00Z'))/864e5);}
     else need=DAYS[rng];
@@ -2100,10 +2100,15 @@ function head(){$('bcPx').textContent=live.usd!=null?fmt(live.usd):'—';var c=$
   var px=$('bcPx');
   if(live.usd!=null&&live.at!=null){var st=LiveFresh.isStale(live.at,Date.now());c.textContent+=(st?' · STALE · ':' · ')+LiveFresh.ageText(live.at,Date.now());if(px)px.style.opacity=st?'0.55':'';}
   else if(px)px.style.opacity='';}
+/* Review fix (Dec 9): the YTD window is the data year's (dataYear(), the
+   last SHIPPED close — the same year the pill names), not the year of
+   the wall-clock live point. On 1 Jan UTC the live point is already the
+   new year while the shipped data and the pill still say the old year;
+   the window ends 31 Dec of the data year so the pill and line agree. */
 function series(){var d=DATA.slice(),today=new Date().toISOString().slice(0,10);
   if(live.usd!=null){if(d.length&&d[d.length-1][0]>=today)d.pop();d.push([today,live.usd]);}
   var last=new Date(d[d.length-1][0]+'T00:00:00Z'),st,en=null;
-  if(rng==='Max')st='0000';else if(rng==='YTD')st=(last.getUTCFullYear()-1)+'-12-31';else if(isYearRng(rng)){st=(+rng-1)+'-12-31';en=rng+'-12-31';}else st=new Date(last-DAYS[rng]*864e5).toISOString().slice(0,10);
+  if(rng==='Max')st='0000';else if(rng==='YTD'){var dy=dataYear()?+dataYear():last.getUTCFullYear();st=(dy-1)+'-12-31';en=dy+'-12-31';}else if(isYearRng(rng)){st=(+rng-1)+'-12-31';en=rng+'-12-31';}else st=new Date(last-DAYS[rng]*864e5).toISOString().slice(0,10);
   return d.filter(function(p){return p[0]>=st&&(en===null||p[0]<=en);});}
 /* BTC chart fixes (28 Nov 2026, SHOULD 3): a DATA failure is a dead
    end no longer — the range line view shows a retry instead of a blank

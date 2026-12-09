@@ -21,7 +21,9 @@ the Desk tiles' YTD base) to the current year: each stock row's
 baseClose becomes the close on the pack base date — the last close of
 the prior year, or the listing close for a symbol listed after it —
 ytdPct is recomputed against the row's stored price, and ytdBasis is
-set ('listing' in 2026 for SPCX, 'ytd' from the first 2027 session).
+set: 'listing' while the year base predates the listing (SPCX in
+2026), 'ytd' otherwise — so write_pack already writes 'ytd' for every
+other stock row today, not only from 2027.
 Only baseClose/ytdPct/ytdBasis are touched. The year is derived from
 the latest session (the daily file's asOf), so the roll happens on
 the first run of the new year, once the Dec 31 close is final. The
@@ -35,7 +37,8 @@ the daily and weekly jobs; anything else still fails loud. The pack
 write is atomic and only happens
 when something changed. --no-pack-write disables it; --check-only
 and --fixture never write the pack. prices.yml already adds the pack
-to its git-add list (line 1035), so the rolled pack is committed.
+to its git-add list (the "Commit and push (fast-forward only,
+retries)" step), so the rolled pack is committed.
 
 History fallback (never invents a number). When Yahoo's close for a
 bar is null, the Yahoo parser first looks the value up in the site's
@@ -671,7 +674,7 @@ def surface_fallbacks(fallbacks, status_path=None, summary_path=None):
     return rep
 
 
-def write_pack(pack_path, pack, built, as_of):
+def write_pack(pack_path, pack, built, as_of, validate=None):
     """Roll the pack's tile-YTD base to the current year (§4 item 1).
     For each stock row, baseClose becomes the close on the pack base
     date (the last close of the prior year, or the listing close for
@@ -686,8 +689,18 @@ def write_pack(pack_path, pack, built, as_of):
     finite and positive before writing. Returns a list of change
     descriptions (empty when nothing changed). Raises on a bad
     number or a missing base session — the caller fails loud and
-    does not publish a half-updated state."""
+    does not publish a half-updated state.
+    Review fix (Dec 9, Ping Bot #2): validate BEFORE the pack file
+    changes. The roll is applied to a copy, written to a temp file,
+    the temp file is read back and checked (JSON parses, same rows,
+    plus `validate(rows)` — the caller's validate_doc against the
+    rolled rows — which returns a list of problems), and only a clean
+    temp file is renamed over the pack. A failed check removes the
+    temp file and raises, so the committed pack is never a rolled
+    pack that failed validation."""
+    import copy
     as_of_d = dt.date.fromisoformat(as_of)
+    pack = copy.deepcopy(pack)
     rows = pack.get('rows') or []
     by_sym = {r['symbol']: r for r in rows if isinstance(r, dict) and 'symbol' in r}
     changes = []
@@ -731,9 +744,25 @@ def write_pack(pack_path, pack, built, as_of):
     if not changes:
         return []
     tmp = pack_path + '.tmp'
-    with open(tmp, 'w') as f:
-        json.dump(pack, f, indent=2)
-        f.write('\n')
+    try:
+        with open(tmp, 'w') as f:
+            json.dump(pack, f, indent=2)
+            f.write('\n')
+        with open(tmp) as f:
+            back = json.load(f)
+        back_rows = back.get('rows') or []
+        if [r.get('symbol') for r in back_rows if isinstance(r, dict)] != \
+           [r.get('symbol') for r in rows if isinstance(r, dict)]:
+            raise RuntimeError('rolled pack rows changed on write — not writing pack')
+        bad = validate(back_rows) if validate else []
+        if bad:
+            raise RuntimeError('rolled pack failed validation: ' + '; '.join(bad) + ' — not writing pack')
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
     os.replace(tmp, pack_path)
     return changes
 
@@ -856,7 +885,8 @@ def main(argv):
     # pack is committed.)
     if fx is None and not no_pack_write:
         try:
-            changes = write_pack(pack_path, pack, built, doc['asOf'])
+            changes = write_pack(pack_path, pack, built, doc['asOf'],
+                                 validate=lambda r: validate_doc(doc, r, None if fx is not None else weekly_dir))
         except Exception as e:
             print(f'FAILED pack write: {e}', file=sys.stderr)
             print('cmp-daily: daily file written, pack NOT written', file=sys.stderr)

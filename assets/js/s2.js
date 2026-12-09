@@ -38,8 +38,17 @@ const MN3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','
    in the data, never the wall clock). A month-end view into a past year
    switches it (see applyLive). */
 let dispYear = null;
+/* Live year (review fix, Dec 9): the same rule as the portfolio cards
+   (s6) and the BTC panel — book.js dataYear(), the year of the last
+   SHIPPED close (btc-daily.json end, or the sleeve history if later).
+   Between 1 Jan and the first NYSE close of a new year the sleeve
+   history still ends 31 Dec, so curYear() would say the old year while
+   the cards say the new one. With the new year the chart is a single
+   point (the year base) until the first close — B.points() returns
+   [yearBase] and the chart/stat code handles one point. */
+function liveYear(B){ return B.dataYear ? B.dataYear() : (B.curYear ? B.curYear() : +String(B.last).slice(0, 4)); }
 function buildFromBook(B, year){
-  dispYear = year || (B.curYear ? B.curYear() : +String(B.last).slice(0, 4));
+  dispYear = year || liveYear(B);
   const yb = B.yearBase ? B.yearBase(dispYear) : (window.PSLEDGER && PSLEDGER.base);
   /* Launch base: the NAV the sleeve started at ($100,000 at the
      31 Dec 2025 close). Since-launch is measured against it, so the
@@ -94,7 +103,7 @@ function applyLive(st){
     return;
   }
   /* Back to live: the displayed year follows the latest session again. */
-  if (BKREF && dispYear !== null) { const cy = BKREF.curYear ? BKREF.curYear() : +String(BKREF.last).slice(0, 4); if (cy !== dispYear) buildFromBook(BKREF, cy); }
+  if (BKREF && dispYear !== null) { const cy = liveYear(BKREF); if (cy !== dispYear) buildFromBook(BKREF, cy); }
   const anyLive = st.btc || st.stocksLive || st.spy || st.qqq || st.brk || st.gold || st.mstr;
   if(!anyLive){ liveNow = null; }
   else {
@@ -108,6 +117,15 @@ function applyLive(st){
   render();
 }
 window.addEventListener('pslive', e => applyLive(e.detail));
+/* btc-daily.json end known (book.js dataYear): in live mode the hero's
+   year may move to the new year (1 Jan until the first NYSE close). */
+window.addEventListener('psdatayear', () => {
+  if (!BKREF || meView) return;
+  const cy = liveYear(BKREF);
+  if (cy === dispYear) return;
+  buildFromBook(BKREF, cy); render();
+  if (window.PSLive) applyLive(window.PSLive.state());
+});
 window.addEventListener('psvehicle', e => {
   vehicle = e.detail.vehicle || 'SPOT'; vehLoaded = !!e.detail.loaded;
   if (!BKREF) return;

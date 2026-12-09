@@ -26,4 +26,4 @@ Each external value and each cached file must have a test for:
 ## 3. Deploy gate (each item ticked in the log line)
 - [ ] Approved CR/PR id + requester's own words recorded
 - [ ] Not 8:00–9:30 PM ET; fast-forward only; CNAME and banner untouched
-- [ ] run_all + datatest after push; rollback if fail; CHANGE_LOG entry
+- [ ] `bash tests/run_all.sh` (always via bash — uploads drop the exec bit) + datatest after push; rollback if fail; CHANGE_LOG entry

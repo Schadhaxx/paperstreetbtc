@@ -108,6 +108,7 @@ run cmp_intraday_py python3 tests/test_cmp_intraday.py                       # J
 runf cmp_js node tests/test_cmp.js                                            # comparison chart: rebase math, ranges, SPCX rule, shipped closes
 run ps_ev node tests/test_ps_ev.js                                             # Stage 3: event analytics client (ps-ev.js) — hooks, ?src=, opt-out, dedupe
 run cmp_share node tests/test_cmp_share.js                                  # shareable calculator links (enhancements 4): hash encode/decode
+run review_fixes_dec9 node tests/test_review_fixes_dec9.js                  # Dec 9 review fixes: s2 hero dataYear + single point, panel YTD data-year window, 1 Jan calculator, shared grace constant
 run pins python3 tests/test_pins.py                                         # INFRA: version pins — one value per file, loader/panel pairs match, files exist (no live pin values changed)
 run pins_selftest python3 tests/test_pins_selftest.py                      # INFRA r1 (fix c): the pin check is keyed by full path — synthetic trees prove it
 run strc_ledger python3 tests/test_strc_ledger.py                          # STRC dividend fix (Dec 2026): ledger/compare/recap lists match Portfolio's strc_dividends_applied.csv mirror; fails when the ledger lags the mirror
@@ -162,6 +163,7 @@ run headless env PS_PRICES_FIXTURE="$REPO/tests/fixtures/prices-2026-11-29.json"
 run ta_indicators node tests/test_ta_indicators.js  # TA Stage 2: SMA/EMA/Bollinger/RSI reference values
 run ta_trendlines node tests/test_ta_trendlines.js  # TA Stage 4: trendline validate/stale/map/sloped/filter/label (pure functions)
 run ta_pack_cases node tests/test_ta_pack_cases.js  # TA Stage 4: Grok Bot test pack's 16 cases against tlSelectLines (fixtures are repo copies of the pack's)
+run review_fixes_dec9_headless python3 tests/test_review_fixes_dec9_headless.py "http://127.0.0.1:$PORT" "$WORK/shots"   # Dec 9 review fixes: mocked 1-5 Jan 2027 (hero/S6/calculator year agree, single-point chart), no dangling card "·" at 360/390
 run ta_gating node tests/test_ta_gating.js  # TA drawing fixes Stage 1 + Jobs 1-3: per-view toggle gating (pure functions; trendlines ungated by Job 1, Bollinger + SMA/EMA 200 ungated by Job 2, RSI ungated by Job 3)
 run ta_job1 python3 tests/test_ta_job1.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA drawing fixes Job 1: Line-view trendlines 1D/1W — y-range expands to include drawn lines, toggle ungreyed, candles unchanged
 run ta_job2 python3 tests/test_ta_job2.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA drawing fixes Job 2: indicator windows — pre-warm + retry, Bollinger + SMA/EMA 200 valid from index 0, toggles ungreyed, retry heals a failed fetch

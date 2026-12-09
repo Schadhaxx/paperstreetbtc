@@ -198,11 +198,12 @@ def bars_from_fixture_rows(sym, rows):
         out[day] = bar_from_raw(sym, day, row['open'], row['high'], row['low'], row['close'])
     return out
 
-# Legacy basis name (future-proofing r3): files shipped before the
-# launch rename say 'ytd' for the same since-launch series. The nightly
-# daily/cmp writers emit 'launch'; the weekly files are migrated in place
-# by desk_intraday (MIGRATE_BASIS). Until then 'ytd' is read as 'launch'
-# so the shipped data still validates. Never hand-edit the shipped JSONs.
+# Legacy basis name (future-proofing r3): files written before the
+# launch rename say 'ytd' for the same since-launch series, and that
+# 'ytd' is read as 'launch'. The nightly daily/cmp writers emit
+# 'launch'; the weekly files are migrated in place by desk_intraday
+# (MIGRATE_BASIS). Until then the old files still validate because
+# 'ytd' is read as launch. Never hand-edit the data JSONs.
 LEGACY_BASIS = {'ytd': 'launch'}
 
 
@@ -233,7 +234,16 @@ def pack_base_date(sym, cutoff):
 # failing, so the run says so loudly (a GitHub ::warning:: plus stderr).
 # It does not raise: raising here would stop write_pack too and turn a
 # failing roll into the deadlock the one-behind rule exists to avoid.
+# Review fix (Dec 9, Portfolio #3): the window is 1-7 Jan inclusive and
+# the warning first appears on 8 Jan ("past Jan 7"), as the r3 commit
+# said. The old test, (d - 1 Jan).days > 7, stayed silent through 8 Jan
+# and first warned on 9 Jan. One helper, used by screener_pack too.
 PACK_ROLL_GRACE_DAYS = 7
+
+
+def pack_roll_grace_over(d):
+    """True from 8 Jan (past the 1-7 Jan grace window) of d's year."""
+    return d > dt.date(d.year, 1, PACK_ROLL_GRACE_DAYS)
 
 
 def pack_roll_behind_warning(sym, closes, pack_base, cutoff, base_date_fn):
@@ -246,7 +256,7 @@ def pack_roll_behind_warning(sym, closes, pack_base, cutoff, base_date_fn):
     pbd = base_date_fn(sym, cutoff)
     if pbd in closes and abs(closes[pbd] - float(pack_base)) <= 0.01:
         return ''
-    if (cutoff - dt.date(cutoff.year, 1, 1)).days <= PACK_ROLL_GRACE_DAYS:
+    if not pack_roll_grace_over(cutoff):
         return ''
     msg = (f'{sym}: screener pack baseClose {pack_base} is still on the '
            f'{cutoff.year - 1} base on {cutoff.isoformat()} — the January '

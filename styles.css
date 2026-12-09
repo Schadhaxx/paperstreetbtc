@@ -1187,6 +1187,8 @@ html[data-theme="light"] .lab-pill:hover{background:#0e7490;color:#fff}
 .pf-name{font-weight:600;color:var(--text)}
 .pf-val{font-family:'Outfit',sans-serif;font-weight:700;font-size:1.2rem;color:var(--text)}
 .pf-sub{width:100%;font-size:.8rem;color:var(--muted)}
+/* Review fix (Dec 9): no dangling '·' when the meta line wraps — each segment carries its separator; the line-leading one sits in the clipped -1.2em gutter. */
+.pf-sub{display:block;overflow:hidden}.pf-sub .pf-segs{display:block;margin-left:-1.2em;font-style:normal}.pf-sub .pf-seg{font-style:normal;white-space:nowrap}.pf-sub .pf-seg::before{content:"\00b7";display:inline-block;width:1.2em;text-align:center}
 .pf-sub .up,.pf-tbl .up{color:#22c55e}.pf-sub .down{color:#ef4444}
 .pf-tbl{display:table;width:100%;margin-top:10px;border-collapse:collapse;font-size:.78rem;color:var(--muted)}
 /* Slice 5 r2: the holdings table lives inside a contained scroll box so
