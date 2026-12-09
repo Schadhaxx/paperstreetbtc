@@ -37,6 +37,21 @@ does not use the fallback: a fixture is the operator's exact bars.
 For BTC the lookup uses the bar's UTC date, the same date the PR #19
 fixture took from history for the null 24 Nov 2026 bar.
 
+Frozen history wins over a Yahoo bar (P5: one canonical value). A
+history.json value that is a FROZEN final close — present in closes,
+not provisional, and not a non-Yahoo fallback — is the site's canonical
+value for that symbol and date, even when Yahoo's fresh pull disagrees
+(e.g. a data-branch heal correcting a close Yahoo got wrong, as with
+BTC 2026-12-08: Yahoo $47,297.52, Tiingo final $47,287.28). When
+--history is given, a Yahoo bar whose (symbol, date) is frozen in
+history is replaced by the frozen value and logged as a FALLBACK line
+with source 'site history (frozen)'. Measured Dec 9, 2026: Yahoo's
+fresh pull agrees with history at cents precision on every date for
+all seven history symbols, so the rule changes nothing today except a
+healed date. A non-Yahoo fallback value (Coinbase etc.) is never
+frozen and never overrides a Yahoo bar; a provisional BTC date is
+never frozen either.
+
 Visibility (never a failure). Fallback use is counted in the run log
 AND surfaced outside it: a section in the GitHub job summary
 ($GITHUB_STEP_SUMMARY, written whenever the variable is set; "0
@@ -91,7 +106,7 @@ ORDER = ['TSLA', 'PLTR', 'MSTR', 'IBIT', 'MU', 'META', 'SPCX', 'BRK.B', 'AAPL', 
 YAHOO_TO_SITE = {spec['yahoo']: key for key, spec in SPECS.items()}
 
 
-def closes_from_pairs(sym, pairs, calendar, history=None, shipped=None, fallbacks=None, daily=None):
+def closes_from_pairs(sym, pairs, calendar, history=None, shipped=None, fallbacks=None, daily=None, frozen=None):
     """pairs: iterable of (unix_seconds, close). Dates follow `calendar`.
     `history` is the history.json closes dict ({date: {symbol: close}});
     `shipped` is the already shipped cmp-daily.json as {sym: {date: close}};
@@ -102,7 +117,11 @@ def closes_from_pairs(sym, pairs, calendar, history=None, shipped=None, fallback
     with no source holding the value it raises, as before. Callers that
     pass no sources (the fixture path) keep the old strict behaviour:
     any null close raises. A null timestamp always raises — there is no
-    date to look a value up under."""
+    date to look a value up under. `frozen` is the set of (symbol,
+    date-str) pairs whose history value is a frozen final close: when a
+    non-null Yahoo bar disagrees with a frozen history value, the frozen
+    value wins and the use is recorded in `fallbacks` with source
+    'site history (frozen)' — see the module docstring."""
     out = {}
     for t, c in pairs:
         if t is None:
@@ -130,13 +149,24 @@ def closes_from_pairs(sym, pairs, calendar, history=None, shipped=None, fallback
             continue
         if isinstance(c, bool) or not isinstance(c, (int, float)) or not math.isfinite(float(c)) or float(c) <= 0:
             raise RuntimeError(f'{sym}: bad close {c!r}')
-        out[day] = sw.cents(c)
+        v = sw.cents(c)
+        if frozen is not None and history is not None and (sym, day.isoformat()) in frozen:
+            # Frozen final close: the site's canonical value wins over
+            # Yahoo's fresh bar (P5). Only a differing value is logged.
+            hv = (history.get(day.isoformat()) or {}).get(sym)
+            if isinstance(hv, bool) or not isinstance(hv, (int, float)) or not math.isfinite(hv) or hv <= 0:
+                hv = None
+            if hv is not None and sw.cents(hv) != v:
+                if fallbacks is not None:
+                    fallbacks.append((sym, day, sw.cents(hv), 'site history (frozen)'))
+                v = sw.cents(hv)
+        out[day] = v
     if not out:
         raise RuntimeError(f'{sym}: no closes')
     return out
 
 
-def closes_from_yahoo_payload(sym, payload, calendar, history=None, shipped=None, fallbacks=None, daily=None):
+def closes_from_yahoo_payload(sym, payload, calendar, history=None, shipped=None, fallbacks=None, daily=None, frozen=None):
     meta = payload.get('meta') or {}
     cur = meta.get('currency')
     if cur not in (None, 'USD'):
@@ -149,10 +179,10 @@ def closes_from_yahoo_payload(sym, payload, calendar, history=None, shipped=None
     # `sym` is the Yahoo symbol (BTC-USD, BRK-B); the fallback sources
     # are keyed by the site symbol (BTC, BRK.B). Map it so the lookup
     # hits and the FALLBACK line names the site symbol.
-    return closes_from_pairs(YAHOO_TO_SITE.get(sym, sym), zip(ts, q.get('close') or []), calendar, history, shipped, fallbacks, daily)
+    return closes_from_pairs(YAHOO_TO_SITE.get(sym, sym), zip(ts, q.get('close') or []), calendar, history, shipped, fallbacks, daily, frozen)
 
 
-def fetch_yahoo(spec, history=None, shipped=None, fallbacks=None, daily=None):
+def fetch_yahoo(spec, history=None, shipped=None, fallbacks=None, daily=None, frozen=None):
     sym = spec['yahoo']
     since = dt.date.fromisoformat(spec['base'])
     p1 = int(dt.datetime(since.year, since.month, since.day, tzinfo=dt.timezone.utc).timestamp()) - 5 * 86400
@@ -168,7 +198,7 @@ def fetch_yahoo(spec, history=None, shipped=None, fallbacks=None, daily=None):
     res = (body.get('chart') or {}).get('result') or []
     if not res:
         raise RuntimeError(f'{sym}: Yahoo returned no result ({err})')
-    return closes_from_yahoo_payload(spec['yahoo'], res[0], spec['calendar'], history, shipped, fallbacks, daily)
+    return closes_from_yahoo_payload(spec['yahoo'], res[0], spec['calendar'], history, shipped, fallbacks, daily, frozen)
 
 
 def load_history(path):
@@ -190,6 +220,41 @@ def load_history(path):
         print(f'WARNING history has no closes dict ({path}); continuing without history fallback', file=sys.stderr)
         return None
     return closes
+
+
+def load_history_frozen(path):
+    """The set of (site_symbol, date_str) pairs whose history.json value
+    is a FROZEN final close — the site's canonical value for that symbol
+    and date (P5). A value is frozen when it is present in closes, is
+    not provisional, and is not a non-Yahoo fallback: a fallback_sources
+    entry whose source does not start with 'yahoo' (e.g.
+    'coinbase-unchecked') is a provisional stand-in, never frozen; a
+    'yahoo-unchecked-frozen' entry is a Yahoo value the rebuild froze,
+    so it counts. Returns an empty set (never None) when the file cannot
+    be read, so the caller simply has no frozen overrides."""
+    try:
+        with open(path) as f:
+            doc = json.load(f)
+    except Exception as e:
+        print(f'WARNING history unreadable for frozen set ({path}): {type(e).__name__}: {e}; continuing without frozen overrides', file=sys.stderr)
+        return set()
+    closes = doc.get('closes')
+    if not isinstance(closes, dict):
+        return set()
+    prov = set(doc.get('btc_provisional') or [])
+    fb = doc.get('fallback_sources') or {}
+    out = set()
+    for d, per in closes.items():
+        if not isinstance(per, dict):
+            continue
+        for sym in per:
+            if sym == 'BTC' and d in prov:
+                continue
+            src = ((fb.get(d) or {}).get(sym)) if isinstance(fb, dict) else None
+            if src is not None and not str(src).startswith('yahoo'):
+                continue
+            out.add((sym, d))
+    return out
 
 
 def load_shipped_cmp(path):
@@ -497,7 +562,7 @@ def surface_fallbacks(fallbacks, status_path=None, summary_path=None):
         try:
             lines = []
             if rep['count']:
-                lines.append(f"### :information_source: cmp-daily: {rep['count']} Yahoo-null fallback(s) used")
+                lines.append(f"### :information_source: cmp-daily: {rep['count']} fallback(s) used")
                 lines.append('Filled from the site\'s own records (never invented). The job is not failed by design.')
                 lines.append('')
                 lines.append('| source | count |')
@@ -510,7 +575,7 @@ def surface_fallbacks(fallbacks, status_path=None, summary_path=None):
                 for it in rep['items']:
                     lines.append(f"| {it['symbol']} | {it['date']} | {it['close']} | {it['source']} |")
             else:
-                lines.append('### cmp-daily: 0 Yahoo-null fallbacks used')
+                lines.append('### cmp-daily: 0 fallbacks used')
             with open(summary_path, 'a') as fh:
                 fh.write('\n'.join(lines) + '\n')
         except Exception as e:
@@ -581,6 +646,7 @@ def main(argv):
     if not want:
         print('fixture has no symbols', file=sys.stderr); return 1
     history = load_history(history_path) if history_path else None
+    frozen = load_history_frozen(history_path) if history_path else None
     shipped = load_shipped_cmp(shipped_path) if shipped_path else {}
     daily = load_shipped_daily(weekly_dir)
     fallbacks = []
@@ -596,14 +662,16 @@ def main(argv):
             if fx is not None:
                 closes = closes_from_fixture(sym, fx['symbols'][sym], spec['calendar'])
             else:
-                closes = fetch_yahoo(spec, history, shipped, fallbacks, daily)
+                closes = fetch_yahoo(spec, history, shipped, fallbacks, daily, frozen)
             built[sym] = build_symbol(sym, closes, now, pack_row)
         except Exception as e:
             print(f'FAILED {sym}: {e}', file=sys.stderr)
             print('cmp-daily: no file written', file=sys.stderr)
             return 1
     for sym, day, v, src in fallbacks:
-        print(f'FALLBACK {sym}: {day} close {v} from {src} (Yahoo null)')
+        why = ('Yahoo bar overridden by frozen history' if src == 'site history (frozen)'
+               else 'Yahoo null')
+        print(f'FALLBACK {sym}: {day} close {v} from {src} ({why})')
     if fallbacks:
         print(f'cmp-daily: {len(fallbacks)} fallback(s) used (see FALLBACK lines above)')
     # Visible outside the run log (job summary + optional --status-out
