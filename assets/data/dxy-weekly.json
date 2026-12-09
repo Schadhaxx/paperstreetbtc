@@ -1,7 +1,7 @@
 {
   "source": "Yahoo DX-Y.NYB (ICE US Dollar Index), index points",
-  "asOf": "9 Dec 2026, 4:25 PM ET",
-  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. First week is partial: week starting Mon 29 Dec 2025. Weekly snapshot \u2014 the latest week is in progress until it closes. Latest week (7 Dec 2026 \u2013 13 Dec 2026) refreshed in progress as of 9 Dec 2026, 4:25 PM ET; its close is not a final close.",
+  "asOf": "9 Dec 2026, 4:30 PM ET",
+  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. First week is partial: week starting Mon 29 Dec 2025. Weekly snapshot \u2014 the latest week is in progress until it closes. Latest week (7 Dec 2026 \u2013 13 Dec 2026) refreshed in progress as of 9 Dec 2026, 4:30 PM ET; its close is not a final close.",
   "weeks": [
     {
       "monday": "2025-12-29",
@@ -501,8 +501,8 @@
       "open": 104.95,
       "high": 105.25,
       "low": 104.56,
-      "close": 104.57
+      "close": 104.59
     }
   ],
-  "inProgress": "in progress, as of 9 Dec 2026, 4:25 PM ET"
+  "inProgress": "in progress, as of 9 Dec 2026, 4:30 PM ET"
 }
