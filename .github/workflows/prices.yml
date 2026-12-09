@@ -687,7 +687,7 @@ jobs:
           # deduped once per (failed, stale, session) signature by
           # tools/screener_alert.py, so a lasting Yahoo outage does not
           # email on every retry.
-          IND = ('ind-daily-wti.json', 'ind-daily-gold.json', 'ind-daily-us10y.json', 'ind-daily-vix.json', 'ind-daily-dia.json')
+          IND = ('ind-daily-wti.json', 'ind-daily-gold.json', 'ind-daily-us10y.json', 'ind-daily-vix.json', 'ind-daily-dia.json', 'ind-daily-qqq.json', 'ind-daily-usdcad.json', 'ind-daily-dxy.json')
           repo = '${{ github.repository }}'
           sd_asofs, sd_miss = [], []
           ind_asofs, ind_miss = [], []
@@ -919,7 +919,7 @@ jobs:
           fi
           set -e
           wrote=0
-          for f in stock-daily-TSLA.json stock-daily-PLTR.json stock-daily-MSTR.json stock-daily-IBIT.json stock-daily-MU.json stock-daily-META.json stock-daily-SPCX.json stock-daily-BRK.B.json stock-daily-AAPL.json stock-daily-AMZN.json stock-daily-MSFT.json stock-daily-NFLX.json stock-daily-SPOT.json stock-daily-XYZ.json stock-daily-GOOGL.json stock-daily-NVDA.json ind-daily-wti.json ind-daily-gold.json ind-daily-us10y.json ind-daily-vix.json ind-daily-dia.json spark-pack.json; do
+          for f in stock-daily-TSLA.json stock-daily-PLTR.json stock-daily-MSTR.json stock-daily-IBIT.json stock-daily-MU.json stock-daily-META.json stock-daily-SPCX.json stock-daily-BRK.B.json stock-daily-AAPL.json stock-daily-AMZN.json stock-daily-MSFT.json stock-daily-NFLX.json stock-daily-SPOT.json stock-daily-XYZ.json stock-daily-GOOGL.json stock-daily-NVDA.json ind-daily-wti.json ind-daily-gold.json ind-daily-us10y.json ind-daily-vix.json ind-daily-dia.json ind-daily-qqq.json ind-daily-usdcad.json ind-daily-dxy.json spark-pack.json; do
             [ -f "/tmp/screener-daily/$f" ] && wrote=1 && break
           done
           if [ "$wrote" -eq 0 ] || { [ "$gen_rc" -eq 0 ] && [ "$chk_rc" -ne 0 ]; }; then
@@ -954,10 +954,10 @@ jobs:
           # btc-daily stall step below). The publish itself is not blocked.
           echo "failed=$failed" >> $GITHUB_OUTPUT
           changed=0
-          for f in stock-daily-TSLA.json stock-daily-PLTR.json stock-daily-MSTR.json stock-daily-IBIT.json stock-daily-MU.json stock-daily-META.json stock-daily-SPCX.json stock-daily-BRK.B.json stock-daily-AAPL.json stock-daily-AMZN.json stock-daily-MSFT.json stock-daily-NFLX.json stock-daily-SPOT.json stock-daily-XYZ.json stock-daily-GOOGL.json stock-daily-NVDA.json ind-daily-wti.json ind-daily-gold.json ind-daily-us10y.json ind-daily-vix.json ind-daily-dia.json spark-pack.json; do
+          for f in stock-daily-TSLA.json stock-daily-PLTR.json stock-daily-MSTR.json stock-daily-IBIT.json stock-daily-MU.json stock-daily-META.json stock-daily-SPCX.json stock-daily-BRK.B.json stock-daily-AAPL.json stock-daily-AMZN.json stock-daily-MSFT.json stock-daily-NFLX.json stock-daily-SPOT.json stock-daily-XYZ.json stock-daily-GOOGL.json stock-daily-NVDA.json ind-daily-wti.json ind-daily-gold.json ind-daily-us10y.json ind-daily-vix.json ind-daily-dia.json ind-daily-qqq.json ind-daily-usdcad.json ind-daily-dxy.json spark-pack.json; do
             if [ -f "/tmp/screener-daily/$f" ] && ! cmp -s "/tmp/screener-daily/$f" "assets/data/$f"; then cp "/tmp/screener-daily/$f" "assets/data/$f.tmp" && mv "assets/data/$f.tmp" "assets/data/$f"; echo "updated $f"; changed=1; fi
           done
-          # Staleness check: all five ind-daily files must share the
+          # Staleness check: all eight ind-daily files must share the
           # newest asOf. A file that lags (e.g. VIX stuck at Nov 20
           # while the rest moved to Nov 23) is recorded for the
           # trailing fail-loud step instead of lagging silently.
