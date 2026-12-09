@@ -133,7 +133,7 @@ function loadPanel(){
   if(P.panelP)return P.panelP;
   P.panelP=new Promise(function(ok,no){
     var s=document.createElement('script');
-    s.src=U('btcchart-panel.js?v=wr30');
+    s.src=U('btcchart-panel.js?v=wr31');
     s.onload=function(){ok();};
     s.onerror=function(){P.panelP=null;no(new Error('btc panel'));};
     document.head.appendChild(s);
