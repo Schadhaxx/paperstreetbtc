@@ -5,21 +5,18 @@ Bollinger Weekly/Daily switch.
 Writes one file per symbol: assets/data/stock-daily-<SYM>.json
 (TSLA, PLTR, MSTR, IBIT, MU, META, SPCX, plus the nine Desk stocks
 added 9 Nov 2026: BRK.B, AAPL, AMZN, MSFT, NFLX, SPOT, XYZ, GOOGL,
-NVDA) and assets/data/ind-daily-{wti,gold,us10y,vix,dia}.json
+NVDA) and assets/data/ind-daily-{wti,gold,us10y,vix,dia,qqq,usdcad,dxy}.json
 (WTI = CL=F, GOLD = GC=F, US10Y = ^TNX, VIX = ^VIX, DIA = DIA, the
 SPDR Dow Jones Industrial Average ETF that replaced the DJIA index
-tile on 13 Nov 2026).
+tile on 13 Nov 2026; QQQ = QQQ, USDCAD = CADUSD=X, DXY = DX-Y.NYB).
 BRK.B is fetched as Yahoo BRK-B (hyphen), same map as
-tools/stock_weekly.py; a raw BRK.B request would 404. New indicators
-(QQQ, USDCAD, DXY) are not included — their Desk charts have
-dailyUrl: null.
+tools/stock_weekly.py; a raw BRK.B request would 404.
 (The ind-daily- prefix avoids colliding with the Compare daily files
 gold-daily.json and mstr-daily.json, which are different data.)
 
 Also writes one combined file, assets/data/spark-pack.json
 (enhancements 6, 21 Nov 2026): the last 12 weekly closes per Desk
-symbol (all 24, including QQQ/USDCAD/DXY, which have weekly files
-but no daily files), for the tile/card sparklines on screener.html.
+symbol (all 24), for the tile/card sparklines on screener.html.
 Built from the shipped weekly files in --weekly-dir, not from the
 Yahoo fetches, so it needs no new fetch; closes are raw (USDCAD
 moves in the 4th decimal). NOTE: the prices.yml screener-daily step
@@ -83,10 +80,11 @@ logged as a FALLBACK line; a value in neither source still fails
 loud for that symbol. Every fallback value goes through the same
 validation as a Yahoo close (finite, positive, rounded to the
 symbol's decimals). History covers TSLA, PLTR, MSTR and BRK.B of
-the stocks; the five indicators and the other twelve stocks have no
-history entry, so for them only the shipped file can fill a null
-bar — and only for a date already shipped. A null bar on a new
-session with no site-held value still fails loud, as before.
+the stocks, plus QQQ (history.json holds QQQ closes); the other
+seven indicators and the other twelve stocks have no history entry,
+so for them only the shipped file can fill a null bar — and only
+for a date already shipped. A null bar on a new session with no
+site-held value still fails loud, as before.
 
 Unfinal null (US10Y, 7 Dec 2026). When Yahoo's close for an
 indicator bar is null and the bar is not final — today's bar before
@@ -114,7 +112,7 @@ usage:
   python3 tools/screener_daily.py --fixture bars.json [--out-dir DIR] [--now ISO]
   python3 tools/screener_daily.py --check-only [--out-dir assets/data] [--weekly-dir assets/data]
   python3 tools/screener_daily.py --stale-check [--out-dir assets/data]
-    (--stale-check compares asOf across the five ind-daily files and
+    (--stale-check compares asOf across the eight ind-daily files and
     exits 1 if any lags the newest; the recap job runs it after copying
     so one stale file can't lag the rest silently.)
   --history history.json: the site's history.json (ledger daily closes).
@@ -184,6 +182,9 @@ INDICATORS = {
     'US10Y': ('%5ETNX', 3, 'pct', 'ytd', '2026-01-02', 'ind-daily-us10y.json'),
     'VIX':   ('%5EVIX', 2, 'pts', 'ytd', '2026-01-02', 'ind-daily-vix.json'),
     'DIA':   ('DIA', 2, 'usd', 'ytd', '2026-01-02', 'ind-daily-dia.json'),
+    'QQQ':   ('QQQ', 2, 'usd', 'ytd', '2026-01-02', 'ind-daily-qqq.json'),
+    'USDCAD': ('CADUSD%3DX', 4, 'usd', 'ytd', '2026-01-02', 'ind-daily-usdcad.json'),
+    'DXY':   ('DX-Y.NYB', 2, 'pts', 'ytd', '2026-01-02', 'ind-daily-dxy.json'),
 }
 WEEKLY_FILES = {
     'TSLA': 'stock-weekly-TSLA.json', 'PLTR': 'stock-weekly-PLTR.json',
@@ -198,8 +199,7 @@ WEEKLY_FILES = {
     'WTI': 'wti-weekly.json', 'GOLD': 'gold-weekly.json',
     'US10Y': 'us10y-weekly.json', 'VIX': 'vix-weekly.json',
     'DIA': 'dia-weekly.json',
-    # No daily file, but a weekly file — their Desk charts have
-    # dailyUrl: null, yet their tiles still get a sparkline.
+    # All three now also have daily files (see INDICATORS above).
     'QQQ': 'qqq-weekly.json', 'USDCAD': 'usdcad-weekly.json', 'DXY': 'dxy-weekly.json',
 }
 ALL = {**STOCKS, **INDICATORS}
@@ -296,8 +296,8 @@ def load_history(path):
     Returns {date_str: {symbol: close}} or None if the file cannot be
     read. Values are validated on use (finite, positive); a bad value
     is treated as no value, never used. History covers TSLA, PLTR,
-    MSTR and BRK.B of the screener stocks; the indicators and the
-    other stocks have no entry."""
+    MSTR and BRK.B of the screener stocks, plus QQQ; the other
+    indicators and the other stocks have no entry."""
     try:
         with open(path) as f:
             doc = json.load(f)
@@ -665,11 +665,11 @@ def write_doc(path, doc):
 
 
 def check_ind_stale(out_dir):
-    """Compare asOf across the five ind-daily files. Returns the sorted
+    """Compare asOf across the eight ind-daily files. Returns the sorted
     list of indicator keys whose asOf lags the newest file. A missing or
     unreadable file counts as lagging (it is worse than stale). An empty
-    list means all five agree. This is the check that would have caught
-    ind-daily-vix.json sitting at Nov 20 while the other four moved to
+    list means all eight agree. This is the check that would have caught
+    ind-daily-vix.json sitting at Nov 20 while the other seven moved to
     Nov 23: the VIX write failed, the recap job committed the rest, and
     nothing compared the files afterwards."""
     asofs = {}
@@ -789,7 +789,7 @@ def main(argv):
         if lagging:
             print('ind-daily stale: ' + ', '.join(lagging))
             return 1
-        print('ind-daily OK: all five files share the newest asOf')
+        print('ind-daily OK: all eight files share the newest asOf')
         return 0
     docs = {}
     failed = []
