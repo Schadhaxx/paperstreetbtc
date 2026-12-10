@@ -1,0 +1,2271 @@
+{
+ "TSLA": {
+  "lastClose": 349.02,
+  "atr": 39.8,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 163.48,
+    "type": "support",
+    "touches": 10,
+    "lastTouch": 144,
+    "ageCandles": 122,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.46
+   },
+   {
+    "price": 455.64,
+    "type": "resistance",
+    "touches": 6,
+    "lastTouch": 261,
+    "ageCandles": 5,
+    "brokenOnClose": 4,
+    "flipped": true,
+    "score": 1.42
+   },
+   {
+    "price": 498.83,
+    "type": "resistance",
+    "touches": 1,
+    "lastTouch": 216,
+    "ageCandles": 50,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 0.77
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 0.97,
+    "anchor": [
+     61,
+     101.81
+    ],
+    "anchor2": [
+     144,
+     182.0
+    ],
+    "touches": 9,
+    "touchIdx": [
+     61,
+     118,
+     123,
+     136,
+     144,
+     155,
+     175,
+     179,
+     247
+    ],
+    "endPrice": 299.87
+   },
+   {
+    "type": "support",
+    "slope": 0.55,
+    "anchor": [
+     77,
+     152.37
+    ],
+    "anchor2": [
+     118,
+     175.01
+    ],
+    "touches": 9,
+    "touchIdx": [
+     71,
+     77,
+     118,
+     123,
+     136,
+     144,
+     155,
+     175,
+     179
+    ],
+    "endPrice": 256.73
+   }
+  ],
+  "symbol": "TSLA",
+  "name": "Tesla",
+  "asOf": "2026-12-09"
+ },
+ "PLTR": {
+  "lastClose": 188.41,
+  "atr": 19.76,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 13.93,
+    "type": "support",
+    "touches": 26,
+    "lastTouch": 144,
+    "ageCandles": 122,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 2.08
+   },
+   {
+    "price": 197.65,
+    "type": "resistance",
+    "touches": 6,
+    "lastTouch": 258,
+    "ageCandles": 8,
+    "brokenOnClose": 4,
+    "flipped": true,
+    "score": 1.38
+   },
+   {
+    "price": 64.76,
+    "type": "support",
+    "touches": 2,
+    "lastTouch": 179,
+    "ageCandles": 87,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.26
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 0.06,
+    "anchor": [
+     16,
+     9.74
+    ],
+    "anchor2": [
+     85,
+     13.56
+    ],
+    "touches": 16,
+    "touchIdx": [
+     16,
+     27,
+     46,
+     53,
+     60,
+     71,
+     78,
+     85,
+     93,
+     98,
+     104,
+     109,
+     113,
+     117,
+     128,
+     144
+    ],
+    "endPrice": 23.58
+   },
+   {
+    "type": "support",
+    "slope": 0.68,
+    "anchor": [
+     167,
+     63.4
+    ],
+    "anchor2": [
+     247,
+     117.89
+    ],
+    "touches": 11,
+    "touchIdx": [
+     71,
+     78,
+     85,
+     93,
+     98,
+     104,
+     109,
+     167,
+     179,
+     242,
+     247
+    ],
+    "endPrice": 130.83
+   }
+  ],
+  "symbol": "PLTR",
+  "name": "Palantir",
+  "asOf": "2026-12-09"
+ },
+ "MSTR": {
+  "lastClose": 70.1,
+  "atr": 21.73,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 103.61,
+    "type": "resistance",
+    "touches": 8,
+    "lastTouch": 247,
+    "ageCandles": 19,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.61
+   },
+   {
+    "price": 192.72,
+    "type": "resistance",
+    "touches": 4,
+    "lastTouch": 236,
+    "ageCandles": 30,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.46
+   },
+   {
+    "price": 356.52,
+    "type": "resistance",
+    "touches": 4,
+    "lastTouch": 205,
+    "ageCandles": 61,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.39
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 0.32,
+    "anchor": [
+     27,
+     13.41
+    ],
+    "anchor2": [
+     242,
+     81.81
+    ],
+    "touches": 13,
+    "touchIdx": [
+     27,
+     32,
+     46,
+     55,
+     60,
+     70,
+     79,
+     84,
+     93,
+     100,
+     116,
+     242,
+     247
+    ],
+    "endPrice": 89.45
+   },
+   {
+    "type": "support",
+    "slope": 0.34,
+    "anchor": [
+     79,
+     26.65
+    ],
+    "anchor2": [
+     242,
+     81.81
+    ],
+    "touches": 13,
+    "touchIdx": [
+     27,
+     32,
+     46,
+     55,
+     60,
+     70,
+     79,
+     84,
+     93,
+     100,
+     116,
+     242,
+     247
+    ],
+    "endPrice": 89.93
+   }
+  ],
+  "symbol": "MSTR",
+  "name": "Strategy",
+  "asOf": "2026-12-09"
+ },
+ "IBIT": {
+  "lastClose": 28.37,
+  "atr": 3.75,
+  "weeks": 153,
+  "levels": [
+   {
+    "price": 70.39,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 91,
+    "ageCandles": 61,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.66
+   },
+   {
+    "price": 30.97,
+    "type": "resistance",
+    "touches": 5,
+    "lastTouch": 128,
+    "ageCandles": 24,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.39
+   },
+   {
+    "price": 56.11,
+    "type": "resistance",
+    "touches": 2,
+    "lastTouch": 105,
+    "ageCandles": 47,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.12
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 0.06,
+    "anchor": [
+     21,
+     41.0
+    ],
+    "anchor2": [
+     122,
+     46.56
+    ],
+    "touches": 6,
+    "touchIdx": [
+     9,
+     13,
+     21,
+     29,
+     122,
+     142
+    ],
+    "endPrice": 48.21
+   },
+   {
+    "type": "support",
+    "slope": 0.05,
+    "anchor": [
+     26,
+     31.34
+    ],
+    "anchor2": [
+     108,
+     35.3
+    ],
+    "touches": 5,
+    "touchIdx": [
+     16,
+     26,
+     34,
+     108,
+     115
+    ],
+    "endPrice": 37.42
+   }
+  ],
+  "symbol": "IBIT",
+  "name": "iShares Bitcoin ETF",
+  "asOf": "2026-12-09"
+ },
+ "MU": {
+  "lastClose": 739.08,
+  "atr": 131.4,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 463.42,
+    "type": "support",
+    "touches": 2,
+    "lastTouch": 228,
+    "ageCandles": 38,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.13
+   },
+   {
+    "price": 1108.72,
+    "type": "resistance",
+    "touches": 1,
+    "lastTouch": 255,
+    "ageCandles": 11,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 0.87
+   },
+   {
+    "price": 1255.0,
+    "type": "resistance",
+    "touches": 1,
+    "lastTouch": 242,
+    "ageCandles": 24,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 0.82
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 0.27,
+    "anchor": [
+     9,
+     98.45
+    ],
+    "anchor2": [
+     126,
+     130.54
+    ],
+    "touches": 22,
+    "touchIdx": [
+     9,
+     15,
+     21,
+     30,
+     40,
+     54,
+     64,
+     73,
+     82,
+     90,
+     98,
+     112,
+     116,
+     126,
+     137,
+     151,
+     157,
+     163,
+     168,
+     172,
+     176,
+     190
+    ],
+    "endPrice": 168.94
+   },
+   {
+    "type": "support",
+    "slope": 0.26,
+    "anchor": [
+     12,
+     75.52
+    ],
+    "anchor2": [
+     128,
+     105.72
+    ],
+    "touches": 21,
+    "touchIdx": [
+     12,
+     19,
+     25,
+     34,
+     46,
+     59,
+     71,
+     87,
+     93,
+     99,
+     103,
+     109,
+     120,
+     128,
+     144,
+     149,
+     159,
+     163,
+     179,
+     195,
+     211
+    ],
+    "endPrice": 141.65
+   }
+  ],
+  "symbol": "MU",
+  "name": "Micron",
+  "asOf": "2026-12-09"
+ },
+ "META": {
+  "lastClose": 651.17,
+  "atr": 55.72,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 788.96,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 255,
+    "ageCandles": 11,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.91
+   },
+   {
+    "price": 458.14,
+    "type": "support",
+    "touches": 4,
+    "lastTouch": 181,
+    "ageCandles": 85,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.6
+   },
+   {
+    "price": 349.82,
+    "type": "support",
+    "touches": 3,
+    "lastTouch": 107,
+    "ageCandles": 159,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.35
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 1.75,
+    "anchor": [
+     103,
+     279.4
+    ],
+    "anchor2": [
+     263,
+     558.68
+    ],
+    "touches": 12,
+    "touchIdx": [
+     25,
+     33,
+     38,
+     77,
+     93,
+     99,
+     103,
+     109,
+     229,
+     242,
+     247,
+     263
+    ],
+    "endPrice": 563.92
+   },
+   {
+    "type": "support",
+    "slope": 1.59,
+    "anchor": [
+     25,
+     169.0
+    ],
+    "anchor2": [
+     99,
+     286.79
+    ],
+    "touches": 11,
+    "touchIdx": [
+     19,
+     25,
+     33,
+     93,
+     99,
+     103,
+     109,
+     229,
+     242,
+     247,
+     263
+    ],
+    "endPrice": 552.61
+   }
+  ],
+  "symbol": "META",
+  "name": "Meta",
+  "asOf": "2026-12-09"
+ },
+ "SPCX": {
+  "lastClose": 137.98,
+  "atr": 20.05,
+  "weeks": 27,
+  "levels": [
+   {
+    "price": 176.42,
+    "type": "resistance",
+    "touches": 1,
+    "lastTouch": 17,
+    "ageCandles": 9,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 0.89
+   },
+   {
+    "price": 104.83,
+    "type": "support",
+    "touches": 1,
+    "lastTouch": 8,
+    "ageCandles": 18,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 0.84
+   }
+  ],
+  "sloped": [],
+  "symbol": "SPCX",
+  "name": "SPDR S&P 500 ETF",
+  "asOf": "2026-12-09"
+ },
+ "BRK.B": {
+  "lastClose": 571.49,
+  "atr": 18.95,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 442.49,
+    "type": "support",
+    "touches": 5,
+    "lastTouch": 196,
+    "ageCandles": 70,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.77
+   },
+   {
+    "price": 266.11,
+    "type": "support",
+    "touches": 3,
+    "lastTouch": 49,
+    "ageCandles": 217,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.58
+   },
+   {
+    "price": 539.6,
+    "type": "support",
+    "touches": 3,
+    "lastTouch": 249,
+    "ageCandles": 17,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.13
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 1.31,
+    "anchor": [
+     56,
+     319.56
+    ],
+    "anchor2": [
+     200,
+     507.66
+    ],
+    "touches": 10,
+    "touchIdx": [
+     41,
+     56,
+     62,
+     92,
+     98,
+     132,
+     200,
+     205,
+     212,
+     262
+    ],
+    "endPrice": 593.87
+   },
+   {
+    "type": "resistance",
+    "slope": 1.32,
+    "anchor": [
+     92,
+     364.63
+    ],
+    "anchor2": [
+     132,
+     417.33
+    ],
+    "touches": 9,
+    "touchIdx": [
+     56,
+     62,
+     92,
+     98,
+     132,
+     200,
+     205,
+     212,
+     262
+    ],
+    "endPrice": 593.88
+   }
+  ],
+  "symbol": "BRK.B",
+  "name": "Berkshire Hathaway",
+  "asOf": "2026-12-09"
+ },
+ "AAPL": {
+  "lastClose": 352.27,
+  "atr": 16.52,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 219.48,
+    "type": "support",
+    "touches": 6,
+    "lastTouch": 192,
+    "ageCandles": 74,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.59
+   },
+   {
+    "price": 132.82,
+    "type": "support",
+    "touches": 5,
+    "lastTouch": 69,
+    "ageCandles": 197,
+    "brokenOnClose": 4,
+    "flipped": true,
+    "score": 1.04
+   },
+   {
+    "price": 276.14,
+    "type": "support",
+    "touches": 5,
+    "lastTouch": 242,
+    "ageCandles": 24,
+    "brokenOnClose": 5,
+    "flipped": true,
+    "score": 1.0
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 0.61,
+    "anchor": [
+     32,
+     129.04
+    ],
+    "anchor2": [
+     220,
+     243.42
+    ],
+    "touches": 13,
+    "touchIdx": [
+     28,
+     32,
+     49,
+     69,
+     93,
+     99,
+     103,
+     113,
+     117,
+     144,
+     168,
+     220,
+     230
+    ],
+    "endPrice": 271.41
+   },
+   {
+    "type": "support",
+    "slope": 0.71,
+    "anchor": [
+     113,
+     180.17
+    ],
+    "anchor2": [
+     168,
+     219.38
+    ],
+    "touches": 13,
+    "touchIdx": [
+     32,
+     49,
+     69,
+     93,
+     99,
+     103,
+     113,
+     117,
+     144,
+     150,
+     157,
+     168,
+     242
+    ],
+    "endPrice": 289.25
+   }
+  ],
+  "symbol": "AAPL",
+  "name": "Apple",
+  "asOf": "2026-12-09"
+ },
+ "AMZN": {
+  "lastClose": 257.55,
+  "atr": 17.79,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 274.93,
+    "type": "resistance",
+    "touches": 4,
+    "lastTouch": 262,
+    "ageCandles": 4,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 2.37
+   },
+   {
+    "price": 158.21,
+    "type": "support",
+    "touches": 9,
+    "lastTouch": 179,
+    "ageCandles": 87,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.46
+   },
+   {
+    "price": 89.17,
+    "type": "support",
+    "touches": 4,
+    "lastTouch": 71,
+    "ageCandles": 195,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.32
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 0.38,
+    "anchor": [
+     12,
+     135.35
+    ],
+    "anchor2": [
+     260,
+     229.36
+    ],
+    "touches": 11,
+    "touchIdx": [
+     12,
+     18,
+     134,
+     153,
+     196,
+     206,
+     211,
+     215,
+     242,
+     247,
+     260
+    ],
+    "endPrice": 231.63
+   },
+   {
+    "type": "support",
+    "slope": 0.58,
+    "anchor": [
+     129,
+     166.32
+    ],
+    "anchor2": [
+     153,
+     180.25
+    ],
+    "touches": 11,
+    "touchIdx": [
+     29,
+     129,
+     134,
+     153,
+     196,
+     206,
+     211,
+     215,
+     242,
+     247,
+     254
+    ],
+    "endPrice": 245.84
+   }
+  ],
+  "symbol": "AMZN",
+  "name": "Amazon",
+  "asOf": "2026-12-09"
+ },
+ "MSFT": {
+  "lastClose": 457.89,
+  "atr": 31.91,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 351.81,
+    "type": "support",
+    "touches": 9,
+    "lastTouch": 242,
+    "ageCandles": 24,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 2.22
+   },
+   {
+    "price": 556.11,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 261,
+    "ageCandles": 5,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 2.03
+   },
+   {
+    "price": 307.78,
+    "type": "support",
+    "touches": 4,
+    "lastTouch": 99,
+    "ageCandles": 167,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.33
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 1.14,
+    "anchor": [
+     84,
+     351.47
+    ],
+    "anchor2": [
+     169,
+     448.38
+    ],
+    "touches": 11,
+    "touchIdx": [
+     30,
+     41,
+     84,
+     89,
+     108,
+     150,
+     156,
+     162,
+     169,
+     218,
+     261
+    ],
+    "endPrice": 558.97
+   },
+   {
+    "type": "resistance",
+    "slope": 1.28,
+    "anchor": [
+     30,
+     277.69
+    ],
+    "anchor2": [
+     156,
+     438.5
+    ],
+    "touches": 10,
+    "touchIdx": [
+     30,
+     41,
+     84,
+     89,
+     108,
+     150,
+     156,
+     162,
+     169,
+     261
+    ],
+    "endPrice": 578.89
+   }
+  ],
+  "symbol": "MSFT",
+  "name": "Microsoft",
+  "asOf": "2026-12-09"
+ },
+ "NFLX": {
+  "lastClose": 59.94,
+  "atr": 5.03,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 56.49,
+    "type": "support",
+    "touches": 3,
+    "lastTouch": 263,
+    "ageCandles": 3,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.77
+   },
+   {
+    "price": 125.78,
+    "type": "resistance",
+    "touches": 2,
+    "lastTouch": 207,
+    "ageCandles": 59,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.29
+   },
+   {
+    "price": 82.69,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 252,
+    "ageCandles": 14,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.15
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 0.45,
+    "anchor": [
+     31,
+     20.74
+    ],
+    "anchor2": [
+     127,
+     63.9
+    ],
+    "touches": 10,
+    "touchIdx": [
+     31,
+     41,
+     46,
+     58,
+     65,
+     89,
+     127,
+     139,
+     146,
+     232
+    ],
+    "endPrice": 126.39
+   },
+   {
+    "type": "resistance",
+    "slope": 0.45,
+    "anchor": [
+     41,
+     25.2
+    ],
+    "anchor2": [
+     127,
+     63.9
+    ],
+    "touches": 10,
+    "touchIdx": [
+     31,
+     41,
+     46,
+     58,
+     65,
+     89,
+     127,
+     139,
+     146,
+     232
+    ],
+    "endPrice": 126.45
+   }
+  ],
+  "symbol": "NFLX",
+  "name": "Netflix",
+  "asOf": "2026-12-09"
+ },
+ "SPOT": {
+  "lastClose": 648.36,
+  "atr": 45.16,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 185.67,
+    "type": "support",
+    "touches": 6,
+    "lastTouch": 113,
+    "ageCandles": 153,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.54
+   },
+   {
+    "price": 759.43,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 202,
+    "ageCandles": 64,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.41
+   },
+   {
+    "price": 551.18,
+    "type": "support",
+    "touches": 6,
+    "lastTouch": 252,
+    "ageCandles": 14,
+    "brokenOnClose": 4,
+    "flipped": true,
+    "score": 1.31
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 2.11,
+    "anchor": [
+     31,
+     119.0
+    ],
+    "anchor2": [
+     232,
+     543.69
+    ],
+    "touches": 10,
+    "touchIdx": [
+     31,
+     40,
+     129,
+     135,
+     143,
+     151,
+     232,
+     237,
+     238,
+     252
+    ],
+    "endPrice": 615.53
+   },
+   {
+    "type": "resistance",
+    "slope": 2.07,
+    "anchor": [
+     143,
+     359.38
+    ],
+    "anchor2": [
+     232,
+     543.69
+    ],
+    "touches": 10,
+    "touchIdx": [
+     31,
+     40,
+     129,
+     135,
+     143,
+     151,
+     232,
+     237,
+     238,
+     252
+    ],
+    "endPrice": 614.1
+   }
+  ],
+  "symbol": "SPOT",
+  "name": "Spotify",
+  "asOf": "2026-12-09"
+ },
+ "XYZ": {
+  "lastClose": 77.52,
+  "atr": 6.91,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 43.78,
+    "type": "support",
+    "touches": 3,
+    "lastTouch": 223,
+    "ageCandles": 43,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.7
+   },
+   {
+    "price": 95.57,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 169,
+    "ageCandles": 97,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.17
+   },
+   {
+    "price": 149.0,
+    "type": "resistance",
+    "touches": 1,
+    "lastTouch": 21,
+    "ageCandles": 245,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 0.72
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 0.07,
+    "anchor": [
+     32,
+     56.01
+    ],
+    "anchor2": [
+     256,
+     72.28
+    ],
+    "touches": 12,
+    "touchIdx": [
+     32,
+     60,
+     72,
+     86,
+     116,
+     120,
+     130,
+     137,
+     198,
+     203,
+     256,
+     263
+    ],
+    "endPrice": 73.01
+   },
+   {
+    "type": "support",
+    "slope": 0.12,
+    "anchor": [
+     116,
+     61.83
+    ],
+    "anchor2": [
+     198,
+     71.45
+    ],
+    "touches": 11,
+    "touchIdx": [
+     52,
+     60,
+     72,
+     80,
+     86,
+     116,
+     120,
+     130,
+     137,
+     198,
+     203
+    ],
+    "endPrice": 79.43
+   }
+  ],
+  "symbol": "XYZ",
+  "name": "Block",
+  "asOf": "2026-12-09"
+ },
+ "GOOGL": {
+  "lastClose": 282.54,
+  "atr": 23.37,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 195.68,
+    "type": "support",
+    "touches": 4,
+    "lastTouch": 170,
+    "ageCandles": 96,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.15
+   },
+   {
+    "price": 319.56,
+    "type": "resistance",
+    "touches": 5,
+    "lastTouch": 253,
+    "ageCandles": 13,
+    "brokenOnClose": 5,
+    "flipped": true,
+    "score": 1.06
+   },
+   {
+    "price": 245.92,
+    "type": "support",
+    "touches": 2,
+    "lastTouch": 205,
+    "ageCandles": 61,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 0.93
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 0.99,
+    "anchor": [
+     56,
+     102.25
+    ],
+    "anchor2": [
+     83,
+     129.04
+    ],
+    "touches": 12,
+    "touchIdx": [
+     51,
+     56,
+     66,
+     74,
+     83,
+     90,
+     101,
+     117,
+     140,
+     163,
+     170,
+     202
+    ],
+    "endPrice": 310.62
+   },
+   {
+    "type": "resistance",
+    "slope": 0.93,
+    "anchor": [
+     90,
+     133.74
+    ],
+    "anchor2": [
+     163,
+     201.42
+    ],
+    "touches": 12,
+    "touchIdx": [
+     51,
+     56,
+     66,
+     74,
+     83,
+     90,
+     101,
+     107,
+     117,
+     140,
+     163,
+     170
+    ],
+    "endPrice": 296.91
+   }
+  ],
+  "symbol": "GOOGL",
+  "name": "Alphabet",
+  "asOf": "2026-12-09"
+ },
+ "NVDA": {
+  "lastClose": 132.82,
+  "atr": 20.96,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 238.22,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 257,
+    "ageCandles": 9,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.94
+   },
+   {
+    "price": 167.02,
+    "type": "resistance",
+    "touches": 8,
+    "lastTouch": 230,
+    "ageCandles": 36,
+    "brokenOnClose": 4,
+    "flipped": true,
+    "score": 1.29
+   },
+   {
+    "price": 90.25,
+    "type": "support",
+    "touches": 5,
+    "lastTouch": 179,
+    "ageCandles": 87,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.27
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 1.03,
+    "anchor": [
+     144,
+     90.69
+    ],
+    "anchor2": [
+     222,
+     171.03
+    ],
+    "touches": 13,
+    "touchIdx": [
+     60,
+     93,
+     98,
+     104,
+     109,
+     128,
+     144,
+     148,
+     170,
+     212,
+     222,
+     243,
+     247
+    ],
+    "endPrice": 216.35
+   },
+   {
+    "type": "support",
+    "slope": 0.91,
+    "anchor": [
+     60,
+     13.88
+    ],
+    "anchor2": [
+     128,
+     75.61
+    ],
+    "touches": 12,
+    "touchIdx": [
+     49,
+     60,
+     93,
+     98,
+     128,
+     144,
+     148,
+     170,
+     222,
+     230,
+     243,
+     247
+    ],
+    "endPrice": 200.89
+   }
+  ],
+  "symbol": "NVDA",
+  "name": "Nvidia",
+  "asOf": "2026-12-09"
+ },
+ "GOLD": {
+  "lastClose": 3863.3,
+  "atr": 231.66,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 3152.03,
+    "type": "support",
+    "touches": 4,
+    "lastTouch": 195,
+    "ageCandles": 71,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.91
+   },
+   {
+    "price": 3506.77,
+    "type": "support",
+    "touches": 3,
+    "lastTouch": 196,
+    "ageCandles": 70,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.4
+   },
+   {
+    "price": 5510.15,
+    "type": "resistance",
+    "touches": 2,
+    "lastTouch": 226,
+    "ageCandles": 40,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.33
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": 15.14,
+    "anchor": [
+     135,
+     2304.2
+    ],
+    "anchor2": [
+     179,
+     2970.4
+    ],
+    "touches": 11,
+    "touchIdx": [
+     100,
+     106,
+     119,
+     130,
+     135,
+     158,
+     179,
+     184,
+     191,
+     195,
+     243
+    ],
+    "endPrice": 4287.66
+   },
+   {
+    "type": "support",
+    "slope": 15.39,
+    "anchor": [
+     179,
+     2970.4
+    ],
+    "anchor2": [
+     243,
+     3955.4
+    ],
+    "touches": 11,
+    "touchIdx": [
+     100,
+     106,
+     119,
+     130,
+     135,
+     158,
+     179,
+     184,
+     191,
+     195,
+     243
+    ],
+    "endPrice": 4309.38
+   }
+  ],
+  "symbol": "GOLD",
+  "name": "Gold",
+  "asOf": "9 Dec 2026, 4:45 PM ET"
+ },
+ "WTI": {
+  "lastClose": 82.28,
+  "atr": 9.49,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 113.59,
+    "type": "resistance",
+    "touches": 4,
+    "lastTouch": 259,
+    "ageCandles": 7,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 2.29
+   },
+   {
+    "price": 127.09,
+    "type": "resistance",
+    "touches": 2,
+    "lastTouch": 32,
+    "ageCandles": 234,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.22
+   },
+   {
+    "price": 64.8,
+    "type": "support",
+    "touches": 20,
+    "lastTouch": 243,
+    "ageCandles": 23,
+    "brokenOnClose": 8,
+    "flipped": true,
+    "score": 0.74
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": -0.09,
+    "anchor": [
+     57,
+     70.08
+    ],
+    "anchor2": [
+     207,
+     56.35
+    ],
+    "touches": 12,
+    "touchIdx": [
+     57,
+     66,
+     72,
+     78,
+     84,
+     110,
+     149,
+     179,
+     183,
+     200,
+     207,
+     215
+    ],
+    "endPrice": 50.95
+   },
+   {
+    "type": "support",
+    "slope": 0.02,
+    "anchor": [
+     4,
+     62.43
+    ],
+    "anchor2": [
+     78,
+     63.64
+    ],
+    "touches": 10,
+    "touchIdx": [
+     4,
+     72,
+     78,
+     84,
+     110,
+     149,
+     159,
+     174,
+     200,
+     243
+    ],
+    "endPrice": 66.71
+   }
+  ],
+  "symbol": "WTI",
+  "name": "WTI Crude",
+  "asOf": "9 Dec 2026, 4:45 PM ET"
+ },
+ "US10Y": {
+  "lastClose": 4.937,
+  "atr": 0.17,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 3.29,
+    "type": "support",
+    "touches": 5,
+    "lastTouch": 78,
+    "ageCandles": 188,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.23
+   },
+   {
+    "price": 4.76,
+    "type": "support",
+    "touches": 3,
+    "lastTouch": 247,
+    "ageCandles": 19,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.12
+   },
+   {
+    "price": 1.69,
+    "type": "support",
+    "touches": 2,
+    "lastTouch": 17,
+    "ageCandles": 249,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.04
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 0.01,
+    "anchor": [
+     87,
+     4.094
+    ],
+    "anchor2": [
+     262,
+     5.174
+    ],
+    "touches": 9,
+    "touchIdx": [
+     60,
+     87,
+     115,
+     120,
+     139,
+     158,
+     179,
+     185,
+     262
+    ],
+    "endPrice": 5.2
+   },
+   {
+    "type": "resistance",
+    "slope": 0.0,
+    "anchor": [
+     94,
+     4.362
+    ],
+    "anchor2": [
+     158,
+     4.505
+    ],
+    "touches": 9,
+    "touchIdx": [
+     50,
+     94,
+     120,
+     139,
+     158,
+     179,
+     185,
+     237,
+     247
+    ],
+    "endPrice": 4.75
+   }
+  ],
+  "symbol": "US10Y",
+  "name": "10-Year Treasury",
+  "asOf": "9 Dec 2026, 4:15 PM ET"
+ },
+ "VIX": {
+  "lastClose": 20.73,
+  "atr": 6.88,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 62.93,
+    "type": "resistance",
+    "touches": 2,
+    "lastTouch": 179,
+    "ageCandles": 87,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.26
+   },
+   {
+    "price": 33.01,
+    "type": "resistance",
+    "touches": 12,
+    "lastTouch": 227,
+    "ageCandles": 39,
+    "brokenOnClose": 6,
+    "flipped": true,
+    "score": 0.97
+   },
+   {
+    "price": 40.03,
+    "type": "resistance",
+    "touches": 1,
+    "lastTouch": 263,
+    "ageCandles": 3,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 0.95
+   }
+  ],
+  "sloped": [
+   {
+    "type": "support",
+    "slope": -0.02,
+    "anchor": [
+     78,
+     15.53
+    ],
+    "anchor2": [
+     146,
+     14.46
+    ],
+    "touches": 24,
+    "touchIdx": [
+     9,
+     14,
+     22,
+     40,
+     56,
+     65,
+     78,
+     85,
+     90,
+     97,
+     110,
+     124,
+     133,
+     146,
+     151,
+     161,
+     168,
+     177,
+     199,
+     208,
+     216,
+     239,
+     244,
+     252
+    ],
+    "endPrice": 12.57
+   },
+   {
+    "type": "support",
+    "slope": 0.03,
+    "anchor": [
+     110,
+     11.81
+    ],
+    "anchor2": [
+     199,
+     14.12
+    ],
+    "touches": 18,
+    "touchIdx": [
+     85,
+     90,
+     97,
+     110,
+     124,
+     133,
+     141,
+     146,
+     151,
+     161,
+     168,
+     177,
+     199,
+     208,
+     216,
+     239,
+     244,
+     252
+    ],
+    "endPrice": 15.86
+   }
+  ],
+  "symbol": "VIX",
+  "name": "VIX",
+  "asOf": "9 Dec 2026, 4:30 PM ET"
+ },
+ "DIA": {
+  "lastClose": 507.6,
+  "atr": 15.04,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 538.63,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 261,
+    "ageCandles": 5,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.46
+   },
+   {
+    "price": 508.24,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 256,
+    "ageCandles": 10,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.39
+   },
+   {
+    "price": 374.77,
+    "type": "support",
+    "touches": 6,
+    "lastTouch": 179,
+    "ageCandles": 87,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.34
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 1.13,
+    "anchor": [
+     78,
+     342.59
+    ],
+    "anchor2": [
+     141,
+     413.86
+    ],
+    "touches": 12,
+    "touchIdx": [
+     78,
+     84,
+     91,
+     120,
+     124,
+     132,
+     141,
+     169,
+     210,
+     214,
+     223,
+     244
+    ],
+    "endPrice": 555.27
+   },
+   {
+    "type": "resistance",
+    "slope": 1.13,
+    "anchor": [
+     91,
+     356.7
+    ],
+    "anchor2": [
+     223,
+     505.3
+    ],
+    "touches": 12,
+    "touchIdx": [
+     78,
+     84,
+     91,
+     120,
+     124,
+     132,
+     141,
+     169,
+     210,
+     214,
+     223,
+     244
+    ],
+    "endPrice": 553.71
+   }
+  ],
+  "symbol": "DIA",
+  "name": "Dow Jones ETF",
+  "asOf": "9 Dec 2026, 4:15 PM ET"
+ },
+ "QQQ": {
+  "lastClose": 653.69,
+  "atr": 32.84,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 545.19,
+    "type": "support",
+    "touches": 3,
+    "lastTouch": 230,
+    "ageCandles": 36,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.47
+   },
+   {
+    "price": 748.7,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 257,
+    "ageCandles": 9,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 1.4
+   },
+   {
+    "price": 640.99,
+    "type": "support",
+    "touches": 4,
+    "lastTouch": 247,
+    "ageCandles": 19,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.29
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": 2.25,
+    "anchor": [
+     163,
+     539.15
+    ],
+    "anchor2": [
+     250,
+     734.58
+    ],
+    "touches": 12,
+    "touchIdx": [
+     58,
+     65,
+     84,
+     89,
+     95,
+     124,
+     140,
+     146,
+     163,
+     208,
+     250,
+     257
+    ],
+    "endPrice": 770.52
+   },
+   {
+    "type": "support",
+    "slope": 2.12,
+    "anchor": [
+     71,
+     285.19
+    ],
+    "anchor2": [
+     148,
+     448.19
+    ],
+    "touches": 12,
+    "touchIdx": [
+     49,
+     60,
+     71,
+     77,
+     99,
+     103,
+     128,
+     144,
+     148,
+     167,
+     211,
+     247
+    ],
+    "endPrice": 697.98
+   }
+  ],
+  "symbol": "QQQ",
+  "name": "Nasdaq 100 ETF",
+  "asOf": "9 Dec 2026, 4:15 PM ET"
+ },
+ "USDCAD": {
+  "lastClose": 0.6995,
+  "atr": 0.01,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 0.8,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 31,
+    "ageCandles": 235,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.57
+   },
+   {
+    "price": 0.76,
+    "type": "resistance",
+    "touches": 5,
+    "lastTouch": 112,
+    "ageCandles": 154,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.24
+   },
+   {
+    "price": 0.7,
+    "type": "resistance",
+    "touches": 5,
+    "lastTouch": 258,
+    "ageCandles": 8,
+    "brokenOnClose": 5,
+    "flipped": true,
+    "score": 1.1
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": -0.0,
+    "anchor": [
+     65,
+     0.754
+    ],
+    "anchor2": [
+     151,
+     0.7452
+    ],
+    "touches": 11,
+    "touchIdx": [
+     54,
+     65,
+     75,
+     98,
+     122,
+     147,
+     151,
+     188,
+     221,
+     227,
+     234
+    ],
+    "endPrice": 0.73
+   },
+   {
+    "type": "resistance",
+    "slope": -0.0,
+    "anchor": [
+     151,
+     0.7452
+    ],
+    "anchor2": [
+     234,
+     0.738
+    ],
+    "touches": 11,
+    "touchIdx": [
+     54,
+     65,
+     75,
+     98,
+     122,
+     147,
+     151,
+     188,
+     221,
+     227,
+     234
+    ],
+    "endPrice": 0.74
+   }
+  ],
+  "symbol": "USDCAD",
+  "name": "CAD/USD",
+  "asOf": "9 Dec 2026, 4:45 PM ET"
+ },
+ "DXY": {
+  "lastClose": 104.6,
+  "atr": 1.1,
+  "weeks": 267,
+  "levels": [
+   {
+    "price": 95.09,
+    "type": "support",
+    "touches": 2,
+    "lastTouch": 221,
+    "ageCandles": 45,
+    "brokenOnClose": 0,
+    "flipped": false,
+    "score": 1.32
+   },
+   {
+    "price": 109.74,
+    "type": "resistance",
+    "touches": 2,
+    "lastTouch": 167,
+    "ageCandles": 99,
+    "brokenOnClose": 2,
+    "flipped": true,
+    "score": 0.91
+   },
+   {
+    "price": 97.29,
+    "type": "support",
+    "touches": 9,
+    "lastTouch": 235,
+    "ageCandles": 31,
+    "brokenOnClose": 7,
+    "flipped": true,
+    "score": 0.82
+   }
+  ],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": -0.04,
+    "anchor": [
+     100,
+     107.35
+    ],
+    "anchor2": [
+     247,
+     101.64
+    ],
+    "touches": 7,
+    "touchIdx": [
+     36,
+     100,
+     104,
+     128,
+     138,
+     242,
+     247
+    ],
+    "endPrice": 100.9
+   },
+   {
+    "type": "support",
+    "slope": -0.02,
+    "anchor": [
+     30,
+     101.41
+    ],
+    "anchor2": [
+     216,
+     97.75
+    ],
+    "touches": 7,
+    "touchIdx": [
+     30,
+     65,
+     75,
+     181,
+     216,
+     232,
+     235
+    ],
+    "endPrice": 96.77
+   }
+  ],
+  "symbol": "DXY",
+  "name": "US Dollar Index",
+  "asOf": "9 Dec 2026, 4:45 PM ET"
+ }
+}
