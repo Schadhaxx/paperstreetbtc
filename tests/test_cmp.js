@@ -158,7 +158,7 @@ chk('nothing drawn -> the file asOf', td.date === '2026-11-25' && !td.live, td);
 chk('every caption uses closesThrough(), never the bare file asOf', (src.match(/Closes through ' \+ closesThrough\(\)/g) || []).length === 7 && src.indexOf("Closes through ' + asOfLabel()") === -1);
 chk('summary uses closesThrough()', /closes through ' \+ closesThrough\(\) \+ '\.'/.test(src) && src.indexOf("as of ' + asOfLabel() + '.'") === -1);
 chk('CMP_V bumped to 20261128b', /var CMP_V = '20261128b';/.test(src));
-chk('screener.html loads screener-chart.js cmp18', fs.readFileSync(path.join(R, 'screener.html'), 'utf8').indexOf('assets/js/screener-chart.js?v=cmp18') !== -1);
+chk('screener.html loads screener-chart.js cmp19', fs.readFileSync(path.join(R, 'screener.html'), 'utf8').indexOf('assets/js/screener-chart.js?v=cmp19') !== -1);
 chk('BTC never sets the closes-through date', /benchOn\[s\] && s !== 'BTC'/.test(src));
 
 console.log('cmp js checks', n, 'fail', f);
