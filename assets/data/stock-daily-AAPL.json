@@ -1,11 +1,11 @@
 {
   "source": "Yahoo AAPL unadjusted daily closes",
-  "asOf": "2026-12-08",
-  "asOfLabel": "8 Dec 2026",
+  "asOf": "2026-12-09",
+  "asOfLabel": "9 Dec 2026",
   "unit": "usd",
-  "basis": "ytd",
+  "basis": "launch",
   "firstSession": "2026-01-02",
-  "note": "Daily closes, YTD 2026. First session 2 Jan 2026. Unadjusted Yahoo closes, ET dates for stocks, UTC dates for indicators. Latest completed session 8 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
+  "note": "Daily closes since launch. First session 2 Jan 2026. Unadjusted Yahoo closes, ET dates for stocks, UTC dates for indicators. Latest completed session 9 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
   "days": [
     {
       "date": "2026-01-02",
@@ -946,6 +946,10 @@
     {
       "date": "2026-12-08",
       "close": 354.05
+    },
+    {
+      "date": "2026-12-09",
+      "close": 352.27
     }
   ]
 }
