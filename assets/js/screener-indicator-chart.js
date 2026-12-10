@@ -128,7 +128,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     QQQ: {
       symbol: 'QQQ',
       title: 'QQQ — YTD weekly candles',
-      dataUrl: 'assets/data/qqq-weekly.json?v=1',
+      dataUrl: 'assets/data/qqq-weekly.json?v=5',
       dailyUrl: 'assets/data/ind-daily-qqq.json?v=' + DAILY_V,
       format: fmtMoney,
       currentPrefix: 'Current ',
@@ -138,7 +138,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     USDCAD: {
       symbol: 'USDCAD',
       title: 'CAD/USD — YTD weekly candles',
-      dataUrl: 'assets/data/usdcad-weekly.json?v=cadusd1',
+      dataUrl: 'assets/data/usdcad-weekly.json?v=cadusd2',
       dailyUrl: 'assets/data/ind-daily-usdcad.json?v=' + DAILY_V,
       format: fmtFx,
       currentPrefix: 'Current ',
@@ -148,7 +148,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     DXY: {
       symbol: 'DXY',
       title: 'DXY — YTD weekly candles',
-      dataUrl: 'assets/data/dxy-weekly.json?v=1',
+      dataUrl: 'assets/data/dxy-weekly.json?v=6',
       dailyUrl: 'assets/data/ind-daily-dxy.json?v=' + DAILY_V,
       format: fmtPoints,
       currentPrefix: 'Current ',
@@ -162,7 +162,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // weekly close ("Close $…"), never the live card price. "Current $…
   // YTD …" is drawn from the card's own merged row. Cache-bust STOCK_V
   // whenever the JSON is regenerated.
-  var STOCK_V = '20261127';
+  var STOCK_V = '20261210';
   function stockCfg(sym, basis) {
     var listing = basis === 'listing';
     return {
@@ -205,7 +205,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     return (v > 0 ? '+' : '') + v.toFixed(2) + '%';
   }
 
-  var state = { cfg: null, weeks: [], loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false, taData: null, taToken: 0, taLoadedSymbol: '' };
+  var state = { cfg: null, weeks: [], weekOffset: 0, loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false, taData: null, taToken: 0, taLoadedSymbol: '', taNoEntry: false };
 
 
   // --- Experimental live feel: pure helpers (also exposed for harness) ---
@@ -292,7 +292,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   var DESK_LIVE_URL = 'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/desk-live.json';
   var DESK_LIVE_MAX_AGE_MS = 20 * 60 * 1000; // ~20 min
   var DESK_LIVE_POLL_MS = 5 * 60 * 1000; // re-poll every 5 min while open
-  // Skunkworks TA 2.0 (test branch only): Python-computed Stage 3a
+  // Skunkworks TA 2.0: Python-computed Stage 3a
   // trendlines for all 24 Desk assets, shipped as a static fixture.
   // Same silent-fallback rule as desk-live: a missing or bad file
   // draws nothing and shows no error.
@@ -421,7 +421,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         state.deskLiveAt = Date.now();
       });
   }
-  // Skunkworks TA 2.0 (test branch only): fetch the Python-computed
+  // Skunkworks TA 2.0: fetch the Python-computed
   // Stage 3a trendlines for the open symbol. Token-guarded like
   // loadData: a response that arrives after the symbol changed is
   // ignored. A missing or malformed file is a silent fallback —
@@ -438,9 +438,19 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         // page symbol is USDCAD. Same map as deskLiveEntryFor below.
         var key = cfg.symbol === 'USDCAD' ? 'CADUSD' : cfg.symbol;
         var entry = (data && typeof data === 'object') ? data[key] : null;
-        if (!entry || !Array.isArray(entry.levels) || !Array.isArray(entry.sloped)) { state.taData = null; state.taLoadedSymbol = ''; return; }
+        if (!entry || !Array.isArray(entry.levels) || !Array.isArray(entry.sloped) || (!entry.levels.length && !entry.sloped.length)) {
+          // No TA entry for this symbol (SPCX has an entry with empty
+          // levels and sloped — that is no TA data yet). Record it so
+          // the note can say so when Trendlines is on (Site Launch,
+          // PR #63 review), and redraw so the note appears.
+          state.taData = null; state.taLoadedSymbol = ''; state.taNoEntry = true;
+          var m0 = el('ind-modal');
+          if (m0 && m0.classList.contains('open') && state.weeks.length && state.loadedSymbol === cfg.symbol) draw();
+          return;
+        }
         state.taData = entry;
         state.taLoadedSymbol = cfg.symbol;
+        state.taNoEntry = false;
         var m = el('ind-modal');
         if (m && m.classList.contains('open') && state.weeks.length && state.loadedSymbol === cfg.symbol) draw();
       })
@@ -448,31 +458,36 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         if (token !== state.taToken || !state.cfg || state.cfg.symbol !== cfg.symbol) return; // stale failure: ignore
         state.taData = null;
         state.taLoadedSymbol = '';
+        state.taNoEntry = false;
       });
   }
   // The TA entry for the symbol the modal is showing, or null when
   // Trendlines is off, the file has not loaded, or it holds no entry
   // for this symbol. The draw guard lives here, not in draw().
-  // Sloped-line anchors are indices into the week array the Python
-  // job ran on (entry.weeks, the full backfilled series since the
-  // Nov 2026 recompute). If a stale fixture ever covered fewer weeks
-  // than the shipped file, an anchor would point at an old week and
-  // the line would extrapolate off-chart. Shift the anchors into
-  // shipped-index space here, once, so every call site (y-range,
-  // draw, end label) stays unchanged and the fixture itself is never
-  // rewritten. Levels are prices and need no shift. When the file is
-  // no longer than the computation the entry is returned as-is
-  // (shift 0 on the current full-series fixture).
+  // Sloped-line anchors are indices into the FULL backfilled series
+  // the Python job ran on (entry.weeks, 267 weeks), but the modal
+  // keeps only the current year in state.weeks (sliceYear, 50 weeks).
+  // Subtract state.weekOffset (full weeks minus displayed weeks,
+  // set in loadData) from anchor[0] so every call site (y-range,
+  // draw, end label) works in displayed-index space and the fixture
+  // itself is never rewritten. Levels are prices and need no shift.
+  // The old state.weeks.length - n shift is dropped: it only ran
+  // when the chart had more weeks than the fixture, which never
+  // happens here, and it would drift one week per new Monday row
+  // because nothing regenerates ta-lines-desk.json. The offset is
+  // recomputed from the actual file lengths on every load, so a new
+  // week cannot shift the lines. Assumes the fixture covers the
+  // same full series as the shipped weekly file (it does — Stage 1
+  // regenerates both from the same data).
   function taForSymbol() {
     if (!ENH.ta || !state.taData || state.taLoadedSymbol !== (state.cfg && state.cfg.symbol)) return null;
     var entry = state.taData;
-    var n = typeof entry.weeks === 'number' ? entry.weeks : 0;
-    if (!n || !state.weeks || state.weeks.length <= n) return entry;
-    var shift = state.weeks.length - n;
+    var off = typeof state.weekOffset === 'number' ? state.weekOffset : 0;
+    if (!off) return entry;
     var sloped = (entry.sloped || []).map(function (ln) {
       var cp = {};
       for (var k in ln) if (Object.prototype.hasOwnProperty.call(ln, k)) cp[k] = ln[k];
-      if (Array.isArray(ln.anchor) && typeof ln.anchor[0] === 'number') cp.anchor = [ln.anchor[0] + shift, ln.anchor[1]];
+      if (Array.isArray(ln.anchor) && typeof ln.anchor[0] === 'number') cp.anchor = [ln.anchor[0] - off, ln.anchor[1]];
       return cp;
     });
     var out = {};
@@ -660,10 +675,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // Candle enhancements (test branch, 4 Nov 2026): Bollinger (mockup 3).
   // Pattern hints, drawdown shading and high/low lines were removed
   // 19 Nov 2026 (TA 2.0 cleanup) — the TA lines are the point of this
-  // branch. All OFF by default; the modal's toggle row flips them.
-  // Nothing here invents a value: everything is computed from the
-  // shipped weekly candles only.
-  var ENH = { boll: false, volume: false, zoom: false, ta: false, ma: false };
+  // branch. Pattern hints came back in the Stage 2 review (Site
+  // Launch, PR #63): the button and the tooltip hint stay, while
+  // drawdown shading and high/low lines stay removed. All OFF by
+  // default; the modal's toggle row flips them. Nothing here invents
+  // a value: everything is computed from the shipped weekly candles
+  // only.
+  var ENH = { boll: false, volume: false, zoom: false, ta: false, ma: false, patterns: false };
   function fmtVol(v) {
     if (typeof v !== 'number' || !isFinite(v)) return '—';
     if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
@@ -726,9 +744,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // array aligned to weeks, null where fewer than `period` closes are
   // available. EMA seeds on the SMA of the first `period` closes, then
   // EMA[i] = close[i]*k + EMA[i-1]*(1-k), k = 2/(period+1). A 200-week
-  // MA needs 200 weeks and a 50-week MA needs 50; the Desk files hold
-  // 47 (SPCX 24), so neither is ever drawn here — no partial-period
-  // line is ever labelled 50 or 200 (the UI disables them). Unknown
+  // MA needs 200 weeks and a 50-week MA needs 50; the modal holds 50
+  // weeks (SPCX 27), so a 200-week line is never drawn and a 50-week
+  // line is a single point — no partial-period line is ever labelled
+  // 50 or 200 (the UI disables the too-long periods). Unknown
   // type falls back to SMA; bad input fails closed (empty array / all
   // nulls, never a made-up value).
   function enhMA(weeks, type, period) {
@@ -843,8 +862,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // Moving averages: SMA or EMA over weekly closes, period 20/50/200.
   // Default SMA 20 when first enabled; a new symbol resets to it (like
   // Bollinger's weekly default). Any period longer than the loaded file
-  // is disabled with the reason in its title — the Desk files hold 264
-  // weeks after the Nov 2026 backfill (SPCX 24, IBIT 150), so 50 and
+  // is disabled with the reason in its title — the Desk files hold 267
+  // weeks after the Nov 2026 backfill (SPCX 27, IBIT 153), so 50 and
   // 200 are greyed out only on the short files, never partial lines
   // mislabelled 50 or 200. The selector only appears while
   // Moving averages is on.
@@ -940,12 +959,52 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         draw();
       });
   }
-  function enhHLine(ctx, yv, padL, cssW, padR, color, dash, label, labelColor) {
+  // Pattern hints (mockup 9): the shape of one weekly candle against
+  // the previous one. Restored in the Stage 2 review (Site Launch,
+  // PR #63) after the 19 Nov 2026 TA 2.0 cleanup removed it. Pure
+  // shape maths on the shipped weekly candles — a hint, not a
+  // prediction, and the pill/tooltip say so plainly.
+  function enhPattern(weeks, i) {
+    if (i <= 0 || i >= weeks.length) return null;
+    var w = weeks[i], p = weeks[i - 1];
+    var body = Math.abs(w.close - w.open), range = w.high - w.low;
+    if (!(range > 0)) return null;
+    var upSh = w.high - Math.max(w.open, w.close), loSh = Math.min(w.open, w.close) - w.low;
+    var prevBodyUp = p.close >= p.open;
+    var eps = 1e-9;
+    if (!prevBodyUp && w.close >= w.open && w.open <= p.close + eps && w.close >= p.open - eps) return 'Bullish engulfing';
+    if (prevBodyUp && w.close < w.open && w.open >= p.close - eps && w.close <= p.open + eps) return 'Bearish engulfing';
+    if (loSh >= 2 * body - eps && upSh <= 0.5 * body + eps) return 'Hammer';
+    if (body <= 0.10 * range + eps) return 'Doji';
+    return null;
+  }
+  // Nudge a right-edge label clear of every label already placed in
+  // labelYs (16px minimum gap), clamped to [14, maxY]. The level,
+  // sloped-line end, MA and baseline labels share one right-edge
+  // column, and without this they overlap at 1440px and 820px
+  // (Site Launch, PR #63 review). Finds the nearest clear spot to
+  // `want` (each placed label blocks 16px either side); the old
+  // single-pass +/-16 nudge could be truncated by the 14/maxY clamp
+  // and land on another label (DIA, GOLD, META all did).
+  function nudgeLabelY(want, labelYs, maxY) {
+    want = Math.max(14, Math.min(maxY, want));
+    var blocked = (labelYs || []).map(function (ey) { return [ey - 16, ey + 16]; });
+    function clear(y) { return blocked.every(function (b) { return y < b[0] || y > b[1]; }); }
+    if (clear(want)) return want;
+    var d;
+    for (d = 1; d <= 400; d++) {
+      if (want + d <= maxY && clear(want + d)) return want + d;
+      if (want - d >= 14 && clear(want - d)) return want - d;
+    }
+    return want;
+  }
+  function enhHLine(ctx, yv, padL, cssW, padR, color, dash, label, labelColor, labelYs, maxY) {
     ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash(dash);
     ctx.beginPath(); ctx.moveTo(padL, yv); ctx.lineTo(cssW - padR, yv); ctx.stroke(); ctx.setLineDash([]);
     ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
     var tw = ctx.measureText(label).width, bx = cssW - padR - tw - 10, by = yv - 8;
     if (by < 14) by = yv + 16;
+    if (labelYs) { by = nudgeLabelY(by, labelYs, maxY); labelYs.push(by); }
     ctx.fillStyle = psC('#0b1226','#f1f5f9'); ctx.fillRect(bx - 4, by - 11, tw + 8, 16);
     ctx.fillStyle = labelColor; ctx.fillText(label, bx, by); ctx.restore();
   }
@@ -1101,6 +1160,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       state.progressNote = null;
       state.loadToken++;
       state.weeks = [];
+      state.weekOffset = 0;
       state.loadedSymbol = '';
       // A new symbol starts on weekly Bollinger with no daily data:
       // the daily file is per-symbol and is fetched on demand.
@@ -1163,7 +1223,16 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       .then(function (res) { if (!res.ok) throw new Error('no static file'); return res.json(); })
       .then(function (data) {
         if (token !== state.loadToken || !state.cfg || state.cfg.symbol !== cfg.symbol) return; // stale response: ignore
-        state.weeks = sliceYear(weeksFromStatic(data));
+        // The modal keeps only the current year (sliceYear), but the
+        // TA-line anchors index the FULL backfilled series. Record how
+        // many weeks were sliced off the front so taForSymbol() can
+        // shift anchors into displayed-index space (Site Launch
+        // blocker, PR #63 review). Without this the anchors point
+        // past (or at the wrong place in) the 50-week array and the
+        // sloped lines draw nothing or in the wrong place.
+        var fullWeeks = weeksFromStatic(data);
+        state.weeks = sliceYear(fullWeeks);
+        state.weekOffset = fullWeeks.length - state.weeks.length;
         state.baseSession = data.baseSession || null;
         state.loadedSymbol = cfg.symbol;
         syncTitle(); /* the year is known only once the file lands */
@@ -1194,6 +1263,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         // A failed load for the NEW symbol must clear the previous
         // chart, not leave it drawn under the new title.
         state.weeks = [];
+        state.weekOffset = 0;
         state.loadedSymbol = '';
         state.base = null;
         state.progressNote = null;
@@ -1446,6 +1516,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         var maTw = ctx.measureText(maLab).width;
         var maBx = padL + slot * maLast + slot / 2 - maTw - 12, maBy = y(ma[maLast]) - 8;
         if (maBy < 14) maBy = y(ma[maLast]) + 16;
+        maBy = nudgeLabelY(maBy, enhLabelYs, cssH - padB - 4);
         ctx.fillStyle = psC('#0b1226', '#f1f5f9'); ctx.fillRect(maBx - 4, maBy - 11, maTw + 8, 16);
         ctx.fillStyle = '#f97316'; ctx.fillText(maLab, maBx, maBy);
         enhLabelYs.push(maBy);
@@ -1457,12 +1528,19 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // position i is viewStart + i, so the line maths works under zoom
     // and over the appended desk-live week. Support green, resistance
     // red — the same colours as the candles, in both themes.
+    // Test hook (PR #63 review): record what was actually drawn, so
+    // the headless drawing test can assert each sloped line has points
+    // inside the canvas and the end labels land on the right values.
+    // state.taDrawn is null when Trendlines is off or there is no TA
+    // entry for this symbol.
+    state.taDrawn = null;
     if (ta) {
+      var drawnSloped = [], drawnLevels = [];
       ta.levels.forEach(function (lv) {
         if (typeof lv.price !== 'number' || !isFinite(lv.price)) return;
+        drawnLevels.push({ price: lv.price, type: lv.type });
         var col = lv.type === 'support' ? '#22c55e' : '#ef4444';
-        enhHLine(ctx, y(lv.price), padL, cssW, padR, col, [6, 4], fmt(lv.price), col);
-        enhLabelYs.push(y(lv.price) - 8 < 14 ? y(lv.price) + 16 : y(lv.price) - 8);
+        enhHLine(ctx, y(lv.price), padL, cssW, padR, col, [6, 4], fmt(lv.price), col, enhLabelYs, cssH - padB - 4);
       });
       ta.sloped.forEach(function (ln) {
         var col = ln.type === 'support' ? '#22c55e' : '#ef4444';
@@ -1470,6 +1548,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
         ctx.beginPath();
         var started = false;
+        var pts = [];
         // The line starts at its anchor — before that it never existed
         // (see the y-range note above). Starting at i = 0 would draw a
         // 200+ week backward extrapolation on a backfilled file.
@@ -1479,6 +1558,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
           var v = taSlopedValue(ln, viewStart + i);
           if (v == null || !isFinite(v)) continue;
           var xx = padL + slot * i + slot / 2, yy = y(v);
+          pts.push([xx, yy]);
           if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
         }
         ctx.stroke();
@@ -1489,12 +1569,15 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
           var lab = fmt(endV);
           var tw = ctx.measureText(lab).width, bx = cssW - padR - tw - 10, by = y(endV) - 8;
           if (by < 14) by = y(endV) + 16;
+          by = nudgeLabelY(by, enhLabelYs, cssH - padB - 4);
           ctx.fillStyle = psC('#0b1226', '#f1f5f9'); ctx.fillRect(bx - 4, by - 11, tw + 8, 16);
           ctx.fillStyle = col; ctx.fillText(lab, bx, by);
           enhLabelYs.push(by);
         }
         ctx.restore();
+        drawnSloped.push({ type: ln.type, points: pts, endValue: (endV != null && isFinite(endV)) ? endV : null, anchor: Array.isArray(ln.anchor) ? ln.anchor.slice() : null });
       });
+      state.taDrawn = { symbol: state.cfg ? state.cfg.symbol : '', cssW: cssW, cssH: cssH, weeks: state.weeks.length, drawnWeeks: n, sloped: drawnSloped, levels: drawnLevels, labelYs: enhLabelYs.slice() };
     }
     // Mockup 1 volume pane (under the price plot, same x slots).
     if (hasVol) {
@@ -1542,12 +1625,33 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       var bx = Math.max(padL + 4, cssW - padR - btw - 6);
       var bly = by - 8;
       if (bly < 14) bly = by + 14;
-      enhLabelYs.forEach(function (ey) { if (Math.abs(bly - ey) < 16) bly = (bly < ey) ? Math.max(14, bly - 16) : Math.min(by + 14, cssH - padB - 4); });
+      bly = nudgeLabelY(bly, enhLabelYs, cssH - padB - 4);
       ctx.fillStyle = psC('rgba(15,23,42,0.88)','#f1f5f9');
       ctx.fillRect(bx - 3, bly - 10, Math.min(btw + 6, cssW - padR - bx + 3), 14);
       ctx.fillStyle = psC('#cbd5e1','#0f172a');
       ctx.fillText(blab, bx, bly);
+      enhLabelYs.push(bly);
       ctx.restore();
+    }
+    // The baseline label is drawn after the TA block, so refresh the
+    // hook's label list with it included (the test asserts spacing).
+    if (state.taDrawn) state.taDrawn.labelYs = enhLabelYs.slice();
+    // Pattern hints (mockup 9): a small white dot on a candle whose
+    // shape matches a named pattern. The pill names it and says
+    // plainly it is not a prediction. Restored in the Stage 2 review
+    // (Site Launch, PR #63).
+    var patCount = 0;
+    if (ENH.patterns) {
+      viewWeeks.forEach(function (w, i) {
+        var pat = enhPattern(state.weeks, viewStart + i);
+        if (!pat) return;
+        patCount++;
+        var cx = padL + slot * i + slot / 2;
+        var bullish = pat === 'Bullish engulfing' || pat === 'Hammer';
+        var dy = bullish ? y(w.low) + 9 : y(w.high) - 9;
+        ctx.save(); ctx.fillStyle = psC('#ffffff','#0f172a'); ctx.strokeStyle = psC('#0b1226','#f1f5f9'); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(cx, dy, 3.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); ctx.restore();
+      });
     }
     var note = el('ind-enh-note');
     if (note) {
@@ -1568,6 +1672,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       }
       if (ENH.boll && state.dailyError) lines.push(state.dailyError);
       if (ta && ta.levels.length) lines.push('Trendlines (Python): ' + ta.levels.map(function (lv) { return fmt(lv.price) + ' ' + lv.type; }).join(', ') + '.');
+      if (ENH.ta && state.taNoEntry) lines.push('No trendlines for ' + (state.cfg ? state.cfg.symbol : 'this symbol') + ' yet — no TA data for this symbol.');
+      if (ENH.patterns) lines.push(patCount ? patCount + ' pattern hint' + (patCount === 1 ? '' : 's') + ' marked (white dots). Tap a candle to see its pattern.' : 'No pattern hints on these weeks.');
       if (ENH.volume) {
         if (hasVol) {
           var vs = 0, vc = 0; viewWeeks.forEach(function (w) { if (typeof w.volume === 'number' && w.volume > 0) { vs += w.volume; vc++; } });
@@ -1661,6 +1767,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
           ? '<br>This open equals the listing close. The baseline is that first-trading close.'
           : '<br>Open is the first trade, not the ' + state.cfg.format(state.base.value) + ' listing close used as the baseline.';
       }
+      if (ENH.patterns) { var pat = enhPattern(state.weeks, (state.viewStart || 0) + idx); if (pat) html += '<br>Pattern hint: ' + pat + ' — a shape, not a prediction.'; }
       if (typeof w.volume === 'number' && w.volume > 0) html += '<br>Volume ' + fmtVol(w.volume) + '.';
       var lastCur = isLast && weekCoversToday(w);
       if (lastCur && state.liveOn && isInProgress()) html += '<br><i>Latest week is live — its close follows the live price and is not a final close.</i>';
@@ -1868,5 +1975,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   });
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue } };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } } };
 })();
