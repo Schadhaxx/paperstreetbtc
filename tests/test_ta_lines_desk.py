@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Tests for tools/ta_lines_desk.py (Desk trendlines).
+
+Pure Python, no network, no browser. Gold is the regression check: the
+job MUST reproduce the site-file run exactly (ATR $231.66, last close
+$3,863.30, levels $4,836.35 / $3,985.57 / $4,410.60, sloped resistances
++$15.39/+$14.92 per week, 9 touches each). The committed fixture
+must match a fresh compute, and every one of the 24 Desk symbols must
+be present with well-formed levels/sloped lists.
+
+Why gold's pinned values changed (Dec 9, 2026, Market God review):
+the tool was reworked from a single dollar ATR tolerance to percent
+tolerances, sloped lines are re-typed by where price sits now (not by
+pivot kind), and a validity filter drops single-touch levels, levels
+>40% from the last close, and levels not touched in >52 weeks. Gold's
+old supports ($3,152.03 / $3,506.77) were stale (70+ weeks untouched)
+and its old sloped "supports" ended above the close, so they are now
+correctly typed resistance. The original 47-week run gave
+ATR $232.76, levels $5,510.15 / $4,836.35 / $4,027.70 and one sloped
+resistance -$27.71/wk; those numbers are history, not a regression.
+
+The fixture is computed on the full backfilled series (267 weeks for
+21 symbols, IBIT 153, SPCX 27). MSTR keeps a single fallback level
+($100.19, 9 touches, 43% from the close) because a big decline leaves
+every cluster far or stale; SPCX has no levels (27 weeks, only
+single-touch clusters), so the fixture holds 23 of 24 symbols with
+levels.
+
+usage: python3 tests/test_ta_lines_desk.py   exit 0 = all pass
+"""
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                '..', 'tools'))
+import ta_lines_desk as TLD
+
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GOLD_FILE = os.path.join(R, 'assets', 'data', 'gold-weekly.json')
+FIXTURE = os.path.join(R, 'assets', 'data', 'ta-lines-desk.json')
+
+n = 0
+f = 0
+
+
+def chk(name, ok, info=''):
+    global n, f
+    n += 1
+    if not ok:
+        f += 1
+        print('FAIL', name, info)
+    else:
+        print('PASS', name)
+
+
+with open(GOLD_FILE) as fh:
+    gold_weeks = json.load(fh)['weeks']
+chk('gold: file holds 267 weeks (backfilled)', len(gold_weeks) == 267, len(gold_weeks))
+rec = TLD.compute(gold_weeks)
+
+chk('gold: 267 weeks', rec['weeks'] == 267, rec['weeks'])
+chk('gold: ATR 231.66', rec['atr'] == 231.66, rec['atr'])
+chk('gold: last close 3863.3', rec['lastClose'] == 3863.3, rec['lastClose'])
+chk('gold: 3 levels',
+    [lv['price'] for lv in rec['levels']] == [4836.35, 3985.57, 4410.6],
+    rec['levels'])
+chk('gold: levels all resistance (old supports were stale)',
+    [lv['type'] for lv in rec['levels']] == ['resistance'] * 3,
+    rec['levels'])
+chk('gold: levels 2/3/2 touches',
+    [lv['touches'] for lv in rec['levels']] == [2, 3, 2], rec['levels'])
+chk('gold: 2 sloped lines', len(rec['sloped']) == 2, rec['sloped'])
+sl = rec['sloped'][0]
+chk('gold: sloped[0] resistance +15.39/wk, 9 touches, anchor [100, 1823.5], end 4378.24',
+    sl['type'] == 'resistance' and sl['slope'] == 15.39 and sl['touches'] == 9
+    and sl['anchor'] == [100, 1823.5] and sl['endPrice'] == 4378.24, sl)
+sl2 = rec['sloped'][1]
+chk('gold: sloped[1] resistance +14.92/wk, 9 touches, anchor [106, 1935.6], end 4323.56',
+    sl2['type'] == 'resistance' and sl2['slope'] == 14.92 and sl2['touches'] == 9
+    and sl2['anchor'] == [106, 1935.6] and sl2['endPrice'] == 4323.56, sl2)
+
+with open(FIXTURE) as fh:
+    fix = json.load(fh)
+
+chk('fixture: 24 symbols', len(fix) == 24, len(fix))
+chk('fixture: all expected symbols present',
+    set(fix) == {s for s, _, _ in TLD.SYMBOLS}, sorted(set(fix)))
+chk('fixture: CADUSD key present, USDCAD key absent',
+    'CADUSD' in fix and 'USDCAD' not in fix, sorted(fix))
+chk('fixture: GOLD matches a fresh compute',
+    fix['GOLD']['atr'] == rec['atr']
+    and fix['GOLD']['lastClose'] == rec['lastClose']
+    and fix['GOLD']['weeks'] == rec['weeks']
+    and fix['GOLD']['levels'] == rec['levels']
+    and fix['GOLD']['sloped'] == rec['sloped'],
+    fix['GOLD'])
+ok_shape = True
+for sym, entry in fix.items():
+    if not (isinstance(entry.get('levels'), list) and len(entry['levels']) <= 3):
+        ok_shape = False
+    if not (isinstance(entry.get('sloped'), list) and len(entry['sloped']) <= 2):
+        ok_shape = False
+    for lv in entry.get('levels', []):
+        if not (isinstance(lv.get('price'), (int, float))
+                and math.isfinite(lv['price'])
+                and lv.get('type') in ('support', 'resistance')):
+            ok_shape = False
+    for ln in entry.get('sloped', []):
+        if not (isinstance(ln.get('slope'), (int, float))
+                and isinstance(ln.get('anchor'), list) and len(ln['anchor']) == 2
+                and ln.get('touches', 0) >= 3):
+            ok_shape = False
+chk('fixture: every symbol has <=3 levels, <=2 sloped, well-formed entries', ok_shape)
+with_levels = sum(1 for e in fix.values() if e.get('levels'))
+chk('fixture: 23+ of 24 symbols got levels', with_levels >= 23, with_levels)
+
+# Sanity: validity filters hold on the committed fixture. A level must
+# have 2+ touches, sit within 40% of the last close, have been touched
+# within 52 weeks, and sit on the correct side of the close. A sloped
+# line must be on the correct side at its end price, within 40%, and
+# touched within 52 weeks. The MSTR fallback level (43% away) is the
+# one documented exception.
+ok_valid = True
+bad = []
+for sym, entry in fix.items():
+    c = entry['lastClose']
+    weeks = entry['weeks']
+    for lv in entry.get('levels', []):
+        if lv['touches'] < 2:
+            ok_valid = False
+            bad.append((sym, 'single-touch level', lv))
+        if sym != 'MSTR' and abs(lv['price'] - c) / c > 0.40:
+            ok_valid = False
+            bad.append((sym, 'level >40% from close', lv))
+        if sym != 'MSTR' and lv['ageCandles'] > 52:
+            ok_valid = False
+            bad.append((sym, 'level stale >52w', lv))
+        if lv['type'] == 'support' and lv['price'] > c:
+            ok_valid = False
+            bad.append((sym, 'support above close', lv))
+        if lv['type'] == 'resistance' and lv['price'] < c:
+            ok_valid = False
+            bad.append((sym, 'resistance below close', lv))
+    for ln in entry.get('sloped', []):
+        if ln['type'] == 'support' and ln['endPrice'] > c:
+            ok_valid = False
+            bad.append((sym, 'sloped support ends above close', ln))
+        if ln['type'] == 'resistance' and ln['endPrice'] < c:
+            ok_valid = False
+            bad.append((sym, 'sloped resistance ends below close', ln))
+        if abs(ln['endPrice'] - c) / c > 0.40:
+            ok_valid = False
+            bad.append((sym, 'sloped end >40% from close', ln))
+        if (weeks - 1) - max(ln['touchIdx']) > 52:
+            ok_valid = False
+            bad.append((sym, 'sloped stale >52w', ln))
+chk('fixture: validity filters hold (2+ touches, <=40% away, <=52w old, correct side)', ok_valid, bad)
+chk('fixture: MSTR fallback is the single documented exception (1 level, 43% away, 9 touches)',
+    len(fix['MSTR']['levels']) == 1
+    and fix['MSTR']['levels'][0]['price'] == 100.19
+    and fix['MSTR']['levels'][0]['touches'] == 9
+    and 0.40 < abs(fix['MSTR']['levels'][0]['price'] - fix['MSTR']['lastClose']) / fix['MSTR']['lastClose'] < 0.60,
+    fix['MSTR']['levels'])
+chk('fixture: SPCX has no levels (short history, single-touch only)',
+    fix['SPCX']['levels'] == [] and fix['SPCX']['sloped'] == [], fix['SPCX'])
+
+# Near-duplicates: no two levels in the same symbol within the dedup
+# tolerance (0.5 ATR in percent terms) of each other. The tolerance
+# uses the higher price (the most conservative base); the tool dedups
+# against the level's own price, so anything passing here passes there.
+ok_dedup = True
+bad_dup = []
+for sym, entry in fix.items():
+    c = entry['lastClose']
+    atr = entry['atr']
+    if not atr or not c:
+        continue
+    atr_pct = atr / c
+    lvls = sorted(entry.get('levels', []), key=lambda l: l['price'])
+    for i in range(len(lvls)):
+        for j in range(i + 1, len(lvls)):
+            tol = 0.5 * atr_pct * max(lvls[i]['price'], lvls[j]['price'])
+            if abs(lvls[j]['price'] - lvls[i]['price']) <= tol:
+                ok_dedup = False
+                bad_dup.append((sym, lvls[i]['price'], lvls[j]['price'], round(tol, 4)))
+chk('fixture: no near-duplicate levels in any symbol (0.5 ATR percent dedup)', ok_dedup, bad_dup)
+
+# Per-asset rounding: CADUSD levels at 4 decimals, US10Y slopes at 3.
+cad = fix['CADUSD']
+chk('fixture: CADUSD levels carry 4 decimals (at least one needs them)',
+    all(lv['price'] == round(lv['price'], 4) for lv in cad['levels'])
+    and any(lv['price'] != round(lv['price'], 2) for lv in cad['levels'])
+    and cad['lastClose'] == 0.6995, cad)
+us10y = fix['US10Y']
+chk('fixture: US10Y slopes carry 3 decimals',
+    all(ln['slope'] == round(ln['slope'], 3) for ln in us10y['sloped'])
+    and us10y['lastClose'] == 4.937, us10y)
+
+print(f'{n - f}/{n} checks passed')
+sys.exit(1 if f else 0)
