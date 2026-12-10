@@ -1,16 +1,25 @@
 #!/usr/bin/env python3
-"""Desk TA Stage 2 review (Site Launch, PR #63): headless modal drawing test.
+"""Desk TA Stage 2 review (Site Launch, PR #63) + ranges/line job (Dec 10,
+2026): headless modal drawing test.
 
 Opens the screener modal for every tile with TA data, turns on Trendlines,
 and asserts each sloped line draws at least 2 points inside the canvas and
 its end label lands where the fixture says it should (expected ends are
 derived from the fixture and the shipped weekly file, so a weekly refresh
-does not break the test; rendered TSLA/PLTR/GOLD ends are printed). A tile
-whose current year has fewer than 2 weeks (just after the year rollover)
-skips the line checks instead of failing. SPCX has no
-TA data, so it must show the "no TA data yet" note instead of lines. The
-Pattern hints button must toggle on and its note must appear (Stage 2
-restored it after the High/low and Drawdown buttons were removed).
+does not break the test; rendered TSLA/PLTR/GOLD ends are printed). The
+default view is 1Y = the last 52 weeks (not the calendar year), so there
+is no year-rollover skip any more. SPCX has no TA data, so it must show
+the "no TA data yet" note instead of lines. The Pattern hints button
+must toggle on and its note must appear (Stage 2 restored it after the
+High/low and Drawdown buttons were removed).
+
+Ranges + line (Dec 10, 2026): the Range control (6M / 1Y / 2Y / All)
+re-slices the shipped file, so the same end-value checks run at All
+(267 weeks), 2Y (104) and 6M (26) with the offset recomputed per range.
+The Line/Candles type switch draws a polyline through weekly closes
+in Line mode (test hook: linePoints) and candles in Candles mode.
+The Zoom toggle (last 12 weeks) was removed — the Range control covers
+time periods now — so the test asserts the Zoom button is gone.
 
 Serves this checkout on localhost (self-contained, live assets/data), not
 the run_all.sh frozen stage (the 2026-11-27 snapshot has no
@@ -39,14 +48,12 @@ def weekly_file(sym):
         return os.path.join(ROOT, 'assets/data', sym.lower() + '-weekly.json')
     return os.path.join(ROOT, 'assets/data', f'stock-weekly-{sym}.json')
 
-def year_split(sym):
-    """(full week count, current-year week count) of the shipped weekly
-    file — the Python twin of weeksFromStatic + sliceYear."""
+def range_split(sym, n):
+    """(full week count, shown week count) of the shipped weekly file
+    for a Range of n weeks — the Python twin of sliceRange: the shown
+    window is the last n weeks, capped at the file length."""
     ws = json.load(open(weekly_file(sym)))['weeks']
-    if not ws:
-        return 0, 0
-    yy = ws[-1]['sunday'][:4]
-    return len(ws), sum(1 for w in ws if w['sunday'][:4] == yy)
+    return len(ws), min(n, len(ws))
 
 def pattern_at(ws, i):
     """Python replica of enhPattern() in screener-indicator-chart.js."""
@@ -88,8 +95,8 @@ BASE = f'http://127.0.0.1:{port}'
 
 def expected_end(line, drawn_weeks, offset):
     """Fixture end value at the last drawn week. Anchors index the full
-    shipped weekly series; the modal draws only the current year, so
-    shift by offset = len(weekly file) - year weeks (the modal's
+    shipped weekly series; the modal draws only the selected range, so
+    shift by offset = len(weekly file) - shown weeks (the modal's
     weekOffset). drawn_weeks is the hook's drawnWeeks (it includes a
     possible live Monday week appended by the desk-live fetch)."""
     anchor_i, anchor_v = line['anchor']
@@ -107,46 +114,121 @@ def poll_drawn(page, timeout_ms=20000):
         page.wait_for_timeout(500)
     return None
 
+def view_state(page):
+    return page.evaluate(
+        "() => window.IndicatorChart && window.IndicatorChart._view "
+        "&& window.IndicatorChart._view.view()")
+
+def poll_view(page, want_weeks, timeout_ms=10000):
+    for _ in range(timeout_ms // 250):
+        v = view_state(page)
+        if v and v['weeks'] == want_weeks:
+            return v
+        page.wait_for_timeout(250)
+    return view_state(page)
+
+def check_ends(page, sym, offset, tag):
+    """Sloped-line end values at the current range (TA must be on)."""
+    drawn = poll_drawn(page)
+    ok(f'{sym} {tag} drawn', drawn is not None, 'hook stayed null')
+    if not drawn:
+        return
+    entry = FIX[PAGE_TO_FIX[sym]]
+    fx_lines = entry['sloped']
+    ok(f'{sym} {tag} sloped count', len(drawn['sloped']) == len(fx_lines),
+       f"drawn {len(drawn['sloped'])} vs fixture {len(fx_lines)}")
+    for line, dl in zip(fx_lines, drawn['sloped']):
+        inside = sum(1 for (x, y) in dl['points']
+                     if 0 <= x <= drawn['cssW'] and 0 <= y <= drawn['cssH'])
+        ok(f"{sym} {tag} {line['type']} >=2 pts in canvas",
+           inside >= 2, f'{inside} of {len(dl["points"])} inside')
+        exp = expected_end(line, drawn['drawnWeeks'], offset)
+        ok(f"{sym} {tag} {line['type']} end value",
+           dl['endValue'] is not None and abs(dl['endValue'] - exp) <= 0.50,
+           f"drawn {dl['endValue']} vs expected {exp:.2f}")
+        if sym in ('TSLA', 'GOLD', 'PLTR') and dl['endValue'] is not None:
+            ends_report.setdefault(sym + ' ' + tag, []).append(
+                (line['type'], round(dl['endValue'], 2)))
+    ys = sorted(drawn.get('labelYs') or [])
+    ok(f'{sym} {tag} labels spaced',
+       all(b - a >= 16 for a, b in zip(ys, ys[1:])),
+       f'ys={ys}')
+    return drawn
+
 def check_symbol(page, sym, sel):
     page.goto(BASE + '/screener.html')
     page.wait_for_selector(sel, timeout=20000)
     page.click(sel)
     page.wait_for_selector('#ind-modal.open', timeout=10000)
     page.click('button[data-enh="ta"]')
-    full_n, year_n = year_split(sym)
-    if year_n < 2:
-        # Year rollover: one week (or none) in the new year, so a sloped
-        # line cannot draw 2 points yet. Not a failure.
-        print(f'skip {sym} line checks: {year_n} week(s) in the current year')
-        return
+    full_n, shown_n = range_split(sym, 52)
     drawn = poll_drawn(page)
     ok(f'{sym} drawn', drawn is not None, 'hook stayed null')
     if not drawn:
         return
     entry = FIX[PAGE_TO_FIX[sym]]
-    offset = full_n - year_n
-    ok(f'{sym} weeks', drawn['weeks'] in (year_n, year_n + 1),
-       f"hook weeks {drawn['weeks']} vs year weeks {year_n}")
-    fx_lines = entry['sloped']
-    ok(f'{sym} sloped count', len(drawn['sloped']) == len(fx_lines),
-       f"drawn {len(drawn['sloped'])} vs fixture {len(fx_lines)}")
-    for line, dl in zip(fx_lines, drawn['sloped']):
-        inside = sum(1 for (x, y) in dl['points']
-                     if 0 <= x <= drawn['cssW'] and 0 <= y <= drawn['cssH'])
-        ok(f"{sym} {line['type']} >=2 pts in canvas",
-           inside >= 2, f'{inside} of {len(dl["points"])} inside')
-        exp = expected_end(line, drawn['drawnWeeks'], offset)
-        ok(f"{sym} {line['type']} end value",
-           dl['endValue'] is not None and abs(dl['endValue'] - exp) <= 0.50,
-           f"drawn {dl['endValue']} vs expected {exp:.2f}")
-        if sym in ('TSLA', 'GOLD', 'PLTR') and dl['endValue'] is not None:
-            ends_report.setdefault(sym, []).append((line['type'], round(dl['endValue'], 2)))
-    # Right-edge labels (levels, sloped ends, MA, baseline) must be
-    # >= 16px apart — Site Launch saw them overlap at 1440px and 820px.
-    ys = sorted(drawn.get('labelYs') or [])
-    ok(f'{sym} labels spaced',
-       all(b - a >= 16 for a, b in zip(ys, ys[1:])),
-       f'ys={ys}')
+    offset = full_n - shown_n
+    ok(f'{sym} weeks', drawn['weeks'] == shown_n,
+       f"hook weeks {drawn['weeks']} vs 1Y weeks {shown_n}")
+    check_ends(page, sym, offset, '1Y')
+
+def check_ranges_and_type(page, sym, sel):
+    """Range + Line/Candles coverage on one tile (TA must be on)."""
+    page.goto(BASE + '/screener.html')
+    page.wait_for_selector(sel, timeout=20000)
+    page.click(sel)
+    page.wait_for_selector('#ind-modal.open', timeout=10000)
+    page.click('button[data-enh="ta"]')
+    full_n, _ = range_split(sym, 9999)
+    v = view_state(page)
+    ok(f'{sym} default Candles+1Y',
+       v and v['type'] == 'candles' and v['range'] == 52,
+       str(v))
+    ok(f'{sym} default linePoints null',
+       v and v['linePoints'] is None, str(v))
+    # All: every week in the file, offset 0.
+    page.click('button[data-range="9999"]')
+    v = poll_view(page, full_n)
+    ok(f'{sym} All weeks', v and v['weeks'] == full_n, str(v))
+    ok(f'{sym} All offset 0', v and v['weekOffset'] == 0, str(v))
+    check_ends(page, sym, 0, 'All')
+    # 2Y: 104 weeks.
+    _, shown_2y = range_split(sym, 104)
+    page.click('button[data-range="104"]')
+    v = poll_view(page, shown_2y)
+    ok(f'{sym} 2Y weeks', v and v['weeks'] == shown_2y, str(v))
+    check_ends(page, sym, full_n - shown_2y, '2Y')
+    # 6M: 26 weeks.
+    _, shown_6m = range_split(sym, 26)
+    page.click('button[data-range="26"]')
+    v = poll_view(page, shown_6m)
+    ok(f'{sym} 6M weeks', v and v['weeks'] == shown_6m, str(v))
+    check_ends(page, sym, full_n - shown_6m, '6M')
+    # Back to 1Y, then Line mode: a polyline through the closes, TA
+    # ends unchanged, pattern dots hidden (note stays out of the way).
+    _, shown_1y = range_split(sym, 52)
+    page.click('button[data-range="52"]')
+    v = poll_view(page, shown_1y)
+    ok(f'{sym} back to 1Y', v and v['weeks'] == shown_1y, str(v))
+    page.click('button[data-charttype="line"]')
+    page.wait_for_timeout(500)
+    v = view_state(page)
+    ok(f'{sym} Line type', v and v['type'] == 'line', str(v))
+    ok(f'{sym} Line points', v and v['linePoints'] is not None
+       and len(v['linePoints']) in (shown_1y, shown_1y + 1),
+       f"points {len(v['linePoints']) if v and v['linePoints'] else None} vs weeks {shown_1y}")
+    if v and v['linePoints']:
+        vw = view_state(page)
+        ok(f'{sym} Line points in canvas',
+           all(0 <= x <= 1440 and 0 <= y <= 900 for (x, y) in v['linePoints']),
+           'a line point fell outside the canvas')
+    check_ends(page, sym, full_n - shown_1y, '1Y Line')
+    # Back to Candles: the line hook clears.
+    page.click('button[data-charttype="candles"]')
+    page.wait_for_timeout(500)
+    v = view_state(page)
+    ok(f'{sym} back to Candles', v and v['type'] == 'candles'
+       and v['linePoints'] is None, str(v))
 
 def main():
     with sync_playwright() as p:
@@ -160,6 +242,25 @@ def main():
             check_symbol(pg, sym, f'#screener-body .card[data-symbol="{sym}"]')
         for sym in INDICATORS:
             check_symbol(pg, sym, f'#indicators-body .tile[data-symbol="{sym}"]')
+        # Toolbar: Type + Range controls exist with the Spaces defaults,
+        # and the Zoom toggle is gone.
+        pg.goto(BASE + '/screener.html')
+        pg.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
+        pg.click('#screener-body .card[data-symbol="TSLA"]')
+        pg.wait_for_selector('#ind-modal.open', timeout=10000)
+        ok('toolbar Type buttons',
+           pg.locator('button[data-charttype]').count() == 2)
+        ok('toolbar Type default Candles',
+           pg.get_attribute('button[data-charttype="candles"]', 'aria-pressed') == 'true')
+        ok('toolbar Range buttons',
+           pg.locator('button[data-range]').count() == 4)
+        ok('toolbar Range default 1Y',
+           pg.get_attribute('button[data-range="52"]', 'aria-pressed') == 'true')
+        ok('toolbar Zoom gone',
+           pg.locator('button[data-enh="zoom"]').count() == 0)
+        # Ranges + Line/Candles on TSLA and GOLD.
+        check_ranges_and_type(pg, 'TSLA', '#screener-body .card[data-symbol="TSLA"]')
+        check_ranges_and_type(pg, 'GOLD', '#indicators-body .tile[data-symbol="GOLD"]')
         # 820px viewport (Site Launch saw right-edge labels overlap
         # there too): TSLA labels must still be >= 16px apart.
         pg820 = b.new_page(viewport={'width': 820, 'height': 900})
@@ -170,9 +271,8 @@ def main():
         pg820.click('#screener-body .card[data-symbol="TSLA"]')
         pg820.wait_for_selector('#ind-modal.open', timeout=10000)
         pg820.click('button[data-enh="ta"]')
-        d820 = poll_drawn(pg820) if year_split('TSLA')[1] >= 2 else None
-        if year_split('TSLA')[1] >= 2:
-            ok('TSLA 820px drawn', d820 is not None)
+        d820 = poll_drawn(pg820)
+        ok('TSLA 820px drawn', d820 is not None)
         if d820:
             ys = sorted(d820.get('labelYs') or [])
             ok('TSLA 820px labels spaced',
@@ -189,12 +289,12 @@ def main():
         note = pg.inner_text('#ind-enh-note')
         ok('patterns note', 'pattern hint' in note.lower(), note[:160])
         # Tooltip: tap the first pattern candle and the pill must show
-        # "Pattern hint: ..." (a shape, not a prediction).
+        # "Pattern hint: ..." (a shape, not a prediction). The shown
+        # window is the last 52 weeks.
         wsT = json.load(open(weekly_file('TSLA')))['weeks']
-        yy = wsT[-1]['sunday'][:4] if wsT else ''
-        ws26 = [w for w in wsT if w['sunday'][:4] == yy]
-        pidx = next((i for i in range(1, len(ws26)) if pattern_at(ws26, i)), None)
-        if len(ws26) >= 2:
+        ws52 = wsT[-52:]
+        pidx = next((i for i in range(1, len(ws52)) if pattern_at(ws52, i)), None)
+        if len(ws52) >= 2:
             ok('patterns candle found', pidx is not None)
         if pidx is not None:
             plot = pg.evaluate("() => { const c = document.querySelector('#ind-canvas'); return c._plot; }")
@@ -223,7 +323,7 @@ def main():
     if fails:
         print(f'{len(fails)} FAILURES: {fails}')
         raise SystemExit(1)
-    print(f'PASS: {len(STOCKS) + len(INDICATORS)} tiles with TA data + SPCX note + patterns button')
+    print(f'PASS: {len(STOCKS) + len(INDICATORS)} tiles with TA data + ranges/line on TSLA+GOLD + SPCX note + patterns button')
 
 if __name__ == '__main__':
     main()
