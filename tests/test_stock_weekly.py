@@ -141,6 +141,30 @@ try:
 finally:
     shutil.rmtree(td3, ignore_errors=True)
 
+# Backfill guard: a rebuild refuses to overwrite a file that holds
+# backfilled (pre-2026) weeks unless --force is given. A plain re-run
+# into the same directory is NOT refused — the shipped first week
+# (2025-12-29) is not backfill.
+td4 = tempfile.mkdtemp(prefix='sw4-')
+try:
+    code, out, err = run_cli(['--fixture', os.path.join(FIX, 'bars.json'), '--pack', os.path.join(FIX, 'pack.json'), '--out-dir', td4])
+    chk('guard setup: fixture run exit 0', code == 0, err)
+    p4 = os.path.join(td4, 'stock-weekly-TSLA.json')
+    doc4 = json.load(open(p4))
+    doc4['weeks'] = [{'monday': '2021-11-01', 'sunday': '2021-11-07', 'open': 100.0, 'high': 101.0, 'low': 99.0, 'close': 100.5, 'days': 5}] + doc4['weeks']
+    json.dump(doc4, open(p4, 'w'))
+    before = open(p4, 'rb').read()
+    code, out, err = run_cli(['--fixture', os.path.join(FIX, 'bars.json'), '--pack', os.path.join(FIX, 'pack.json'), '--out-dir', td4])
+    chk('guard refuses without --force', code == 1, err)
+    chk('guard writes nothing without --force', open(p4, 'rb').read() == before, err)
+    chk('guard names the file and --force', 'REFUSE' in err and '--force' in err, err)
+    code, out, err = run_cli(['--fixture', os.path.join(FIX, 'bars.json'), '--pack', os.path.join(FIX, 'pack.json'), '--out-dir', td4, '--force'])
+    chk('guard proceeds with --force', code == 0, err)
+    doc4b = json.load(open(p4))
+    chk('guard --force rewrites the file (backfill week gone)', doc4b['weeks'][0]['monday'] == '2025-12-29', doc4b['weeks'][:1])
+finally:
+    shutil.rmtree(td4, ignore_errors=True)
+
 # Shipped files: structural validator, plus day counts derived from the
 # same holiday calendar the generator uses (so a Friday regen still passes).
 pack_live, pack_rows = S.load_pack(os.path.join(R, 'assets/data/screener-pack.json'))
@@ -159,7 +183,7 @@ for sym in S.SYMS:
     chk(f'{sym} inProgress matches a 21:00 ET reading of asOf', (doc['inProgress'] is None) == (not rem), (doc['inProgress'], rem))
     by = {w['monday']: w for w in doc['weeks']}
     # The 2026 (YTD) portion of the file: the backfilled files hold
-    # history back to Nov 2021 (TA 2.0 test branch), so the day-count
+    # history back to Nov 2021 (backfill, Nov 2026), so the day-count
     # and first-week checks below run on the YTD slice only — the
     # 2026-only holiday calendar in expected_sessions cannot judge
     # pre-2026 weeks. The full file's contiguity/OHLC shape is

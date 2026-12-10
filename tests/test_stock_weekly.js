@@ -34,7 +34,7 @@ SYMS.forEach((sym) => {
   chk(sym + ' unit usd', doc.unit === 'usd');
   chk(sym + ' weeks present', Array.isArray(doc.weeks) && doc.weeks.length > 1, doc.weeks && doc.weeks.length);
   const weeks = doc.weeks;
-  // Backfill (TA 2.0 test branch, Nov 2026): files hold history back to
+  // Backfill (Nov 2026): files hold history back to
   // Nov 2021, so the 2026-only session-count and first-week checks below
   // run on the YTD slice (weeks from 29 Dec 2025). The full file's
   // contiguity/OHLC shape is checked for every week above.

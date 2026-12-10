@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Backfill Desk weekly files with history so the 50/200-week moving averages draw.
 
-Skunkworks TA 2.0 (test branch only). PREPENDS weeks to the Desk weekly
+Skunkworks TA 2.0. PREPENDS weeks to the Desk weekly
 files (16 stocks + 8 indicators) back to Nov 2021, keeping the shipped
-49 weeks (29 Dec 2025 - 30 Nov 2026) unchanged in value. SPCX is
+50 weeks (29 Dec 2025 - 7 Dec 2026) unchanged in value. SPCX is
 untouched (listed 12 Jun 2026, no earlier history). IBIT starts
 11 Jan 2024 (launched that day) so it tops out near 150 weeks.
 
@@ -355,7 +355,7 @@ def backfill_file(path, prepend, old_weeks, first_monday_label):
     new = dict(doc)
     new['weeks'] = new_weeks
     note = doc.get('note', '')
-    new['note'] = (note + f' Backfilled {BACKFILL_DATE} on the TA 2.0 test branch: weekly history '
+    new['note'] = (note + f' Backfilled {BACKFILL_DATE}: weekly history '
                    f'extended back to {first_monday_label}; the {len(old)} weeks from '
                    f'{old[0]["monday"]} are unchanged from the shipped file.')
     return new

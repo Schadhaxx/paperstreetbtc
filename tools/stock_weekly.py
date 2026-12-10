@@ -17,8 +17,14 @@ exit 1 and does not write a file. Candles are never invented, never
 interpolated, and a failed run never exits 0 while leaving stale data
 looking fresh.
 
+Backfill guard: a full rebuild starts from first_session and rewrites
+each whole file, which would drop the backfilled pre-2026 weeks (the
+200-week averages and the TA lines depend on them). So a rebuild
+refuses to overwrite a file that holds backfilled weeks unless
+--force is given. --check-only is read-only and never triggers it.
+
 usage:
-  python3 tools/stock_weekly.py [--out-dir assets/data] [--pack assets/data/screener-pack.json]
+  python3 tools/stock_weekly.py [--out-dir assets/data] [--pack assets/data/screener-pack.json] [--force]
   python3 tools/stock_weekly.py --fixture bars.json --pack pack.json --out-dir DIR [--now ISO]
   python3 tools/stock_weekly.py --check-only [--out-dir assets/data] [--pack assets/data/screener-pack.json]
 """
@@ -476,7 +482,7 @@ def write_doc(path, doc):
     os.replace(tmp, path)
 
 def main(argv):
-    out_dir, pack_path, fixture, now, check_only, only = 'assets/data', 'assets/data/screener-pack.json', None, None, False, None
+    out_dir, pack_path, fixture, now, check_only, only, force = 'assets/data', 'assets/data/screener-pack.json', None, None, False, None, False
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -492,6 +498,8 @@ def main(argv):
             only = argv[i + 1]; i += 2
         elif a == '--check-only':
             check_only = True; i += 1
+        elif a == '--force':
+            force = True; i += 1
         else:
             print(f'unknown arg {a}', file=sys.stderr); return 2
     try:
@@ -548,6 +556,37 @@ def main(argv):
                 raise RuntimeError('; '.join(bad))
         except Exception as e:
             print(f'FAILED {s}: {e}', file=sys.stderr)
+            print('stock-weekly: no files written', file=sys.stderr)
+            return 1
+    # Backfill guard: refuse to overwrite a file that holds backfilled
+    # weeks (before the Monday of the week holding first_session:
+    # 2025-12-29 for most symbols, 2026-06-08 for SPCX) unless --force
+    # was given. The partial first week itself is shipped, not backfill,
+    # so a plain re-run into the same directory is not refused. Refuses
+    # before writing anything, matching the fail-loud pattern above.
+    if not force:
+        threatened = []
+        for s in docs:
+            path = os.path.join(out_dir, f'stock-weekly-{s}.json')
+            if not os.path.exists(path):
+                continue
+            try:
+                existing = json.load(open(path))
+            except Exception:
+                continue
+            first = dt.date.fromisoformat(SPECS[s]['first_session'])
+            week_start = (first - dt.timedelta(days=first.weekday())).isoformat()
+            old_weeks = [w for w in existing.get('weeks', [])
+                         if w.get('monday', '') < week_start]
+            if old_weeks:
+                threatened.append((s, path, len(old_weeks), week_start,
+                                   old_weeks[0]['monday'], old_weeks[-1]['monday']))
+        if threatened:
+            for s, path, n_old, week_start, first_old, last_old in threatened:
+                print(f'REFUSE {s}: {path} holds {n_old} backfilled week(s) '
+                      f'before {week_start} ({first_old}..{last_old}) — a full '
+                      f'rebuild would drop them. Re-run with --force to overwrite.',
+                      file=sys.stderr)
             print('stock-weekly: no files written', file=sys.stderr)
             return 1
     os.makedirs(out_dir, exist_ok=True)

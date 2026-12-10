@@ -1,7 +1,7 @@
 {
   "source": "Yahoo ^TNX (CBOE Interest Rate 10 Year T Note), yields in %",
   "asOf": "9 Dec 2026, 4:15 PM ET",
-  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. Yields in percent, shown to 3 decimals. First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. Week of 26 Oct 2026 closed final: 30 Oct 2026 yield 4.929%, vs 29 Oct 4.989% (-0.060 pp). Source is Yahoo ^TNX, not Treasury par yield. Weekly snapshot \u2014 the latest week is in progress until it closes. Refreshed by the weekly rebuild (proposals/current-week-candle). Latest week (7 Dec 2026 \u2013 13 Dec 2026) refreshed in progress as of 9 Dec 2026, 4:15 PM ET; its close is not a final close. Backfilled 19 Nov 2026 on the TA 2.0 test branch: weekly history extended back to 1 Nov 2021; the 49 weeks from 2025-12-29 are unchanged from the shipped file.",
+  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. Yields in percent, shown to 3 decimals. First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. Week of 26 Oct 2026 closed final: 30 Oct 2026 yield 4.929%, vs 29 Oct 4.989% (-0.060 pp). Source is Yahoo ^TNX, not Treasury par yield. Weekly snapshot \u2014 the latest week is in progress until it closes. Refreshed by the weekly rebuild (proposals/current-week-candle). Latest week (7 Dec 2026 \u2013 13 Dec 2026) refreshed in progress as of 9 Dec 2026, 4:15 PM ET; its close is not a final close. Backfilled 19 Nov 2026: weekly history extended back to 1 Nov 2021; the 50 weeks from 2025-12-29 are unchanged from the shipped file.",
   "weeks": [
     {
       "monday": "2021-11-01",

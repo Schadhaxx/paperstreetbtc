@@ -5,34 +5,34 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 163.48,
-    "type": "support",
-    "touches": 10,
-    "lastTouch": 144,
-    "ageCandles": 122,
-    "brokenOnClose": 3,
-    "flipped": true,
-    "score": 1.46
-   },
-   {
-    "price": 455.64,
+    "price": 454.42,
     "type": "resistance",
-    "touches": 6,
+    "touches": 8,
     "lastTouch": 261,
     "ageCandles": 5,
     "brokenOnClose": 4,
     "flipped": true,
-    "score": 1.42
+    "score": 1.52
    },
    {
-    "price": 498.83,
+    "price": 281.46,
+    "type": "support",
+    "touches": 9,
+    "lastTouch": 247,
+    "ageCandles": 19,
+    "brokenOnClose": 10,
+    "flipped": true,
+    "score": 0.52
+   },
+   {
+    "price": 355.94,
     "type": "resistance",
-    "touches": 1,
-    "lastTouch": 216,
-    "ageCandles": 50,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 0.77
+    "touches": 12,
+    "lastTouch": 261,
+    "ageCandles": 5,
+    "brokenOnClose": 14,
+    "flipped": true,
+    "score": 0.31
    }
   ],
   "sloped": [
@@ -47,14 +47,12 @@
      144,
      182.0
     ],
-    "touches": 9,
+    "touches": 7,
     "touchIdx": [
      61,
-     118,
      123,
      136,
      144,
-     155,
      175,
      179,
      247
@@ -62,29 +60,27 @@
     "endPrice": 299.87
    },
    {
-    "type": "support",
-    "slope": 0.55,
+    "type": "resistance",
+    "slope": 1.08,
     "anchor": [
-     77,
-     152.37
+     71,
+     163.91
     ],
     "anchor2": [
-     118,
-     175.01
+     231,
+     337.24
     ],
-    "touches": 9,
+    "touches": 7,
     "touchIdx": [
      71,
-     77,
-     118,
-     123,
-     136,
-     144,
-     155,
-     175,
-     179
+     104,
+     187,
+     192,
+     231,
+     242,
+     256
     ],
-    "endPrice": 256.73
+    "endPrice": 375.16
    }
   ],
   "symbol": "TSLA",
@@ -97,16 +93,6 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 13.93,
-    "type": "support",
-    "touches": 26,
-    "lastTouch": 144,
-    "ageCandles": 122,
-    "brokenOnClose": 1,
-    "flipped": true,
-    "score": 2.08
-   },
-   {
     "price": 197.65,
     "type": "resistance",
     "touches": 6,
@@ -117,75 +103,68 @@
     "score": 1.38
    },
    {
-    "price": 64.76,
+    "price": 163.55,
     "type": "support",
-    "touches": 2,
-    "lastTouch": 179,
-    "ageCandles": 87,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.26
+    "touches": 3,
+    "lastTouch": 253,
+    "ageCandles": 13,
+    "brokenOnClose": 5,
+    "flipped": true,
+    "score": 0.84
+   },
+   {
+    "price": 142.77,
+    "type": "support",
+    "touches": 4,
+    "lastTouch": 263,
+    "ageCandles": 3,
+    "brokenOnClose": 8,
+    "flipped": true,
+    "score": 0.66
    }
   ],
   "sloped": [
    {
+    "type": "resistance",
+    "slope": 1.1,
+    "anchor": [
+     107,
+     21.85
+    ],
+    "anchor2": [
+     164,
+     84.8
+    ],
+    "touches": 5,
+    "touchIdx": [
+     107,
+     164,
+     229,
+     239,
+     251
+    ],
+    "endPrice": 197.45
+   },
+   {
     "type": "support",
-    "slope": 0.06,
+    "slope": 0.54,
     "anchor": [
      16,
      9.74
     ],
     "anchor2": [
-     85,
-     13.56
+     236,
+     128.75
     ],
-    "touches": 16,
+    "touches": 5,
     "touchIdx": [
      16,
-     27,
-     46,
-     53,
-     60,
-     71,
-     78,
-     85,
-     93,
-     98,
-     104,
-     109,
-     113,
-     117,
-     128,
-     144
+     223,
+     231,
+     236,
+     263
     ],
-    "endPrice": 23.58
-   },
-   {
-    "type": "support",
-    "slope": 0.68,
-    "anchor": [
-     167,
-     63.4
-    ],
-    "anchor2": [
-     247,
-     117.89
-    ],
-    "touches": 11,
-    "touchIdx": [
-     71,
-     78,
-     85,
-     93,
-     98,
-     104,
-     109,
-     167,
-     179,
-     242,
-     247
-    ],
-    "endPrice": 130.83
+    "endPrice": 144.98
    }
   ],
   "symbol": "PLTR",
@@ -198,56 +177,33 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 103.61,
+    "price": 100.19,
     "type": "resistance",
-    "touches": 8,
+    "touches": 9,
     "lastTouch": 247,
     "ageCandles": 19,
-    "brokenOnClose": 3,
+    "brokenOnClose": 6,
     "flipped": true,
-    "score": 1.61
-   },
-   {
-    "price": 192.72,
-    "type": "resistance",
-    "touches": 4,
-    "lastTouch": 236,
-    "ageCandles": 30,
-    "brokenOnClose": 2,
-    "flipped": true,
-    "score": 1.46
-   },
-   {
-    "price": 356.52,
-    "type": "resistance",
-    "touches": 4,
-    "lastTouch": 205,
-    "ageCandles": 61,
-    "brokenOnClose": 2,
-    "flipped": true,
-    "score": 1.39
+    "score": 1.0
    }
   ],
   "sloped": [
    {
-    "type": "support",
-    "slope": 0.32,
+    "type": "resistance",
+    "slope": 0.29,
     "anchor": [
-     27,
-     13.41
+     32,
+     14.39
     ],
     "anchor2": [
-     242,
-     81.81
+     93,
+     32.23
     ],
-    "touches": 13,
+    "touches": 10,
     "touchIdx": [
      27,
      32,
      46,
-     55,
-     60,
-     70,
      79,
      84,
      93,
@@ -256,27 +212,24 @@
      242,
      247
     ],
-    "endPrice": 89.45
+    "endPrice": 82.83
    },
    {
-    "type": "support",
-    "slope": 0.34,
+    "type": "resistance",
+    "slope": 0.3,
     "anchor": [
-     79,
-     26.65
+     46,
+     18.35
     ],
     "anchor2": [
-     242,
-     81.81
+     93,
+     32.23
     ],
-    "touches": 13,
+    "touches": 10,
     "touchIdx": [
      27,
      32,
      46,
-     55,
-     60,
-     70,
      79,
      84,
      93,
@@ -285,7 +238,7 @@
      242,
      247
     ],
-    "endPrice": 89.93
+    "endPrice": 83.32
    }
   ],
   "symbol": "MSTR",
@@ -298,16 +251,6 @@
   "weeks": 153,
   "levels": [
    {
-    "price": 70.39,
-    "type": "resistance",
-    "touches": 3,
-    "lastTouch": 91,
-    "ageCandles": 61,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.66
-   },
-   {
     "price": 30.97,
     "type": "resistance",
     "touches": 5,
@@ -316,61 +259,50 @@
     "brokenOnClose": 3,
     "flipped": true,
     "score": 1.39
-   },
-   {
-    "price": 56.11,
-    "type": "resistance",
-    "touches": 2,
-    "lastTouch": 105,
-    "ageCandles": 47,
-    "brokenOnClose": 1,
-    "flipped": true,
-    "score": 1.12
    }
   ],
   "sloped": [
    {
-    "type": "resistance",
-    "slope": 0.06,
-    "anchor": [
-     21,
-     41.0
-    ],
-    "anchor2": [
-     122,
-     46.56
-    ],
-    "touches": 6,
-    "touchIdx": [
-     9,
-     13,
-     21,
-     29,
-     122,
-     142
-    ],
-    "endPrice": 48.21
-   },
-   {
     "type": "support",
-    "slope": 0.05,
+    "slope": -0.59,
     "anchor": [
-     26,
-     31.34
+     79,
+     69.46
     ],
     "anchor2": [
-     108,
-     35.3
+     132,
+     37.93
     ],
     "touches": 5,
     "touchIdx": [
-     16,
-     26,
-     34,
-     108,
-     115
+     79,
+     83,
+     105,
+     122,
+     132
     ],
-    "endPrice": 37.42
+    "endPrice": 26.03
+   },
+   {
+    "type": "support",
+    "slope": -0.65,
+    "anchor": [
+     105,
+     55.6
+    ],
+    "anchor2": [
+     132,
+     37.93
+    ],
+    "touches": 5,
+    "touchIdx": [
+     79,
+     83,
+     105,
+     122,
+     132
+    ],
+    "endPrice": 24.84
    }
   ],
   "symbol": "IBIT",
@@ -391,103 +323,47 @@
     "brokenOnClose": 1,
     "flipped": true,
     "score": 1.13
-   },
-   {
-    "price": 1108.72,
-    "type": "resistance",
-    "touches": 1,
-    "lastTouch": 255,
-    "ageCandles": 11,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 0.87
-   },
-   {
-    "price": 1255.0,
-    "type": "resistance",
-    "touches": 1,
-    "lastTouch": 242,
-    "ageCandles": 24,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 0.82
    }
   ],
   "sloped": [
    {
-    "type": "resistance",
-    "slope": 0.27,
+    "type": "support",
+    "slope": 3.55,
     "anchor": [
-     9,
-     98.45
+     137,
+     157.54
     ],
     "anchor2": [
-     126,
-     130.54
+     221,
+     455.5
     ],
-    "touches": 22,
+    "touches": 4,
     "touchIdx": [
-     9,
-     15,
-     21,
-     30,
-     40,
-     54,
-     64,
-     73,
-     82,
-     90,
-     98,
-     112,
      116,
-     126,
      137,
-     151,
-     157,
-     163,
-     168,
-     172,
-     176,
-     190
+     221,
+     228
     ],
-    "endPrice": 168.94
+    "endPrice": 615.12
    },
    {
-    "type": "support",
-    "slope": 0.26,
+    "type": "resistance",
+    "slope": 7.09,
     "anchor": [
-     12,
-     75.52
+     172,
+     107.88
     ],
     "anchor2": [
-     128,
-     105.72
+     221,
+     455.5
     ],
-    "touches": 21,
+    "touches": 3,
     "touchIdx": [
-     12,
-     19,
-     25,
-     34,
-     46,
-     59,
-     71,
-     87,
-     93,
-     99,
-     103,
-     109,
-     120,
-     128,
-     144,
-     149,
-     159,
-     163,
-     179,
-     195,
-     211
+     172,
+     221,
+     228
     ],
-    "endPrice": 141.65
+    "endPrice": 774.74
    }
   ],
   "symbol": "MU",
@@ -500,91 +376,84 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 788.96,
+    "price": 528.2,
+    "type": "support",
+    "touches": 11,
+    "lastTouch": 263,
+    "ageCandles": 3,
+    "brokenOnClose": 9,
+    "flipped": true,
+    "score": 0.72
+   },
+   {
+    "price": 727.33,
     "type": "resistance",
-    "touches": 3,
+    "touches": 10,
     "lastTouch": 255,
     "ageCandles": 11,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.91
+    "brokenOnClose": 9,
+    "flipped": true,
+    "score": 0.66
    },
    {
-    "price": 458.14,
+    "price": 613.12,
     "type": "support",
-    "touches": 4,
-    "lastTouch": 181,
-    "ageCandles": 85,
-    "brokenOnClose": 1,
+    "touches": 5,
+    "lastTouch": 238,
+    "ageCandles": 28,
+    "brokenOnClose": 23,
     "flipped": true,
-    "score": 1.6
-   },
-   {
-    "price": 349.82,
-    "type": "support",
-    "touches": 3,
-    "lastTouch": 107,
-    "ageCandles": 159,
-    "brokenOnClose": 1,
-    "flipped": true,
-    "score": 1.35
+    "score": 0.05
    }
   ],
   "sloped": [
    {
-    "type": "support",
-    "slope": 1.75,
+    "type": "resistance",
+    "slope": 1.43,
     "anchor": [
-     103,
-     279.4
+     3,
+     353.83
     ],
     "anchor2": [
-     263,
-     558.68
+     122,
+     523.57
     ],
-    "touches": 12,
+    "touches": 8,
     "touchIdx": [
-     25,
-     33,
-     38,
-     77,
-     93,
-     99,
-     103,
-     109,
-     229,
-     242,
-     247,
-     263
+     3,
+     8,
+     122,
+     127,
+     140,
+     146,
+     232,
+     245
     ],
-    "endPrice": 563.92
+    "endPrice": 728.97
    },
    {
-    "type": "support",
-    "slope": 1.59,
+    "type": "resistance",
+    "slope": 1.53,
     "anchor": [
-     25,
-     169.0
+     122,
+     523.57
     ],
     "anchor2": [
-     99,
-     286.79
+     232,
+     691.52
     ],
-    "touches": 11,
+    "touches": 8,
     "touchIdx": [
-     19,
-     25,
-     33,
-     93,
-     99,
-     103,
-     109,
-     229,
-     242,
-     247,
-     263
+     3,
+     8,
+     122,
+     127,
+     140,
+     146,
+     232,
+     245
     ],
-    "endPrice": 552.61
+    "endPrice": 743.43
    }
   ],
   "symbol": "META",
@@ -595,28 +464,7 @@
   "lastClose": 137.98,
   "atr": 20.05,
   "weeks": 27,
-  "levels": [
-   {
-    "price": 176.42,
-    "type": "resistance",
-    "touches": 1,
-    "lastTouch": 17,
-    "ageCandles": 9,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 0.89
-   },
-   {
-    "price": 104.83,
-    "type": "support",
-    "touches": 1,
-    "lastTouch": 8,
-    "ageCandles": 18,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 0.84
-   }
-  ],
+  "levels": [],
   "sloped": [],
   "symbol": "SPCX",
   "name": "SPDR S&P 500 ETF",
@@ -628,24 +476,14 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 442.49,
-    "type": "support",
-    "touches": 5,
-    "lastTouch": 196,
-    "ageCandles": 70,
-    "brokenOnClose": 1,
-    "flipped": true,
-    "score": 1.77
-   },
-   {
-    "price": 266.11,
+    "price": 517.57,
     "type": "support",
     "touches": 3,
-    "lastTouch": 49,
-    "ageCandles": 217,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.58
+    "lastTouch": 254,
+    "ageCandles": 12,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.17
    },
    {
     "price": 539.6,
@@ -656,34 +494,42 @@
     "brokenOnClose": 3,
     "flipped": true,
     "score": 1.13
+   },
+   {
+    "price": 463.37,
+    "type": "support",
+    "touches": 7,
+    "lastTouch": 239,
+    "ageCandles": 27,
+    "brokenOnClose": 9,
+    "flipped": true,
+    "score": 0.57
    }
   ],
   "sloped": [
    {
-    "type": "resistance",
-    "slope": 1.31,
+    "type": "support",
+    "slope": 0.93,
     "anchor": [
-     56,
-     319.56
+     10,
+     324.4
     ],
     "anchor2": [
-     200,
-     507.66
+     205,
+     504.97
     ],
-    "touches": 10,
+    "touches": 8,
     "touchIdx": [
-     41,
-     56,
-     62,
-     92,
-     98,
-     132,
+     10,
+     121,
+     141,
      200,
      205,
      212,
-     262
+     222,
+     249
     ],
-    "endPrice": 593.87
+    "endPrice": 561.46
    },
    {
     "type": "resistance",
@@ -696,7 +542,7 @@
      132,
      417.33
     ],
-    "touches": 9,
+    "touches": 8,
     "touchIdx": [
      56,
      62,
@@ -704,7 +550,6 @@
      98,
      132,
      200,
-     205,
      212,
      262
     ],
@@ -721,94 +566,85 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 219.48,
+    "price": 280.15,
     "type": "support",
-    "touches": 6,
-    "lastTouch": 192,
-    "ageCandles": 74,
-    "brokenOnClose": 2,
-    "flipped": true,
-    "score": 1.59
-   },
-   {
-    "price": 132.82,
-    "type": "support",
-    "touches": 5,
-    "lastTouch": 69,
-    "ageCandles": 197,
-    "brokenOnClose": 4,
-    "flipped": true,
-    "score": 1.04
-   },
-   {
-    "price": 276.14,
-    "type": "support",
-    "touches": 5,
+    "touches": 4,
     "lastTouch": 242,
     "ageCandles": 24,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.76
+   },
+   {
+    "price": 241.12,
+    "type": "support",
+    "touches": 6,
+    "lastTouch": 230,
+    "ageCandles": 36,
     "brokenOnClose": 5,
     "flipped": true,
-    "score": 1.0
+    "score": 1.03
+   },
+   {
+    "price": 321.37,
+    "type": "support",
+    "touches": 2,
+    "lastTouch": 261,
+    "ageCandles": 5,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 0.97
    }
   ],
   "sloped": [
    {
     "type": "support",
-    "slope": 0.61,
+    "slope": 0.86,
     "anchor": [
-     32,
-     129.04
+     110,
+     199.62
     ],
     "anchor2": [
-     220,
-     243.42
+     154,
+     237.49
     ],
-    "touches": 13,
+    "touches": 9,
     "touchIdx": [
-     28,
-     32,
-     49,
-     69,
-     93,
-     99,
-     103,
-     113,
-     117,
-     144,
-     168,
-     220,
-     230
+     65,
+     96,
+     110,
+     150,
+     154,
+     173,
+     208,
+     213,
+     240
     ],
-    "endPrice": 271.41
+    "endPrice": 333.89
    },
    {
     "type": "support",
-    "slope": 0.71,
+    "slope": 0.94,
     "anchor": [
-     113,
-     180.17
+     101,
+     182.34
     ],
     "anchor2": [
-     168,
-     219.38
+     173,
+     250.0
     ],
-    "touches": 13,
+    "touches": 8,
     "touchIdx": [
-     32,
-     49,
-     69,
-     93,
-     99,
-     103,
-     113,
-     117,
-     144,
+     101,
+     116,
      150,
-     157,
-     168,
-     242
+     154,
+     173,
+     208,
+     213,
+     240
     ],
-    "endPrice": 289.25
+    "endPrice": 337.39
    }
   ],
   "symbol": "AAPL",
@@ -821,54 +657,77 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 274.93,
+    "price": 280.37,
     "type": "resistance",
-    "touches": 4,
+    "touches": 3,
     "lastTouch": 262,
     "ageCandles": 4,
     "brokenOnClose": 0,
     "flipped": false,
-    "score": 2.37
+    "score": 2.05
    },
    {
-    "price": 158.21,
+    "price": 193.35,
     "type": "support",
-    "touches": 9,
-    "lastTouch": 179,
-    "ageCandles": 87,
-    "brokenOnClose": 3,
+    "touches": 7,
+    "lastTouch": 229,
+    "ageCandles": 37,
+    "brokenOnClose": 5,
     "flipped": true,
-    "score": 1.46
+    "score": 1.07
    },
    {
-    "price": 89.17,
+    "price": 220.38,
     "type": "support",
-    "touches": 4,
-    "lastTouch": 71,
-    "ageCandles": 195,
-    "brokenOnClose": 2,
+    "touches": 11,
+    "lastTouch": 260,
+    "ageCandles": 6,
+    "brokenOnClose": 10,
     "flipped": true,
-    "score": 1.32
+    "score": 0.59
    }
   ],
   "sloped": [
    {
+    "type": "resistance",
+    "slope": 0.92,
+    "anchor": [
+     97,
+     145.86
+    ],
+    "anchor2": [
+     151,
+     195.37
+    ],
+    "touches": 9,
+    "touchIdx": [
+     65,
+     91,
+     97,
+     151,
+     195,
+     201,
+     219,
+     235,
+     248
+    ],
+    "endPrice": 300.81
+   },
+   {
     "type": "support",
-    "slope": 0.38,
+    "slope": 0.39,
     "anchor": [
      12,
      135.35
     ],
     "anchor2": [
-     260,
-     229.36
+     206,
+     211.03
     ],
-    "touches": 11,
+    "touches": 9,
     "touchIdx": [
      12,
      18,
-     134,
-     153,
      196,
      206,
      211,
@@ -877,34 +736,7 @@
      247,
      260
     ],
-    "endPrice": 231.63
-   },
-   {
-    "type": "support",
-    "slope": 0.58,
-    "anchor": [
-     129,
-     166.32
-    ],
-    "anchor2": [
-     153,
-     180.25
-    ],
-    "touches": 11,
-    "touchIdx": [
-     29,
-     129,
-     134,
-     153,
-     196,
-     206,
-     211,
-     215,
-     242,
-     247,
-     254
-    ],
-    "endPrice": 245.84
+    "endPrice": 234.44
    }
   ],
   "symbol": "AMZN",
@@ -937,32 +769,56 @@
     "score": 2.03
    },
    {
-    "price": 307.78,
+    "price": 449.89,
     "type": "support",
-    "touches": 4,
-    "lastTouch": 99,
-    "ageCandles": 167,
-    "brokenOnClose": 2,
+    "touches": 9,
+    "lastTouch": 239,
+    "ageCandles": 27,
+    "brokenOnClose": 7,
     "flipped": true,
-    "score": 1.33
+    "score": 0.83
    }
   ],
   "sloped": [
    {
     "type": "resistance",
-    "slope": 1.14,
+    "slope": 0.62,
     "anchor": [
-     84,
-     351.47
+     3,
+     349.67
+    ],
+    "anchor2": [
+     118,
+     420.82
+    ],
+    "touches": 10,
+    "touchIdx": [
+     3,
+     8,
+     118,
+     124,
+     150,
+     156,
+     162,
+     169,
+     218,
+     251
+    ],
+    "endPrice": 512.39
+   },
+   {
+    "type": "resistance",
+    "slope": 1.02,
+    "anchor": [
+     89,
+     366.78
     ],
     "anchor2": [
      169,
      448.38
     ],
-    "touches": 11,
+    "touches": 10,
     "touchIdx": [
-     30,
-     41,
      84,
      89,
      108,
@@ -971,35 +827,10 @@
      162,
      169,
      218,
+     251,
      261
     ],
-    "endPrice": 558.97
-   },
-   {
-    "type": "resistance",
-    "slope": 1.28,
-    "anchor": [
-     30,
-     277.69
-    ],
-    "anchor2": [
-     156,
-     438.5
-    ],
-    "touches": 10,
-    "touchIdx": [
-     30,
-     41,
-     84,
-     89,
-     108,
-     150,
-     156,
-     162,
-     169,
-     261
-    ],
-    "endPrice": 578.89
+    "endPrice": 547.32
    }
   ],
   "symbol": "MSFT",
@@ -1022,16 +853,6 @@
     "score": 1.77
    },
    {
-    "price": 125.78,
-    "type": "resistance",
-    "touches": 2,
-    "lastTouch": 207,
-    "ageCandles": 59,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.29
-   },
-   {
     "price": 82.69,
     "type": "resistance",
     "touches": 3,
@@ -1040,60 +861,58 @@
     "brokenOnClose": 3,
     "flipped": true,
     "score": 1.15
+   },
+   {
+    "price": 67.29,
+    "type": "resistance",
+    "touches": 6,
+    "lastTouch": 245,
+    "ageCandles": 21,
+    "brokenOnClose": 8,
+    "flipped": true,
+    "score": 0.66
    }
   ],
   "sloped": [
    {
     "type": "resistance",
-    "slope": 0.45,
+    "slope": 0.19,
     "anchor": [
-     31,
-     20.74
+     19,
+     32.98
     ],
     "anchor2": [
-     127,
-     63.9
+     129,
+     54.2
     ],
-    "touches": 10,
+    "touches": 4,
     "touchIdx": [
-     31,
-     41,
-     46,
-     58,
-     65,
-     89,
-     127,
-     139,
-     146,
-     232
+     19,
+     129,
+     144,
+     225
     ],
-    "endPrice": 126.39
+    "endPrice": 80.63
    },
    {
     "type": "resistance",
-    "slope": 0.45,
+    "slope": 0.2,
     "anchor": [
-     41,
-     25.2
+     144,
+     58.7
     ],
     "anchor2": [
-     127,
-     63.9
+     225,
+     75.01
     ],
-    "touches": 10,
+    "touches": 4,
     "touchIdx": [
-     31,
-     41,
-     46,
-     58,
-     65,
-     89,
-     127,
-     139,
-     146,
-     232
+     19,
+     129,
+     144,
+     225
     ],
-    "endPrice": 126.45
+    "endPrice": 83.27
    }
   ],
   "symbol": "NFLX",
@@ -1106,88 +925,84 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 185.67,
+    "price": 401.82,
     "type": "support",
-    "touches": 6,
-    "lastTouch": 113,
-    "ageCandles": 153,
-    "brokenOnClose": 2,
-    "flipped": true,
-    "score": 1.54
-   },
-   {
-    "price": 759.43,
-    "type": "resistance",
     "touches": 3,
-    "lastTouch": 202,
-    "ageCandles": 64,
+    "lastTouch": 235,
+    "ageCandles": 31,
     "brokenOnClose": 1,
     "flipped": true,
-    "score": 1.41
+    "score": 1.49
    },
    {
-    "price": 551.18,
+    "price": 650.23,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 261,
+    "ageCandles": 5,
+    "brokenOnClose": 6,
+    "flipped": true,
+    "score": 0.76
+   },
+   {
+    "price": 462.17,
     "type": "support",
     "touches": 6,
-    "lastTouch": 252,
-    "ageCandles": 14,
-    "brokenOnClose": 4,
+    "lastTouch": 257,
+    "ageCandles": 9,
+    "brokenOnClose": 8,
     "flipped": true,
-    "score": 1.31
+    "score": 0.71
    }
   ],
   "sloped": [
    {
-    "type": "resistance",
-    "slope": 2.11,
+    "type": "support",
+    "slope": 2.04,
     "anchor": [
      31,
      119.0
     ],
     "anchor2": [
-     232,
-     543.69
+     129,
+     319.3
     ],
-    "touches": 10,
+    "touches": 8,
     "touchIdx": [
      31,
-     40,
      129,
      135,
      143,
-     151,
      232,
      237,
      238,
      252
     ],
-    "endPrice": 615.53
+    "endPrice": 599.31
    },
    {
-    "type": "resistance",
-    "slope": 2.07,
+    "type": "support",
+    "slope": 2.16,
     "anchor": [
-     143,
-     359.38
+     40,
+     126.27
     ],
     "anchor2": [
-     232,
-     543.69
+     135,
+     331.08
     ],
-    "touches": 10,
+    "touches": 8,
     "touchIdx": [
-     31,
      40,
      129,
      135,
      143,
-     151,
      232,
      237,
      238,
      252
     ],
-    "endPrice": 614.1
+    "endPrice": 613.5
    }
   ],
   "symbol": "SPOT",
@@ -1200,34 +1015,34 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 43.78,
-    "type": "support",
-    "touches": 3,
-    "lastTouch": 223,
-    "ageCandles": 43,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.7
-   },
-   {
-    "price": 95.57,
+    "price": 90.21,
     "type": "resistance",
-    "touches": 3,
-    "lastTouch": 169,
-    "ageCandles": 97,
-    "brokenOnClose": 2,
+    "touches": 6,
+    "lastTouch": 262,
+    "ageCandles": 4,
+    "brokenOnClose": 8,
     "flipped": true,
-    "score": 1.17
+    "score": 0.75
    },
    {
-    "price": 149.0,
-    "type": "resistance",
-    "touches": 1,
-    "lastTouch": 21,
-    "ageCandles": 245,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 0.72
+    "price": 56.52,
+    "type": "support",
+    "touches": 10,
+    "lastTouch": 229,
+    "ageCandles": 37,
+    "brokenOnClose": 18,
+    "flipped": true,
+    "score": 0.14
+   },
+   {
+    "price": 77.18,
+    "type": "support",
+    "touches": 16,
+    "lastTouch": 256,
+    "ageCandles": 10,
+    "brokenOnClose": 32,
+    "flipped": true,
+    "score": 0.02
    }
   ],
   "sloped": [
@@ -1242,7 +1057,7 @@
      256,
      72.28
     ],
-    "touches": 12,
+    "touches": 10,
     "touchIdx": [
      32,
      60,
@@ -1252,39 +1067,35 @@
      120,
      130,
      137,
-     198,
      203,
-     256,
-     263
+     256
     ],
     "endPrice": 73.01
    },
    {
     "type": "support",
-    "slope": 0.12,
+    "slope": 0.06,
     "anchor": [
-     116,
-     61.83
+     86,
+     61.65
     ],
     "anchor2": [
-     198,
-     71.45
+     120,
+     63.63
     ],
-    "touches": 11,
+    "touches": 9,
     "touchIdx": [
-     52,
+     32,
      60,
-     72,
-     80,
      86,
      116,
      120,
      130,
-     137,
-     198,
-     203
+     203,
+     256,
+     263
     ],
-    "endPrice": 79.43
+    "endPrice": 72.13
    }
   ],
   "symbol": "XYZ",
@@ -1297,14 +1108,14 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 195.68,
+    "price": 264.06,
     "type": "support",
-    "touches": 4,
-    "lastTouch": 170,
-    "ageCandles": 96,
-    "brokenOnClose": 3,
+    "touches": 2,
+    "lastTouch": 230,
+    "ageCandles": 36,
+    "brokenOnClose": 1,
     "flipped": true,
-    "score": 1.15
+    "score": 1.14
    },
    {
     "price": 319.56,
@@ -1317,72 +1128,59 @@
     "score": 1.06
    },
    {
-    "price": 245.92,
-    "type": "support",
-    "touches": 2,
-    "lastTouch": 205,
-    "ageCandles": 61,
-    "brokenOnClose": 2,
+    "price": 365.88,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 255,
+    "ageCandles": 11,
+    "brokenOnClose": 4,
     "flipped": true,
-    "score": 0.93
+    "score": 1.0
    }
   ],
   "sloped": [
    {
     "type": "resistance",
-    "slope": 0.99,
+    "slope": 1.85,
     "anchor": [
-     56,
-     102.25
+     170,
+     207.05
     ],
     "anchor2": [
-     83,
-     129.04
+     255,
+     364.17
     ],
-    "touches": 12,
+    "touches": 6,
     "touchIdx": [
-     51,
-     56,
-     66,
-     74,
-     83,
-     90,
-     101,
-     117,
-     140,
+     152,
+     158,
      163,
      170,
-     202
+     202,
+     255
     ],
-    "endPrice": 310.62
+    "endPrice": 384.5
    },
    {
     "type": "resistance",
-    "slope": 0.93,
+    "slope": 1.74,
     "anchor": [
-     90,
-     133.74
+     159,
+     163.7
     ],
     "anchor2": [
-     163,
-     201.42
+     246,
+     314.9
     ],
-    "touches": 12,
+    "touches": 5,
     "touchIdx": [
-     51,
-     56,
-     66,
-     74,
-     83,
-     90,
-     101,
-     107,
-     117,
-     140,
-     163,
-     170
+     149,
+     159,
+     205,
+     246,
+     253
     ],
-    "endPrice": 296.91
+    "endPrice": 349.66
    }
   ],
   "symbol": "GOOGL",
@@ -1395,93 +1193,49 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 238.22,
-    "type": "resistance",
-    "touches": 3,
-    "lastTouch": 257,
-    "ageCandles": 9,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.94
-   },
-   {
-    "price": 167.02,
-    "type": "resistance",
-    "touches": 8,
-    "lastTouch": 230,
-    "ageCandles": 36,
-    "brokenOnClose": 4,
-    "flipped": true,
-    "score": 1.29
-   },
-   {
-    "price": 90.25,
+    "price": 129.97,
     "type": "support",
-    "touches": 5,
-    "lastTouch": 179,
-    "ageCandles": 87,
-    "brokenOnClose": 3,
+    "touches": 6,
+    "lastTouch": 263,
+    "ageCandles": 3,
+    "brokenOnClose": 7,
     "flipped": true,
-    "score": 1.27
+    "score": 0.9
+   },
+   {
+    "price": 175.68,
+    "type": "resistance",
+    "touches": 12,
+    "lastTouch": 247,
+    "ageCandles": 19,
+    "brokenOnClose": 8,
+    "flipped": true,
+    "score": 0.75
    }
   ],
   "sloped": [
    {
-    "type": "support",
-    "slope": 1.03,
+    "type": "resistance",
+    "slope": 0.32,
     "anchor": [
-     144,
-     90.69
+     200,
+     164.07
     ],
     "anchor2": [
      222,
      171.03
     ],
-    "touches": 13,
+    "touches": 7,
     "touchIdx": [
-     60,
-     93,
-     98,
-     104,
-     109,
-     128,
-     144,
-     148,
-     170,
+     200,
+     207,
      212,
-     222,
-     243,
-     247
-    ],
-    "endPrice": 216.35
-   },
-   {
-    "type": "support",
-    "slope": 0.91,
-    "anchor": [
-     60,
-     13.88
-    ],
-    "anchor2": [
-     128,
-     75.61
-    ],
-    "touches": 12,
-    "touchIdx": [
-     49,
-     60,
-     93,
-     98,
-     128,
-     144,
-     148,
-     170,
      222,
      230,
      243,
      247
     ],
-    "endPrice": 200.89
+    "endPrice": 184.95
    }
   ],
   "symbol": "NVDA",
@@ -1494,90 +1248,86 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 3152.03,
-    "type": "support",
-    "touches": 4,
-    "lastTouch": 195,
-    "ageCandles": 71,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.91
-   },
-   {
-    "price": 3506.77,
-    "type": "support",
-    "touches": 3,
-    "lastTouch": 196,
-    "ageCandles": 70,
-    "brokenOnClose": 1,
-    "flipped": true,
-    "score": 1.4
-   },
-   {
-    "price": 5510.15,
+    "price": 4836.35,
     "type": "resistance",
     "touches": 2,
-    "lastTouch": 226,
-    "ageCandles": 40,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.33
+    "lastTouch": 251,
+    "ageCandles": 15,
+    "brokenOnClose": 1,
+    "flipped": true,
+    "score": 1.23
+   },
+   {
+    "price": 3985.57,
+    "type": "resistance",
+    "touches": 3,
+    "lastTouch": 243,
+    "ageCandles": 23,
+    "brokenOnClose": 3,
+    "flipped": true,
+    "score": 1.1
+   },
+   {
+    "price": 4410.6,
+    "type": "resistance",
+    "touches": 2,
+    "lastTouch": 222,
+    "ageCandles": 44,
+    "brokenOnClose": 8,
+    "flipped": true,
+    "score": 0.36
    }
   ],
   "sloped": [
    {
-    "type": "support",
-    "slope": 15.14,
-    "anchor": [
-     135,
-     2304.2
-    ],
-    "anchor2": [
-     179,
-     2970.4
-    ],
-    "touches": 11,
-    "touchIdx": [
-     100,
-     106,
-     119,
-     130,
-     135,
-     158,
-     179,
-     184,
-     191,
-     195,
-     243
-    ],
-    "endPrice": 4287.66
-   },
-   {
-    "type": "support",
+    "type": "resistance",
     "slope": 15.39,
     "anchor": [
-     179,
-     2970.4
+     100,
+     1823.5
     ],
     "anchor2": [
-     243,
-     3955.4
+     130,
+     2285.2
     ],
-    "touches": 11,
+    "touches": 9,
     "touchIdx": [
      100,
      106,
-     119,
      130,
      135,
-     158,
      179,
      184,
      191,
      195,
      243
     ],
-    "endPrice": 4309.38
+    "endPrice": 4378.24
+   },
+   {
+    "type": "resistance",
+    "slope": 14.92,
+    "anchor": [
+     106,
+     1935.6
+    ],
+    "anchor2": [
+     195,
+     3263.9
+    ],
+    "touches": 9,
+    "touchIdx": [
+     100,
+     106,
+     130,
+     135,
+     179,
+     184,
+     191,
+     195,
+     243
+    ],
+    "endPrice": 4323.56
    }
   ],
   "symbol": "GOLD",
@@ -1590,79 +1340,51 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 113.59,
-    "type": "resistance",
-    "touches": 4,
-    "lastTouch": 259,
-    "ageCandles": 7,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 2.29
-   },
-   {
-    "price": 127.09,
-    "type": "resistance",
-    "touches": 2,
-    "lastTouch": 32,
-    "ageCandles": 234,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.22
-   },
-   {
-    "price": 64.8,
+    "price": 62.56,
     "type": "support",
-    "touches": 20,
+    "touches": 15,
     "lastTouch": 243,
     "ageCandles": 23,
     "brokenOnClose": 8,
     "flipped": true,
     "score": 0.74
+   },
+   {
+    "price": 92.63,
+    "type": "resistance",
+    "touches": 8,
+    "lastTouch": 257,
+    "ageCandles": 9,
+    "brokenOnClose": 13,
+    "flipped": true,
+    "score": 0.34
+   },
+   {
+    "price": 77.44,
+    "type": "support",
+    "touches": 18,
+    "lastTouch": 232,
+    "ageCandles": 34,
+    "brokenOnClose": 28,
+    "flipped": true,
+    "score": 0.03
    }
   ],
   "sloped": [
    {
     "type": "support",
-    "slope": -0.09,
+    "slope": -0.02,
     "anchor": [
-     57,
-     70.08
-    ],
-    "anchor2": [
-     207,
-     56.35
-    ],
-    "touches": 12,
-    "touchIdx": [
-     57,
-     66,
-     72,
-     78,
      84,
-     110,
-     149,
-     179,
-     183,
-     200,
-     207,
-     215
-    ],
-    "endPrice": 50.95
-   },
-   {
-    "type": "support",
-    "slope": 0.02,
-    "anchor": [
-     4,
-     62.43
+     66.8
     ],
     "anchor2": [
-     78,
-     63.64
+     174,
+     65.22
     ],
     "touches": 10,
     "touchIdx": [
-     4,
+     57,
      72,
      78,
      84,
@@ -1673,7 +1395,32 @@
      200,
      243
     ],
-    "endPrice": 66.71
+    "endPrice": 63.6
+   },
+   {
+    "type": "support",
+    "slope": 0.02,
+    "anchor": [
+     4,
+     62.43
+    ],
+    "anchor2": [
+     72,
+     64.12
+    ],
+    "touches": 9,
+    "touchIdx": [
+     4,
+     72,
+     78,
+     84,
+     110,
+     149,
+     159,
+     174,
+     243
+    ],
+    "endPrice": 68.94
    }
   ],
   "symbol": "WTI",
@@ -1682,69 +1429,44 @@
  },
  "US10Y": {
   "lastClose": 4.937,
-  "atr": 0.17,
+  "atr": 0.172,
   "weeks": 267,
   "levels": [
    {
-    "price": 3.29,
+    "price": 4.691,
     "type": "support",
-    "touches": 5,
-    "lastTouch": 78,
-    "ageCandles": 188,
-    "brokenOnClose": 3,
-    "flipped": true,
-    "score": 1.23
-   },
-   {
-    "price": 4.76,
-    "type": "support",
-    "touches": 3,
+    "touches": 7,
     "lastTouch": 247,
     "ageCandles": 19,
-    "brokenOnClose": 3,
+    "brokenOnClose": 5,
     "flipped": true,
-    "score": 1.12
+    "score": 1.13
    },
    {
-    "price": 1.69,
+    "price": 3.917,
     "type": "support",
-    "touches": 2,
-    "lastTouch": 17,
-    "ageCandles": 249,
-    "brokenOnClose": 1,
+    "touches": 10,
+    "lastTouch": 225,
+    "ageCandles": 41,
+    "brokenOnClose": 11,
     "flipped": true,
-    "score": 1.04
+    "score": 0.42
+   },
+   {
+    "price": 4.163,
+    "type": "support",
+    "touches": 10,
+    "lastTouch": 232,
+    "ageCandles": 34,
+    "brokenOnClose": 19,
+    "flipped": true,
+    "score": 0.12
    }
   ],
   "sloped": [
    {
-    "type": "resistance",
-    "slope": 0.01,
-    "anchor": [
-     87,
-     4.094
-    ],
-    "anchor2": [
-     262,
-     5.174
-    ],
-    "touches": 9,
-    "touchIdx": [
-     60,
-     87,
-     115,
-     120,
-     139,
-     158,
-     179,
-     185,
-     262
-    ],
-    "endPrice": 5.2
-   },
-   {
-    "type": "resistance",
-    "slope": 0.0,
+    "type": "support",
+    "slope": 0.002,
     "anchor": [
      94,
      4.362
@@ -1765,7 +1487,31 @@
      237,
      247
     ],
-    "endPrice": 4.75
+    "endPrice": 4.746
+   },
+   {
+    "type": "resistance",
+    "slope": 0.006,
+    "anchor": [
+     60,
+     3.905
+    ],
+    "anchor2": [
+     262,
+     5.174
+    ],
+    "touches": 8,
+    "touchIdx": [
+     60,
+     87,
+     115,
+     120,
+     158,
+     179,
+     185,
+     262
+    ],
+    "endPrice": 5.199
    }
   ],
   "symbol": "US10Y",
@@ -1778,68 +1524,87 @@
   "weeks": 267,
   "levels": [
    {
-    "price": 62.93,
+    "price": 24.3,
     "type": "resistance",
-    "touches": 2,
-    "lastTouch": 179,
-    "ageCandles": 87,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.26
-   },
-   {
-    "price": 33.01,
-    "type": "resistance",
-    "touches": 12,
-    "lastTouch": 227,
-    "ageCandles": 39,
-    "brokenOnClose": 6,
+    "touches": 17,
+    "lastTouch": 247,
+    "ageCandles": 19,
+    "brokenOnClose": 15,
     "flipped": true,
-    "score": 0.97
+    "score": 0.24
    },
    {
-    "price": 40.03,
-    "type": "resistance",
-    "touches": 1,
-    "lastTouch": 263,
-    "ageCandles": 3,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 0.95
+    "price": 15.41,
+    "type": "support",
+    "touches": 32,
+    "lastTouch": 254,
+    "ageCandles": 12,
+    "brokenOnClose": 38,
+    "flipped": true,
+    "score": 0.01
    }
   ],
   "sloped": [
    {
-    "type": "support",
-    "slope": -0.02,
+    "type": "resistance",
+    "slope": -0.05,
     "anchor": [
-     78,
-     15.53
+     4,
+     35.32
     ],
     "anchor2": [
-     146,
-     14.46
+     240,
+     23.34
     ],
-    "touches": 24,
+    "touches": 19,
+    "touchIdx": [
+     4,
+     12,
+     16,
+     26,
+     32,
+     47,
+     71,
+     148,
+     156,
+     163,
+     169,
+     190,
+     195,
+     206,
+     211,
+     222,
+     240,
+     247,
+     254
+    ],
+    "endPrice": 22.02
+   },
+   {
+    "type": "support",
+    "slope": -0.01,
+    "anchor": [
+     9,
+     16.34
+    ],
+    "anchor2": [
+     216,
+     13.38
+    ],
+    "touches": 18,
     "touchIdx": [
      9,
-     14,
      22,
-     40,
-     56,
      65,
      78,
      85,
      90,
      97,
-     110,
      124,
-     133,
      146,
      151,
      161,
      168,
-     177,
      199,
      208,
      216,
@@ -1847,41 +1612,7 @@
      244,
      252
     ],
-    "endPrice": 12.57
-   },
-   {
-    "type": "support",
-    "slope": 0.03,
-    "anchor": [
-     110,
-     11.81
-    ],
-    "anchor2": [
-     199,
-     14.12
-    ],
-    "touches": 18,
-    "touchIdx": [
-     85,
-     90,
-     97,
-     110,
-     124,
-     133,
-     141,
-     146,
-     151,
-     161,
-     168,
-     177,
-     199,
-     208,
-     216,
-     239,
-     244,
-     252
-    ],
-    "endPrice": 15.86
+    "endPrice": 12.67
    }
   ],
   "symbol": "VIX",
@@ -1914,11 +1645,11 @@
     "score": 1.39
    },
    {
-    "price": 374.77,
+    "price": 452.92,
     "type": "support",
-    "touches": 6,
-    "lastTouch": 179,
-    "ageCandles": 87,
+    "touches": 5,
+    "lastTouch": 230,
+    "ageCandles": 36,
     "brokenOnClose": 3,
     "flipped": true,
     "score": 1.34
@@ -1927,14 +1658,14 @@
   "sloped": [
    {
     "type": "resistance",
-    "slope": 1.13,
+    "slope": 1.12,
     "anchor": [
      78,
      342.59
     ],
     "anchor2": [
-     141,
-     413.86
+     223,
+     505.3
     ],
     "touches": 12,
     "touchIdx": [
@@ -1951,7 +1682,7 @@
      223,
      244
     ],
-    "endPrice": 555.27
+    "endPrice": 553.55
    },
    {
     "type": "resistance",
@@ -2025,92 +1756,67 @@
   "sloped": [
    {
     "type": "resistance",
-    "slope": 2.25,
+    "slope": 2.18,
     "anchor": [
-     163,
-     539.15
+     99,
+     351.36
     ],
     "anchor2": [
-     250,
-     734.58
+     167,
+     499.7
     ],
-    "touches": 12,
+    "touches": 10,
+    "touchIdx": [
+     60,
+     71,
+     77,
+     99,
+     128,
+     148,
+     167,
+     211,
+     247,
+     254
+    ],
+    "endPrice": 715.67
+   },
+   {
+    "type": "resistance",
+    "slope": 2.27,
+    "anchor": [
+     58,
+     296.88
+    ],
+    "anchor2": [
+     95,
+     380.83
+    ],
+    "touches": 9,
     "touchIdx": [
      58,
      65,
-     84,
-     89,
      95,
      124,
-     140,
      146,
      163,
      208,
      250,
      257
     ],
-    "endPrice": 770.52
-   },
-   {
-    "type": "support",
-    "slope": 2.12,
-    "anchor": [
-     71,
-     285.19
-    ],
-    "anchor2": [
-     148,
-     448.19
-    ],
-    "touches": 12,
-    "touchIdx": [
-     49,
-     60,
-     71,
-     77,
-     99,
-     103,
-     128,
-     144,
-     148,
-     167,
-     211,
-     247
-    ],
-    "endPrice": 697.98
+    "endPrice": 768.82
    }
   ],
   "symbol": "QQQ",
   "name": "Nasdaq 100 ETF",
   "asOf": "9 Dec 2026, 4:15 PM ET"
  },
- "USDCAD": {
+ "CADUSD": {
   "lastClose": 0.6995,
-  "atr": 0.01,
+  "atr": 0.0076,
   "weeks": 267,
   "levels": [
    {
-    "price": 0.8,
-    "type": "resistance",
-    "touches": 3,
-    "lastTouch": 31,
-    "ageCandles": 235,
-    "brokenOnClose": 0,
-    "flipped": false,
-    "score": 1.57
-   },
-   {
-    "price": 0.76,
-    "type": "resistance",
-    "touches": 5,
-    "lastTouch": 112,
-    "ageCandles": 154,
-    "brokenOnClose": 3,
-    "flipped": true,
-    "score": 1.24
-   },
-   {
-    "price": 0.7,
+    "price": 0.7034,
     "type": "resistance",
     "touches": 5,
     "lastTouch": 258,
@@ -2118,12 +1824,32 @@
     "brokenOnClose": 5,
     "flipped": true,
     "score": 1.1
+   },
+   {
+    "price": 0.7188,
+    "type": "resistance",
+    "touches": 12,
+    "lastTouch": 261,
+    "ageCandles": 5,
+    "brokenOnClose": 13,
+    "flipped": true,
+    "score": 0.37
+   },
+   {
+    "price": 0.7346,
+    "type": "resistance",
+    "touches": 12,
+    "lastTouch": 250,
+    "ageCandles": 16,
+    "brokenOnClose": 22,
+    "flipped": true,
+    "score": 0.08
    }
   ],
   "sloped": [
    {
     "type": "resistance",
-    "slope": -0.0,
+    "slope": -0.0001,
     "anchor": [
      65,
      0.754
@@ -2146,18 +1872,18 @@
      227,
      234
     ],
-    "endPrice": 0.73
+    "endPrice": 0.7334
    },
    {
     "type": "resistance",
-    "slope": -0.0,
+    "slope": -0.0001,
     "anchor": [
      151,
      0.7452
     ],
     "anchor2": [
-     234,
-     0.738
+     227,
+     0.7393
     ],
     "touches": 11,
     "touchIdx": [
@@ -2173,10 +1899,10 @@
      227,
      234
     ],
-    "endPrice": 0.74
+    "endPrice": 0.7363
    }
   ],
-  "symbol": "USDCAD",
+  "symbol": "CADUSD",
   "name": "CAD/USD",
   "asOf": "9 Dec 2026, 4:45 PM ET"
  },
@@ -2196,16 +1922,6 @@
     "score": 1.32
    },
    {
-    "price": 109.74,
-    "type": "resistance",
-    "touches": 2,
-    "lastTouch": 167,
-    "ageCandles": 99,
-    "brokenOnClose": 2,
-    "flipped": true,
-    "score": 0.91
-   },
-   {
     "price": 97.29,
     "type": "support",
     "touches": 9,
@@ -2214,19 +1930,29 @@
     "brokenOnClose": 7,
     "flipped": true,
     "score": 0.82
+   },
+   {
+    "price": 101.71,
+    "type": "support",
+    "touches": 6,
+    "lastTouch": 261,
+    "ageCandles": 5,
+    "brokenOnClose": 12,
+    "flipped": true,
+    "score": 0.39
    }
   ],
   "sloped": [
    {
-    "type": "resistance",
+    "type": "support",
     "slope": -0.04,
     "anchor": [
      100,
      107.35
     ],
     "anchor2": [
-     247,
-     101.64
+     242,
+     101.8
     ],
     "touches": 7,
     "touchIdx": [
@@ -2238,30 +1964,29 @@
      242,
      247
     ],
-    "endPrice": 100.9
+    "endPrice": 100.86
    },
    {
     "type": "support",
-    "slope": -0.02,
+    "slope": -0.03,
     "anchor": [
-     30,
-     101.41
+     36,
+     109.29
     ],
     "anchor2": [
-     216,
-     97.75
+     100,
+     107.35
     ],
-    "touches": 7,
+    "touches": 6,
     "touchIdx": [
-     30,
-     65,
-     75,
-     181,
-     216,
-     232,
-     235
+     36,
+     100,
+     104,
+     128,
+     138,
+     258
     ],
-    "endPrice": 96.77
+    "endPrice": 102.32
    }
   ],
   "symbol": "DXY",
