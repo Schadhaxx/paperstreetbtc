@@ -119,6 +119,7 @@
   .ind-ma-mode-btn[aria-pressed="true"] { background:var(--card2); color:var(--cyan); }
   .ind-ma-mode-btn:disabled { opacity:.4; cursor:not-allowed; }
   .ind-ma-mode-sep { width:1px; align-self:stretch; background:var(--line); margin:8px 0; }
+  .ind-seg-label { align-self:center; font-size:13px; color:var(--mut); }
   #ind-retry { display:none; margin-top:10px; }
   .ind-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
   .tile .k { font-size:11px; letter-spacing:.14em; color:var(--mut); font-weight:800; text-transform:uppercase; }
@@ -359,14 +360,18 @@
 
   <p class="disclaimer">Not financial advice. Not an offer to buy or sell any security. Gold here is COMEX futures (GC=F), not spot; WTI is the NYMEX front-month futures quote; VIX is the Cboe index level in points, not a traded price. <a href="index.html">Back to the main page</a>.</p>
 </div>
-<div class="ind-modal" id="ind-modal" aria-hidden="true" role="dialog" aria-label="Indicator YTD weekly candle chart">
+<div class="ind-modal" id="ind-modal" aria-hidden="true" role="dialog" aria-label="Indicator weekly candle chart">
   <div class="ind-dialog">
     <div class="ind-head"><h3 id="ind-title">Gold — YTD weekly candles</h3><span><span id="ind-liveprice"></span></span><span style="display:flex;gap:8px;"><button type="button" class="ind-info-btn" id="ind-info-top" aria-label="About this chart">+</button><button type="button" class="btn" id="ind-close" aria-label="Close indicator chart">✕</button></span></div>
     <p class="ind-sub" id="ind-sub" hidden></p>
     <div id="ind-info-pill" role="note" tabindex="0"><button type="button" id="ind-info-x" aria-label="Dismiss">✕</button><span id="ind-info-text"></span></div>
     <p id="ind-cardline"></p>
-    <canvas id="ind-canvas" width="320" height="280" aria-label="Indicator weekly candle chart, year to date"></canvas>
+    <canvas id="ind-canvas" width="320" height="280" aria-label="Indicator weekly candle chart"></canvas>
     <div id="ind-enh" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+      <span class="ind-seg-label">Type</span>
+      <span id="ind-type-mode" class="ind-boll-mode" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-charttype="line" aria-pressed="false">Line</button><button type="button" class="btn ind-boll-mode-btn" data-charttype="candles" aria-pressed="true">Candles</button></span>
+      <span class="ind-seg-label">Range</span>
+      <span id="ind-range-mode" class="ind-boll-mode" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-range="26" aria-pressed="false">6M</button><button type="button" class="btn ind-boll-mode-btn" data-range="52" aria-pressed="true">1Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="104" aria-pressed="false">2Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="9999" aria-pressed="false">All</button></span>
       <button type="button" class="btn ind-enh-btn" data-enh="boll" aria-pressed="false">Bollinger (20, 2σ)</button>
       <button type="button" class="btn ind-enh-btn" data-enh="ta" aria-pressed="false">Trendlines</button>
       <button type="button" class="btn ind-enh-btn" data-enh="patterns" aria-pressed="false">Pattern hints</button>
@@ -374,7 +379,6 @@
       <button type="button" class="btn ind-enh-btn" data-enh="ma" aria-pressed="false">Moving averages</button>
       <span id="ind-ma-mode" class="ind-ma-mode" style="display:none;"><button type="button" class="btn ind-ma-mode-btn" data-matype="sma" aria-pressed="true">SMA</button><button type="button" class="btn ind-ma-mode-btn" data-matype="ema" aria-pressed="false">EMA</button><span class="ind-ma-mode-sep"></span><button type="button" class="btn ind-ma-mode-btn" data-maperiod="20" aria-pressed="true">20</button><button type="button" class="btn ind-ma-mode-btn" data-maperiod="50" aria-pressed="false">50</button><button type="button" class="btn ind-ma-mode-btn" data-maperiod="200" aria-pressed="false">200</button></span>
       <button type="button" class="btn ind-enh-btn" data-enh="volume" aria-pressed="false">Volume</button>
-      <button type="button" class="btn ind-enh-btn" data-enh="zoom" aria-pressed="false">Zoom: last 12 wks</button>
     </div>
     <p id="ind-enh-note" style="display:none;color:var(--mut);font-size:13px;line-height:1.55;margin-top:10px;"></p>
     <div id="ind-pill" role="button" tabindex="0"></div>
@@ -383,7 +387,7 @@
   </div>
 </div>
 <script src="assets/js/screener.js?v=scr17"></script>
-<script src="assets/js/screener-indicator-chart.js?v=deskta2"></script>
+<script src="assets/js/screener-indicator-chart.js?v=deskta3"></script>
 <script src="assets/js/screener-chart.js?v=cmp18"></script>
 <script src="assets/js/et.js?v=et2"></script>
 <script src="assets/js/btcchart.js?v=wr31"></script>

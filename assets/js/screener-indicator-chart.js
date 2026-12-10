@@ -25,8 +25,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
 // plainly with a Retry button; it never invents candles and never
 // labels a failure as live.
 // Pattern, copied from gold: tap the indicator tile itself (not its
-// "+" button) opens "SYMBOL — YTD weekly candles"; weekly candles,
-// UTC Monday-Sunday weeks, YTD only; candle colours green #22c55e /
+// "+" button) opens "SYMBOL — 1Y weekly candles"; weekly candles,
+// UTC Monday-Sunday weeks; candle colours green #22c55e /
 // red #ef4444; one x-axis label per month (3-letter month, first
 // candle of that month by Thursday); a dashed cyan current line
 // spans the chart at the latest weekly close, labelled at its LEFT
@@ -205,7 +205,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     return (v > 0 ? '+' : '') + v.toFixed(2) + '%';
   }
 
-  var state = { cfg: null, weeks: [], weekOffset: 0, loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false, taData: null, taToken: 0, taLoadedSymbol: '', taNoEntry: false, taUnavail: false, maPrefix: [] };
+  var state = { cfg: null, weeks: [], fullWeeks: [], weekOffset: 0, loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false, taData: null, taToken: 0, taLoadedSymbol: '', taNoEntry: false, taUnavail: false, maPrefix: [] };
 
 
   // --- Experimental live feel: pure helpers (also exposed for harness) ---
@@ -472,9 +472,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // for this symbol. The draw guard lives here, not in draw().
   // Sloped-line anchors are indices into the FULL backfilled series
   // the Python job ran on (entry.weeks, 267 weeks), but the modal
-  // keeps only the current year in state.weeks (sliceYear, 50 weeks).
-  // Subtract state.weekOffset (full weeks minus displayed weeks,
-  // set in loadData) from anchor[0] so every call site (y-range,
+  // shows only the selected range in state.weeks (default 1Y, 52
+  // weeks). Subtract state.weekOffset (full weeks minus displayed
+  // weeks, set in loadData and on every range change) from anchor[0] so every call site (y-range,
   // draw, end label) works in displayed-index space and the fixture
   // itself is never rewritten. Levels are prices and need no shift.
   // The old state.weeks.length - n shift is dropped: it only ran
@@ -679,15 +679,16 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   function stopPulse() { if (state.pulseTimer) { clearInterval(state.pulseTimer); state.pulseTimer = null; } }
 
   // Candle enhancements (first added 4 Nov 2026): Bollinger, volume,
-  // zoom, moving averages, Trendlines and Pattern hints. Drawdown
-  // shading and high/low lines were removed 19 Nov 2026 (TA 2.0
-  // cleanup) and stay removed. Pattern hints were restored in the
-  // Stage 2 review (PR #63, owner decision): the button and the
-  // tooltip hint stay. All OFF by
+  // moving averages, Trendlines and Pattern hints. The Zoom toggle
+  // (last 12 weeks) was removed Dec 2026 — the Range control covers
+  // time periods now. Drawdown shading and high/low lines were
+  // removed 19 Nov 2026 (TA 2.0 cleanup) and stay removed. Pattern
+  // hints were restored in the Stage 2 review (PR #63, owner
+  // decision): the button and the tooltip hint stay. All OFF by
   // default; the modal's toggle row flips them. Nothing here invents
   // a value: everything is computed from the shipped weekly candles
   // only.
-  var ENH = { boll: false, volume: false, zoom: false, ta: false, ma: false, patterns: false };
+  var ENH = { boll: false, volume: false, ta: false, ma: false, patterns: false };
   function fmtVol(v) {
     if (typeof v !== 'number' || !isFinite(v)) return '—';
     if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
@@ -750,10 +751,11 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // array aligned to weeks, null where fewer than `period` closes are
   // available. EMA seeds on the SMA of the first `period` closes, then
   // EMA[i] = close[i]*k + EMA[i-1]*(1-k), k = 2/(period+1). A 200-week
-  // MA needs 200 weeks and a 50-week MA needs 50. The modal shows only
-  // the current year (state.weeks), so draw() runs this on the FULL
-  // shipped series (state.maPrefix + state.weeks, 267 weeks after the
-  // backfill) and slices to the shown weeks; short files (SPCX 27)
+  // MA needs 200 weeks and a 50-week MA needs 50. The modal shows
+  // only the selected range (state.weeks), so draw() runs this on
+  // the FULL shipped series (state.maPrefix + state.weeks, 267 weeks
+  // after the backfill) and slices to the shown weeks; short files
+  // (SPCX 27)
   // still disable the too-long periods — no partial-period line is
   // ever labelled 50 or 200. Unknown
   // type falls back to SMA; bad input fails closed (empty array / all
@@ -794,16 +796,41 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // Default weekly — the switch only appears while Bollinger is on,
   // and a symbol change resets it to weekly.
   var bollMode = 'weekly';
+  // Chart type and range (Dec 2026, Spaces parity): the modal opens
+  // on Candles + 1Y, like the desk-pill-chart-redesign app. Type is
+  // 'candles' or 'line' (line draws weekly closes); range is the
+  // number of trailing weeks shown — 26 (6M), 52 (1Y), 104 (2Y) or
+  // 9999 (All: every week in the shipped file, capped per asset).
+  // A symbol change resets both to the defaults (see openModal).
+  var chartType = 'candles';
+  var rangeWeeks = 52;
+  function rangeLabel() {
+    if (rangeWeeks === 26) return '6M';
+    if (rangeWeeks === 104) return '2Y';
+    if (rangeWeeks === 9999) return 'All';
+    return '1Y';
+  }
+  function sliceRange(weeks, n) {
+    if (!weeks.length) return weeks;
+    if (n >= weeks.length) return weeks.slice();
+    return weeks.slice(weeks.length - n);
+  }
+  // Apply the selected range to the full shipped series: state.weeks
+  // is the shown window, state.weekOffset is how many weeks were cut
+  // off the front (TA anchors index the full series — taForSymbol
+  // shifts them by this offset), and state.maPrefix is the cut-off
+  // head, so the moving averages keep their full-series history.
+  function applyRange() {
+    var full = state.fullWeeks || [];
+    state.weeks = sliceRange(full, rangeWeeks);
+    state.weekOffset = full.length - state.weeks.length;
+    state.maPrefix = full.slice(0, state.weekOffset);
+  }
   /* Year for the modal (§4): the year of the loaded weeks' last
-     session — the weekly file is YTD, so the weeks are the current
-     year. Derived from the data, never the wall clock. Before the
+     session. Derived from the data, never the wall clock. Before the
      file loads there is no year and the title keeps the shipped
-     "YTD". The slice keeps the modal to the selected year (the
-     current year — no year switcher yet): in 2027 the file holds
-     2026 + 2027 weeks, and without the slice the "YTD" modal would
-     draw both years. Weeks are keyed by their Sunday, so the first
-     week of a year (Monday in late December) still belongs to the
-     new year. */
+     "YTD". The 1Y title still shows the year (the default view is
+     unchanged); other ranges name themselves in the title. */
   function modalYear() {
     if (!state.weeks.length) return null;
     var last = state.weeks[state.weeks.length - 1];
@@ -812,17 +839,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (typeof d === 'string') return +d.slice(0, 4);
     return null;
   }
-  function sliceYear(weeks) {
-    if (!weeks.length) return weeks;
-    var last = weeks[weeks.length - 1];
-    var d = last && last.sunday;
-    var yy = (d instanceof Date) ? d.getUTCFullYear() : (typeof d === 'string' ? +d.slice(0, 4) : null);
-    if (!yy) return weeks;
-    return weeks.filter(function (w) {
-      var s = w.sunday;
-      var wy = (s instanceof Date) ? s.getUTCFullYear() : (typeof s === 'string' ? +s.slice(0, 4) : null);
-      return wy === yy;
-    });
+  function rangeTitleWord() {
+    // 1Y keeps the year; 6M / 2Y / All name themselves.
+    if (rangeWeeks === 52) return String(modalYear());
+    return rangeLabel();
   }
   /* SPCX is "since listing" only while the modal year is its listing
      year. From the first session of the next year the year base is
@@ -838,17 +858,35 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var y = modalYear();
     if (!y) return state.cfg.title;
     if (state.cfg.basis === 'listing') {
-      return listingRolled() ? (state.cfg.symbol + ' — ' + y + ' weekly candles') : state.cfg.title;
+      return listingRolled() ? (state.cfg.symbol + ' — ' + rangeTitleWord() + ' weekly candles') : state.cfg.title;
     }
-    return state.cfg.title.replace('YTD', String(y));
+    return state.cfg.title.replace('YTD', rangeTitleWord());
   }
-  /* Batch B bug 7: the dialog title is the candle mode ('YTD weekly
+  /* Batch B bug 7: the dialog title is the candle mode (e.g. '1Y weekly
      candles'), but the Daily switch only changes the Bollinger bands to
      daily closes — the candles stay weekly. Say so in the title, so the
      mode and the title cannot disagree. */
   function syncTitle() {
     var t = el('ind-title');
     if (t && state.cfg) t.textContent = yearTitle() + (bollMode === 'daily' ? ' \u00b7 daily Bollinger' : '');
+  }
+  // Chart type / range switches (Dec 2026, Spaces parity): same
+  // one-set-at-a-time pattern as the Bollinger switch. Both groups
+  // are always visible (unlike the Bollinger/MA mode switches,
+  // which only show while their toggle is on).
+  function syncTypeUI() {
+    document.querySelectorAll('[data-charttype]').forEach(function (b) {
+      var on = b.getAttribute('data-charttype') === chartType;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.classList.toggle('active', on);
+    });
+  }
+  function syncRangeUI() {
+    document.querySelectorAll('[data-range]').forEach(function (b) {
+      var on = parseInt(b.getAttribute('data-range'), 10) === rangeWeeks;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.classList.toggle('active', on);
+    });
   }
   function syncBollModeUI() {
     var sw = el('ind-boll-mode');
@@ -1118,14 +1156,19 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (!m) return;
     var switched = !state.cfg || state.cfg.symbol !== cfg.symbol;
     state.cfg = cfg;
+    // Every open starts on the defaults (Candles + 1Y), like the
+    // Spaces app — a range or type picked on one symbol does not
+    // carry over to the next open.
+    rangeWeeks = 52; chartType = 'candles';
+    syncTypeUI(); syncRangeUI();
     syncTitle();
     var sub = el('ind-sub');
     if (sub) sub.textContent = (!switched && state.resolvedSub) ? state.resolvedSub : cfg.subBlurb;
     m.setAttribute('aria-label', cfg.stock
-      ? (cfg.basis === 'listing' ? cfg.symbol + ' since listing weekly candles' : cfg.symbol + ' YTD weekly candles')
-      : 'Indicator YTD weekly candle chart');
+      ? (cfg.basis === 'listing' ? cfg.symbol + ' since listing weekly candles' : cfg.symbol + ' weekly candles')
+      : 'Indicator weekly candle chart');
     var canvas = el('ind-canvas');
-    if (canvas) canvas.setAttribute('aria-label', cfg.stock ? (cfg.symbol + ' weekly candle chart') : 'Indicator weekly candle chart, year to date');
+    if (canvas) canvas.setAttribute('aria-label', cfg.stock ? (cfg.symbol + ' weekly candle chart') : 'Indicator weekly candle chart');
     m.classList.add('open');
     m.setAttribute('aria-hidden', 'false');
     // Scroll lock (25 Nov 2026, Sunil): the modal used to leave the
@@ -1168,6 +1211,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       state.progressNote = null;
       state.loadToken++;
       state.weeks = [];
+      state.fullWeeks = [];
       state.weekOffset = 0; state.maPrefix = [];
       state.loadedSymbol = '';
       // A new symbol starts on weekly Bollinger with no daily data:
@@ -1188,6 +1232,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       if (cfg.stock) renderCardLine();
     } else {
       state.weeks = [];
+      state.fullWeeks = [];
       loadData();
     }
   }
@@ -1231,17 +1276,19 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       .then(function (res) { if (!res.ok) throw new Error('no static file'); return res.json(); })
       .then(function (data) {
         if (token !== state.loadToken || !state.cfg || state.cfg.symbol !== cfg.symbol) return; // stale response: ignore
-        // The modal keeps only the current year (sliceYear), but the
-        // TA-line anchors index the FULL backfilled series. Record how
-        // many weeks were sliced off the front so taForSymbol() can
-        // shift anchors into displayed-index space (Site Launch
-        // blocker, PR #63 review). Without this the anchors point
-        // past (or at the wrong place in) the 50-week array and the
-        // sloped lines draw nothing or in the wrong place.
+        // The modal shows the selected range (default 1Y, 52 weeks),
+        // but the TA-line anchors index the FULL backfilled series.
+        // applyRange() records how many weeks were sliced off the
+        // front in state.weekOffset so taForSymbol() can shift
+        // anchors into displayed-index space (Site Launch blocker,
+        // PR #63 review). Without this the anchors point past (or at
+        // the wrong place in) the shown array and the sloped lines
+        // draw nothing or in the wrong place. The offset is
+        // recomputed from the actual file lengths on every load and
+        // every range change, so a new week cannot shift the lines.
         var fullWeeks = weeksFromStatic(data);
-        state.weeks = sliceYear(fullWeeks);
-        state.weekOffset = fullWeeks.length - state.weeks.length;
-        state.maPrefix = fullWeeks.slice(0, state.weekOffset);
+        state.fullWeeks = fullWeeks;
+        applyRange();
         state.baseSession = data.baseSession || null;
         state.loadedSymbol = cfg.symbol;
         syncTitle(); /* the year is known only once the file lands */
@@ -1272,6 +1319,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         // A failed load for the NEW symbol must clear the previous
         // chart, not leave it drawn under the new title.
         state.weeks = [];
+        state.fullWeeks = [];
         state.weekOffset = 0; state.maPrefix = [];
         state.loadedSymbol = '';
         state.base = null;
@@ -1308,11 +1356,11 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, cssW, cssH);
-    // Mockup 2 zoom: when on, only the last 12 weeks are drawn.
-    // Computations that need history (Bollinger, moving averages)
-    // still use the full series, then are sliced to the shown window.
+    // The Range control picks the shown window, so viewStart is
+    // always 0 (the Zoom toggle is gone). Computations that need
+    // history (moving averages) still use the full series, then are
+    // sliced to the shown window; Bollinger uses the shown window.
     var viewStart = 0, viewWeeks = state.weeks;
-    if (ENH.zoom && state.weeks.length > 12) { viewStart = state.weeks.length - 12; viewWeeks = state.weeks.slice(viewStart); }
     var hasVol = ENH.volume && viewWeeks.some(function (w) { return typeof w.volume === 'number' && w.volume > 0; });
     var volH = hasVol ? 56 : 0;
     var enhLabelYs = [];
@@ -1378,9 +1426,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       bands.lo.forEach(function (v) { if (v != null) lo = Math.min(lo, v); });
     }
     // Weekly moving average: computed on the full shipped series (the
-    // pre-year prefix plus the shown year), then sliced to the shown
-    // window, so MA 50/200 have their history and zoom keeps the line
-    // continuous. Refresh the 50/200-week disabled state once a
+    // pre-range prefix plus the shown window), then sliced to the
+    // shown window, so MA 50/200 have their history and the line
+    // stays continuous at any range. Refresh the 50/200-week disabled
+    // state once a
     // symbol's weeks have loaded (the switch-time sync ran on empty).
     var maHave = (state.maPrefix ? state.maPrefix.length : 0) + state.weeks.length;
     if (maHave !== maWeeksSynced) { maWeeksSynced = maHave; syncMAUI(); }
@@ -1424,41 +1473,74 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // already moving with the price.
     var reducedM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var prog = reducedM || !state.drawStart ? 1 : Math.min(1, (performance.now() - state.drawStart) / 450);
+    // Line mode (Dec 2026, Spaces parity): one polyline through the
+    // weekly closes, cyan like the current-price line. No wicks,
+    // bodies, grow animation or LIVE outline — the last point is the
+    // live price when live, and the dashed current line still shows
+    // it. The selected week gets a ring on its close; the pill still
+    // shows that week's OHLC. state.lineDrawn is the test hook: the
+    // polyline points in Line mode, null in Candles mode.
+    state.lineDrawn = null;
+    if (chartType === 'line') {
+      var linePts = [];
+      ctx.save();
+      ctx.strokeStyle = psC('#22d3ee', '#0891b2'); ctx.lineWidth = 2; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      var lineStarted = false;
+      dw.forEach(function (w, i) {
+        var cx = padL + slot * i + slot / 2, yy = y(w.close);
+        linePts.push([cx, yy]);
+        if (!lineStarted) { ctx.moveTo(cx, yy); lineStarted = true; } else ctx.lineTo(cx, yy);
+      });
+      ctx.stroke();
+      ctx.restore();
+      if (state.selected >= 0 && state.selected < dw.length) {
+        var sx = padL + slot * state.selected + slot / 2;
+        ctx.save(); ctx.strokeStyle = psC('#ffffff', '#0f172a'); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx, y(dw[state.selected].close), 6, 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
+      }
+      state.lineDrawn = { points: linePts };
+    } else {
+      dw.forEach(function (w, i) {
+        var cx = padL + slot * i + slot / 2;
+        var up = w.close >= w.open;
+        var col = up ? '#22c55e' : '#ef4444';
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(cx, y(w.high)); ctx.lineTo(cx, y(w.low)); ctx.stroke();
+        var top = y(Math.max(w.open, w.close)), bot = y(Math.min(w.open, w.close));
+        var isLiveCandle = state.liveOn && isInProgress() && i === n - 1 && weekCoversToday(w);
+        var grow = (reducedM || isLiveCandle) ? 1 : Math.max(0, Math.min(1, prog * n - i));
+        var mid = (top + bot) / 2, half = (bot - top) / 2 * grow;
+        ctx.fillRect(cx - bw / 2, mid - half, bw, Math.max(1, half * 2));
+        if (isLiveCandle) {
+          // Dashed outline + LIVE tag on the live candle only. The
+          // pulsing dot sits to the LEFT of the LIVE text (dot, gap,
+          // text — centred on the candle), not on top of it: the old
+          // code drew the dot at the candle centre, where it covered
+          // the V in LIVE.
+          ctx.save();
+          ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+          ctx.strokeRect(cx - bw / 2 - 5, y(w.high) - 8, bw + 10, y(w.low) - y(w.high) + 16);
+          ctx.setLineDash([]);
+          var pulse = reducedM ? 0 : (0.5 + 0.5 * Math.sin(Date.now() / 300));
+          ctx.globalAlpha = 0.35 + 0.65 * pulse;
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath(); ctx.arc(cx - 17, y(w.high) - 24, 5, 0, 2 * Math.PI); ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
+          ctx.fillStyle = '#22c55e';
+          ctx.fillText('LIVE', cx - 8, y(w.high) - 20);
+          ctx.restore();
+        }
+        if (i === state.selected) {
+          ctx.strokeStyle = psC('#ffffff','#0f172a'); ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - bw / 2 - 3, y(w.high) - 3, bw + 6, y(w.low) - y(w.high) + 6);
+        }
+      });
+    }
+    // Month labels: one per month, in both modes.
     dw.forEach(function (w, i) {
       var cx = padL + slot * i + slot / 2;
-      var up = w.close >= w.open;
-      var col = up ? '#22c55e' : '#ef4444';
-      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(cx, y(w.high)); ctx.lineTo(cx, y(w.low)); ctx.stroke();
-      var top = y(Math.max(w.open, w.close)), bot = y(Math.min(w.open, w.close));
-      var isLiveCandle = state.liveOn && isInProgress() && i === n - 1 && weekCoversToday(w);
-      var grow = (reducedM || isLiveCandle) ? 1 : Math.max(0, Math.min(1, prog * n - i));
-      var mid = (top + bot) / 2, half = (bot - top) / 2 * grow;
-      ctx.fillRect(cx - bw / 2, mid - half, bw, Math.max(1, half * 2));
-      if (isLiveCandle) {
-        // Dashed outline + LIVE tag on the live candle only. The
-        // pulsing dot sits to the LEFT of the LIVE text (dot, gap,
-        // text — centred on the candle), not on top of it: the old
-        // code drew the dot at the candle centre, where it covered
-        // the V in LIVE.
-        ctx.save();
-        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
-        ctx.strokeRect(cx - bw / 2 - 5, y(w.high) - 8, bw + 10, y(w.low) - y(w.high) + 16);
-        ctx.setLineDash([]);
-        var pulse = reducedM ? 0 : (0.5 + 0.5 * Math.sin(Date.now() / 300));
-        ctx.globalAlpha = 0.35 + 0.65 * pulse;
-        ctx.fillStyle = '#22c55e';
-        ctx.beginPath(); ctx.arc(cx - 17, y(w.high) - 24, 5, 0, 2 * Math.PI); ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
-        ctx.fillStyle = '#22c55e';
-        ctx.fillText('LIVE', cx - 8, y(w.high) - 20);
-        ctx.restore();
-      }
-      if (i === state.selected) {
-        ctx.strokeStyle = psC('#ffffff','#0f172a'); ctx.lineWidth = 1.5;
-        ctx.strokeRect(cx - bw / 2 - 3, y(w.high) - 3, bw + 6, y(w.low) - y(w.high) + 6);
-      }
       var thu = new Date(w.monday.getTime() + 3 * 86400000);
       var mkey = thu.getUTCFullYear() + '-' + thu.getUTCMonth();
       if (!seenMonths[mkey]) {
@@ -1535,8 +1617,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     }
     // Skunkworks TA 2.0: Python Stage 3a trendlines, drawn on the same
     // patched candle set (dw) the modal uses. Shipped index of dw
-    // position i is viewStart + i, so the line maths works under zoom
-    // and over the appended desk-live week. Support green, resistance
+    // position i is viewStart + i, so the line maths works at any
+    // range and over the appended desk-live week. Support green, resistance
     // red — the same colours as the candles, in both themes.
     // Test hook (PR #63 review): record what was actually drawn, so
     // the headless drawing test can assert each sloped line has points
@@ -1651,7 +1733,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // plainly it is not a prediction. Restored in the Stage 2 review
     // (Site Launch, PR #63).
     var patCount = 0;
-    if (ENH.patterns) {
+    if (ENH.patterns && chartType === 'candles') {
       viewWeeks.forEach(function (w, i) {
         var pat = enhPattern(state.weeks, viewStart + i);
         if (!pat) return;
@@ -1684,7 +1766,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       if (ta && ta.levels.length) lines.push('Trendlines: ' + ta.levels.map(function (lv) { return fmt(lv.price) + ' ' + lv.type; }).join(', ') + '.');
       if (ENH.ta && state.taUnavail) lines.push('Trendline data unavailable right now.');
       if (ENH.ta && state.taNoEntry) lines.push('No trendlines for ' + (state.cfg ? state.cfg.symbol : 'this symbol') + ' yet — no TA data for this symbol.');
-      if (ENH.patterns) lines.push(patCount ? patCount + ' pattern hint' + (patCount === 1 ? '' : 's') + ' marked (white dots). Tap a candle to see its pattern.' : 'No pattern hints on these weeks.');
+      if (ENH.patterns && chartType === 'candles') lines.push(patCount ? patCount + ' pattern hint' + (patCount === 1 ? '' : 's') + ' marked (white dots). Tap a candle to see its pattern.' : 'No pattern hints on these weeks.');
       if (ENH.volume) {
         if (hasVol) {
           var vs = 0, vc = 0; viewWeeks.forEach(function (w) { if (typeof w.volume === 'number' && w.volume > 0) { vs += w.volume; vc++; } });
@@ -1778,7 +1860,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
           ? '<br>This open equals the listing close. The baseline is that first-trading close.'
           : '<br>Open is the first trade, not the ' + state.cfg.format(state.base.value) + ' listing close used as the baseline.';
       }
-      if (ENH.patterns) { var pat = enhPattern(state.weeks, (state.viewStart || 0) + idx); if (pat) html += '<br>Pattern hint: ' + pat + ' — a shape, not a prediction.'; }
+      if (ENH.patterns && chartType === 'candles') { var pat = enhPattern(state.weeks, (state.viewStart || 0) + idx); if (pat) html += '<br>Pattern hint: ' + pat + ' — a shape, not a prediction.'; }
       if (typeof w.volume === 'number' && w.volume > 0) html += '<br>Volume ' + fmtVol(w.volume) + '.';
       var lastCur = isLast && weekCoversToday(w);
       if (lastCur && state.liveOn && isInProgress()) html += '<br><i>Latest week is live — its close follows the live price and is not a final close.</i>';
@@ -1932,7 +2014,6 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         var k = b.getAttribute('data-enh');
         if (!(k in ENH)) return;
         ENH[k] = !ENH[k];
-        if (k === 'zoom') state.selected = -1;
         b.setAttribute('aria-pressed', ENH[k] ? 'true' : 'false');
         b.classList.toggle('active', ENH[k]);
         if (k === 'boll') {
@@ -1956,6 +2037,34 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         syncTitle();
         if (m === 'daily') loadDailyBoll();
         else draw();
+      });
+    });
+    // Chart type switch: Line draws weekly closes, Candles is the
+    // original. Pattern-hint dots are candle-only (see draw()).
+    document.querySelectorAll('[data-charttype]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-charttype');
+        if (t !== 'line' && t !== 'candles') return;
+        chartType = t;
+        syncTypeUI();
+        draw();
+      });
+    });
+    // Range switch: 6M / 1Y / 2Y / All. Re-slices the shipped file
+    // (already loaded — no refetch), recomputes weekOffset so the TA
+    // anchors stay correct, and clears the candle selection (its
+    // index belongs to the old window).
+    document.querySelectorAll('[data-range]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = parseInt(b.getAttribute('data-range'), 10);
+        if (!(n === 26 || n === 52 || n === 104 || n === 9999)) return;
+        if (!state.fullWeeks.length) return; // file not loaded yet
+        rangeWeeks = n;
+        state.selected = -1;
+        applyRange();
+        syncRangeUI();
+        syncTitle();
+        draw();
       });
     });
     // Moving-average type/period switch: one set at a time, same pattern
@@ -1986,5 +2095,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   });
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } } };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null }; } } };
 })();
