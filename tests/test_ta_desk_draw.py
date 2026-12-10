@@ -21,6 +21,14 @@ in Line mode (test hook: linePoints) and candles in Candles mode.
 The Zoom toggle (last 12 weeks) was removed — the Range control covers
 time periods now — so the test asserts the Zoom button is gone.
 
+Post-live review fixes (Grok Bot, Dec 10, 2026): the same-symbol
+reopen re-slices to 1Y, MA buttons re-enable after a symbol switch,
+Bollinger (weekly + daily) is rebuilt per range with bands from the
+first shown week, the candle pill hides on a range change, Line mode
+renames the title/labels and disables Pattern hints, SPCX disables
+ranges longer than its file, and the Type/Range groups stay on one
+row at 390px.
+
 Serves this checkout on localhost (self-contained, live assets/data), not
 the run_all.sh frozen stage (the 2026-11-27 snapshot has no
 ta-lines-desk.json and no backfilled weekly files). It is registered as a
@@ -230,6 +238,170 @@ def check_ranges_and_type(page, sym, sel):
     ok(f'{sym} back to Candles', v and v['type'] == 'candles'
        and v['linePoints'] is None, str(v))
 
+def check_fix_items(pg, b):
+    """Post-live review fixes (Grok Bot, Dec 10): same-symbol reopen,
+    MA buttons after a symbol switch, Bollinger after a range change,
+    pill after a range change, Line-mode labels, SPCX ranges, 390px
+    Type/Range groups, PLTR All label spacing."""
+    # 1. Same-symbol reopen: TSLA, pick All, close, reopen -> 1Y/52.
+    pg.goto(BASE + '/screener.html')
+    pg.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
+    pg.click('#screener-body .card[data-symbol="TSLA"]')
+    pg.wait_for_selector('#ind-modal.open', timeout=10000)
+    pg.click('button[data-range="9999"]')
+    v = poll_view(pg, 267)
+    ok('reopen All weeks', v and v['weeks'] == 267, str(v))
+    pg.click('#ind-close')
+    pg.wait_for_timeout(300)
+    pg.click('#screener-body .card[data-symbol="TSLA"]')
+    pg.wait_for_selector('#ind-modal.open', timeout=10000)
+    v = poll_view(pg, 52)
+    ok('reopen back to 1Y', v and v['weeks'] == 52 and v['range'] == 52, str(v))
+    ok('reopen 1Y pressed',
+       pg.get_attribute('button[data-range="52"]', 'aria-pressed') == 'true')
+    title = pg.inner_text('#ind-title')
+    ok('1Y title says 1Y', '1Y' in title and '2026' not in title, title)
+    # 3. MA buttons after switching symbols with MAs on: TSLA -> PLTR
+    # -> GOLD. The 200-week button must be enabled once the new file
+    # loads (both files hold 267 weeks, so the old code never
+    # re-synced and left the "this chart has 0" disabled state).
+    pg.click('button[data-enh="ma"]')
+    pg.wait_for_timeout(500)
+    ok('MA 200 enabled TSLA', pg.is_enabled('button[data-maperiod="200"]'))
+    for sym, sel in (('PLTR', '#screener-body .card[data-symbol="PLTR"]'),
+                     ('GOLD', '#indicators-body .tile[data-symbol="GOLD"]')):
+        pg.click('#ind-close')
+        pg.wait_for_timeout(300)
+        pg.click(sel)
+        pg.wait_for_selector('#ind-modal.open', timeout=10000)
+        v = poll_view(pg, 52)
+        ok(f'{sym} switched weeks', v and v['weeks'] == 52, str(v))
+        enabled = False
+        for _ in range(20):
+            if pg.is_enabled('button[data-maperiod="200"]'):
+                enabled = True
+                break
+            pg.wait_for_timeout(250)
+        ok(f'MA 200 enabled {sym}', enabled)
+        t = pg.get_attribute('button[data-maperiod="200"]', 'title')
+        ok(f'MA 200 no stale title {sym}',
+           t is None or 'this chart has 0' not in t, str(t))
+    # 2. Bollinger after a range change (GOLD still open, MAs on):
+    # weekly bands must start at the first shown week at any range,
+    # and the daily bands must be rebuilt to the new window length.
+    pg.click('button[data-enh="boll"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('Bollinger 1Y len', v and v['bollLen'] == 52, str(v))
+    ok('Bollinger 1Y first', v and v['bollFirst'] == 0, str(v))
+    pg.click('button[data-range="26"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('Bollinger 6M len', v and v['bollLen'] == 26, str(v))
+    ok('Bollinger 6M first', v and v['bollFirst'] == 0, str(v))
+    pg.click('button[data-bollmode="daily"]')
+    for _ in range(40):
+        if 'daily' in pg.inner_text('#ind-enh-note').lower():
+            break
+        pg.wait_for_timeout(250)
+    ok('daily Bollinger note', 'daily' in pg.inner_text('#ind-enh-note').lower(),
+       pg.inner_text('#ind-enh-note')[:160])
+    pg.click('button[data-range="52"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('daily Bollinger 1Y len', v and v['bollLen'] == 52, str(v))
+    ok('daily Bollinger note kept',
+       'daily' in pg.inner_text('#ind-enh-note').lower(),
+       pg.inner_text('#ind-enh-note')[:160])
+    # 5. Pill after a range change: tap a candle, switch range, the
+    # pill must go with the old window.
+    pg.goto(BASE + '/screener.html')
+    pg.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
+    pg.click('#screener-body .card[data-symbol="TSLA"]')
+    pg.wait_for_selector('#ind-modal.open', timeout=10000)
+    plot = pg.evaluate("() => { const c = document.querySelector('#ind-canvas'); return c._plot; }")
+    box = pg.locator('#ind-canvas').bounding_box()
+    pg.mouse.click(box['x'] + plot['padL'] + plot['slot'] * 5 + plot['slot'] / 2,
+                   box['y'] + 180)
+    pg.wait_for_timeout(800)
+    ok('pill shown', pg.is_visible('#ind-pill'))
+    pg.click('button[data-range="26"]')
+    pg.wait_for_timeout(500)
+    ok('pill hidden after range change', not pg.is_visible('#ind-pill'))
+    # 6. Line-mode labels: title + aria-labels say "line", Pattern
+    # hints is disabled; back to Candles restores both.
+    pg.click('button[data-charttype="line"]')
+    pg.wait_for_timeout(500)
+    title = pg.inner_text('#ind-title')
+    ok('Line title', 'line' in title.lower() and 'candles' not in title.lower(), title)
+    ok('Line modal label',
+       'line' in (pg.get_attribute('#ind-modal', 'aria-label') or '').lower(),
+       pg.get_attribute('#ind-modal', 'aria-label'))
+    ok('Line canvas label',
+       'line' in (pg.get_attribute('#ind-canvas', 'aria-label') or '').lower(),
+       pg.get_attribute('#ind-canvas', 'aria-label'))
+    ok('Patterns disabled in Line',
+       not pg.is_enabled('button[data-enh="patterns"]'))
+    pg.click('button[data-charttype="candles"]')
+    pg.wait_for_timeout(500)
+    title = pg.inner_text('#ind-title')
+    ok('Candles title back', 'candles' in title.lower(), title)
+    ok('Patterns enabled in Candles',
+       pg.is_enabled('button[data-enh="patterns"]'))
+    # 7. SPCX (27 weeks): ranges longer than the file are disabled,
+    # except All.
+    pg.goto(BASE + '/screener.html')
+    pg.wait_for_selector('#screener-body .card[data-symbol="SPCX"]', timeout=20000)
+    pg.click('#screener-body .card[data-symbol="SPCX"]')
+    pg.wait_for_selector('#ind-modal.open', timeout=10000)
+    v = poll_view(pg, 27)
+    ok('SPCX weeks', v and v['weeks'] == 27, str(v))
+    ok('SPCX 6M enabled', pg.is_enabled('button[data-range="26"]'))
+    ok('SPCX 1Y disabled', not pg.is_enabled('button[data-range="52"]'))
+    ok('SPCX 2Y disabled', not pg.is_enabled('button[data-range="104"]'))
+    ok('SPCX All enabled', pg.is_enabled('button[data-range="9999"]'))
+    # 12. 390px: each Type/Range label stays on the same row as its
+    # buttons, and the groups carry role + aria-label.
+    ok('Type group role', pg.get_attribute('#ind-type-mode', 'role') == 'group')
+    ok('Type group label',
+       pg.get_attribute('#ind-type-mode', 'aria-label') == 'Chart type')
+    ok('Range group label',
+       pg.get_attribute('#ind-range-mode', 'aria-label') == 'Range')
+    pg390 = b.new_page(viewport={'width': 390, 'height': 844})
+    pg390.route('**/*', lambda r: r.abort()
+                if not r.request.url.startswith(BASE) else r.continue_())
+    pg390.goto(BASE + '/screener.html')
+    pg390.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
+    pg390.click('#screener-body .card[data-symbol="TSLA"]')
+    pg390.wait_for_selector('#ind-modal.open', timeout=10000)
+    rows = pg390.evaluate("""() => {
+      // One row = the label vertically overlaps its buttons (it is
+      // centre-aligned, so its top is NOT the buttons' top) and the
+      // group is a single row tall (~50px, not ~two rows).
+      return Array.from(document.querySelectorAll('.ind-seg-group')).map(g => {
+        const lab = g.querySelector('.ind-seg-label').getBoundingClientRect();
+        const btns = g.querySelector('.ind-boll-mode').getBoundingClientRect();
+        const gh = g.getBoundingClientRect().height;
+        return { sameRow: lab.top < btns.bottom - 2 && lab.bottom > btns.top + 2, groupH: gh };
+      });
+    }""")
+    ok('390px Type group one row',
+       rows[0]['sameRow'] and rows[0]['groupH'] < 70, str(rows))
+    ok('390px Range group one row',
+       rows[1]['sameRow'] and rows[1]['groupH'] < 70, str(rows))
+    pg390.close()
+    # 13. PLTR All: right-edge labels must still be >= 16px apart
+    # (the reported overlap — verify, don't assume).
+    pg.goto(BASE + '/screener.html')
+    pg.wait_for_selector('#screener-body .card[data-symbol="PLTR"]', timeout=20000)
+    pg.click('#screener-body .card[data-symbol="PLTR"]')
+    pg.wait_for_selector('#ind-modal.open', timeout=10000)
+    pg.click('button[data-enh="ta"]')
+    pg.click('button[data-range="9999"]')
+    v = poll_view(pg, 267)
+    ok('PLTR All weeks', v and v['weeks'] == 267, str(v))
+    check_ends(pg, 'PLTR', 0, 'All')
+
 def main():
     with sync_playwright() as p:
         b = p.chromium.launch()
@@ -261,6 +433,8 @@ def main():
         # Ranges + Line/Candles on TSLA and GOLD.
         check_ranges_and_type(pg, 'TSLA', '#screener-body .card[data-symbol="TSLA"]')
         check_ranges_and_type(pg, 'GOLD', '#indicators-body .tile[data-symbol="GOLD"]')
+        # Post-live review fixes (Grok Bot, Dec 10).
+        check_fix_items(pg, b)
         # 820px viewport (Site Launch saw right-edge labels overlap
         # there too): TSLA labels must still be >= 16px apart.
         pg820 = b.new_page(viewport={'width': 820, 'height': 900})
@@ -323,7 +497,7 @@ def main():
     if fails:
         print(f'{len(fails)} FAILURES: {fails}')
         raise SystemExit(1)
-    print(f'PASS: {len(STOCKS) + len(INDICATORS)} tiles with TA data + ranges/line on TSLA+GOLD + SPCX note + patterns button')
+    print(f'PASS: {len(STOCKS) + len(INDICATORS)} tiles with TA data + ranges/line on TSLA+GOLD + SPCX note + patterns button + post-live review fixes')
 
 if __name__ == '__main__':
     main()

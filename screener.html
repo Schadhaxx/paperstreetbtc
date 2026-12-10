@@ -120,6 +120,11 @@
   .ind-ma-mode-btn:disabled { opacity:.4; cursor:not-allowed; }
   .ind-ma-mode-sep { width:1px; align-self:stretch; background:var(--line); margin:8px 0; }
   .ind-seg-label { align-self:center; font-size:13px; color:var(--mut); }
+  /* Type / Range groups stay together: at 390px the label must not
+     wrap away from its buttons — each label + segmented control is
+     one nowrap unit, and the toolbar wraps between groups, not
+     inside them. */
+  .ind-seg-group { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
   #ind-retry { display:none; margin-top:10px; }
   .ind-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
   .tile .k { font-size:11px; letter-spacing:.14em; color:var(--mut); font-weight:800; text-transform:uppercase; }
@@ -368,10 +373,10 @@
     <p id="ind-cardline"></p>
     <canvas id="ind-canvas" width="320" height="280" aria-label="Indicator weekly candle chart"></canvas>
     <div id="ind-enh" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
-      <span class="ind-seg-label">Type</span>
-      <span id="ind-type-mode" class="ind-boll-mode" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-charttype="line" aria-pressed="false">Line</button><button type="button" class="btn ind-boll-mode-btn" data-charttype="candles" aria-pressed="true">Candles</button></span>
-      <span class="ind-seg-label">Range</span>
-      <span id="ind-range-mode" class="ind-boll-mode" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-range="26" aria-pressed="false">6M</button><button type="button" class="btn ind-boll-mode-btn" data-range="52" aria-pressed="true">1Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="104" aria-pressed="false">2Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="9999" aria-pressed="false">All</button></span>
+      <span class="ind-seg-group"><span class="ind-seg-label">Type</span>
+      <span id="ind-type-mode" class="ind-boll-mode" role="group" aria-label="Chart type" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-charttype="line" aria-pressed="false">Line</button><button type="button" class="btn ind-boll-mode-btn" data-charttype="candles" aria-pressed="true">Candles</button></span></span>
+      <span class="ind-seg-group"><span class="ind-seg-label">Range</span>
+      <span id="ind-range-mode" class="ind-boll-mode" role="group" aria-label="Range" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-range="26" aria-pressed="false">6M</button><button type="button" class="btn ind-boll-mode-btn" data-range="52" aria-pressed="true">1Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="104" aria-pressed="false">2Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="9999" aria-pressed="false">All</button></span></span>
       <button type="button" class="btn ind-enh-btn" data-enh="boll" aria-pressed="false">Bollinger (20, 2σ)</button>
       <button type="button" class="btn ind-enh-btn" data-enh="ta" aria-pressed="false">Trendlines</button>
       <button type="button" class="btn ind-enh-btn" data-enh="patterns" aria-pressed="false">Pattern hints</button>
@@ -387,7 +392,7 @@
   </div>
 </div>
 <script src="assets/js/screener.js?v=scr17"></script>
-<script src="assets/js/screener-indicator-chart.js?v=deskta3"></script>
+<script src="assets/js/screener-indicator-chart.js?v=deskta4"></script>
 <script src="assets/js/screener-chart.js?v=cmp18"></script>
 <script src="assets/js/et.js?v=et2"></script>
 <script src="assets/js/btcchart.js?v=wr31"></script>
