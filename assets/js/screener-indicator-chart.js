@@ -1,6 +1,6 @@
 window.psC=window.psC||function(d,l){return document.documentElement.getAttribute('data-theme')==='light'?l:d;};
-// Shared indicator candle chart — Maple Leaf Screener (test branch
-// pepper-indicator-charts-wti, 30 Oct 2026).
+// Shared indicator candle chart — Maple Leaf Screener (first built
+// 30 Oct 2026; Desk TA Stage 2, PR #63, Dec 2026).
 // ONE generic module for every Market Indicator candle chart. Do NOT
 // copy this file per indicator: add a config entry in CONFIGS below
 // and a shipped weekly JSON file, and wire the tile in screener.html.
@@ -74,7 +74,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     GOLD: {
       symbol: 'GOLD',
       title: 'Gold — YTD weekly candles',
-      dataUrl: 'assets/data/gold-weekly.json?v=4',
+      dataUrl: 'assets/data/gold-weekly.json?v=ta2d10',
       dailyUrl: 'assets/data/ind-daily-gold.json?v=' + DAILY_V,
       format: fmtMoney,
       currentPrefix: 'Current ',
@@ -84,7 +84,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     WTI: {
       symbol: 'WTI',
       title: 'WTI — YTD weekly candles',
-      dataUrl: 'assets/data/wti-weekly.json?v=3',
+      dataUrl: 'assets/data/wti-weekly.json?v=ta2d10',
       dailyUrl: 'assets/data/ind-daily-wti.json?v=' + DAILY_V,
       format: fmtMoney,
       currentPrefix: 'Current ',
@@ -94,7 +94,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     US10Y: {
       symbol: 'US10Y',
       title: '10-Year — YTD weekly candles',
-      dataUrl: 'assets/data/us10y-weekly.json?v=3',
+      dataUrl: 'assets/data/us10y-weekly.json?v=ta2d10',
       dailyUrl: 'assets/data/ind-daily-us10y.json?v=' + DAILY_V,
       format: fmtYield,
       currentPrefix: 'Current ',
@@ -105,7 +105,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     VIX: {
       symbol: 'VIX',
       title: 'VIX — YTD weekly candles',
-      dataUrl: 'assets/data/vix-weekly.json?v=3',
+      dataUrl: 'assets/data/vix-weekly.json?v=ta2d10',
       dailyUrl: 'assets/data/ind-daily-vix.json?v=' + DAILY_V,
       format: fmtPoints,
       currentPrefix: 'Current ',
@@ -118,7 +118,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     DIA: {
       symbol: 'DIA',
       title: 'DIA — YTD weekly candles',
-      dataUrl: 'assets/data/dia-weekly.json?v=2',
+      dataUrl: 'assets/data/dia-weekly.json?v=ta2d10',
       dailyUrl: 'assets/data/ind-daily-dia.json?v=' + DAILY_V,
       format: fmtMoney,
       currentPrefix: 'Current ',
@@ -138,7 +138,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     USDCAD: {
       symbol: 'USDCAD',
       title: 'CAD/USD — YTD weekly candles',
-      dataUrl: 'assets/data/usdcad-weekly.json?v=cadusd2',
+      dataUrl: 'assets/data/usdcad-weekly.json?v=ta2d10',
       dailyUrl: 'assets/data/ind-daily-usdcad.json?v=' + DAILY_V,
       format: fmtFx,
       currentPrefix: 'Current ',
@@ -205,7 +205,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     return (v > 0 ? '+' : '') + v.toFixed(2) + '%';
   }
 
-  var state = { cfg: null, weeks: [], weekOffset: 0, loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false, taData: null, taToken: 0, taLoadedSymbol: '', taNoEntry: false };
+  var state = { cfg: null, weeks: [], weekOffset: 0, loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false, taData: null, taToken: 0, taLoadedSymbol: '', taNoEntry: false, taUnavail: false, maPrefix: [] };
 
 
   // --- Experimental live feel: pure helpers (also exposed for harness) ---
@@ -424,11 +424,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // Skunkworks TA 2.0: fetch the Python-computed
   // Stage 3a trendlines for the open symbol. Token-guarded like
   // loadData: a response that arrives after the symbol changed is
-  // ignored. A missing or malformed file is a silent fallback —
-  // Trendlines simply draws nothing and shows no error.
+  // ignored. A missing or malformed file draws no lines and, while
+  // Trendlines is on, shows a short "Trendline data unavailable" note
+  // (like the no-entry note for SPCX).
   function fetchTaLines() {
     if (!state.cfg) return;
     var token = ++state.taToken;
+    state.taNoEntry = false; state.taUnavail = false;
     var cfg = state.cfg;
     fetch(TA_LINES_URL, { cache: 'no-store' })
       .then(function (res) { if (!res.ok) throw new Error('no ta-lines file'); return res.json(); })
@@ -443,7 +445,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
           // levels and sloped — that is no TA data yet). Record it so
           // the note can say so when Trendlines is on (Site Launch,
           // PR #63 review), and redraw so the note appears.
-          state.taData = null; state.taLoadedSymbol = ''; state.taNoEntry = true;
+          state.taData = null; state.taLoadedSymbol = ''; state.taNoEntry = true; state.taUnavail = false;
           var m0 = el('ind-modal');
           if (m0 && m0.classList.contains('open') && state.weeks.length && state.loadedSymbol === cfg.symbol) draw();
           return;
@@ -451,6 +453,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         state.taData = entry;
         state.taLoadedSymbol = cfg.symbol;
         state.taNoEntry = false;
+        state.taUnavail = false;
         var m = el('ind-modal');
         if (m && m.classList.contains('open') && state.weeks.length && state.loadedSymbol === cfg.symbol) draw();
       })
@@ -459,6 +462,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         state.taData = null;
         state.taLoadedSymbol = '';
         state.taNoEntry = false;
+        state.taUnavail = true; /* 404 or bad JSON: say so when Trendlines is on */
+        var mf = el('ind-modal');
+        if (mf && mf.classList.contains('open') && state.weeks.length && state.loadedSymbol === cfg.symbol) draw();
       });
   }
   // The TA entry for the symbol the modal is showing, or null when
@@ -672,12 +678,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   }
   function stopPulse() { if (state.pulseTimer) { clearInterval(state.pulseTimer); state.pulseTimer = null; } }
 
-  // Candle enhancements (test branch, 4 Nov 2026): Bollinger (mockup 3).
-  // Pattern hints, drawdown shading and high/low lines were removed
-  // 19 Nov 2026 (TA 2.0 cleanup) — the TA lines are the point of this
-  // branch. Pattern hints came back in the Stage 2 review (Site
-  // Launch, PR #63): the button and the tooltip hint stay, while
-  // drawdown shading and high/low lines stay removed. All OFF by
+  // Candle enhancements (first added 4 Nov 2026): Bollinger, volume,
+  // zoom, moving averages, Trendlines and Pattern hints. Drawdown
+  // shading and high/low lines were removed 19 Nov 2026 (TA 2.0
+  // cleanup) and stay removed. Pattern hints were restored in the
+  // Stage 2 review (PR #63, owner decision): the button and the
+  // tooltip hint stay. All OFF by
   // default; the modal's toggle row flips them. Nothing here invents
   // a value: everything is computed from the shipped weekly candles
   // only.
@@ -744,10 +750,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // array aligned to weeks, null where fewer than `period` closes are
   // available. EMA seeds on the SMA of the first `period` closes, then
   // EMA[i] = close[i]*k + EMA[i-1]*(1-k), k = 2/(period+1). A 200-week
-  // MA needs 200 weeks and a 50-week MA needs 50; the modal holds 50
-  // weeks (SPCX 27), so a 200-week line is never drawn and a 50-week
-  // line is a single point — no partial-period line is ever labelled
-  // 50 or 200 (the UI disables the too-long periods). Unknown
+  // MA needs 200 weeks and a 50-week MA needs 50. The modal shows only
+  // the current year (state.weeks), so draw() runs this on the FULL
+  // shipped series (state.maPrefix + state.weeks, 267 weeks after the
+  // backfill) and slices to the shown weeks; short files (SPCX 27)
+  // still disable the too-long periods — no partial-period line is
+  // ever labelled 50 or 200. Unknown
   // type falls back to SMA; bad input fails closed (empty array / all
   // nulls, never a made-up value).
   function enhMA(weeks, type, period) {
@@ -880,7 +888,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.classList.toggle('active', on);
     });
-    var have = state.weeks ? state.weeks.length : 0;
+    var have = (state.weeks ? state.weeks.length : 0) + (state.maPrefix ? state.maPrefix.length : 0);
     document.querySelectorAll('[data-maperiod]').forEach(function (b) {
       var p = parseInt(b.getAttribute('data-maperiod'), 10);
       var on = p === maPeriod;
@@ -1160,7 +1168,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       state.progressNote = null;
       state.loadToken++;
       state.weeks = [];
-      state.weekOffset = 0;
+      state.weekOffset = 0; state.maPrefix = [];
       state.loadedSymbol = '';
       // A new symbol starts on weekly Bollinger with no daily data:
       // the daily file is per-symbol and is fetched on demand.
@@ -1233,6 +1241,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         var fullWeeks = weeksFromStatic(data);
         state.weeks = sliceYear(fullWeeks);
         state.weekOffset = fullWeeks.length - state.weeks.length;
+        state.maPrefix = fullWeeks.slice(0, state.weekOffset);
         state.baseSession = data.baseSession || null;
         state.loadedSymbol = cfg.symbol;
         syncTitle(); /* the year is known only once the file lands */
@@ -1263,7 +1272,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         // A failed load for the NEW symbol must clear the previous
         // chart, not leave it drawn under the new title.
         state.weeks = [];
-        state.weekOffset = 0;
+        state.weekOffset = 0; state.maPrefix = [];
         state.loadedSymbol = '';
         state.base = null;
         state.progressNote = null;
@@ -1300,9 +1309,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, cssW, cssH);
     // Mockup 2 zoom: when on, only the last 12 weeks are drawn.
-    // Computations that need history (Bollinger) still use the full
-    // series, then are sliced to the shown window; drawdown is
-    // recomputed on the shown window, by design.
+    // Computations that need history (Bollinger, moving averages)
+    // still use the full series, then are sliced to the shown window.
     var viewStart = 0, viewWeeks = state.weeks;
     if (ENH.zoom && state.weeks.length > 12) { viewStart = state.weeks.length - 12; viewWeeks = state.weeks.slice(viewStart); }
     var hasVol = ENH.volume && viewWeeks.some(function (w) { return typeof w.volume === 'number' && w.volume > 0; });
@@ -1369,14 +1377,16 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       bands.up.forEach(function (v) { if (v != null) hi = Math.max(hi, v); });
       bands.lo.forEach(function (v) { if (v != null) lo = Math.min(lo, v); });
     }
-    // Weekly moving average: computed on the full shipped series, then
-    // sliced to the shown window — the same as Bollinger, so zoom keeps
-    // the line continuous. Refresh the 200-week disabled state once a
+    // Weekly moving average: computed on the full shipped series (the
+    // pre-year prefix plus the shown year), then sliced to the shown
+    // window, so MA 50/200 have their history and zoom keeps the line
+    // continuous. Refresh the 50/200-week disabled state once a
     // symbol's weeks have loaded (the switch-time sync ran on empty).
-    if (state.weeks.length !== maWeeksSynced) { maWeeksSynced = state.weeks.length; syncMAUI(); }
+    var maHave = (state.maPrefix ? state.maPrefix.length : 0) + state.weeks.length;
+    if (maHave !== maWeeksSynced) { maWeeksSynced = maHave; syncMAUI(); }
     var fullMA = null;
-    if (ENH.ma) fullMA = enhMA(state.weeks, maType, maPeriod);
-    var ma = fullMA ? fullMA.slice(viewStart) : null;
+    if (ENH.ma) fullMA = enhMA((state.maPrefix || []).concat(state.weeks), maType, maPeriod);
+    var ma = fullMA ? fullMA.slice((state.maPrefix ? state.maPrefix.length : 0) + viewStart) : null;
     if (ma) {
       ma.forEach(function (v) { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
     }
@@ -1666,12 +1676,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       if (ENH.ma) {
         var maName = (maType === 'ema' ? 'EMA' : 'SMA') + ' ' + maPeriod;
         if (ma && ma[viewWeeks.length - 1] != null) lines.push(maName + ' (weekly closes): ' + fmt(ma[viewWeeks.length - 1]) + '.');
-        else lines.push(maName + ' needs ' + maPeriod + ' weeks; this chart has ' + state.weeks.length + '.');
-        if (state.weeks.length < 50) lines.push('50- and 200-week need 50 and 200 weeks — this chart has ' + state.weeks.length + '.');
-        else if (state.weeks.length < 200) lines.push('200-week needs 200 weeks — this chart has ' + state.weeks.length + '.');
+        else lines.push(maName + ' needs ' + maPeriod + ' weeks; this chart has ' + maHave + '.');
+        if (maHave < 50) lines.push('50- and 200-week need 50 and 200 weeks — this chart has ' + maHave + '.');
+        else if (maHave < 200) lines.push('200-week needs 200 weeks — this chart has ' + maHave + '.');
       }
       if (ENH.boll && state.dailyError) lines.push(state.dailyError);
-      if (ta && ta.levels.length) lines.push('Trendlines (Python): ' + ta.levels.map(function (lv) { return fmt(lv.price) + ' ' + lv.type; }).join(', ') + '.');
+      if (ta && ta.levels.length) lines.push('Trendlines: ' + ta.levels.map(function (lv) { return fmt(lv.price) + ' ' + lv.type; }).join(', ') + '.');
+      if (ENH.ta && state.taUnavail) lines.push('Trendline data unavailable right now.');
       if (ENH.ta && state.taNoEntry) lines.push('No trendlines for ' + (state.cfg ? state.cfg.symbol : 'this symbol') + ' yet — no TA data for this symbol.');
       if (ENH.patterns) lines.push(patCount ? patCount + ' pattern hint' + (patCount === 1 ? '' : 's') + ' marked (white dots). Tap a candle to see its pattern.' : 'No pattern hints on these weeks.');
       if (ENH.volume) {
