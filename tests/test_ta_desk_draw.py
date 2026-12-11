@@ -555,6 +555,44 @@ def label_cyan(pg, top, h, level):
       return n;
     }""", [top, h, level])
 
+
+def strip_treatment(pg, top, h):
+    """Full-send treatment probes (11 Dec 2026): counts inside the RSI
+    strip of orange-stroke pixels (curve at/above 70), near-white
+    crossing-dot pixels, cyan value-chip pixels near the right end,
+    and the average colour of the shaded top zone (above 70, right
+    side where the curve sits mid-range, so only the zone shading
+    paints there)."""
+    return pg.evaluate("""([top, h]) => {
+      const c = document.querySelector('#ind-canvas');
+      const ctx = c.getContext('2d');
+      const p = c._plot || { padL: 62 };
+      const w = c.clientWidth, dpr = window.devicePixelRatio || 1;
+      const ry = (v) => top + (100 - v) / 100 * h;
+      const grab = (x0, y0, x1, y1) => ctx.getImageData(
+        Math.round(x0 * dpr), Math.round(y0 * dpr),
+        Math.round((x1 - x0) * dpr), Math.round((y1 - y0) * dpr)).data;
+      let orange = 0, white = 0;
+      const all = grab(p.padL, top, w - 24, top + h);
+      for (let i = 0; i < all.length; i += 4) {
+        if (all[i] > 200 && all[i + 1] > 80 && all[i + 1] < 170 && all[i + 2] < 90) orange++;
+        if (all[i] > 235 && all[i + 1] > 235 && all[i + 2] > 235) white++;
+      }
+      // Value chip: zone-coloured (cyan for a mid-range last value),
+      // just left of the end dot, clear of the band labels.
+      let chip = 0;
+      const chipImg = grab(w - 110, ry(62), w - 40, ry(30));
+      for (let i = 0; i < chipImg.length; i += 4) {
+        if (Math.abs(chipImg[i] - 34) <= 40 && Math.abs(chipImg[i + 1] - 211) <= 40 && Math.abs(chipImg[i + 2] - 238) <= 40) chip++;
+      }
+      // Shaded top zone average (orange tint: R above B, unlike the
+      // blue-grey canvas background where B is well above R).
+      const zone = grab(p.padL + (w - 24 - p.padL) * 0.7, ry(96), p.padL + (w - 24 - p.padL) * 0.85, ry(76));
+      let sr = 0, sb = 0, cnt = 0;
+      for (let i = 0; i < zone.length; i += 4) { sr += zone[i]; sb += zone[i + 2]; cnt++; }
+      return { orange, white, chip, zoneR: sr / cnt, zoneB: sb / cnt };
+    }""", [top, h])
+
 def check_rsi(pg, b):
     """Desk pill RSI (Dec 10, 2026): toggle off by default, strip below
     the chart with 30/70 bands, legend 'RSI (14) · weekly', computed
@@ -613,6 +651,15 @@ def check_rsi(pg, b):
     ok('RSI All last value',
        v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_full[-1]) <= 0.05,
        f"drawn {v and v['rsiLast']} vs python {rsi_full[-1]:.2f}")
+    # Full-send treatment (11 Dec 2026): TSLA All crosses above 70
+    # early on, so the strip must show orange stroke pixels, white
+    # crossing dots, the cyan value chip at the right end (last
+    # value mid-range), and orange-tinted shading in the top zone.
+    tr = strip_treatment(pg, v['rsiTop'], v['rsiH'])
+    ok('RSI Full-send orange stroke >70', tr['orange'] > 5, str(tr))
+    ok('RSI Full-send crossing dots', tr['white'] > 10, str(tr))
+    ok('RSI Full-send value chip', tr['chip'] > 50, str(tr))
+    ok('RSI Full-send zone shading', tr['zoneR'] > tr['zoneB'] - 10, str(tr))
     # Band labels are backed, so no cyan shows inside either box.
     ok('RSI 30 label chip clean', label_cyan(pg, v['rsiTop'], v['rsiH'], 30) == 0, str(v))
     ok('RSI 70 label chip clean', label_cyan(pg, v['rsiTop'], v['rsiH'], 70) == 0, str(v))

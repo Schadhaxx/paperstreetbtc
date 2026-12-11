@@ -22,6 +22,10 @@ const win = { addEventListener() {}, document: docStub, scrollY: 0, pageYOffset:
 const sb = { window: win, document: docStub, history: {},
   sessionStorage: { getItem: () => null, setItem() {} },
   localStorage: { getItem: () => null, setItem() {} },
+  // Phase 3 speed: data fetches now start at script-eval time, so the
+  // load chain's 2s scroll-restore timer and 5-min refresh timer run in
+  // this sandbox too — stub them on the vm global (never scheduled).
+  setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
   fetch: (url) => { fetchCalls.push(url); return Promise.resolve({ ok: true, json: () => Promise.resolve(workerJson) }); },
   console };
 vm.createContext(sb);
@@ -139,14 +143,19 @@ chk('optional #3: pill overlap check untouched (no 390px change)', scr.indexOf('
 
 // --- shared Worker fetch: one network fetch for concurrent callers ---
 async function sharedChecks() {
+  // Phase 3 speed: the load chain starts fetching at script-eval time,
+  // so its pack + prices fetches are already in flight when these checks
+  // run — count Worker-URL fetches only; the shared-fetch assertions
+  // are about the Worker fetch, not the pack/prices fetches.
+  const workerCalls = () => fetchCalls.filter((u) => String(u).indexOf('workers.dev') !== -1).length;
   fetchCalls = [];
   const p1 = win.__psWorkerFetch(), p2 = win.__psWorkerFetch(), p3 = win.__psWorkerFetch();
   chk('shared: three concurrent calls return the same promise', p1 === p2 && p2 === p3);
   const d = await p1;
   chk('shared: resolves to the Worker JSON', d === workerJson);
-  chk('shared: one network fetch for three callers', fetchCalls.length === 1, fetchCalls);
+  chk('shared: one network fetch for three callers', workerCalls() === 1, fetchCalls);
   await win.__psWorkerFetch();
-  chk('shared: repeat call within TTL reuses (still one fetch)', fetchCalls.length === 1, fetchCalls);
+  chk('shared: repeat call within TTL reuses (still one fetch)', workerCalls() === 1, fetchCalls);
 }
 // A failed fetch is cached for the same 55s window (every caller falls
 // back on null; the next fetch is at most 55s away), so a down Worker is
@@ -160,7 +169,13 @@ async function sharedFailChecks() {
   const sb2 = { window: win2, document: docStub, history: {},
     sessionStorage: { getItem: () => null, setItem() {} },
     localStorage: { getItem: () => null, setItem() {} },
-    fetch: () => { calls++; return Promise.resolve({ ok: false, json: () => Promise.resolve(null) }); },
+    // Phase 3 speed: same timer stubs as the first sandbox — the load
+    // chain starts at script-eval time (its pack fetches fail here, so
+    // the timers never fire, but the stubs must exist).
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    // Count Worker-URL fetches only (Phase 3 speed: the load chain's
+    // pack fetches also hit this stub at script-eval time).
+    fetch: (url) => { if (String(url).indexOf('workers.dev') !== -1) calls++; return Promise.resolve({ ok: false, json: () => Promise.resolve(null) }); },
     console };
   vm.createContext(sb2);
   vm.runInContext(src('assets/js/et.js'), sb2);

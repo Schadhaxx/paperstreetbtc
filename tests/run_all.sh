@@ -87,6 +87,7 @@ run ta_lines python3 tests/test_ta_lines.py                                # TA 
 run ta_lines_fix2 python3 tests/test_ta_lines_fix2.py                      # TA Stage 3 fix 2: sloped-line validity (rule A) live cases + B/C numbers (offline fixture, no network)
 run candle_date_guardrail node tests/test_candle_date_guardrail.js             # Desk chart: live price only on the candle whose Mon-Sun range contains today (ET)
 run desk_clock node tests/test_desk_clock.js                                  # Desk follow-ups: CME halt/early-close, FX hours, UTC indicator weeks, et.js fail-closed
+run screener_speed node tests/test_screener_speed.js                           # Desk TA stage 3 speed: single notifyChart delivery, search debounce, preconnects, tick-skip, script-eval fetches, hidden-tab timer
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
 run ta_lines_desk_py python3 tests/test_ta_lines_desk.py                        # skunkworks TA 2.0: tools/ta_lines_desk.py reproduces the verified gold site-file numbers for all 24 Desk assets
 run ta_backfill_weekly python3 tests/test_ta_backfill_weekly.py                     # skunkworks TA 2.0: Desk weekly files backfilled to 200+ weeks, shipped 50 untouched (SPCX/IBIT short)

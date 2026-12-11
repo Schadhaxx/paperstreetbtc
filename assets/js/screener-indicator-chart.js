@@ -1935,15 +1935,51 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       ctx.fillStyle = psC('#94a3b8','#475569'); ctx.font = '10px -apple-system, system-ui, sans-serif';
       ctx.fillText('Vol', 4, volTop + 10);
     }
-    // RSI strip (Dec 2026, Spaces parity): 0–100 scale, 30/70 bands
-    // dashed, a faint 50 line, the RSI line in cyan. The line breaks
-    // at nulls (the first 14 weeks have no RSI yet) instead of
-    // joining across them. Labels sit at the strip's right edge so
-    // they cannot collide with the 'RSI' label at the left.
+    // RSI strip (Dec 2026): 0–100 scale, 30/70 bands dashed, a
+    // faint 50 line. "Full send" treatment (Sunil, 11 Dec 2026,
+    // chosen from mockups): smooth curve stroked with a vertical
+    // zone gradient (orange at/above 70, cyan through the middle,
+    // green at/below 30), zone-tinted gradient fill under it, a
+    // soft glow, faint shaded overbought/oversold zones, white
+    // dots where the line crosses a band, and a zone-coloured
+    // value chip at the right end. The line breaks at nulls (the
+    // first 14 weeks have no RSI yet) instead of joining across
+    // them. Labels sit at the strip's right edge so they cannot
+    // collide with the 'RSI' label at the left.
     if (ENH.rsi && rsi) {
       var ry = function (v) { return rsiTop + (100 - v) / 100 * rsiH; };
+      var rsiDark = psC(true, false);
+      var rsiOrange = rsiDark ? '#f97316' : '#ea580c';
+      var rsiCyan = rsiDark ? '#22d3ee' : '#0891b2';
+      var rsiGreen = rsiDark ? '#34d399' : '#059669';
+      var rsiZone = function (v) { return v >= 70 ? rsiOrange : v <= 30 ? rsiGreen : rsiCyan; };
+      // Points split into segments at nulls, so the fill and the
+      // smooth curve break exactly where the old polyline did.
+      var rsiSegs = [], rsiSeg = null, rsiLastPt = null;
+      viewWeeks.forEach(function (w, i) {
+        var v = rsi[i];
+        if (v == null) { rsiSeg = null; return; }
+        if (!rsiSeg) { rsiSeg = []; rsiSegs.push(rsiSeg); }
+        var pt = { x: padL + slot * i + slot / 2, y: ry(v), v: v };
+        rsiSeg.push(pt);
+        rsiLastPt = pt;
+      });
+      var rsiPath = function (seg) {
+        ctx.beginPath();
+        ctx.moveTo(seg[0].x, seg[0].y);
+        for (var i = 1; i < seg.length - 1; i++) {
+          ctx.quadraticCurveTo(seg[i].x, seg[i].y,
+            (seg[i].x + seg[i + 1].x) / 2, (seg[i].y + seg[i + 1].y) / 2);
+        }
+        if (seg.length > 1) ctx.lineTo(seg[seg.length - 1].x, seg[seg.length - 1].y);
+      };
       ctx.save();
       ctx.font = '10px -apple-system, system-ui, sans-serif';
+      // Shaded zones first, under everything else in the strip.
+      ctx.fillStyle = rsiDark ? 'rgba(249,115,22,0.08)' : 'rgba(234,88,12,0.10)';
+      ctx.fillRect(padL, ry(100), plotW, ry(70) - ry(100));
+      ctx.fillStyle = rsiDark ? 'rgba(52,211,153,0.08)' : 'rgba(5,150,105,0.10)';
+      ctx.fillRect(padL, ry(30), plotW, ry(0) - ry(30));
       [70, 30].forEach(function (lv) {
         ctx.strokeStyle = psC('rgba(255,255,255,0.18)','rgba(15,23,42,.25)');
         ctx.setLineDash([4, 3]);
@@ -1952,17 +1988,60 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       });
       ctx.strokeStyle = psC('rgba(255,255,255,0.08)','rgba(15,23,42,.10)');
       ctx.beginPath(); ctx.moveTo(padL, ry(50)); ctx.lineTo(cssW - padR, ry(50)); ctx.stroke();
-      ctx.strokeStyle = psC('#22d3ee','#0891b2'); ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      var rsiStarted = false;
-      viewWeeks.forEach(function (w, i) {
-        var v = rsi[i];
-        if (v == null) { rsiStarted = false; return; }
-        var cx = padL + slot * i + slot / 2;
-        if (!rsiStarted) { ctx.moveTo(cx, ry(v)); rsiStarted = true; }
-        else ctx.lineTo(cx, ry(v));
+      // Zone-tinted gradient fill under the curve.
+      var rsiFill = ctx.createLinearGradient(0, ry(100), 0, ry(0));
+      if (rsiDark) {
+        rsiFill.addColorStop(0, 'rgba(249,115,22,0.30)');
+        rsiFill.addColorStop(0.30, 'rgba(249,115,22,0.10)');
+        rsiFill.addColorStop(0.38, 'rgba(34,211,238,0.22)');
+        rsiFill.addColorStop(0.62, 'rgba(34,211,238,0.10)');
+        rsiFill.addColorStop(0.70, 'rgba(52,211,153,0.12)');
+        rsiFill.addColorStop(1, 'rgba(52,211,153,0.26)');
+      } else {
+        rsiFill.addColorStop(0, 'rgba(234,88,12,0.24)');
+        rsiFill.addColorStop(0.30, 'rgba(234,88,12,0.08)');
+        rsiFill.addColorStop(0.38, 'rgba(8,145,178,0.18)');
+        rsiFill.addColorStop(0.62, 'rgba(8,145,178,0.08)');
+        rsiFill.addColorStop(0.70, 'rgba(5,150,105,0.10)');
+        rsiFill.addColorStop(1, 'rgba(5,150,105,0.22)');
+      }
+      rsiSegs.forEach(function (seg) {
+        if (seg.length < 2) return;
+        rsiPath(seg);
+        ctx.lineTo(seg[seg.length - 1].x, ry(0));
+        ctx.lineTo(seg[0].x, ry(0));
+        ctx.closePath();
+        ctx.fillStyle = rsiFill;
+        ctx.fill();
       });
-      ctx.stroke();
+      // The line itself: vertical zone gradient + soft glow.
+      var rsiStroke = ctx.createLinearGradient(0, ry(100), 0, ry(0));
+      rsiStroke.addColorStop(0, rsiOrange);
+      rsiStroke.addColorStop(0.30, rsiOrange);
+      rsiStroke.addColorStop(0.38, rsiCyan);
+      rsiStroke.addColorStop(0.62, rsiCyan);
+      rsiStroke.addColorStop(0.70, rsiGreen);
+      rsiStroke.addColorStop(1, rsiGreen);
+      ctx.strokeStyle = rsiStroke; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.shadowColor = rsiDark ? 'rgba(34,211,238,0.55)' : 'rgba(8,145,178,0.40)';
+      ctx.shadowBlur = rsiDark ? 7 : 4;
+      rsiSegs.forEach(function (seg) { rsiPath(seg); ctx.stroke(); });
+      ctx.shadowBlur = 0;
+      // White dots where the line crosses the 30/70 bands.
+      rsiSegs.forEach(function (seg) {
+        for (var i = 1; i < seg.length; i++) {
+          [30, 70].forEach(function (band) {
+            var a = seg[i - 1].v - band, b = seg[i].v - band;
+            if ((a < 0 && b >= 0) || (a > 0 && b <= 0)) {
+              var t = a / (a - b);
+              var cxp = seg[i - 1].x + t * (seg[i].x - seg[i - 1].x);
+              ctx.beginPath(); ctx.arc(cxp, ry(band), 3, 0, 2 * Math.PI);
+              ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.lineWidth = 1.5; ctx.strokeStyle = psC('#070b18','#0f172a'); ctx.stroke();
+            }
+          });
+        }
+      });
       // Selected-week marker: the tap that opens the pill extends a
       // marker down into the strip — a vertical line at the selected
       // slot, with a ring on the RSI line at that week's value.
@@ -1977,9 +2056,32 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         }
         ctx.restore();
       }
+      // End dot + value chip: the chip sits just left of the dot,
+      // clamped clear of the 30/70 band labels at the right edge,
+      // so it never covers them (they are drawn after it anyway).
+      if (rsiLastPt) {
+        ctx.beginPath(); ctx.arc(rsiLastPt.x, rsiLastPt.y, 3.5, 0, 2 * Math.PI);
+        ctx.fillStyle = rsiZone(rsiLastPt.v); ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = psC('#070b18','#ffffff'); ctx.stroke();
+        var chipLab = rsiLastPt.v.toFixed(1);
+        ctx.font = '700 10.5px -apple-system, system-ui, sans-serif';
+        var chipW = ctx.measureText(chipLab).width + 10;
+        var chipRight = Math.min(rsiLastPt.x - 7, cssW - padR - 19);
+        var chipX = Math.max(padL + 2, chipRight - chipW);
+        var chipY = Math.max(rsiTop + 1, Math.min(rsiLastPt.y - 8, rsiTop + rsiH - 17));
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(chipX, chipY, chipW, 16, 8);
+        else ctx.rect(chipX, chipY, chipW, 16);
+        ctx.fillStyle = rsiZone(rsiLastPt.v); ctx.fill();
+        ctx.fillStyle = rsiDark ? '#070b18' : '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.fillText(chipLab, chipX + chipW / 2, chipY + 11.5);
+        ctx.textAlign = 'left';
+        ctx.font = '10px -apple-system, system-ui, sans-serif';
+      }
       // Band labels go on LAST, each backed by a chip in the canvas
-      // background colour — the cyan RSI line runs at the strip's
-      // right edge too, and on IBIT 6M (RSI ~26.5) it struck straight
+      // background colour — the RSI line runs at the strip's right
+      // edge too, and on IBIT 6M (RSI ~26.5) it struck straight
       // through the "30". The chip puts the line behind the digits.
       [70, 30].forEach(function (lv) {
         var lab = String(lv);
