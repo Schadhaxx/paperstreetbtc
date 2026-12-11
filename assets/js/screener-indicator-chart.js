@@ -679,7 +679,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   function stopPulse() { if (state.pulseTimer) { clearInterval(state.pulseTimer); state.pulseTimer = null; } }
 
   // Candle enhancements (first added 4 Nov 2026): Bollinger, volume,
-  // moving averages, Trendlines and Pattern hints. The Zoom toggle
+  // moving averages, Trendlines and Pattern hints. RSI (14) joined
+  // Dec 2026 (Spaces desk-pill-chart-redesign parity): a strip below
+  // the main chart with 30/70 bands. The Zoom toggle
   // (last 12 weeks) was removed Dec 2026 — the Range control covers
   // time periods now. Drawdown shading and high/low lines were
   // removed 19 Nov 2026 (TA 2.0 cleanup) and stay removed. Pattern
@@ -688,7 +690,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // default; the modal's toggle row flips them. Nothing here invents
   // a value: everything is computed from the shipped weekly candles
   // only.
-  var ENH = { boll: false, volume: false, ta: false, ma: false, patterns: false };
+  var ENH = { boll: false, volume: false, ta: false, ma: false, patterns: false, rsi: false };
   function fmtVol(v) {
     if (typeof v !== 'number' || !isFinite(v)) return '—';
     if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
@@ -788,6 +790,51 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         prev = weeks[i].close * k + prev * (1 - k);
         out.push(prev);
       }
+    }
+    return out;
+  }
+  // RSI (Dec 2026, Spaces desk-pill-chart-redesign parity): Wilder's
+  // RSI over weekly closes, period 14. Seeded on the simple average
+  // gain/loss of the first `period` changes, then smoothed Wilder
+  // style: avg = (prevAvg * (period - 1) + change) / period. Returns
+  // an array aligned to weeks, null where fewer than `period`
+  // changes are available (the first value lands at index `period`).
+  // Like the MA, draw() runs this on the FULL shipped series
+  // (state.maPrefix + state.weeks) and slices to the shown window,
+  // so the strip is continuous at any range and a 6M window still
+  // shows real RSI, not a re-seeded one. A flat run (no gain and no
+  // loss) reads 50, the neutral middle; all gains with no loss read
+  // 100. Bad input fails closed (nulls, never a made-up value); a
+  // bad close breaks the smoothing chain and the next valid run
+  // re-seeds.
+  function enhRSI(weeks, period) {
+    var out = [], i, ch, gain, loss, sumG, sumL, avgG, avgL, rs, changes;
+    if (!Array.isArray(weeks) || !weeks.length) return out;
+    if (typeof period !== 'number' || !isFinite(period) || period < 2) {
+      for (i = 0; i < weeks.length; i++) out.push(null);
+      return out;
+    }
+    period = Math.floor(period);
+    sumG = 0; sumL = 0; changes = 0; avgG = null; avgL = null;
+    for (i = 0; i < weeks.length; i++) {
+      if (typeof weeks[i].close !== 'number' || !isFinite(weeks[i].close)) { out.push(null); sumG = 0; sumL = 0; changes = 0; avgG = null; avgL = null; continue; }
+      if (i === 0) { out.push(null); continue; }
+      if (typeof weeks[i - 1].close !== 'number' || !isFinite(weeks[i - 1].close)) { out.push(null); sumG = 0; sumL = 0; changes = 0; avgG = null; avgL = null; continue; }
+      ch = weeks[i].close - weeks[i - 1].close;
+      gain = ch > 0 ? ch : 0;
+      loss = ch < 0 ? -ch : 0;
+      if (avgG == null) {
+        // Seeding: average the first `period` changes, so the first
+        // value lands at index `period`.
+        sumG += gain; sumL += loss; changes++;
+        if (changes < period) { out.push(null); continue; }
+        avgG = sumG / period; avgL = sumL / period;
+      } else {
+        avgG = (avgG * (period - 1) + gain) / period;
+        avgL = (avgL * (period - 1) + loss) / period;
+      }
+      if (avgL === 0) out.push(avgG === 0 ? 50 : 100);
+      else { rs = avgG / avgL; out.push(100 - 100 / (1 + rs)); }
     }
     return out;
   }
@@ -1455,6 +1502,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var viewStart = 0, viewWeeks = state.weeks;
     var hasVol = ENH.volume && viewWeeks.some(function (w) { return typeof w.volume === 'number' && w.volume > 0; });
     var volH = hasVol ? 56 : 0;
+    // RSI strip (Dec 2026): same 56px pane as volume, stacked below
+    // it when both are on. The strip is NOT part of the price plot,
+    // so it takes its own height out of plotH like the volume pane.
+    var rsiH = ENH.rsi ? 56 : 0;
     var enhLabelYs = [];
     // Right margin 24, not 8: the in-progress last candle sits at the
     // far right of the plot, and its live dashed outline extends 5px
@@ -1462,8 +1513,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // to the canvas edge and read as clipped; 24px leaves it (and the
     // LIVE tag) visibly clear of the edge.
     var padL = 62, padR = 24, padT = 10, padB = 30;
-    var plotW = cssW - padL - padR, plotH = cssH - padT - padB - (volH ? volH + 8 : 0);
+    var plotW = cssW - padL - padR, plotH = cssH - padT - padB - (volH ? volH + 8 : 0) - (rsiH ? rsiH + 8 : 0);
     var volTop = padT + plotH + 8;
+    var rsiTop = volTop + (volH ? volH + 8 : 0);
     // Display copy: the shown weeks with the in-progress last week
     // extended to the live price (display only — the shipped week is
     // never mutated). When not live, dw is exactly viewWeeks.
@@ -1548,6 +1600,24 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var ma = fullMA ? fullMA.slice((state.maPrefix ? state.maPrefix.length : 0) + viewStart) : null;
     if (ma) {
       ma.forEach(function (v) { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+    }
+    // RSI (14): computed on the full shipped series (the pre-range
+    // prefix plus the shown window), then sliced to the shown window,
+    // like the MA — a 6M window still shows real RSI, not a re-seeded
+    // one. RSI lives on its own 0–100 strip below the plot, so it
+    // never touches the price y-range above.
+    var fullRSI = null;
+    if (ENH.rsi) fullRSI = enhRSI((state.maPrefix || []).concat(state.weeks), 14);
+    var rsi = fullRSI ? fullRSI.slice((state.maPrefix ? state.maPrefix.length : 0) + viewStart) : null;
+    // Test hook: strip coverage of the shown window (length, first
+    // non-null index, last value), so the headless test can assert
+    // the strip starts at the first computable week and matches an
+    // independent RSI calculation.
+    state.rsiDrawn = null;
+    if (rsi) {
+      var rsiFirst = -1, rsiLast = null;
+      for (var rii = 0; rii < rsi.length; rii++) { if (rsi[rii] != null) { if (rsiFirst < 0) rsiFirst = rii; rsiLast = rsi[rii]; } }
+      state.rsiDrawn = { len: rsi.length, first: rsiFirst, last: rsiLast == null ? null : Math.round(rsiLast * 100) / 100, top: rsiTop, h: rsiH };
     }
     var span = hi - lo || 1;
     lo -= span * 0.05; hi += span * 0.05;
@@ -1850,6 +1920,40 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       ctx.fillStyle = psC('#94a3b8','#475569'); ctx.font = '10px -apple-system, system-ui, sans-serif';
       ctx.fillText('Vol', 4, volTop + 10);
     }
+    // RSI strip (Dec 2026, Spaces parity): 0–100 scale, 30/70 bands
+    // dashed, a faint 50 line, the RSI line in cyan. The line breaks
+    // at nulls (the first 14 weeks have no RSI yet) instead of
+    // joining across them. Labels sit at the strip's right edge so
+    // they cannot collide with the 'RSI' label at the left.
+    if (ENH.rsi && rsi) {
+      var ry = function (v) { return rsiTop + (100 - v) / 100 * rsiH; };
+      ctx.save();
+      ctx.font = '10px -apple-system, system-ui, sans-serif';
+      [70, 30].forEach(function (lv) {
+        ctx.strokeStyle = psC('rgba(255,255,255,0.18)','rgba(15,23,42,.25)');
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(padL, ry(lv)); ctx.lineTo(cssW - padR, ry(lv)); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = psC('#94a3b8','#475569');
+        ctx.fillText(String(lv), cssW - padR - 12, ry(lv) + 3);
+      });
+      ctx.strokeStyle = psC('rgba(255,255,255,0.08)','rgba(15,23,42,.10)');
+      ctx.beginPath(); ctx.moveTo(padL, ry(50)); ctx.lineTo(cssW - padR, ry(50)); ctx.stroke();
+      ctx.strokeStyle = psC('#22d3ee','#0891b2'); ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      var rsiStarted = false;
+      viewWeeks.forEach(function (w, i) {
+        var v = rsi[i];
+        if (v == null) { rsiStarted = false; return; }
+        var cx = padL + slot * i + slot / 2;
+        if (!rsiStarted) { ctx.moveTo(cx, ry(v)); rsiStarted = true; }
+        else ctx.lineTo(cx, ry(v));
+      });
+      ctx.stroke();
+      ctx.fillStyle = psC('#94a3b8','#475569');
+      ctx.fillText('RSI', 4, rsiTop + 10);
+      ctx.restore();
+    }
     // Current line: horizontal dashed cyan. EXPERIMENTAL LIVE FEEL: when
     // the tile row is live, this line moves to the live price; otherwise
     // it is exactly the old shipped-close line. The filled price labels
@@ -1926,6 +2030,15 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         else lines.push(maName + ' needs ' + maPeriod + ' weeks; this chart has ' + maHave + '.');
         if (maHave < 50) lines.push('50- and 200-week need 50 and 200 weeks — this chart has ' + maHave + '.');
         else if (maHave < 200) lines.push('200-week needs 200 weeks — this chart has ' + maHave + '.');
+      }
+      if (ENH.rsi) {
+        // The legend, like the Spaces app: "RSI (14) · weekly".
+        // The last shown week's value is the shipped close's RSI —
+        // the in-progress week's live price never feeds it, like
+        // the MA. SPCX (27 weeks) has 13 values, so it reads fine;
+        // a file shorter than 15 weeks has none yet.
+        if (rsi && rsi[viewWeeks.length - 1] != null) lines.push('RSI (14) · weekly: ' + rsi[viewWeeks.length - 1].toFixed(1) + '.');
+        else lines.push('RSI (14) needs 15 weeks; this chart has ' + maHave + '.');
       }
       if (ENH.boll && state.dailyError) lines.push(state.dailyError);
       if (ta && ta.levels.length) lines.push('Trendlines: ' + ta.levels.map(function (lv) { return fmt(lv.price) + ' ' + lv.type; }).join(', ') + '.');
@@ -2273,5 +2386,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   });
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, axisLabels: state.axisLabels || null }; } } };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, axisLabels: state.axisLabels || null }; } } };
 })();

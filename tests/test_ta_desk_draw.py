@@ -29,6 +29,14 @@ renames the title/labels and disables Pattern hints, SPCX disables
 ranges longer than its file, and the Type/Range groups stay on one
 row at 390px.
 
+Desk pill RSI (Dec 10, 2026): a toggle labelled "RSI (14)", off by
+default, shows a strip below the main chart with 30/70 bands and the
+legend "RSI (14) · weekly". Wilder's RSI(14) is computed in the
+browser from weekly closes over the FULL shipped series (like the
+MA), not just the shown window — the test checks the strip starts at
+the first shown week at 6M and the last value matches an
+independent Python calculation at 1Y/6M/All and on SPCX.
+
 Serves this checkout on localhost (self-contained, live assets/data), not
 the run_all.sh frozen stage (the 2026-11-27 snapshot has no
 ta-lines-desk.json and no backfilled weekly files). It is registered as a
@@ -475,6 +483,152 @@ def check_fix_items(pg, b):
            str(texts))
     pg390.close()
 
+def rsi_wilder(closes, period=14):
+    """Python twin of enhRSI() in screener-indicator-chart.js (Wilder's
+    RSI): seeded on the simple average gain/loss of the first `period`
+    changes, then Wilder-smoothed. First value at index `period`."""
+    out = [None] * len(closes)
+    if len(closes) < 2:
+        return out
+    gains, losses = [], []
+    for i in range(1, len(closes)):
+        ch = closes[i] - closes[i - 1]
+        gains.append(max(ch, 0.0))
+        losses.append(max(-ch, 0.0))
+    if len(gains) < period:
+        return out
+    avg_g = sum(gains[:period]) / period
+    avg_l = sum(losses[:period]) / period
+
+    def val(ag, al):
+        if al == 0:
+            return 50.0 if ag == 0 else 100.0
+        return 100 - 100 / (1 + ag / al)
+    out[period] = val(avg_g, avg_l)
+    for i in range(period + 1, len(closes)):
+        avg_g = (avg_g * (period - 1) + gains[i - 1]) / period
+        avg_l = (avg_l * (period - 1) + losses[i - 1]) / period
+        out[i] = val(avg_g, avg_l)
+    return out
+
+def strip_pixels(pg, top, h):
+    """Non-background pixels inside the RSI strip (x from padL to the
+    right edge, y top..top+h): the 30/70 dashed bands, the 50 line and
+    the cyan RSI line all draw there, so a drawn strip has thousands.
+    The canvas background is #0b1226."""
+    return pg.evaluate("""([top, h]) => {
+      const c = document.querySelector('#ind-canvas');
+      const ctx = c.getContext('2d');
+      const p = c._plot || { padL: 62 };
+      const w = c.clientWidth, dpr = window.devicePixelRatio || 1;
+      const x0 = Math.round(p.padL * dpr), x1 = Math.round((w - 24) * dpr);
+      const y0 = Math.round(top * dpr), y1 = Math.round((top + h) * dpr);
+      const img = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+      let n = 0;
+      for (let i = 0; i < img.length; i += 4) {
+        if (Math.abs(img[i] - 11) > 12 || Math.abs(img[i + 1] - 18) > 12 || Math.abs(img[i + 2] - 38) > 12) n++;
+      }
+      return n;
+    }""", [top, h])
+
+def check_rsi(pg, b):
+    """Desk pill RSI (Dec 10, 2026): toggle off by default, strip below
+    the chart with 30/70 bands, legend 'RSI (14) · weekly', computed
+    in the browser from weekly closes over the FULL shipped series
+    (not just the shown window)."""
+    ws = json.load(open(weekly_file('TSLA')))['weeks']
+    closes = [w['close'] for w in ws]
+    rsi_full = rsi_wilder(closes)
+    pg.goto(BASE + '/screener.html')
+    pg.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
+    pg.click('#screener-body .card[data-symbol="TSLA"]')
+    pg.wait_for_selector('#ind-modal.open', timeout=10000)
+    v = poll_view(pg, 52)
+    # Off by default: no strip, button unpressed.
+    ok('RSI off by default',
+       pg.get_attribute('button[data-enh="rsi"]', 'aria-pressed') == 'false')
+    ok('RSI no strip by default', v and v['rsiLen'] is None, str(v))
+    # Turn it on: strip covers the shown 52 weeks from the first week
+    # (full-series computation), last value matches the independent
+    # calculation, and the note carries the legend.
+    pg.click('button[data-enh="rsi"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('RSI on', pg.get_attribute('button[data-enh="rsi"]', 'aria-pressed') == 'true')
+    ok('RSI 1Y len', v and v['rsiLen'] == 52, str(v))
+    ok('RSI 1Y first', v and v['rsiFirst'] == 0, str(v))
+    ok('RSI 1Y last value',
+       v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_full[-1]) <= 0.05,
+       f"drawn {v and v['rsiLast']} vs python {rsi_full[-1]:.2f}")
+    ok('RSI strip height', v and v['rsiH'] == 56, str(v))
+    note = pg.inner_text('#ind-enh-note')
+    ok('RSI legend', 'RSI (14) · weekly:' in note, note[:160])
+    # The strip actually draws: bands + line pixels inside it.
+    px = strip_pixels(pg, v['rsiTop'], v['rsiH'])
+    ok('RSI strip pixels', px > 100, f'{px} non-background pixels')
+    # 6M: still first-week RSI and the same last value — the strip is
+    # computed on the full 267-week series, not re-seeded on the
+    # 26-week window (a window-only RSI would start at index 14 and
+    # end at a different value).
+    pg.click('button[data-range="26"]')
+    v = poll_view(pg, 26)
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('RSI 6M weeks', v and v['weeks'] == 26, str(v))
+    ok('RSI 6M len', v and v['rsiLen'] == 26, str(v))
+    ok('RSI 6M first', v and v['rsiFirst'] == 0, str(v))
+    ok('RSI 6M last value',
+       v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_full[-1]) <= 0.05,
+       f"drawn {v and v['rsiLast']} vs python {rsi_full[-1]:.2f}")
+    # All: 267 weeks, same last value.
+    pg.click('button[data-range="9999"]')
+    v = poll_view(pg, 267)
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('RSI All len', v and v['rsiLen'] == 267, str(v))
+    ok('RSI All last value',
+       v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_full[-1]) <= 0.05,
+       f"drawn {v and v['rsiLast']} vs python {rsi_full[-1]:.2f}")
+    # Toggle off: the strip goes away and the button unpresses.
+    pg.click('button[data-enh="rsi"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('RSI off again',
+       pg.get_attribute('button[data-enh="rsi"]', 'aria-pressed') == 'false')
+    ok('RSI no strip after off', v and v['rsiLen'] is None, str(v))
+    # SPCX (27 weeks): 13 values — the first lands at index 14 of
+    # the file, because RSI(14) needs 14 changes and SPCX has no
+    # pre-range prefix (its whole file is the shown window). The
+    # last value matches the independent calculation.
+    pg.goto(BASE + '/screener.html')
+    pg.wait_for_selector('#screener-body .card[data-symbol="SPCX"]', timeout=20000)
+    pg.click('#screener-body .card[data-symbol="SPCX"]')
+    pg.wait_for_selector('#ind-modal.open', timeout=10000)
+    v = poll_view(pg, 27)
+    pg.click('button[data-enh="rsi"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ws_s = json.load(open(weekly_file('SPCX')))['weeks']
+    rsi_s = rsi_wilder([w['close'] for w in ws_s])
+    ok('RSI SPCX len', v and v['rsiLen'] == 27, str(v))
+    ok('RSI SPCX first', v and v['rsiFirst'] == 14, str(v))
+    ok('RSI SPCX last value',
+       v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_s[-1]) <= 0.05,
+       f"drawn {v and v['rsiLast']} vs python {rsi_s[-1]:.2f}")
+    # 390px: the strip renders at phone width too.
+    pg390 = b.new_page(viewport={'width': 390, 'height': 844})
+    pg390.route('**/*', lambda r: r.abort()
+                if not r.request.url.startswith(BASE) else r.continue_())
+    pg390.goto(BASE + '/screener.html')
+    pg390.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
+    pg390.click('#screener-body .card[data-symbol="TSLA"]')
+    pg390.wait_for_selector('#ind-modal.open', timeout=10000)
+    pg390.click('button[data-enh="rsi"]')
+    pg390.wait_for_timeout(500)
+    v = view_state(pg390)
+    ok('RSI 390px strip', v and v['rsiLen'] == 52 and v['rsiH'] == 56, str(v))
+    pg390.close()
+
 def main():
     with sync_playwright() as p:
         b = p.chromium.launch()
@@ -508,6 +662,8 @@ def main():
         check_ranges_and_type(pg, 'GOLD', '#indicators-body .tile[data-symbol="GOLD"]')
         # Post-live review fixes (Grok Bot, Dec 10).
         check_fix_items(pg, b)
+        # Desk pill RSI (Dec 10, 2026).
+        check_rsi(pg, b)
         # 820px viewport (Site Launch saw right-edge labels overlap
         # there too): TSLA labels must still be >= 16px apart.
         pg820 = b.new_page(viewport={'width': 820, 'height': 900})
