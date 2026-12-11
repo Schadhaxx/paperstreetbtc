@@ -531,6 +531,27 @@ def strip_pixels(pg, top, h):
       return n;
     }""", [top, h])
 
+def label_cyan(pg, top, h, level):
+    """Cyan pixels inside a right-edge band label's box (x inside the
+    backing chip, y level +/- 6): the chip is drawn after the RSI
+    line, so a clean label has none — the line passes behind the
+    digits instead of striking through them."""
+    return pg.evaluate("""([top, h, level]) => {
+      const c = document.querySelector('#ind-canvas');
+      const ctx = c.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = c.clientWidth;
+      const ry = top + (100 - level) / 100 * h;
+      const x0 = Math.round((w - 38) * dpr), x1 = Math.round((w - 23) * dpr);
+      const y0 = Math.round((ry - 6) * dpr), y1 = Math.round((ry + 6) * dpr);
+      const img = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+      let n = 0;
+      for (let i = 0; i < img.length; i += 4) {
+        if (Math.abs(img[i] - 34) <= 30 && Math.abs(img[i + 1] - 211) <= 30 && Math.abs(img[i + 2] - 238) <= 30) n++;
+      }
+      return n;
+    }""", [top, h, level])
+
 def check_rsi(pg, b):
     """Desk pill RSI (Dec 10, 2026): toggle off by default, strip below
     the chart with 30/70 bands, legend 'RSI (14) · weekly', computed
@@ -567,7 +588,7 @@ def check_rsi(pg, b):
     px = strip_pixels(pg, v['rsiTop'], v['rsiH'])
     ok('RSI strip pixels', px > 100, f'{px} non-background pixels')
     # 6M: still first-week RSI and the same last value — the strip is
-    # computed on the full 267-week series, not re-seeded on the
+    # computed on the full shipped series, not re-seeded on the
     # 26-week window (a window-only RSI would start at index 14 and
     # end at a different value).
     pg.click('button[data-range="26"]')
@@ -580,15 +601,42 @@ def check_rsi(pg, b):
     ok('RSI 6M last value',
        v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_full[-1]) <= 0.05,
        f"drawn {v and v['rsiLast']} vs python {rsi_full[-1]:.2f}")
-    # All: 267 weeks, same last value.
+    # All: every week in the file, same last value.
     pg.click('button[data-range="9999"]')
-    v = poll_view(pg, 267)
+    v = poll_view(pg, len(ws))
     pg.wait_for_timeout(500)
     v = view_state(pg)
-    ok('RSI All len', v and v['rsiLen'] == 267, str(v))
+    ok('RSI All len', v and v['rsiLen'] == len(ws), str(v))
     ok('RSI All last value',
        v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_full[-1]) <= 0.05,
        f"drawn {v and v['rsiLast']} vs python {rsi_full[-1]:.2f}")
+    # Band labels are backed, so no cyan shows inside either box.
+    ok('RSI 30 label chip clean', label_cyan(pg, v['rsiTop'], v['rsiH'], 30) == 0, str(v))
+    ok('RSI 70 label chip clean', label_cyan(pg, v['rsiTop'], v['rsiH'], 70) == 0, str(v))
+    # Tap a mid-chart week: the pill shows that week's RSI, and a
+    # marker extends down into the strip (vertical line + ring).
+    box = pg.locator('#ind-canvas').bounding_box()
+    pg.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.35)
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    pill = pg.inner_text('#ind-pill')
+    ok('RSI tap pill shows value', 'RSI (14)' in pill, pill[:200])
+    ok('RSI tap selRsi matches twin',
+       v and v['selRsi'] is not None and v['selIdx'] is not None and abs(v['selRsi'] - rsi_full[v['selIdx']]) <= 0.05,
+       str(v))
+    mark = pg.evaluate("""() => {
+      const c = document.querySelector('#ind-canvas');
+      const ctx = c.getContext('2d');
+      const p = c._plot || { padL: 62, slot: 10 };
+      const v = window.IndicatorChart._view.view();
+      const dpr = window.devicePixelRatio || 1;
+      const sx = Math.round((p.padL + p.slot * v.selIdx + p.slot / 2) * dpr);
+      let n = 0;
+      const img = ctx.getImageData(sx - 1, Math.round(v.rsiTop * dpr), 3, Math.round(v.rsiH * dpr)).data;
+      for (let i = 0; i < img.length; i += 4) { if (img[i] > 200 && img[i + 1] > 200 && img[i + 2] > 200) n++; }
+      return n;
+    }""")
+    ok('RSI tap strip marker', mark > 20, f'{mark} near-white pixels in the selected column')
     # Toggle off: the strip goes away and the button unpresses.
     pg.click('button[data-enh="rsi"]')
     pg.wait_for_timeout(500)
@@ -596,25 +644,54 @@ def check_rsi(pg, b):
     ok('RSI off again',
        pg.get_attribute('button[data-enh="rsi"]', 'aria-pressed') == 'false')
     ok('RSI no strip after off', v and v['rsiLen'] is None, str(v))
-    # SPCX (27 weeks): 13 values — the first lands at index 14 of
-    # the file, because RSI(14) needs 14 changes and SPCX has no
-    # pre-range prefix (its whole file is the shown window). The
-    # last value matches the independent calculation.
+    # SPCX: the first RSI lands at index 14 of the file, because
+    # RSI(14) needs 14 changes and SPCX has no pre-range prefix
+    # (its whole file is the shown window). The last value matches
+    # the independent calculation. Lengths come from the file, not
+    # a hardcoded count — they move on the weekly roll.
+    ws_s = json.load(open(weekly_file('SPCX')))['weeks']
+    rsi_s = rsi_wilder([w['close'] for w in ws_s])
     pg.goto(BASE + '/screener.html')
     pg.wait_for_selector('#screener-body .card[data-symbol="SPCX"]', timeout=20000)
     pg.click('#screener-body .card[data-symbol="SPCX"]')
     pg.wait_for_selector('#ind-modal.open', timeout=10000)
-    v = poll_view(pg, 27)
+    v = poll_view(pg, len(ws_s))
     pg.click('button[data-enh="rsi"]')
     pg.wait_for_timeout(500)
     v = view_state(pg)
-    ws_s = json.load(open(weekly_file('SPCX')))['weeks']
-    rsi_s = rsi_wilder([w['close'] for w in ws_s])
-    ok('RSI SPCX len', v and v['rsiLen'] == 27, str(v))
+    ok('RSI SPCX len', v and v['rsiLen'] == len(ws_s), str(v))
     ok('RSI SPCX first', v and v['rsiFirst'] == 14, str(v))
     ok('RSI SPCX last value',
        v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_s[-1]) <= 0.05,
        f"drawn {v and v['rsiLast']} vs python {rsi_s[-1]:.2f}")
+    # Fallback note: 15+ weeks but a bad final close must NOT say
+    # "needs 15 weeks". Serve SPCX with its last close nulled on a
+    # fresh page and read the note — the RSI chain breaks at the end,
+    # so the last value is null while the file still holds 27 weeks.
+    ws_bad = json.load(open(weekly_file('SPCX')))
+    ws_bad['weeks'][-1]['close'] = None
+    pg_bad = b.new_page(viewport={'width': 1440, 'height': 900})
+    # The SPCX route is registered AFTER the catch-all: routes are
+    # consulted in reverse registration order, so a catch-all
+    # registered after it would continue the file request to the
+    # network and this one would never fire (the note then reads
+    # the real file's RSI). The glob ends in "*" because the stock
+    # file URL carries a ?v= cache-bust query (?v=20261210).
+    pg_bad.route('**/*', lambda r: r.abort()
+                 if not r.request.url.startswith(BASE) else r.continue_())
+    pg_bad.route('**/stock-weekly-SPCX.json*',
+                 lambda r: r.fulfill(status=200, content_type='application/json',
+                                     body=json.dumps(ws_bad)))
+    pg_bad.goto(BASE + '/screener.html')
+    pg_bad.wait_for_selector('#screener-body .card[data-symbol="SPCX"]', timeout=20000)
+    pg_bad.click('#screener-body .card[data-symbol="SPCX"]')
+    pg_bad.wait_for_selector('#ind-modal.open', timeout=10000)
+    pg_bad.click('button[data-enh="rsi"]')
+    pg_bad.wait_for_timeout(500)
+    note = pg_bad.inner_text('#ind-enh-note')
+    ok('RSI bad-final-close note', 'no value for the latest week' in note, note[:200])
+    ok('RSI bad-final-close note not needs-15', 'needs 15 weeks' not in note, note[:200])
+    pg_bad.close()
     # 390px: the strip renders at phone width too.
     pg390 = b.new_page(viewport={'width': 390, 'height': 844})
     pg390.route('**/*', lambda r: r.abort()
@@ -627,6 +704,41 @@ def check_rsi(pg, b):
     pg390.wait_for_timeout(500)
     v = view_state(pg390)
     ok('RSI 390px strip', v and v['rsiLen'] == 52 and v['rsiH'] == 56, str(v))
+    # IBIT 6M at 390px: the last RSI is ~26.5, so the cyan line runs
+    # right through the "30" band label's box — with the backing chip
+    # no cyan pixel may show inside the label box.
+    pg390.goto(BASE + '/screener.html')
+    pg390.wait_for_selector('#screener-body .card[data-symbol="IBIT"]', timeout=20000)
+    pg390.click('#screener-body .card[data-symbol="IBIT"]')
+    pg390.wait_for_selector('#ind-modal.open', timeout=10000)
+    pg390.click('button[data-range="26"]')
+    v = poll_view(pg390, 26)
+    pg390.click('button[data-enh="rsi"]')
+    pg390.wait_for_timeout(500)
+    v = view_state(pg390)
+    ok('RSI IBIT 6M last ~26.5', v and v['rsiLast'] is not None and abs(v['rsiLast'] - 26.48) <= 0.5, str(v))
+    ok('RSI IBIT 30 label chip clean 390px', label_cyan(pg390, v['rsiTop'], v['rsiH'], 30) == 0, str(v))
+    # 844x390 landscape with Volume + RSI + MA + Trendlines: the
+    # panes shrink to 40px so the price plot keeps ~104px, and the
+    # right-edge price labels stay inside the plot (above the strip).
+    pgL = b.new_page(viewport={'width': 844, 'height': 390})
+    pgL.route('**/*', lambda r: r.abort()
+               if not r.request.url.startswith(BASE) else r.continue_())
+    pgL.goto(BASE + '/screener.html')
+    pgL.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
+    pgL.click('#screener-body .card[data-symbol="TSLA"]')
+    pgL.wait_for_selector('#ind-modal.open', timeout=10000)
+    for enh in ('volume', 'rsi', 'ma', 'ta'):
+        pgL.click('button[data-enh="%s"]' % enh)
+    pgL.wait_for_timeout(500)
+    v = view_state(pgL)
+    drawn = poll_drawn(pgL)
+    ok('RSI landscape panes 40px', v and v['rsiH'] == 40, str(v))
+    labs = drawn.get('labelYs') if drawn else []
+    ok('RSI landscape labels above strip',
+       v and labs and all(y < v['rsiTop'] for y in labs),
+       f"labels={labs} rsiTop={v and v['rsiTop']}")
+    pgL.close()
     pg390.close()
 
 def main():

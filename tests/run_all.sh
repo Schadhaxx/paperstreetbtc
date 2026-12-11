@@ -92,6 +92,7 @@ run ta_lines_desk_py python3 tests/test_ta_lines_desk.py                        
 run ta_backfill_weekly python3 tests/test_ta_backfill_weekly.py                     # skunkworks TA 2.0: Desk weekly files backfilled to 200+ weeks, shipped 50 untouched (SPCX/IBIT short)
 run ta_lines_desk_js node tests/test_ta_lines_desk.js                           # skunkworks TA 2.0: panel _ta.valueAt sloped-line maths vs the ta-lines-desk.json fixture
 run ta_lines_desk_ma node tests/test_ta_lines_desk_ma.js                           # skunkworks TA 2.0: weekly SMA/EMA moving averages on the Desk modals (20/50/200, backfilled files)
+run ta_rsi_js node tests/test_ta_lines_desk_rsi.js                              # Desk pill RSI (Dec 2026): enhRSI known-answer vector + edge cases (null/NaN re-seed, flat 50, all-gain 100, all-loss 0, <15 bars)
 run ta_desk_draw python3 tests/test_ta_desk_draw.py                         # PR #63 review (Site Launch): headless modal drawing — sloped lines >=2 pts in canvas, ends match the fixture, SPCX note, pattern hints
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
 run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr27 loader, wr27 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
