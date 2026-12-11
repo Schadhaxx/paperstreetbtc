@@ -15,7 +15,7 @@ High/low and Drawdown buttons were removed).
 
 Ranges + line (Dec 10, 2026): the Range control (6M / 1Y / 2Y / All)
 re-slices the shipped file, so the same end-value checks run at All
-(267 weeks), 2Y (104) and 6M (26) with the offset recomputed per range.
+(full file), 2Y (104) and 6M (26) with the offset recomputed per range.
 The Line/Candles type switch draws a polyline through weekly closes
 in Line mode (test hook: linePoints) and candles in Candles mode.
 The Zoom toggle (last 12 weeks) was removed — the Range control covers
@@ -273,8 +273,9 @@ def check_fix_items(pg, b):
     pg.click('#screener-body .card[data-symbol="TSLA"]')
     pg.wait_for_selector('#ind-modal.open', timeout=10000)
     pg.click('button[data-range="9999"]')
-    v = poll_view(pg, 267)
-    ok('reopen All weeks', v and v['weeks'] == 267, str(v))
+    tsla_n = range_split('TSLA', 9999)[0]
+    v = poll_view(pg, tsla_n)
+    ok('reopen All weeks', v and v['weeks'] == tsla_n, str(v))
     pg.click('#ind-close')
     pg.wait_for_timeout(300)
     pg.click('#screener-body .card[data-symbol="TSLA"]')
@@ -287,7 +288,7 @@ def check_fix_items(pg, b):
     ok('1Y title says 1Y', '1Y' in title and '2026' not in title, title)
     # 3. MA buttons after switching symbols with MAs on: TSLA -> PLTR
     # -> GOLD. The 200-week button must be enabled once the new file
-    # loads (both files hold 267 weeks, so the old code never
+    # loads (both files hold the same week count, so the old code never
     # re-synced and left the "this chart has 0" disabled state).
     pg.click('button[data-enh="ma"]')
     pg.wait_for_timeout(500)
@@ -379,14 +380,15 @@ def check_fix_items(pg, b):
     ok('Candles title back', 'candles' in title.lower(), title)
     ok('Patterns enabled in Candles',
        pg.is_enabled('button[data-enh="patterns"]'))
-    # 7. SPCX (27 weeks): ranges longer than the file are disabled,
+    # 7. SPCX (short file): ranges longer than the file are disabled,
     # except All.
     pg.goto(BASE + '/screener.html')
     pg.wait_for_selector('#screener-body .card[data-symbol="SPCX"]', timeout=20000)
     pg.click('#screener-body .card[data-symbol="SPCX"]')
     pg.wait_for_selector('#ind-modal.open', timeout=10000)
-    v = poll_view(pg, 27)
-    ok('SPCX weeks', v and v['weeks'] == 27, str(v))
+    spcx_n = range_split('SPCX', 9999)[0]
+    v = poll_view(pg, spcx_n)
+    ok('SPCX weeks', v and v['weeks'] == spcx_n, str(v))
     ok('SPCX 6M enabled', pg.is_enabled('button[data-range="26"]'))
     ok('SPCX 1Y disabled', not pg.is_enabled('button[data-range="52"]'))
     ok('SPCX 2Y disabled', not pg.is_enabled('button[data-range="104"]'))
@@ -438,8 +440,9 @@ def check_fix_items(pg, b):
     pg.wait_for_selector('#ind-modal.open', timeout=10000)
     pg.click('button[data-enh="ta"]')
     pg.click('button[data-range="9999"]')
-    v = poll_view(pg, 267)
-    ok('PLTR All weeks', v and v['weeks'] == 267, str(v))
+    pltr_n = range_split('PLTR', 9999)[0]
+    v = poll_view(pg, pltr_n)
+    ok('PLTR All weeks', v and v['weeks'] == pltr_n, str(v))
     check_ends(pg, 'PLTR', 0, 'All')
     # 1 (follow-up). 2Y/All at 390px: ticks are chosen by calendar
     # month, so every January in the shown window gets its year
@@ -454,7 +457,7 @@ def check_fix_items(pg, b):
     pg390.wait_for_selector('#ind-modal.open', timeout=10000)
     for tag, n in (('2Y', 104), ('All', 9999)):
         pg390.click(f'button[data-range="{n}"]')
-        want = 104 if n == 104 else 267
+        want = 104 if n == 104 else len(ws_all)
         v = poll_view(pg390, want)
         ok(f'390px {tag} weeks', v and v['weeks'] == want, str(v))
         labs = []
@@ -667,7 +670,7 @@ def check_rsi(pg, b):
     # Fallback note: 15+ weeks but a bad final close must NOT say
     # "needs 15 weeks". Serve SPCX with its last close nulled on a
     # fresh page and read the note — the RSI chain breaks at the end,
-    # so the last value is null while the file still holds 27 weeks.
+    # so the last value is null while the file still holds its full week count.
     ws_bad = json.load(open(weekly_file('SPCX')))
     ws_bad['weeks'][-1]['close'] = None
     pg_bad = b.new_page(viewport={'width': 1440, 'height': 900})
