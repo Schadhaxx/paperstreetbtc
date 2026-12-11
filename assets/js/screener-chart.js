@@ -449,10 +449,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         /* SPCX (basis 'listing') is off the YTD view only while the
            year base predates its listing (2026: base 31 Dec 2025 <
            12 Jun 2026). From the first 2027 session the base is
-           31 Dec 2026, after its listing, so it joins the view. Any
-           symbol whose first close is after the year base is excluded
-           the same way. */
-        if (ser.dates[0] > target) { excluded.push(sym); return; }
+           31 Dec 2026, after its listing, so it joins the view.
+           Only listing-basis symbols are excluded this way: any
+           other symbol whose series starts after the base is
+           rebased on its explicit baseClose by cmpRebase instead
+           (startAt -1 branch) — the old blanket exclusion blanked
+           the whole YTD view. */
+        if (ser.basis === 'listing' && ser.dates[0] > target) { excluded.push(sym); return; }
         explicit = ser.baseClose;
       } else {
         var hit = CmpMath.lastOnOrBefore(ser.dates, target);
