@@ -894,8 +894,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   function modalAriaLabel() {
     if (!state.cfg) return '';
     if (state.cfg.stock) return yearTitle();
-    var y = modalYear();
-    return 'Indicator ' + (y ? y + ' ' : '') + 'weekly ' + (chartType === 'line' ? 'line chart' : 'candle chart');
+    // The range label, not the calendar year: the title says 1Y, so
+    // the label must too ("Indicator 2026 weekly" disagrees with it).
+    return 'Indicator ' + rangeTitleWord() + ' weekly ' + (chartType === 'line' ? 'line chart' : 'candle chart');
   }
   function canvasAriaLabel() {
     if (!state.cfg) return '';
@@ -930,9 +931,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   }
   function syncRangeUI() {
     var full = state.fullWeeks ? state.fullWeeks.length : 0;
+    // A chosen range longer than the file shows every week in it —
+    // the same chart as All — so All is the pressed button, not the
+    // disabled overlong one (SPCX: 1Y pressed while disabled).
+    var overlong = full > 0 && rangeWeeks !== 9999 && rangeWeeks > full;
     document.querySelectorAll('[data-range]').forEach(function (b) {
       var n = parseInt(b.getAttribute('data-range'), 10);
-      var on = n === rangeWeeks;
+      var on = overlong ? (n === 9999) : (n === rangeWeeks);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.classList.toggle('active', on);
       // A range longer than the shipped file shows the same chart as
@@ -1645,16 +1650,49 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     }
     // Month labels: one per month, in both modes. On long ranges
     // (2Y/All) the months would smear into each other and read with
-    // no year ("Nov Aug Mar Oct May Dec Jul Feb Sep"), so label
-    // evenly spaced ticks instead — a fixed week step chosen so
-    // neighbours sit at least ~48px apart — and give each January
-    // its year ("Jan 2026").
+    // no year ("Nov Aug Mar Oct May Dec Jul Feb Sep"), so ticks are
+    // chosen by calendar month instead of week index: every month
+    // start is a candidate, every January is always labelled with
+    // its year, and the other months fill in only where their label
+    // does not overlap a neighbour — week-index stepping skipped
+    // most Januaries, so their year never showed. Positions are the
+    // clamped label boxes, so edge labels cannot collide either.
     var longRange = rangeWeeks >= 104;
-    var tickStep = 1;
+    var tickLabs = null;
     if (longRange) {
-      var slotW = plotW / Math.max(1, n);
-      tickStep = Math.max(Math.ceil(n / 12), Math.ceil(48 / Math.max(slotW, 0.01)));
+      ctx.font = '10px -apple-system, system-ui, sans-serif';
+      var monNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      var starts = [];
+      var lastKey = null;
+      dw.forEach(function (w, i) {
+        var thu = new Date(w.monday.getTime() + 3 * 86400000);
+        var key = thu.getUTCFullYear() + '-' + thu.getUTCMonth();
+        if (key !== lastKey) {
+          var lab = monNames[thu.getUTCMonth()];
+          if (thu.getUTCMonth() === 0) lab += ' ' + thu.getUTCFullYear();
+          var cx0 = padL + slot * i + slot / 2;
+          var tw0 = ctx.measureText(lab).width;
+          // No left floor: the y-axis labels sit above the plot
+          // bottom (padB), so the x-label row is free left of padL.
+          // Flooring at padL pushed the first label right into its
+          // neighbour (Jan 2022 into Jan 2023 at 390px All); the
+          // right clamp stays, and 2px keeps labels on-canvas.
+          starts.push({ i: i, thu: thu, lab: lab, lx: Math.max(2, Math.min(cx0 - tw0 / 2, cssW - padR - tw0)), tw: tw0 });
+          lastKey = key;
+        }
+      });
+      var picked = [];
+      starts.forEach(function (s) { if (s.thu.getUTCMonth() === 0) picked.push(s); });
+      starts.forEach(function (s) {
+        if (s.thu.getUTCMonth() === 0) return;
+        var clear = picked.every(function (t) { return s.lx >= t.lx + t.tw + 4 || t.lx >= s.lx + s.tw + 4; });
+        if (clear) picked.push(s);
+      });
+      picked.sort(function (a, b) { return a.i - b.i; });
+      tickLabs = {};
+      picked.forEach(function (s) { tickLabs[s.i] = { text: s.lab, x: s.lx, w: s.tw }; });
     }
+    var axisLabs = [];
     dw.forEach(function (w, i) {
       var cx = padL + slot * i + slot / 2;
       var thu = new Date(w.monday.getTime() + 3 * 86400000);
@@ -1663,19 +1701,18 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       ctx.fillStyle = psC('#94a3b8','#475569');
       ctx.font = '10px -apple-system, system-ui, sans-serif';
       if (longRange) {
-        if (i % tickStep !== 0) return;
-        var lab = monName;
-        if (thu.getUTCMonth() === 0) lab += ' ' + thu.getUTCFullYear();
-        var tw = ctx.measureText(lab).width;
-        var lx = Math.max(padL, Math.min(cx - tw / 2, cssW - padR - tw));
-        ctx.fillText(lab, lx, cssH - 10);
+        var tl = tickLabs[i];
+        if (!tl) return;
+        ctx.fillText(tl.text, tl.x, cssH - 10);
+        axisLabs.push(tl);
       } else if (!seenMonths[mkey]) {
         seenMonths[mkey] = true;
         var lx2 = Math.max(padL, Math.min(cx - 9, cssW - padR - 22));
-        if (lx2 >= lastLabX + 24) { ctx.fillText(monName, lx2, cssH - 10); lastLabX = lx2; }
+        if (lx2 >= lastLabX + 24) { ctx.fillText(monName, lx2, cssH - 10); lastLabX = lx2; axisLabs.push({ text: monName, x: lx2, w: ctx.measureText(monName).width }); }
       }
       ctx.font = '11px -apple-system, system-ui, sans-serif';
     });
+    state.axisLabels = axisLabs;
     // Enhancements, drawn over the candles: Bollinger bands (mockup 3).
     // Bands are computed on the shipped weeks only, so index the last
     // shipped shown week — not n - 1, which is the appended desk-live
@@ -2236,5 +2273,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   });
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null }; } } };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, axisLabels: state.axisLabels || null }; } } };
 })();

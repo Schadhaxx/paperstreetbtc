@@ -38,6 +38,7 @@ Usage: python3 tests/test_ta_desk_draw.py
 Exit 1 on any failure.
 """
 import http.server, json, os, socketserver, threading
+from datetime import date, timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -134,6 +135,18 @@ def poll_view(page, want_weeks, timeout_ms=10000):
             return v
         page.wait_for_timeout(250)
     return view_state(page)
+
+def wait_plot(page, timeout_ms=10000):
+    """Wait until the canvas has a _plot (draw ran). resetModalVisuals
+    deletes _plot on every open, so reading it right after
+    #ind-modal.open appears races the draw and throws TypeError
+    (the check_fix_items flake, ~2 runs in 3)."""
+    for _ in range(timeout_ms // 250):
+        p = page.evaluate("() => { const c = document.querySelector('#ind-canvas'); return c._plot || null; }")
+        if p:
+            return p
+        page.wait_for_timeout(250)
+    return None
 
 def check_ends(page, sym, offset, tag):
     """Sloped-line end values at the current range (TA must be on)."""
@@ -242,7 +255,10 @@ def check_fix_items(pg, b):
     """Post-live review fixes (Grok Bot, Dec 10): same-symbol reopen,
     MA buttons after a symbol switch, Bollinger after a range change,
     pill after a range change, Line-mode labels, SPCX ranges, 390px
-    Type/Range groups, PLTR All label spacing."""
+    Type/Range groups, PLTR All label spacing. Follow-up (Grok Bot
+    PR #65 review): calendar-month ticks with every January labelled
+    at 390px on 2Y/All, disabled button styles, SPCX All pressed,
+    GOLD modal label uses the range, and the _plot wait (flake fix)."""
     # 1. Same-symbol reopen: TSLA, pick All, close, reopen -> 1Y/52.
     pg.goto(BASE + '/screener.html')
     pg.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
@@ -286,6 +302,11 @@ def check_fix_items(pg, b):
         t = pg.get_attribute('button[data-maperiod="200"]', 'title')
         ok(f'MA 200 no stale title {sym}',
            t is None or 'this chart has 0' not in t, str(t))
+    # 5 (follow-up). GOLD modal aria-label uses the range label like
+    # the title ("Indicator 1Y weekly ..."), not the calendar year.
+    lab = pg.get_attribute('#ind-modal', 'aria-label') or ''
+    ok('GOLD modal label uses range',
+       '1Y' in lab and '2026' not in lab, lab)
     # 2. Bollinger after a range change (GOLD still open, MAs on):
     # weekly bands must start at the first shown week at any range,
     # and the daily bands must be rebuilt to the new window length.
@@ -319,7 +340,7 @@ def check_fix_items(pg, b):
     pg.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
     pg.click('#screener-body .card[data-symbol="TSLA"]')
     pg.wait_for_selector('#ind-modal.open', timeout=10000)
-    plot = pg.evaluate("() => { const c = document.querySelector('#ind-canvas'); return c._plot; }")
+    plot = wait_plot(pg)
     box = pg.locator('#ind-canvas').bounding_box()
     pg.mouse.click(box['x'] + plot['padL'] + plot['slot'] * 5 + plot['slot'] / 2,
                    box['y'] + 180)
@@ -342,6 +363,8 @@ def check_fix_items(pg, b):
        pg.get_attribute('#ind-canvas', 'aria-label'))
     ok('Patterns disabled in Line',
        not pg.is_enabled('button[data-enh="patterns"]'))
+    op = pg.evaluate("() => getComputedStyle(document.querySelector('button[data-enh=\"patterns\"]')).opacity")
+    ok('Patterns disabled style in Line', op == '0.4', str(op))
     pg.click('button[data-charttype="candles"]')
     pg.wait_for_timeout(500)
     title = pg.inner_text('#ind-title')
@@ -360,6 +383,15 @@ def check_fix_items(pg, b):
     ok('SPCX 1Y disabled', not pg.is_enabled('button[data-range="52"]'))
     ok('SPCX 2Y disabled', not pg.is_enabled('button[data-range="104"]'))
     ok('SPCX All enabled', pg.is_enabled('button[data-range="9999"]'))
+    # 7 (follow-up). The overlong default 1Y is disabled, so All —
+    # the view the chart actually shows — is the pressed button,
+    # and the disabled 1Y must look disabled.
+    ok('SPCX 1Y not pressed',
+       pg.get_attribute('button[data-range="52"]', 'aria-pressed') == 'false')
+    ok('SPCX All pressed',
+       pg.get_attribute('button[data-range="9999"]', 'aria-pressed') == 'true')
+    op = pg.evaluate("() => getComputedStyle(document.querySelector('button[data-range=\"52\"]')).opacity")
+    ok('SPCX 1Y disabled style', op == '0.4', str(op))
     # 12. 390px: each Type/Range label stays on the same row as its
     # buttons, and the groups carry role + aria-label.
     ok('Type group role', pg.get_attribute('#ind-type-mode', 'role') == 'group')
@@ -401,6 +433,47 @@ def check_fix_items(pg, b):
     v = poll_view(pg, 267)
     ok('PLTR All weeks', v and v['weeks'] == 267, str(v))
     check_ends(pg, 'PLTR', 0, 'All')
+    # 1 (follow-up). 2Y/All at 390px: ticks are chosen by calendar
+    # month, so every January in the shown window gets its year
+    # label, and no two labels overlap.
+    ws_all = json.load(open(weekly_file('TSLA')))['weeks']
+    pg390 = b.new_page(viewport={'width': 390, 'height': 844})
+    pg390.route('**/*', lambda r: r.abort()
+                if not r.request.url.startswith(BASE) else r.continue_())
+    pg390.goto(BASE + '/screener.html')
+    pg390.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
+    pg390.click('#screener-body .card[data-symbol="TSLA"]')
+    pg390.wait_for_selector('#ind-modal.open', timeout=10000)
+    for tag, n in (('2Y', 104), ('All', 9999)):
+        pg390.click(f'button[data-range="{n}"]')
+        want = 104 if n == 104 else 267
+        v = poll_view(pg390, want)
+        ok(f'390px {tag} weeks', v and v['weeks'] == want, str(v))
+        labs = []
+        for _ in range(40):
+            v = view_state(pg390)
+            if v and v.get('axisLabels') and any(
+                    'Jan 20' in (l.get('text') or '') for l in v['axisLabels']):
+                labs = v['axisLabels']
+                break
+            pg390.wait_for_timeout(250)
+        else:
+            v = view_state(pg390)
+            labs = (v or {}).get('axisLabels') or []
+        texts = [l['text'] for l in labs]
+        shown = ws_all[-want:] if n != 9999 else ws_all
+        jan_years = set()
+        for w in shown:
+            d = date.fromisoformat(w['monday']) + timedelta(days=3)
+            if d.month == 1:
+                jan_years.add(d.year)
+        for y in sorted(jan_years):
+            ok(f'390px {tag} Jan {y} labelled', f'Jan {y}' in texts, str(texts))
+        xs = sorted((l['x'], l['x'] + l['w']) for l in labs)
+        ok(f'390px {tag} labels spaced',
+           all(b0 >= a1 - 1 for (_, a1), (b0, _) in zip(xs, xs[1:])),
+           str(texts))
+    pg390.close()
 
 def main():
     with sync_playwright() as p:
@@ -471,7 +544,7 @@ def main():
         if len(ws52) >= 2:
             ok('patterns candle found', pidx is not None)
         if pidx is not None:
-            plot = pg.evaluate("() => { const c = document.querySelector('#ind-canvas'); return c._plot; }")
+            plot = wait_plot(pg)
             box = pg.locator('#ind-canvas').bounding_box()
             pg.mouse.click(box['x'] + plot['padL'] + plot['slot'] * pidx + plot['slot'] / 2,
                            box['y'] + 180)
