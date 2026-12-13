@@ -10,6 +10,121 @@ var P=window.__BTCP;if(!P||P.panelReady)return;
 var $=P.$,U=P.U,RAW=P.RAW,pill=P.pill,menu=P.menu,live=P.live,fmt=P.fmt,curVal=P.curVal,curSym=P.curSym,cadTag=P.cadTag,CUR=P.CUR,mp=P.mp;
 var INLINEHOST=document.getElementById('bcInline');
 var INLINE=!!INLINEHOST;
+/* ===== BTC chart price line (13 Dec 2026) =====
+   A horizontal marker at the pointer's exact Y (mouse hover) or at a
+   tapped price, with an opaque right-edge chip reading the exact price
+   at that Y — never snapped to the nearest close. Shared by the popup
+   and the /clock/ inline chart (same panel), in line and candle views.
+   Compare mode (% axis, incl. auto-log 10Y/Max) hides it: a % axis has
+   no BTC price to read. The tapped value is stored in USD (not as a Y),
+   so a live tick / pinch rescale moves the line with the axis and the
+   chip still reads through the bridge fmt() (CAD parity on /clock/);
+   if the rescaled Y falls outside the plot the line hides (never
+   clamps to the edge) until a later rescale brings it back.
+   Geometry is the FINAL axis of the last draw — post nice-tick snap and
+   headroom — stored on lineGeom (line views) and CAND_AXIS (candles,
+   linear only, separate from the per-candle CANDGEOM). */
+var PL_HOVER_Y=null; /* mouse pointer Y in canvas CSS px, null = no hover */
+var PL_TAP_USD=null; /* tapped price in USD, null = none */
+var PL_LAST=null; /* last drawn marker {visible,y,price,labelY,text,source} (test hook) */
+var PL_TOL=8; /* second tap within this many px of the tapped line clears it */
+var CAND_AXIS=null; /* candle axis geometry {lo,hi,log:false,T,ih,L,iw,sx:false,liveTag} */
+function plGeomOk(g){return !!g&&isFinite(g.lo)&&isFinite(g.hi)&&g.hi>g.lo&&isFinite(g.T)&&g.ih>0;}
+function plPriceAtY(g,y){
+  if(!plGeomOk(g)||!isFinite(y)||y<g.T||y>g.T+g.ih)return null;
+  var f=1-(y-g.T)/g.ih;
+  if(g.log){
+    if(!(g.lo>0)||!(g.hi>0))return null;
+    var llo=Math.log10(g.lo),lhi=Math.log10(g.hi);
+    if(!(lhi>llo))return null;
+    return Math.pow(10,llo+f*(lhi-llo));
+  }
+  var v=g.lo+f*(g.hi-g.lo);
+  return v<0?0:v; /* linear $0 floor: a price axis never reads below $0 */
+}
+function plYAtPrice(g,v){
+  if(!plGeomOk(g)||!isFinite(v))return null;
+  if(g.log){
+    if(!(g.lo>0)||!(g.hi>0)||!(v>0))return null;
+    var llo=Math.log10(g.lo),lhi=Math.log10(g.hi);
+    if(!(lhi>llo))return null;
+    return g.T+g.ih*(1-(Math.log10(v)-llo)/(lhi-llo));
+  }
+  return g.T+g.ih*(1-(v-g.lo)/(g.hi-g.lo));
+}
+function plClampLabelY(g,y){return Math.max(g.T+9,Math.min(g.T+g.ih-9,y));}
+function clearPriceLine(){PL_HOVER_Y=null;PL_TAP_USD=null;PL_LAST=null;}
+function plState(){return {hoverY:PL_HOVER_Y,tapUsd:PL_TAP_USD,last:PL_LAST};}
+/* Tap placement shared by line + candle press-end handlers. Returns
+   'placed' | 'cleared' | 'outside' | 'none'. A second tap within
+   PL_TOL px of the existing line clears it; any other in-plot tap
+   moves it to the exact down-Y price. */
+function plTapAt(g,y){
+  if(!plGeomOk(g)||g.sx)return 'none';
+  if(!isFinite(y)||y<g.T||y>g.T+g.ih){clearPriceLine();return 'outside';}
+  var price=plPriceAtY(g,y);
+  if(price==null)return 'none';
+  if(PL_TAP_USD!=null){
+    var ey=plYAtPrice(g,PL_TAP_USD);
+    if(ey!=null&&Math.abs(y-ey)<=PL_TOL){PL_TAP_USD=null;PL_HOVER_Y=null;PL_LAST=null;return 'cleared';}
+  }
+  PL_TAP_USD=price;PL_HOVER_Y=null;
+  return 'placed';
+}
+/* Draw the marker over the finished chart. Callers draw it AFTER
+   taAfterDraw (so it sits over TA overlays and the static right-edge
+   tags — overlap is fine, the opaque chip covers them; the static
+   tags are spread by ltlSpreadTags WITHOUT the marker, so they never
+   jitter as the pointer moves) and BEFORE the tooltip (tooltip on
+   top). Hover (exact pointer Y) wins over the tapped price while the
+   mouse is in the plot; the tapped line returns on mouse-leave. */
+function drawPriceLine(ctx,g){
+  PL_LAST=null;
+  if(!plGeomOk(g))return null;
+  if(g.sx){PL_LAST={visible:false,source:null,price:null,y:null,reason:'compare'};return null;}
+  var y=null,price=null,source=null;
+  if(PL_HOVER_Y!=null&&PL_HOVER_Y>=g.T&&PL_HOVER_Y<=g.T+g.ih){
+    y=PL_HOVER_Y;price=plPriceAtY(g,y);source='hover';
+  }else if(PL_TAP_USD!=null){
+    var ty=plYAtPrice(g,PL_TAP_USD);
+    if(ty==null||ty<g.T||ty>g.T+g.ih){PL_LAST={visible:false,source:'tap',price:PL_TAP_USD,y:ty,reason:'out-of-plot'};return null;}
+    y=ty;price=PL_TAP_USD;source='tap';
+  }
+  if(y==null||price==null||!isFinite(price))return null;
+  var L=g.L,iw=g.iw,col=psC('#f97316','#c2410c');
+  ctx.save();
+  ctx.strokeStyle=col;ctx.lineWidth=1;ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(L+iw,y);ctx.stroke();ctx.setLineDash([]);
+  var text=fmt(price);
+  ctx.font='bold 11px Inter, sans-serif';
+  var tw=ctx.measureText(text).width+14,th=18;
+  var tx=L+iw-2-tw,cy=plClampLabelY(g,y);
+  /* Candles: keep the chip off the LIVE price tag when it can step
+     aside inside the clamped label range; the line itself stays exact. */
+  var lt=g.liveTag;
+  if(lt&&tx<lt.x+lt.w&&tx+tw>lt.x&&cy-th/2<lt.y+lt.h&&cy+th/2>lt.y){
+    var above=lt.y-th/2-2,below=lt.y+lt.h+th/2+2,cands=[];
+    if(above>=g.T+9)cands.push(above);
+    if(below<=g.T+g.ih-9)cands.push(below);
+    if(cands.length)cy=cands.sort(function(a,b){return Math.abs(a-y)-Math.abs(b-y);})[0];
+  }
+  ctx.fillStyle=psC('#070b18','#f6f8fb'); /* opaque PaperStreet chip */
+  ctx.strokeStyle=col;ctx.lineWidth=1;
+  ctx.beginPath();ctx.rect(tx,cy-th/2,tw,th);ctx.fill();ctx.stroke();
+  ctx.fillStyle=psC('#e8eef7','#0f172a');ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.fillText(text,tx+7,cy+0.5);
+  ctx.restore();
+  PL_LAST={visible:true,source:source,price:price,y:y,labelY:cy,text:text,chip:{x:tx,y:cy-th/2,w:tw,h:th}};
+  return PL_LAST;
+}
+/* Pure helpers + state for the unit test (tests/test_btc_price_line.js)
+   and the browser harness. Not used by live code paths. */
+window.__BTC_PRICE_LINE={priceAtY:plPriceAtY,yAtPrice:plYAtPrice,clampLabelY:plClampLabelY,
+  format:function(v){return fmt(v);},tapAt:plTapAt,draw:drawPriceLine,clear:clearPriceLine,
+  state:plState,tolerance:PL_TOL,
+  geom:function(){return candViewActive()?CAND_AXIS:lineGeom;},
+  setTapUsd:function(v){PL_TAP_USD=(typeof v==='number'&&isFinite(v))?v:null;},
+  setHoverY:function(y){PL_HOVER_Y=(typeof y==='number'&&isFinite(y))?y:null;}};
 /* data */
 /* Skunkworks 200-week MA prototype (test branch only): the 200-week
    moving average from tools/ta_ma200.py (ta-ma200.json fixture,
@@ -483,7 +598,7 @@ function zoomFracIndex(x){
   return Math.max(0,Math.min(ZOOMGEOM.n-1,idx));
 }
 function zoomActiveView(){return !!dlg&&!dlg.hidden&&(candViewActive()||lineDrawn);}
-function clearZoomSelection(){clearCandState();lineHover=-1;}
+function clearZoomSelection(){clearCandState();lineHover=-1;PL_HOVER_Y=null;}
 function redrawZoom(){
   syncZoomButtons();
   if(candViewActive()){redrawCandles();return;}
@@ -518,7 +633,7 @@ function bindZoomListeners(c){
   /* Double-click (desktop) resets to the full range. */
   c.addEventListener('dblclick',function(){
     if(!zoomActiveView())return;
-    zoomReset();clearZoomSelection();redrawZoom();
+    zoomReset();clearZoomSelection();clearPriceLine();redrawZoom();
   });
   /* Two-finger pinch (touch): Touch Events with a non-passive touchmove
      that only preventDefaults while two fingers are down — one finger
@@ -566,7 +681,7 @@ function bindZoomListeners(c){
         lastTap=null;
         if(zoomActiveView()&&!zoomIsFull()){
           pinchSuppressUntil=now+300;
-          zoomReset();clearZoomSelection();redrawZoom();
+          zoomReset();clearZoomSelection();clearPriceLine();redrawZoom();
         }
       }else lastTap=tap;
     }
@@ -677,16 +792,39 @@ function drawCandles1D(candles,label,per){
      overlay clip hides them), while closes/times stay full so the
      indicators are computed on the whole series. */
   TAGEOM={kind:'candles-1d',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+  CAND_AXIS={lo:lo,hi:hi,log:false,T:T,ih:ih,L:L,iw:iw,sx:false,liveTag:null}; /* final post-tick axis for the price line */
   taAfterDraw('candles-1d');
+  drawPriceLine(ctx,CAND_AXIS); /* after TA overlays; the OHLC pill (DOM) stays on top */
   ZOOMGEOM={x0:X(v0),x1:X(v1),z0:zw.a,z1:zw.b,n:candles.length};
   /* interaction listeners, attached once (shared with the range candle view) */
   bindCandListeners(c);
   FALLBACK_NOTE='';
   return true;
 }
+/* Price line: a page scroll (or a touch-drag starting outside the
+   canvas) clears the marker, same dismissal family as the sticky
+   tooltip. Bound once per canvas from both listener binders. */
+function bindPriceLineScrollClear(c){
+  if(c._plScrollBound)return;
+  c._plScrollBound=true;
+  var clear=function(e){
+    /* The range-pill row scrolls itself back to the active pill on
+       drawDaily (live ticks included) — that is not a page scroll and
+       must not clear a tapped line. */
+    if(e&&e.target&&e.target.id==='bcRgs')return;
+    if(PL_TAP_USD==null&&PL_HOVER_Y==null)return;
+    clearPriceLine();
+    if(candViewActive())redrawCandles();
+    else if(lineDrawn)redrawNativeLine();
+  };
+  window.addEventListener('scroll',clear,{passive:true,capture:true});
+  document.addEventListener('touchmove',function(e){if(!c.contains(e.target))clear();},{passive:true});
+}
 function bindCandListeners(c){
   if(c._candBound)return;
   c._candBound=true;
+  bindPriceLineScrollClear(c);
+  nativeThemeWatch();
   var pick=function(evt){var r=c.getBoundingClientRect(),x=(evt.clientX-r.left);var best=-1,bd=1e9;CANDGEOM.forEach(function(g,i){var d=Math.abs(g.x-x);if(d<bd){bd=d;best=i;}});return best;};
   /* Guard: in a line view this canvas holds the native line chart, not candles.
      Without the guard, hover/click here used stale CANDGEOM and repainted
@@ -735,6 +873,25 @@ function bindCandListeners(c){
      pointerdown, so the down position is recorded even if pointerdown
      is ever dropped. */
   var scrubbing=false,scrubChanged=false,downX=0,downY=0,downCandle=-1,pressDone=false,SCRUB_PX=24;
+  /* Price line tap (13 Dec 2026): inside the plot but outside the
+     tapped candle's wick dismisses the OHLC pill and places/moves the
+     price line WITHOUT selecting a candle; on the wick it selects as
+     before and places the line at the exact tap Y; outside the plot
+     vertically (or in the axis margins) clears the line and dismisses.
+     A second tap within PL_TOL of the line clears it — on the same
+     candle that also dismisses the pill (the old same-candle toggle);
+     a far second tap on the same candle moves the line and keeps the
+     pill. */
+  function candTap(clientX,clientY,idx){
+    var r=c.getBoundingClientRect(),x=clientX-r.left,y=clientY-r.top,g=CAND_AXIS;
+    if(!g||y<g.T||y>g.T+g.ih||x<g.L-8||x>g.L+g.iw+12){clearPriceLine();dismissCandInfo();return;}
+    var res=plTapAt(g,y);
+    var geom=idx>=0?CANDGEOM[idx]:null;
+    var onWick=!!geom&&y>=geom.wickTop-6&&y<=geom.wickBot+6;
+    if(!onWick){clearCandState();redrawCandles();return;}
+    if(idx===CANDSEL&&res==='cleared'){dismissCandInfo();return;}
+    CANDSEL=idx;redrawCandles();var gg=CANDGEOM[CANDSEL];showCandInfo(CANDSEL,gg?gg.x:null,gg?gg.top:null);
+  }
   function endPress(){
     if(Date.now()<pinchSuppressUntil)return;
     if(pressDone)return;
@@ -743,9 +900,7 @@ function bindCandListeners(c){
     var isDrag=scrubChanged;
     scrubChanged=false;
     if(isDrag)return;
-    var r=c.getBoundingClientRect(),y=downY-r.top;
-    if(CANDGEOM.length){var pt=1e9,pb=-1e9;CANDGEOM.forEach(function(g){if(g.wickTop<pt)pt=g.wickTop;if(g.wickBot>pb)pb=g.wickBot;});if(y<pt-6||y>pb+6){dismissCandInfo();return;}}
-    if(downCandle>=0){if(downCandle===CANDSEL){dismissCandInfo();return;}CANDSEL=downCandle;redrawCandles();var g=CANDSEL>=0?CANDGEOM[CANDSEL]:null;showCandInfo(CANDSEL,g?g.x:null,g?g.top:null);return;}
+    candTap(downX,downY,downCandle);
   }
   function armPress(x,y){if(!candViewActive())return;scrubbing=true;scrubChanged=false;pressDone=false;downX=x;downY=y;downCandle=pick({clientX:x});}
   c.addEventListener('pointerdown',function(e){armPress(e.clientX,e.clientY);});
@@ -755,15 +910,28 @@ function bindCandListeners(c){
   c.addEventListener('pointercancel',function(){scrubbing=false;endPress();});
   c.addEventListener('touchend',function(){scrubbing=false;endPress();},{passive:true});
   c.addEventListener('touchcancel',function(){scrubbing=false;endPress();},{passive:true});
-  c.addEventListener('mousemove',function(e){if(!candViewActive())return;var i=pick(e);if(i!==CANDHOV){CANDHOV=i;redrawCandles();}});
-  c.addEventListener('mouseleave',function(){if(!candViewActive())return;CANDHOV=-1;redrawCandles();});
+  /* Hover: the price line follows the exact pointer Y, so a vertical-
+     only move (same candle) still redraws — PL_HOVER_Y is tracked
+     separately from the candle index. Outside the plot the hover
+     marker hides; a tapped line stays. */
+  c.addEventListener('mousemove',function(e){
+    if(!candViewActive())return;
+    var r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,g=CAND_AXIS;
+    if(!g||x<g.L||x>g.L+g.iw||y<g.T||y>g.T+g.ih){
+      if(CANDHOV!==-1||PL_HOVER_Y!=null){CANDHOV=-1;PL_HOVER_Y=null;redrawCandles();}
+      return;
+    }
+    var i=pick(e);
+    if(i!==CANDHOV||y!==PL_HOVER_Y){CANDHOV=i;PL_HOVER_Y=y;redrawCandles();}
+  });
+  c.addEventListener('mouseleave',function(){if(!candViewActive())return;if(CANDHOV===-1&&PL_HOVER_Y==null)return;CANDHOV=-1;PL_HOVER_Y=null;redrawCandles();});
   /* Click fallback only: a click with no preceding pointer press (e.g. a
      keyboard/synthetic click). Normal presses are already handled by the
      press-end handler above, and their click is suppressed via pressDone so
-     the tap is never applied twice. A tap on empty chart space (above the
-     highest wick / below the lowest, e.g. the label strips) dismisses the
-     pill instead of selecting a candle. */
-  c.addEventListener('click',function(e){if(!candViewActive())return;if(pressDone){pressDone=false;return;}var r=c.getBoundingClientRect(),y=e.clientY-r.top;if(CANDGEOM.length){var pt=1e9,pb=-1e9;CANDGEOM.forEach(function(g){if(g.wickTop<pt)pt=g.wickTop;if(g.wickBot>pb)pb=g.wickBot;});if(y<pt-6||y>pb+6){dismissCandInfo();return;}}var i=pick(e);if(i===CANDSEL){dismissCandInfo();return;}CANDSEL=i;redrawCandles();var g=CANDSEL>=0?CANDGEOM[CANDSEL]:null;showCandInfo(CANDSEL,g?g.x:null,g?g.top:null);});
+     the tap is never applied twice. Same candTap rules as press-end:
+     in-plot outside the wick places the price line and dismisses the
+     pill; outside the plot clears both. */
+  c.addEventListener('click',function(e){if(!candViewActive())return;if(pressDone){pressDone=false;return;}candTap(e.clientX,e.clientY,pick(e));});
   bindZoomListeners(c);
 }
 /* Candle ranges, Day 1: aggregate Coinbase daily candles into range candles.
@@ -994,6 +1162,7 @@ function drawCandlesRange(){
       if(nr>=0){ctx.fillStyle=psC('#64748b','#475569');ctx.fillText(md,dx,H-24);ctx.fillStyle=psC('#9aa6bc','#475569');lastRight=nr;lastMd=md;}}
     }
   }
+  var liveTagRect=null;
   if(typeof RGLIVE!=='undefined'&&RGLIVE&&live.usd!=null&&candles.length&&CANDGEOM[candles.length-1]){
     var lg=CANDGEOM[candles.length-1], ly2=Y(live.usd);
     ctx.save();
@@ -1028,6 +1197,7 @@ function drawCandlesRange(){
     var tag=fmt(live.usd), tw2=ctx.measureText(tag).width;
     ctx.textAlign='left';
     var pr=Math.max(L+tw2+8,lg.x-lg.bw/2-8);
+    liveTagRect={x:pr-tw2-8,y:ly2-8,w:tw2+8,h:16}; /* price-line chip steps aside from this */
     ctx.fillStyle=psC('#22d3ee','#0891b2');ctx.fillRect(pr-tw2-8,ly2-8,tw2+8,16);
     ctx.fillStyle=psC('#0b1226','#ffffff');ctx.fillText(tag,pr-tw2-4,ly2+4);
     ctx.restore();
@@ -1046,7 +1216,9 @@ function drawCandlesRange(){
      FULL candle list through the zoomed X function (off-window indices
      extrapolate outside the plot; the overlay clip hides them). */
   TAGEOM={kind:'candles-range',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+  CAND_AXIS={lo:lo,hi:hi,log:false,T:T,ih:ih,L:L,iw:iw,sx:false,liveTag:liveTagRect}; /* final post-tick axis for the price line */
   taAfterDraw('candles-range');
+  drawPriceLine(ctx,CAND_AXIS); /* after TA overlays; the OHLC pill (DOM) stays on top */
   ZOOMGEOM={x0:X(v0),x1:X(v1),z0:zw.a,z1:zw.b,n:candles.length};
   bindCandListeners(c);
   FALLBACK_NOTE='';
@@ -1735,16 +1907,16 @@ function ltlSpreadTags(ys,gap,top,bottom){
 var RANGES=['1D','1W','1M','3M','6M','YTD','1Y','5Y','10Y','Max'],DAYS={'1D':1,'1W':7,'1M':31,'3M':92,'6M':183,'1Y':366,'5Y':1827,'10Y':3653};
 /* Year pills (future-proofing §3, review item 11): past-year views,
    generated from the data. The current year is the existing YTD pill
-   (no separate pill); a past year gets its own pill. Only the four
-   most recent past years show as pills — the rest live behind a More
-   menu, so the row stays short at 1440px and a short swipe on a 390px
-   phone instead of 26 pills. A year pill is YTD-with-a-year: the
+   (no separate pill); a past year gets its own pill. No past years
+   show as pills (YEAR_PILLS_SHOWN=0, Sunil 13 Dec 2026) — every past
+   year lives behind the More menu, so the row is just
+   1D 1W 1M 3M 6M <year> YTD 1Y 5Y 10Y Max + More. A year pill is YTD-with-a-year: the
    series starts at (year-1)-12-31 and ends at that year's last
    session. Years come from DATA (btc-daily.json, back to 2010), most
    recent first, right after YTD. The pill row is built once in
    build(); syncRangePills() rebuilds it once DATA lands (build can
    run before the first load). */
-var YEAR_PILLS_SHOWN=4;
+var YEAR_PILLS_SHOWN=0;
 function isYearRng(r){return /^\d{4}$/.test(r);}
 /* §15 one rule: the current year is the year of the last SHIPPED close
    (btc-daily.json end), never the wall clock and never the Coinbase UTC
@@ -1969,7 +2141,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta20');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta19');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta20');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
@@ -2008,13 +2180,21 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
      the clock, so it is skipped in inline mode. */
   if(pxEl&&!INLINE)pxEl.addEventListener('dblclick',function(e){e.preventDefault();window.open(U('../../clock/index.html'),'_blank','noopener');});
   dim.addEventListener('click',close);
-  $('bcSpx').addEventListener('click',function(){SHOWSPX=!SHOWSPX;draw();});$('bcGld').addEventListener('click',function(){SHOWGLD=!SHOWGLD;draw();});$('bcMstr').addEventListener('click',function(){SHOWMSTR=!SHOWMSTR;draw();});$('bcFloor').addEventListener('click',function(){FLOOR_ON=!FLOOR_ON;draw();});$('bcMA200').addEventListener('click',function(){MA200_ON=!MA200_ON;draw();});$('bcCt').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;CT=b.dataset.ct;if(CT==='1h'||CT==='4h')last1DCT=CT;zoomReset();draw();});  $('bcCg').addEventListener('click',function(e){var b=e.target.closest('[data-cg]');if(b){RGCT=b.dataset.cg;/* SHOULD 4: re-picking Candles is an explicit retry — clear the 5-minute candle-failure flags so the fetch runs again at once. */if(b.dataset.cg==='candles'){CBEXT_ERR=false;CB4H_ERR=false;}zoomReset();draw();return;}var g=e.target.closest('[data-cggran]');if(g){RGGRAN=g.dataset.cggran;zoomReset();draw();}});
+  /* Price line: compare / chart-type / candle-size changes clear the
+     marker (the axis it was read against is going away). Floor/MA
+     toggles keep it — the chip overlaps their static tags by design. */
+  $('bcSpx').addEventListener('click',function(){SHOWSPX=!SHOWSPX;clearPriceLine();draw();});$('bcGld').addEventListener('click',function(){SHOWGLD=!SHOWGLD;clearPriceLine();draw();});$('bcMstr').addEventListener('click',function(){SHOWMSTR=!SHOWMSTR;clearPriceLine();draw();});$('bcFloor').addEventListener('click',function(){FLOOR_ON=!FLOOR_ON;draw();});$('bcMA200').addEventListener('click',function(){MA200_ON=!MA200_ON;draw();});$('bcCt').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;CT=b.dataset.ct;if(CT==='1h'||CT==='4h')last1DCT=CT;clearPriceLine();zoomReset();draw();});  $('bcCg').addEventListener('click',function(e){var b=e.target.closest('[data-cg]');if(b){RGCT=b.dataset.cg;/* SHOULD 4: re-picking Candles is an explicit retry — clear the 5-minute candle-failure flags so the fetch runs again at once. */if(b.dataset.cg==='candles'){CBEXT_ERR=false;CB4H_ERR=false;}clearPriceLine();zoomReset();draw();return;}var g=e.target.closest('[data-cggran]');if(g){RGGRAN=g.dataset.cggran;clearPriceLine();zoomReset();draw();}});
   $('bcX').addEventListener('click',close);
   /* Tapping a non-interactive part of the popover (header, note, gaps) dismisses
      the candle pill — a way out of candle-select without closing the graph.
      Canvas taps, buttons and links are excluded: the canvas has its own handler,
      buttons/links do their own thing, and the pill ✕ stops propagation. */
-  dlg.addEventListener('click',function(e){if(!candViewActive())return;if(e.target.closest('canvas,button,a'))return;dismissCandInfo();});
+  dlg.addEventListener('click',function(e){
+    if(e.target.closest('canvas,button,a'))return;
+    clearPriceLine(); /* outside tap clears the marker in either view */
+    if(candViewActive())dismissCandInfo();
+    else if(lineDrawn){lineHover=-1;redrawNativeLine();}
+  });
   $('bcRg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.more){toggleMoreMenu();return;}if(b.dataset.r){closeMoreMenu();
     /* Item 17: a range switch keeps the chart type — a candle viewer stays
        in candles, a line viewer stays in line, both ways. Must-fix
@@ -2034,6 +2214,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
        (fallback() in drawRange) is untouched. */
     var wasCandles=candViewActive(),wasGran=RGGRAN;
     var oldRng=rng;
+    clearPriceLine(); /* range change clears the marker */
     rng=b.dataset.r;FALLBACK_NOTE='';if(!/^(5Y|10Y|Max)$/.test(rng))LOG=false;
     syncMoreMenu();
     /* Re-clicking the range already shown changes nothing (a redundant
@@ -2072,7 +2253,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
       if(isCandleRng(rng)){RGCT='line';}
       RGGRAN=defaultGran(rng);
     }
-  }else if(b.dataset.s){LOG=b.dataset.s==='log';}draw();});
+  }else if(b.dataset.s){LOG=b.dataset.s==='log';clearPriceLine();}draw();});
   document.addEventListener('keydown',function(e){if(INLINE||dlg.hidden)return;if(e.key==='Escape'){var m=$('bcMoreMenu');if(m&&!m.hidden){e.preventDefault();closeMoreMenu();return;}e.preventDefault();close();}
     if(e.key==='Tab'){var f=[].slice.call(dlg.querySelectorAll('button,a[href]'));var a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}}});
   var y0=null;dlg.addEventListener('touchstart',function(e){y0=(dlg.classList.contains('sheet')&&dlg.scrollTop<=0&&!e.target.closest('canvas'))?e.touches[0].clientY:null;},{passive:true});
@@ -2463,10 +2644,16 @@ function nativeThemeWatch(){
      data-theme changes so a theme toggle repaints it. */
   if(nativeThemeWatch._on||!window.MutationObserver)return;
   nativeThemeWatch._on=true;
-  try{new MutationObserver(function(){if(lineDrawn&&lineGeom){lineHover=-1;redrawNativeLine();}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}catch(e){}
+  try{new MutationObserver(function(){
+    clearPriceLine(); /* theme change clears the marker (13 Dec 2026) */
+    if(!dlg||dlg.hidden)return;
+    if(candViewActive())redrawCandles();
+    else if(lineDrawn&&lineGeom){lineHover=-1;redrawNativeLine();}
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}catch(e){}
 }
 function nativeTooltipBind(c){
   nativeThemeWatch();
+  bindPriceLineScrollClear(c);
   if(c._lineTipBound)return;
   c._lineTipBound=true;
   /* F3 — SCROLL SAFETY (Speed Option 2 rollback + round-3 pill lesson):
@@ -2492,13 +2679,22 @@ function nativeTooltipBind(c){
     var z0=lineGeom.z0||0,z1=(lineGeom.z1!=null?lineGeom.z1:(n-1)),fullN=lineGeom.fullN||n;
     return Math.max(0,Math.min(fullN-1,Math.round(z0+t*(z1-z0))));
   }
-  function show(i){if(i===lineHover)return;lineHover=i;redrawNativeLine();}
-  function hide(){if(lineHover===-1)return;lineHover=-1;redrawNativeLine();}
-  /* Mouse hover follows the pointer (desktop). */
+  /* Price line: PL_HOVER_Y tracks the exact pointer Y separately from
+     the point index, so a vertical-only hover move (same index) still
+     redraws the marker at the new Y. hide() drops the hover marker and
+     tooltip; a tapped line survives it (mouse-leave, scroll-hide). */
+  function show(i,y){if(i===lineHover&&(y===undefined||y===PL_HOVER_Y))return;lineHover=i;if(y!==undefined)PL_HOVER_Y=y;redrawNativeLine();}
+  function hide(){if(lineHover===-1&&PL_HOVER_Y==null)return;lineHover=-1;PL_HOVER_Y=null;redrawNativeLine();}
+  /* Mouse hover follows the pointer (desktop). In compare mode (% axis)
+     the tooltip still follows but no price marker is set. Outside the
+     plot vertically (or past the plot edges) the hover hides. */
   c.addEventListener('pointermove',function(e){
     if(e.pointerType!=='mouse')return;
     if(candViewActive()||!lineDrawn)return;
-    show(pick(e));
+    var r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,g=lineGeom;
+    var i=pick(e);
+    if(i<0||!g||y<g.pad.t||y>g.pad.t+g.plotH||x<g.pad.l||x>g.pad.l+g.plotW){hide();return;}
+    show(i,g.sx?null:y);
   });
   c.addEventListener('pointerleave',function(e){
     if(e.pointerType!=='mouse')return;
@@ -2533,10 +2729,23 @@ function nativeTooltipBind(c){
     if(candViewActive()||!lineDrawn)return;
     pressDone=true;
     window.__BTC_LINE_PRESS={downIdx:downIdx,pressMoved:pressMoved,hover:lineHover,ended:true};
-    if(downIdx<0){hide();return;}
-    if(pressMoved)return;
-    if(downIdx===lineHover){hide();return;}
-    show(downIdx);
+    if(pressMoved)return; /* >40px drag / pointercancel scroll takeover: no placement */
+    var g=lineGeom;
+    /* Outside tap (past the pick tolerance, or above/below the plot):
+       clear the marker and the tooltip. */
+    if(downIdx<0||!g||downY<g.pad.t||downY>g.pad.t+g.plotH){clearPriceLine();hide();redrawNativeLine();return;}
+    if(g.sx){ /* compare (% axis): no price line; tooltip toggle as before */
+      clearPriceLine();
+      if(downIdx===lineHover){hide();return;}
+      show(downIdx);return;
+    }
+    /* Place at the exact down-Y price (not the snapped close). A second
+       tap within PL_TOL of the line clears it (and the tooltip, when it
+       is the same point); a far second tap moves it, even on the same
+       point index. */
+    var res=plTapAt(g,downY);
+    if(res==='cleared'&&downIdx===lineHover){hide();return;}
+    lineHover=downIdx;redrawNativeLine();
   }
   c.addEventListener('pointerup',function(){endLinePress();});
   c.addEventListener('pointercancel',function(){pressMoved=true;endLinePress();}); /* iOS fires pointercancel when the browser takes over a pan: treat as a move, no tooltip. */
@@ -2548,8 +2757,9 @@ function nativeTooltipBind(c){
   bindZoomListeners(c);
 }
 function nativeTooltipHide(){
-  if(lineHover===-1)return;
+  if(lineHover===-1&&PL_HOVER_Y==null)return;
   lineHover=-1;
+  PL_HOVER_Y=null;
   redrawNativeLine();
 }
 function draw1DNative(pts,cmp){
@@ -2708,14 +2918,14 @@ function draw1DNative(pts,cmp){
     if(hov>=0&&hov<n){
       if(sx){
         [['#22d3ee',ys],['#c4b5fd',spxYs],['#facc15',gldYs],['#f97316',mstrYs]].forEach(function(dp){var ys2=dp[1];if(ys2&&ys2[hov]!=null){ctx.beginPath();ctx.arc(xs[hov],ys2[hov],3,0,Math.PI*2);ctx.fillStyle=dp[0];ctx.fill();}});
-        drawLineTooltip(ctx,vp[hov],xs[hov],ys[hov],W,T,ih,{i:hov,S:cmp.S?cmp.S.slice(v0,v1+1):null,G:cmp.G?cmp.G.slice(v0,v1+1):null,M:cmp.M?cmp.M.slice(v0,v1+1):null,s0:cmp.s0,g0:cmp.g0,m0:cmp.m0,reb:{btc:vals,spx:spxY,gld:gldY,mstr:mstrY}});
       }else{
         ctx.beginPath();ctx.arc(xs[hov],ys[hov],3,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();
-        drawLineTooltip(ctx,vp[hov],xs[hov],ys[hov],W,T,ih);
       }
     }
     linePts=sx?{pts:pts,cmp:cmp}:pts;
-    lineGeom={kind:'1d',pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,n:n,xs:xs,ys:ys,hasLive:hasLive,z0:zw.a,z1:zw.b,fullN:pts.length};
+    /* lo/hi/T/ih/L/iw/sx: the final post-tick/headroom axis for the
+       price line (1D is linear only; sx = compare % axis, marker hidden). */
+    lineGeom={kind:'1d',pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,n:n,xs:xs,ys:ys,hasLive:hasLive,z0:zw.a,z1:zw.b,fullN:pts.length,lo:lo,hi:hi,log:false,T:T,ih:ih,L:L,iw:iw,sx:sx};
     ZOOMGEOM={x0:xs[0],x1:xs[n-1],z0:zw.a,z1:zw.b,n:pts.length};
     window.__BTC_LINE_LAYOUT={w:W,h:H,padL:L,padR:R,padT:T,padB:B,plotW:iw,plotH:ih,n:n,yTicks:ticks,xLabels:xIdx.map(function(i){return lab[i];}),hasLive:hasLive,livePrice:hasLive?vp[n-1].v:null};
     window.__BTC_LINE_HOVER=lineHover;
@@ -2728,6 +2938,11 @@ function draw1DNative(pts,cmp){
     /* TA Stage 2: overlays draw here (not at the call site) so tooltip
        hover redraws (redrawNativeLine) repaint them too. */
     taAfterDraw('1d-line');
+    drawPriceLine(ctx,lineGeom); /* over TA overlays, under the tooltip */
+    if(hov>=0&&hov<n){
+      if(sx)drawLineTooltip(ctx,vp[hov],xs[hov],ys[hov],W,T,ih,{i:hov,S:cmp.S?cmp.S.slice(v0,v1+1):null,G:cmp.G?cmp.G.slice(v0,v1+1):null,M:cmp.M?cmp.M.slice(v0,v1+1):null,s0:cmp.s0,g0:cmp.g0,m0:cmp.m0,reb:{btc:vals,spx:spxY,gld:gldY,mstr:mstrY}});
+      else drawLineTooltip(ctx,vp[hov],xs[hov],ys[hov],W,T,ih);
+    }
     return true;
   }catch(e){
     try{window.__BTC_DRAWERR={where:'draw1DNative',msg:String(e&&e.message||e)};}catch(_){}
@@ -3180,10 +3395,13 @@ function drawDailyNative(d,cmp){
         var ys=dp[1];
         if(ys&&ys[hov]!=null){ctx.beginPath();ctx.arc(xs[hov],ys[hov],3,0,Math.PI*2);ctx.fillStyle=dp[0];ctx.fill();}
       });
-      drawDailyTooltip(ctx,hov,vd,{sx:sx,S:vS,G:vG,M:vM,s0:cmp.s0,g0:cmp.g0,m0:cmp.m0,hasLive:viewLive},{btc:btcY,spx:spxY,gld:gldY,mstr:mstrY},xs,{btc:btcYs,spx:spxYs,gld:gldYs,mstr:mstrYs},W,T,ih,lineHover);
     }
     linePts={d:d,cmp:cmp};
-    lineGeom={kind:'daily',pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,n:n,xs:xs,ys:btcYs,ysSPX:spxYs,ysGLD:gldYs,ysMSTR:mstrYs,hasLive:viewLive,sx:sx,log:LOG,z0:zw.a,z1:zw.b,fullN:d.length};
+    /* lo/hi/T/ih/L/iw: the final axis for the price line — post
+       nice-tick snap/headroom (linear) or post log-grid snap (log);
+       sx = compare % axis (incl. auto-log), marker hidden there. The
+       static right-edge tags above were spread without the marker. */
+    lineGeom={kind:'daily',pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,n:n,xs:xs,ys:btcYs,ysSPX:spxYs,ysGLD:gldYs,ysMSTR:mstrYs,hasLive:viewLive,sx:sx,log:LOG,z0:zw.a,z1:zw.b,fullN:d.length,lo:lo,hi:hi,T:T,ih:ih,L:L,iw:iw};
     ZOOMGEOM={x0:xs[0],x1:xs[n-1],z0:zw.a,z1:zw.b,n:d.length};
     window.__BTC_LINE_LAYOUT={kind:'daily',w:W,h:H,padL:L,padR:R,padT:T,padB:B,plotW:iw,plotH:ih,n:n,yTicks:drawnY,xLabels:xIdx.map(function(i){return n>400?lab[i].slice(0,4):lab[i].slice(5);}),hasLive:viewLive,livePrice:viewLive?vd[n-1][1]:null,sx:sx,log:LOG};
     window.__BTC_LINE_HOVER=lineHover;
@@ -3196,6 +3414,8 @@ function drawDailyNative(d,cmp){
     /* TA Stage 2: overlays draw here (not at the call site) so tooltip
        hover redraws (redrawNativeLine) repaint them too. */
     taAfterDraw('daily-line');
+    drawPriceLine(ctx,lineGeom); /* over TA overlays + static tags, under the tooltip */
+    if(hov>=0&&hov<n)drawDailyTooltip(ctx,hov,vd,{sx:sx,S:vS,G:vG,M:vM,s0:cmp.s0,g0:cmp.g0,m0:cmp.m0,hasLive:viewLive},{btc:btcY,spx:spxY,gld:gldY,mstr:mstrY},xs,{btc:btcYs,spx:spxYs,gld:gldYs,mstr:mstrYs},W,T,ih,lineHover);
     return true;
   }catch(e){
     try{window.__BTC_DRAWERR={where:'drawDailyNative',msg:String(e&&e.message||e)};}catch(_){}
@@ -3236,7 +3456,7 @@ function morphToPill(el){
   if(!pr.width||!pr.height||!fr.width||!fr.height)return null;
   return {dx:pr.left-fr.left,dy:pr.top-fr.top,sx:pr.width/fr.width,sy:pr.height/fr.height};}
 function open(from){if(INLINE)return;if(!dlg)build();opener=from||pill;if(menu&&!menu.hidden){var mb=$('mnavBtn');if(mb)mb.click();}
-  rng='1D';CT='line';RGCT='line';RGGRAN=defaultGran(rng);LOG=false;clearCandState();zoomReset();dim.hidden=false;dlg.hidden=false;
+  rng='1D';CT='line';RGCT='line';RGGRAN=defaultGran(rng);LOG=false;clearCandState();clearPriceLine();zoomReset();dim.hidden=false;dlg.hidden=false;
   /* Follow-ups (28 Nov 2026): lock the page behind the open popup
      (html.bc-lock, next to the prd-lock rule in nav.css) so the mouse
      wheel cannot scroll it; the sheet itself still scrolls, and
@@ -3272,6 +3492,7 @@ function open(from){if(INLINE)return;if(!dlg)build();opener=from||pill;if(menu&&
   getData().then(function(){if(dlg&&!dlg.hidden)draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
   draw();}
 function close(){if(INLINE)return;if(!dlg||dlg.hidden)return;
+  clearPriceLine(); /* dialog close clears the marker */
   closeMoreMenu();
   var finish=function(){cancelNativeResize();dlg.hidden=true;dim.hidden=true;document.documentElement.classList.remove('bc-lock');dlg.classList.remove('bc-morph');dlg.style.transform='';dlg.style.borderRadius='';
     [pill,mp,document.getElementById('btcLive')].forEach(function(e){e&&e.setAttribute('aria-expanded','false');}); /* Batch B bug 2: open() sets btcLive true; close() must reset it */
