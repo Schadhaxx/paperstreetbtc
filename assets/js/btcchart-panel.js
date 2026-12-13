@@ -914,7 +914,11 @@ function bindCandListeners(c){
      only move (same candle) still redraws — PL_HOVER_Y is tracked
      separately from the candle index. Outside the plot the hover
      marker hides; a tapped line stays. */
-  c.addEventListener('mousemove',function(e){
+  /* pointermove + pointerType mouse only: a synthetic mousemove after a
+     touch tap (firesTouchEvents) must not resurrect the hover line and
+     break second-tap clear on phones. */
+  c.addEventListener('pointermove',function(e){
+    if(e.pointerType!=='mouse')return;
     if(!candViewActive())return;
     var r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,g=CAND_AXIS;
     if(!g||x<g.L||x>g.L+g.iw||y<g.T||y>g.T+g.ih){
@@ -924,7 +928,7 @@ function bindCandListeners(c){
     var i=pick(e);
     if(i!==CANDHOV||y!==PL_HOVER_Y){CANDHOV=i;PL_HOVER_Y=y;redrawCandles();}
   });
-  c.addEventListener('mouseleave',function(){if(!candViewActive())return;if(CANDHOV===-1&&PL_HOVER_Y==null)return;CANDHOV=-1;PL_HOVER_Y=null;redrawCandles();});
+  c.addEventListener('pointerleave',function(e){if(e.pointerType!=='mouse')return;if(!candViewActive())return;if(CANDHOV===-1&&PL_HOVER_Y==null)return;CANDHOV=-1;PL_HOVER_Y=null;redrawCandles();});
   /* Click fallback only: a click with no preceding pointer press (e.g. a
      keyboard/synthetic click). Normal presses are already handled by the
      press-end handler above, and their click is suppressed via pressDone so
@@ -2169,7 +2173,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
     zbox.appendChild(zb);
     $('bcZoomIn').addEventListener('click',function(){if(!zoomActiveView()||!ZOOMGEOM)return;zoomAroundCentre(ZOOMGEOM.n,(ZOOMGEOM.z0+ZOOMGEOM.z1)/2,1.5);clearZoomSelection();redrawZoom();});
     $('bcZoomOut').addEventListener('click',function(){if(!zoomActiveView()||!ZOOMGEOM)return;zoomAroundCentre(ZOOMGEOM.n,(ZOOMGEOM.z0+ZOOMGEOM.z1)/2,1/1.5);clearZoomSelection();redrawZoom();});
-    $('bcZoomReset').addEventListener('click',function(){if(!zoomActiveView())return;zoomReset();clearZoomSelection();redrawZoom();});
+    $('bcZoomReset').addEventListener('click',function(){if(!zoomActiveView())return;zoomReset();clearZoomSelection();clearPriceLine();redrawZoom();});
   }
   /* Secret link, 4 Nov 2026: double-clicking anywhere on the Bitcoin price
      in this popover opens the block clock page in a new tab. No visible
