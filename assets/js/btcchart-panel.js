@@ -1735,16 +1735,16 @@ function ltlSpreadTags(ys,gap,top,bottom){
 var RANGES=['1D','1W','1M','3M','6M','YTD','1Y','5Y','10Y','Max'],DAYS={'1D':1,'1W':7,'1M':31,'3M':92,'6M':183,'1Y':366,'5Y':1827,'10Y':3653};
 /* Year pills (future-proofing §3, review item 11): past-year views,
    generated from the data. The current year is the existing YTD pill
-   (no separate pill); a past year gets its own pill. Only the four
-   most recent past years show as pills — the rest live behind a More
-   menu, so the row stays short at 1440px and a short swipe on a 390px
-   phone instead of 26 pills. A year pill is YTD-with-a-year: the
+   (no separate pill); a past year gets its own pill. No past years
+   show as pills (YEAR_PILLS_SHOWN=0, Sunil 13 Dec 2026) — every past
+   year lives behind the More menu, so the row is just
+   1D 1W 1M 3M 6M <year> YTD 1Y 5Y 10Y Max + More. A year pill is YTD-with-a-year: the
    series starts at (year-1)-12-31 and ends at that year's last
    session. Years come from DATA (btc-daily.json, back to 2010), most
    recent first, right after YTD. The pill row is built once in
    build(); syncRangePills() rebuilds it once DATA lands (build can
    run before the first load). */
-var YEAR_PILLS_SHOWN=4;
+var YEAR_PILLS_SHOWN=0;
 function isYearRng(r){return /^\d{4}$/.test(r);}
 /* §15 one rule: the current year is the year of the last SHIPPED close
    (btc-daily.json end), never the wall clock and never the Coinbase UTC
@@ -1969,7 +1969,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta20');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta19');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta20');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);

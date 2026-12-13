@@ -270,7 +270,8 @@ function tlSlopedPriceAt(sl,tMs,tf){
 function tlLabel(line,chartTf){
   /* EXT is labelled "range low" / "range high", never like a ranked line.
      A line from another timeframe than the chart's carries its tf label
-     (defensive: the chart only ever draws its own tf's lines).
+     as a prefix (e.g. "1d $65,286") — foreign-tf lines are drawn, not
+     filtered out, so the prefix is load-bearing, not defensive.
      Job 4 (22 Nov 2026): the label is ALWAYS the level's own USD price
      (tlPlainFmt), never the display-currency formatter. The old fmtP
      path converted USD->CAD at the LIVE rate (curVal = v * CUR.rate,

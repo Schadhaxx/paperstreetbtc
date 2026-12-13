@@ -37,6 +37,15 @@ MA), not just the shown window — the test checks the strip starts at
 the first shown week at 6M and the last value matches an
 independent Python calculation at 1Y/6M/All and on SPCX.
 
+MA integration (13 Dec 2026): Moving averages on the FULL shipped
+series — SMA 50/200 last values match an independent Python recompute
+from the weekly file at 1Y/6M/All (Dec 10 reference: TSLA SMA200
+$300.94, SMA50 $386.13; values move with the file, so the test
+recomputes dynamically), EMA 50 matches its twin, buttons enable by
+file length (TSLA both, SPCX neither, IBIT 50 only), switching to
+GOLD/USDCAD re-syncs, and live redraws do not reapply/reset the
+chosen type/period (maWeeksSynced).
+
 Serves this checkout on localhost (self-contained, live assets/data), not
 the run_all.sh frozen stage (the 2026-11-27 snapshot has no
 ta-lines-desk.json and no backfilled weekly files). It is registered as a
@@ -555,6 +564,173 @@ def label_cyan(pg, top, h, level):
       return n;
     }""", [top, h, level])
 
+
+def strip_treatment(pg, top, h):
+    """Full-send treatment probes (11 Dec 2026): counts inside the RSI
+    strip of orange-stroke pixels (curve at/above 70), near-white
+    crossing-dot pixels, cyan value-chip pixels near the right end,
+    and the average colour of the shaded top zone (above 70, right
+    side where the curve sits mid-range, so only the zone shading
+    paints there)."""
+    return pg.evaluate("""([top, h]) => {
+      const c = document.querySelector('#ind-canvas');
+      const ctx = c.getContext('2d');
+      const p = c._plot || { padL: 62 };
+      const w = c.clientWidth, dpr = window.devicePixelRatio || 1;
+      const ry = (v) => top + (100 - v) / 100 * h;
+      const grab = (x0, y0, x1, y1) => ctx.getImageData(
+        Math.round(x0 * dpr), Math.round(y0 * dpr),
+        Math.round((x1 - x0) * dpr), Math.round((y1 - y0) * dpr)).data;
+      let orange = 0, white = 0;
+      const all = grab(p.padL, top, w - 24, top + h);
+      for (let i = 0; i < all.length; i += 4) {
+        if (all[i] > 200 && all[i + 1] > 80 && all[i + 1] < 170 && all[i + 2] < 90) orange++;
+        if (all[i] > 235 && all[i + 1] > 235 && all[i + 2] > 235) white++;
+      }
+      // Value chip: zone-coloured (cyan for a mid-range last value),
+      // just left of the end dot, clear of the band labels.
+      let chip = 0;
+      const chipImg = grab(w - 110, ry(62), w - 40, ry(30));
+      for (let i = 0; i < chipImg.length; i += 4) {
+        if (Math.abs(chipImg[i] - 34) <= 40 && Math.abs(chipImg[i + 1] - 211) <= 40 && Math.abs(chipImg[i + 2] - 238) <= 40) chip++;
+      }
+      // Shaded top zone average (orange tint: R above B, unlike the
+      // blue-grey canvas background where B is well above R).
+      const zone = grab(p.padL + (w - 24 - p.padL) * 0.7, ry(96), p.padL + (w - 24 - p.padL) * 0.85, ry(76));
+      let sr = 0, sb = 0, cnt = 0;
+      for (let i = 0; i < zone.length; i += 4) { sr += zone[i]; sb += zone[i + 2]; cnt++; }
+      return { orange, white, chip, zoneR: sr / cnt, zoneB: sb / cnt };
+    }""", [top, h])
+
+def sma_series(closes, period):
+    """Python twin of enhMA(weeks, 'sma', period)."""
+    return [None if i < period - 1 else sum(closes[i - period + 1:i + 1]) / period
+            for i in range(len(closes))]
+
+def ema_series(closes, period):
+    """Python twin of enhMA(weeks, 'ema', period): SMA seed, k=2/(p+1)."""
+    out = [None] * len(closes)
+    if len(closes) < period:
+        return out
+    prev = sum(closes[:period]) / period
+    out[period - 1] = prev
+    k = 2 / (period + 1)
+    for i in range(period, len(closes)):
+        prev = closes[i] * k + prev * (1 - k)
+        out[i] = prev
+    return out
+
+def ma_last_ok(name, v, expected, tol=0.01):
+    ok(name, v and v['maLast'] is not None and abs(v['maLast'] - expected) <= tol,
+       f"drawn {v and v['maLast']} vs python {expected:.4f}")
+
+def open_tile(pg, sel, weeks=52):
+    pg.goto(BASE + '/screener.html')
+    pg.wait_for_selector(sel, timeout=20000)
+    pg.click(sel)
+    pg.wait_for_selector('#ind-modal.open', timeout=10000)
+    return poll_view(pg, weeks)
+
+def check_ma(pg, b):
+    """MA integration (13 Dec 2026): full-series SMA/EMA vs Python twin,
+    button enablement by file length, symbol switching, no reset on
+    live redraw."""
+    ws = json.load(open(weekly_file('TSLA')))['weeks']
+    closes = [w['close'] for w in ws]
+    sma50, sma200 = sma_series(closes, 50)[-1], sma_series(closes, 200)[-1]
+    ema50 = ema_series(closes, 50)[-1]
+    print(f'MA reference TSLA SMA50 {sma50:.2f} SMA200 {sma200:.2f} EMA50 {ema50:.2f}')
+    v = open_tile(pg, '#screener-body .card[data-symbol="TSLA"]')
+    ok('MA off by default', v and v['maLen'] is None, str(v))
+    pg.click('button[data-enh="ma"]')
+    pg.wait_for_timeout(500)
+    ok('MA 50 enabled TSLA', pg.is_enabled('button[data-maperiod="50"]'))
+    ok('MA 200 enabled TSLA', pg.is_enabled('button[data-maperiod="200"]'))
+    pg.click('button[data-maperiod="200"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('MA TSLA 200 period', v and v['maPeriod'] == 200 and v['maType'] == 'sma', str(v))
+    ok('MA TSLA 200 1Y len/first', v and v['maLen'] == 52 and v['maFirst'] == 0, str(v))
+    ma_last_ok('MA TSLA SMA200 last', v, sma200)
+    ok('MA note SMA 200', 'SMA 200 (weekly closes)' in pg.inner_text('#ind-enh-note'),
+       pg.inner_text('#ind-enh-note')[:160])
+    pg.click('button[data-maperiod="50"]')
+    pg.wait_for_timeout(500)
+    ma_last_ok('MA TSLA SMA50 last', view_state(pg), sma50)
+    pg.click('button[data-matype="ema"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('MA TSLA EMA type', v and v['maType'] == 'ema', str(v))
+    ma_last_ok('MA TSLA EMA50 last', v, ema50)
+    # Live redraws (desk-live tick) must not reapply/reset the choice:
+    # maWeeksSynced only re-syncs when the week count changes.
+    pg.wait_for_timeout(2500)
+    v = view_state(pg)
+    ok('MA no reset on live redraw',
+       v and v['maType'] == 'ema' and v['maPeriod'] == 50
+       and pg.get_attribute('button[data-matype="ema"]', 'aria-pressed') == 'true', str(v))
+    ma_last_ok('MA EMA50 stable after redraw', v, ema50)
+    pg.click('button[data-matype="sma"]')
+    pg.click('button[data-maperiod="200"]')
+    pg.click('button[data-range="26"]')
+    v = poll_view(pg, 26)
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('MA TSLA 200 6M len/first', v and v['maLen'] == 26 and v['maFirst'] == 0, str(v))
+    ma_last_ok('MA TSLA SMA200 6M last', v, sma200)
+    pg.click('button[data-range="9999"]')
+    v = poll_view(pg, len(ws))
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('MA TSLA 200 All len/first',
+       v and v['maLen'] == len(ws) and v['maFirst'] == 199, str(v))
+    ma_last_ok('MA TSLA SMA200 All last', v, sma200)
+    # SPCX: both long periods disabled with reason; SMA20 still works.
+    ws_s = json.load(open(weekly_file('SPCX')))['weeks']
+    v = open_tile(pg, '#screener-body .card[data-symbol="SPCX"]', len(ws_s))
+    pg.click('button[data-enh="ma"]')
+    pg.wait_for_timeout(500)
+    ok('MA 50 disabled SPCX', not pg.is_enabled('button[data-maperiod="50"]'))
+    ok('MA 200 disabled SPCX', not pg.is_enabled('button[data-maperiod="200"]'))
+    t50 = pg.get_attribute('button[data-maperiod="50"]', 'title') or ''
+    ok('MA SPCX disabled reason', 'Needs 50 weeks' in t50, t50)
+    v = view_state(pg)
+    ok('MA SPCX SMA20 first', v and v['maPeriod'] == 20 and v['maFirst'] == 19, str(v))
+    ma_last_ok('MA SPCX SMA20 last', v,
+               sma_series([w['close'] for w in ws_s], 20)[-1])
+    # IBIT: 50 on, 200 off (file between 50 and 200 weeks).
+    ws_i = json.load(open(weekly_file('IBIT')))['weeks']
+    assert 50 <= len(ws_i) < 200, len(ws_i)
+    open_tile(pg, '#screener-body .card[data-symbol="IBIT"]')
+    pg.click('button[data-enh="ma"]')
+    pg.wait_for_timeout(500)
+    ok('MA 50 enabled IBIT', pg.is_enabled('button[data-maperiod="50"]'))
+    ok('MA 200 disabled IBIT', not pg.is_enabled('button[data-maperiod="200"]'))
+    pg.click('button[data-maperiod="50"]')
+    pg.wait_for_timeout(500)
+    ma_last_ok('MA IBIT SMA50 last', view_state(pg),
+               sma_series([w['close'] for w in ws_i], 50)[-1])
+    # Switching to GOLD then USDCAD (CADUSD) re-syncs buttons + values.
+    for sym, sel, tol in (('GOLD', '#indicators-body .tile[data-symbol="GOLD"]', 0.05),
+                          ('USDCAD', '#indicators-body .tile[data-symbol="USDCAD"]', 0.0002)):
+        ws_x = json.load(open(weekly_file(sym)))['weeks']
+        open_tile(pg, sel)
+        pg.click('button[data-enh="ma"]')
+        enabled = False
+        for _ in range(20):
+            if pg.is_enabled('button[data-maperiod="200"]'):
+                enabled = True
+                break
+            pg.wait_for_timeout(250)
+        ok(f'MA 200 enabled {sym}', enabled)
+        pg.click('button[data-maperiod="200"]')
+        pg.wait_for_timeout(500)
+        v = view_state(pg)
+        ok(f'MA {sym} 200 len/first', v and v['maLen'] == 52 and v['maFirst'] == 0, str(v))
+        ma_last_ok(f'MA {sym} SMA200 last', v,
+                   sma_series([w['close'] for w in ws_x], 200)[-1], tol)
+
+
 def check_rsi(pg, b):
     """Desk pill RSI (Dec 10, 2026): toggle off by default, strip below
     the chart with 30/70 bands, legend 'RSI (14) · weekly', computed
@@ -613,6 +789,15 @@ def check_rsi(pg, b):
     ok('RSI All last value',
        v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_full[-1]) <= 0.05,
        f"drawn {v and v['rsiLast']} vs python {rsi_full[-1]:.2f}")
+    # Full-send treatment (11 Dec 2026): TSLA All crosses above 70
+    # early on, so the strip must show orange stroke pixels, white
+    # crossing dots, the cyan value chip at the right end (last
+    # value mid-range), and orange-tinted shading in the top zone.
+    tr = strip_treatment(pg, v['rsiTop'], v['rsiH'])
+    ok('RSI Full-send orange stroke >70', tr['orange'] > 5, str(tr))
+    ok('RSI Full-send crossing dots', tr['white'] > 10, str(tr))
+    ok('RSI Full-send value chip', tr['chip'] > 50, str(tr))
+    ok('RSI Full-send zone shading', tr['zoneR'] > tr['zoneB'] - 10, str(tr))
     # Band labels are backed, so no cyan shows inside either box.
     ok('RSI 30 label chip clean', label_cyan(pg, v['rsiTop'], v['rsiH'], 30) == 0, str(v))
     ok('RSI 70 label chip clean', label_cyan(pg, v['rsiTop'], v['rsiH'], 70) == 0, str(v))
@@ -779,6 +964,8 @@ def main():
         check_fix_items(pg, b)
         # Desk pill RSI (Dec 10, 2026).
         check_rsi(pg, b)
+        # MA integration (13 Dec 2026).
+        check_ma(pg, b)
         # 820px viewport (Site Launch saw right-edge labels overlap
         # there too): TSLA labels must still be >= 16px apart.
         pg820 = b.new_page(viewport={'width': 820, 'height': 900})
