@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Smart Trendlines job (TA Stage 3a, minimal version).
+"""Smart Trendlines job (TA Stage 3, full version — live).
 
 Computes BTC support/resistance levels + sloped trendlines per timeframe
 (1h, 4h, 1d) and writes ta-lines.json (schema 1) for the data branch.
-The browser (Stage 4) draws the lines; this job only computes them.
+The browser draws the lines (assets/js/btcchart-ta.js); this job only
+computes them.
 
-Algorithm (Stage 3a minimal, decided by Chief, agreed by Sunil):
+Algorithm (full version — both replay triggers fired Nov 20 2026, see
+the UPDATE below; decided by Chief, agreed by Sunil):
   pivots (fractal swing highs/lows, lookback k=3) -> cluster pivot prices
   with an ATR-based tolerance -> score on touches (diminishing), recency
-  in CANDLES, and not-broken-on-close (with flip) -> top 3 levels +
-  up to 2 sloped lines per timeframe. No comparative layer, no
-  hysteresis, no distance penalty — those return only if the replay
-  test (tests/test_ta_lines.py) fires trigger A (flicker) or B
-  (distance). See TA-BUILD-DRAFT.md "Stage 3a".
+  in CANDLES, and not-broken-on-close (with flip), with a distance
+  penalty, a comparative layer, and hysteresis -> top 3 levels +
+  up to 2 sloped lines per timeframe. The replay test
+  (tests/test_ta_lines.py) gates flicker (trigger A) and distance
+  (trigger B). See TA-BUILD-DRAFT.md "Stage 3a".
 
   UPDATE (first replay, Fri Nov 20 2026): BOTH triggers fired on 21
   days of real candles (1h max change 4, 32/42 steps; max distance
