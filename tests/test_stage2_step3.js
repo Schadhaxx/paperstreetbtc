@@ -43,8 +43,8 @@ chk('drawDailyTooltip draws colour chips in compare mode', /ctx\.fillRect\(lx,ty
 chk('panel has redrawNativeLine dispatcher', /function redrawNativeLine\(\)\{/.test(panel));
 chk('redrawNativeLine guards on lineDrawn', /function redrawNativeLine\(\)\{\n  if\(!lineDrawn\|\|!lineGeom\)return;/.test(panel));
 chk('redrawNativeLine dispatches on layout kind', /if\(lineGeom\.kind==='daily'&&linePts&&linePts\.d\)drawDailyNative\(linePts\.d,linePts\.cmp\);/.test(panel));
-chk('tooltip show/hide redraw via redrawNativeLine', /function show\(i\)\{if\(i===lineHover\)return;lineHover=i;redrawNativeLine\(\);\}/.test(panel) && /function hide\(\)\{if\(lineHover===-1\)return;lineHover=-1;redrawNativeLine\(\);\}/.test(panel));
-chk('nativeTooltipHide redraws via redrawNativeLine', /function nativeTooltipHide\(\)\{\n  if\(lineHover===-1\)return;\n  lineHover=-1;\n  redrawNativeLine\(\);\n\}/.test(panel));
+chk('tooltip show/hide redraw via redrawNativeLine (price line: show tracks exact pointer Y separately, so vertical-only hover redraws)', /function show\(i,y\)\{if\(i===lineHover&&\(y===undefined\|\|y===PL_HOVER_Y\)\)return;lineHover=i;if\(y!==undefined\)PL_HOVER_Y=y;redrawNativeLine\(\);\}/.test(panel) && /function hide\(\)\{if\(lineHover===-1&&PL_HOVER_Y==null\)return;lineHover=-1;PL_HOVER_Y=null;redrawNativeLine\(\);\}/.test(panel));
+chk('nativeTooltipHide redraws via redrawNativeLine and drops hover Y', /function nativeTooltipHide\(\)\{\n  if\(lineHover===-1&&PL_HOVER_Y==null\)return;\n  lineHover=-1;\n  PL_HOVER_Y=null;\n  redrawNativeLine\(\);\n\}/.test(panel));
 chk('draw1DNative layout carries kind 1d', /lineGeom=\{kind:'1d',pad/.test(panel));
 chk('drawDailyNative layout carries kind daily', /lineGeom=\{kind:'daily',pad/.test(panel));
 
@@ -96,8 +96,8 @@ chk('panel keeps drawCandles1D + drawCandlesRange', /function drawCandles1D\(/.t
 chk('panel keeps endPress (round-3 pill fix)', /function endPress\(\)/.test(panel));
 chk('needChart removed with Chart.js', !/needChart/.test(panel));
 
-/* Chart.js removal (20 Nov 2026): loader + panel et29 -> ta3 -> ta4 (Stage 4, 21 Nov 2026) -> ta5 (candle default, 21 Nov 2026) -> ta6 ($NaN label fix, 21 Nov 2026) -> wr1 (weekly rollover fix, 21 Nov 2026) -> wr2 (TA Beta label, 21 Nov 2026) -> wr3 (drawing fixes Stage 1, 21 Nov 2026) -> wr4 (drawing fixes Job 1, 21 Nov 2026) -> wr5 (drawing fixes Job 2, 21 Nov 2026) -> wr6 (drawing fixes Job 3, 22 Nov 2026) -> ta12/wr7 (drawing fixes Job 4, 22 Nov 2026) -> ta13/wr8 (drawing fixes Job 5, 22 Nov 2026) -> ta15/wr10 (drawing fixes Job 6, 22 Nov 2026) -> ta16/wr11 (drawing fixes Job 9, 22 Nov 2026) -> ta17/wr12 (drawing fixes Job 11, 22 Nov 2026) -> ta18/wr13 (drawing fixes Job 12, 22 Nov 2026) -> wr14 (drawing fixes Job 10, 22 Nov 2026) -> wr17/wr18 + ta19 (follow-ups, 28 Nov 2026) -> wr19 (TA 2.0 floor rebase, 28 Nov 2026) -> wr20 (TA 2.0 MA200 rebase, 28 Nov 2026) -> wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) -> wr26 (pinch-to-zoom, 28 Nov 2026) -> wr27 (future-proofing YTD/Max, 4 Dec 2026) -> wr28 (year-pill More menu, 5 Dec 2026) -> wr29 (year-boundary one rule, 5 Dec 2026) -> wr31 (YTD pill label, 5 Dec 2026) */
-chk('stub loads the panel with wr31', /btcchart-panel\.js\?v=wr31/.test(stub));
+/* Chart.js removal (20 Nov 2026): loader + panel et29 -> ta3 -> ta4 (Stage 4, 21 Nov 2026) -> ta5 (candle default, 21 Nov 2026) -> ta6 ($NaN label fix, 21 Nov 2026) -> wr1 (weekly rollover fix, 21 Nov 2026) -> wr2 (TA Beta label, 21 Nov 2026) -> wr3 (drawing fixes Stage 1, 21 Nov 2026) -> wr4 (drawing fixes Job 1, 21 Nov 2026) -> wr5 (drawing fixes Job 2, 21 Nov 2026) -> wr6 (drawing fixes Job 3, 22 Nov 2026) -> ta12/wr7 (drawing fixes Job 4, 22 Nov 2026) -> ta13/wr8 (drawing fixes Job 5, 22 Nov 2026) -> ta15/wr10 (drawing fixes Job 6, 22 Nov 2026) -> ta16/wr11 (drawing fixes Job 9, 22 Nov 2026) -> ta17/wr12 (drawing fixes Job 11, 22 Nov 2026) -> ta18/wr13 (drawing fixes Job 12, 22 Nov 2026) -> wr14 (drawing fixes Job 10, 22 Nov 2026) -> wr17/wr18 + ta19 (follow-ups, 28 Nov 2026) -> wr19 (TA 2.0 floor rebase, 28 Nov 2026) -> wr20 (TA 2.0 MA200 rebase, 28 Nov 2026) -> wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) -> wr26 (pinch-to-zoom, 28 Nov 2026) -> wr27 (future-proofing YTD/Max, 4 Dec 2026) -> wr28 (year-pill More menu, 5 Dec 2026) -> wr29 (year-boundary one rule, 5 Dec 2026) -> wr31 (YTD pill label, 5 Dec 2026) -> wr32 (year pills all behind More, 13 Dec 2026) -> wr33 (BTC price line, 13 Dec 2026) */
+chk('stub loads the panel with wr33', /btcchart-panel\.js\?v=wr33/.test(stub));
 chk('stub does not load the panel with et20', !/btcchart-panel\.js\?v=et20/.test(stub));
 const pages = ['index.html', 'screener.html', 'compare/index.html', 'clock/index.html', 'recap/index.html',
   'recap/2026-01/index.html', 'recap/2026-02/index.html', 'recap/2026-03/index.html', 'recap/2026-04/index.html',
@@ -107,9 +107,9 @@ let wr14 = 0, other = [];
 pages.forEach(function (p) {
   const html = fs.readFileSync(path.join(R, p), 'utf8');
   const m = html.match(/btcchart\.js\?v=([a-z0-9]+)/g) || [];
-  m.forEach(function (x) { if (x === 'btcchart.js?v=wr31') wr14++; else other.push(p + ':' + x); });
+  m.forEach(function (x) { if (x === 'btcchart.js?v=wr33') wr14++; else other.push(p + ':' + x); });
 });
-chk('all 16 callers pin wr31', wr14 === 16 && other.length === 0, 'wr31=' + wr14 + ' other=' + JSON.stringify(other));
+chk('all 16 callers pin wr33', wr14 === 16 && other.length === 0, 'wr33=' + wr14 + ' other=' + JSON.stringify(other));
 /* YTD hero chart out of scope: still Chart.js */
 chk('s2.js has no Chart.js fallback (removed 20 Nov 2026)', !/new Chart\s*\(/.test(s2) && !/typeof Chart/.test(s2));
 

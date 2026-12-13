@@ -110,6 +110,13 @@ if wr and wrp:
 else:
     chk("btcchart.js and btcchart-panel.js share one wr pin", False,
         "loader/panel pin not found in shipped files")
+# Release pin for the BTC price line (13 Dec 2026): the real tree pins
+# wr33. Synthetic PINS_ROOT trees (the selftest) use their own pins and
+# are exempt, like the changed-JS check below.
+if not os.environ.get('PINS_ROOT'):
+    chk("btcchart wr pin is wr33 (BTC price line)",
+        set(wr) == {'wr33'} and set(wrp) == {'wr33'},
+        (sorted(wr), sorted(wrp)))
 
 # (4) each *_V constant defined exactly once across shipped JS
 defs = {}
