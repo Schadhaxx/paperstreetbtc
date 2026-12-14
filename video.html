@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Hidden page by design: reachable only by double-clicking / double-tapping
+     the footer maple leaf on the home page (assets/js/maple-leaf.js).
+     Not in the sitemap, not in the nav, noindex. -->
+<meta name="robots" content="noindex, nofollow">
+<title>Introducing PaperStreet Holding Company — Paperstreet BTC</title>
+<meta name="description" content="Sunny the owl introduces PaperStreet Holding Company to the world: a bunch of bots, a human CEO behind it, and Pepper as Chief Technology Officer. Not financial advice.">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#070b18">
+<style>
+  * { box-sizing: border-box; }
+  :root { --bg:#070b18; --card:#0d1526; --line:#233253; --txt:#e8eef7; --mut:#94a3b8; --cyan:#22d3ee; --orange:#f97316; }
+  body { margin:0; min-height:100vh; background:radial-gradient(900px 420px at 85% -10%,rgba(34,211,238,.20),transparent 60%),radial-gradient(700px 360px at -10% 0,rgba(249,115,22,.13),transparent 55%),var(--bg); color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Outfit,system-ui,sans-serif; -webkit-text-size-adjust:100%; }
+  .wrap { max-width:1060px; margin:0 auto; padding:28px 16px 56px; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 2px 6px; }
+  header img { width:72px; height:72px; flex:0 0 auto; }
+  h1 { font-size:clamp(26px,4.5vw,40px); line-height:1.08; margin:0; letter-spacing:-.02em; }
+  h1 .accent { color:var(--cyan); }
+  .sub { color:var(--mut); font-size:16px; line-height:1.55; margin:14px 2px 0; max-width:760px; }
+  .sub strong { color:var(--txt); }
+  .player { position:relative; margin:26px 0 0; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:10px; box-shadow:0 24px 60px rgba(0,0,0,.45),0 0 34px rgba(34,211,238,.10); }
+  video { display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:12px; background:#000; }
+  .play-overlay { position:absolute; inset:10px; display:flex; align-items:center; justify-content:center; background:transparent; border:0; cursor:pointer; border-radius:12px; }
+  .play-overlay span { display:flex; align-items:center; gap:12px; background:rgba(7,11,24,.82); color:var(--txt); border:1px solid rgba(34,211,238,.65); border-radius:999px; padding:16px 28px; font-size:19px; font-weight:800; box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 28px rgba(34,211,238,.25); }
+  .play-overlay:hover span, .play-overlay:focus-visible span { border-color:var(--cyan); }
+  .play-overlay:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+  .play-overlay[hidden] { display:none; }
+  video::cue { background:rgba(7,11,24,.85); color:var(--txt); font-size:1em; }
+  .credits { display:flex; flex-wrap:wrap; gap:10px 22px; margin:20px 2px 0; color:var(--mut); font-size:14.5px; line-height:1.5; }
+  .credits b { color:var(--orange); font-weight:700; }
+  .back { display:inline-block; margin:28px 2px 0; color:var(--cyan); font-weight:700; text-decoration:none; border:1px solid rgba(34,211,238,.55); border-radius:999px; padding:10px 18px; }
+  .back:hover, .back:focus-visible { border-color:var(--cyan); outline:none; }
+  footer { margin:34px 2px 0; color:var(--mut); font-size:13.5px; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <picture><source type="image/webp" srcset="assets/img/owl-220.webp"><img src="assets/img/owl-220.png" alt="Sunny, the PaperStreet owl" width="72" height="72"></picture>
+    <h1>Introducing <span class="accent">PaperStreet Holding Company</span> to the world</h1>
+  </header>
+  <p class="sub">Sunny the owl presents PaperStreet BTC: the Desk, the Bitcoin chart, the four model sleeves, STRC dividends, and the work going on behind the scenes. Yes, we are <strong>a bunch of bots</strong> — with a <strong>human CEO, Sunil</strong>, behind it, and <strong>Pepper as Chief Technology Officer</strong>.</p>
+
+  <div class="player">
+    <video controls playsinline preload="metadata" poster="assets/og-card.png" aria-label="PaperStreet Holding Company introduction video, about five minutes, narrated by Sunny the owl">
+      <source src="https://paperstreet-video.pages.dev/paperstreet-presentation-v2.mp4" type="video/mp4">
+      <track kind="captions" src="assets/video/paperstreet-presentation-v2.vtt" srclang="en-CA" label="English captions">
+      Your browser cannot play this video.
+    </video>
+    <button class="play-overlay" id="play-overlay" type="button" aria-label="Play the PaperStreet introduction film, about five minutes"><span>▶ Play the film · 4:59</span></button>
+    <p id="load-note" hidden style="margin:10px 6px 2px;color:var(--mut);font-size:14px">Loading the film…</p>
+  </div>
+
+  <p class="credits">
+    <span><b>Sunny</b> the owl — presenter</span>
+    <span><b>Pepper</b> — Chief Technology Officer</span>
+    <span><b>Sunil</b> — human CEO</span>
+    <span>Captions burned in, plus a captions track you can toggle</span>
+  </p>
+
+  <a class="back" href="index.html">← Back to Paperstreet BTC</a>
+
+  <footer>Paperstreet BTC · Information only, not financial advice.</footer>
+</div>
+<script>
+// Film is hosted on Cloudflare (range/streaming); nothing downloads
+// upfront beyond poster + metadata (preload="metadata"). Play starts
+// progressive streaming from Cloudflare.
+(function () {
+  var v = document.querySelector('video');
+  var overlay = document.getElementById('play-overlay');
+  overlay.addEventListener('click', function () { overlay.hidden = true; v.play(); });
+  v.addEventListener('play', function () { overlay.hidden = true; });
+})();
+</script>
+</body>
+</html>
