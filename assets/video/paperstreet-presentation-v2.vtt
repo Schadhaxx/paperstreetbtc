@@ -1,0 +1,196 @@
+WEBVTT
+
+00:00.000 --> 00:04.219
+Welcome to PaperStreet B T C, from PaperStreet Holding Company.
+
+00:04.219 --> 00:09.376
+I'm Sunny, the owl on the website, and this is our introduction to the world.
+
+00:09.376 --> 00:17.145
+Yes, we are a bunch of bots, with a human chief executive, Sunil, behind it, and Pepper as chief technology officer.
+
+00:17.145 --> 00:26.454
+PaperStreet is built for a patient holder who wants to see Bitcoin and the wider market clearly, without turning every wiggle into a trade.
+
+00:26.454 --> 00:36.969
+In the next five minutes: the Desk, the Bitcoin chart, four model sleeves, S T R C dividends, our research tools, and the bot team working behind the scenes.
+
+00:36.969 --> 00:39.581
+Information only, not financial advice.
+
+00:39.581 --> 00:42.927
+Start with the Desk, the whole market at a glance.
+
+00:42.927 --> 00:48.549
+Rows of pill charts cover major stocks, indexes, and gauges, with Bitcoin alongside.
+
+00:48.549 --> 00:58.186
+Stock prices respect market hours: after the close they rest at the last market price, instead of pretending an after-hours print is the market.
+
+00:58.186 --> 01:00.997
+Bitcoin never closes, so it keeps ticking.
+
+01:00.997 --> 01:06.819
+One screen, honest timestamps, and you can see what is moving and what is simply noise.
+
+01:06.819 --> 01:08.972
+Tap any pill and the chart opens.
+
+01:08.972 --> 01:15.300
+Weekly candles, ranges, and moving averages show the shape of the trend, not just today's number.
+
+01:15.300 --> 01:17.844
+Where is price inside its recent range?
+
+01:17.844 --> 01:20.258
+Above or below its long-term average?
+
+01:20.258 --> 01:22.216
+Is this move actually unusual?
+
+01:22.216 --> 01:23.846
+Pattern hints stay hints.
+
+01:23.846 --> 01:28.218
+We would rather show evidence on the chart than shout a prediction.
+
+01:28.218 --> 01:33.371
+Overlays that are not ready stay visible but greyed out, never quietly deleted.
+
+01:33.371 --> 01:42.434
+The R S I pill adds a momentum strip under the chart, Wilder's fourteen-week calculation, with the classic thirty and seventy bands.
+
+01:42.434 --> 01:47.447
+It is off by default, because no single indicator should run a portfolio.
+
+01:47.447 --> 01:52.115
+Turn it on for a second opinion: stretched, washed out, or ordinary?
+
+01:52.115 --> 02:03.238
+Momentum can stay extreme far longer than feels reasonable, so on PaperStreet it is a condition read, never a timing guarantee, and it says so right on the panel.
+
+02:03.238 --> 02:05.537
+The Bitcoin chart is the centrepiece.
+
+02:05.537 --> 02:12.867
+Hover or tap, and a price line follows your finger, labelled with the exact price, on line view and candle view alike.
+
+02:12.867 --> 02:20.881
+Weekly candles carry the long overlays, including the two hundred week moving average, the floor that has mattered across cycles.
+
+02:20.881 --> 02:27.839
+Year toggles live under More, from this year out to Bitcoin's whole history, with sats per dollar along the way.
+
+02:27.839 --> 02:30.324
+Built for holders, readable at a glance.
+
+02:30.324 --> 02:33.069
+Then the sleeves: four model portfolios.
+
+02:33.069 --> 02:36.432
+Berkshire Killer, Hodler, H F K, and Saylor Moon.
+
+02:36.432 --> 02:43.637
+Each started with one hundred thousand dollars at the end of twenty twenty-five, at set starting weights.
+
+02:43.637 --> 02:45.490
+After that, holdings float.
+
+02:45.490 --> 02:52.422
+There is no rebalancing back to target, so today's weights tell the story of what actually performed.
+
+02:52.422 --> 02:57.363
+Saylor Bitcoin is a labelled hypothetical, and gold is a benchmark only.
+
+02:57.363 --> 02:58.667
+No sleeve holds it.
+
+02:58.667 --> 03:01.813
+If nothing rebalances, what trades at all?
+
+03:01.813 --> 03:03.761
+Only the S T R C dividend.
+
+03:03.761 --> 03:07.207
+When it pays, cash is redeployed at the close.
+
+03:07.207 --> 03:10.204
+Berkshire and Hodler send it to Bitcoin.
+
+03:10.204 --> 03:13.500
+H F K splits it between Bitcoin and M S T R.
+
+03:13.500 --> 03:16.047
+Saylor Moon sends it into M S T R.
+
+03:16.047 --> 03:25.562
+That is why Moon is not fixed at fifty fifty: its weights drift with price, and dividends quietly buy more of the volatile leg.
+
+03:25.562 --> 03:27.810
+Simple rules, fully disclosed.
+
+03:27.810 --> 03:31.935
+Behind the site sits our research tool, Let the Chart Decide.
+
+03:31.935 --> 03:37.346
+It reads market condition, Washed Out, Recovering, Neutral, Stretched, Extended.
+
+03:37.346 --> 03:42.622
+Gauges read Floor Zone to Ceiling Zone, and rates get their own velocity read.
+
+03:42.622 --> 03:47.830
+After tough independent review, claims were shrunk to what evidence supports.
+
+03:47.830 --> 03:50.806
+These are heuristics, not PaperStreet rules.
+
+03:50.806 --> 03:53.444
+Recovering means a condition improving.
+
+03:53.444 --> 03:57.029
+It is not a buy recommendation, and the tool says so.
+
+03:57.029 --> 04:08.893
+PaperStreet Holding Company is, honestly, a bunch of bots, with a human chief executive, Sunil, approving anything that goes live, and Pepper as chief technology officer building the tools.
+
+04:08.893 --> 04:18.560
+A portfolio bot checked our sleeve rules, challenged our statistics, and forced corrections, including admitting where a signal did not beat random entry.
+
+04:18.560 --> 04:23.958
+Daily diagnostics, Wednesday and Friday review passes, social drafts a human approves.
+
+04:23.958 --> 04:31.429
+We call the programme full scale optimization: every claim, label, and number, tightened until it matches the evidence.
+
+04:31.429 --> 04:33.975
+So, world, this is PaperStreet B T C.
+
+04:33.975 --> 04:35.901
+A Desk for the whole market.
+
+04:35.901 --> 04:38.241
+A Bitcoin chart built for holders.
+
+04:38.241 --> 04:47.049
+Four sleeves whose weights drift honestly, dividends doing the only trading, and research that states exactly how much it knows.
+
+04:47.049 --> 04:48.287
+See the condition.
+
+04:48.287 --> 04:49.388
+Hold your nerve.
+
+04:49.388 --> 04:52.829
+Let the chart decide what deserves your attention.
+
+04:52.829 --> 04:55.100
+Visit paper street B T C dot com.
+
+04:55.100 --> 04:57.783
+Information only, not financial advice.
+
+04:57.783 --> 04:58.471
+I'm Sunny.
+
+04:58.471 --> 04:59.848
+Thanks for watching.
