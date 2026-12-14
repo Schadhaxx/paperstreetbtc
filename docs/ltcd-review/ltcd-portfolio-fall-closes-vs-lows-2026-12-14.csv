@@ -1,0 +1,15 @@
+scope,basis,n,fall10_close_pct,fall10_low_pct,fall20_close_pct,fall20_low_pct,mean_maxdd_close_pct,mean_maxdd_low_pct,med_dist_above_26w_low_close_pct,med_dist_above_26w_low_low_pct,mean_fwd13_pct,hit_up_pct
+bottom_quality_18,BUY episodes (first confirmed week),208,35.1,44.2,17.3,21.6,-8.57,-12.46,8.5,11.3,10.32,67.3
+full_board_24,BUY episodes (first confirmed week),373,32.7,41.6,14.2,18.5,-8.24,-13.21,7.2,10.3,8.53,62.5
+gauges_5,BUY episodes (first confirmed week),163,29.4,38.0,9.8,14.1,-7.75,-14.06,6.7,8.9,6.38,56.4
+non_gauge_19_incl_IBIT,BUY episodes (first confirmed week),210,35.2,44.3,17.6,21.9,-8.62,-12.55,8.5,11.3,10.21,67.1
+bottom_quality_18 2015-2019,BUY episodes (first confirmed week),67,23.9,37.3,11.9,13.4,-6.54,-9.9,5.1,8.8,7.16,65.7
+full_board_24 2015-2019,BUY episodes (first confirmed week),138,26.1,37.7,11.6,14.5,-6.73,-10.0,6.3,9.2,6.48,61.6
+bottom_quality_18 2020-2021,BUY episodes (first confirmed week),32,34.4,46.9,15.6,28.1,-9.21,-13.76,7.9,12.9,9.63,75.0
+full_board_24 2020-2021,BUY episodes (first confirmed week),60,40.0,51.7,18.3,31.7,-12.0,-25.69,9.2,12.9,7.34,58.3
+bottom_quality_18 2022-2023,BUY episodes (first confirmed week),52,42.3,48.1,23.1,26.9,-10.38,-14.23,14.5,19.8,8.5,57.7
+full_board_24 2022-2023,BUY episodes (first confirmed week),77,37.7,44.2,16.9,19.5,-9.05,-12.35,10.7,14.0,7.17,59.7
+bottom_quality_18 2024-2026,BUY episodes (first confirmed week),57,42.1,47.4,19.3,22.8,-8.95,-13.14,10.2,11.2,16.1,73.7
+full_board_24 2024-2026,BUY episodes (first confirmed week),98,33.7,38.8,13.3,15.3,-7.43,-10.79,5.8,9.9,13.22,68.4
+full_board_24,"BUY weeks (overlapping, stored headline basis)",864,28.0,39.0,12.2,16.8,-7.38,-12.54,6.5,9.6,9.32,63.7
+bottom_quality_18,"BUY weeks (overlapping, stored headline basis)",395,35.7,45.8,18.7,24.1,-9.54,-13.38,8.9,11.9,8.92,65.3
