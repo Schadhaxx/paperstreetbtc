@@ -1,17 +1,17 @@
 {
  "v": 1,
  "source": "2010-08-18..2014-09-16 blockchain.info market-price (daily avg); 2014-09-17 onward Yahoo Finance BTC-USD daily close (UTC day)",
- "asOf": "2026-12-12",
- "dataThrough": "2026-12-12",
- "maNow": 68593.14,
+ "asOf": "2026-12-13",
+ "dataThrough": "2026-12-13",
+ "maNow": 68592.97,
  "maPrev": 68464.07,
- "lastClose": 47602.06,
+ "lastClose": 47568.4,
  "prevClose": 46408.95,
  "lastWeek": {
   "monday": "2026-12-07",
-  "close": 47602.06,
-  "ma": 68593.14,
-  "days": 6,
+  "close": 47568.4,
+  "ma": 68592.97,
+  "days": 7,
   "inProgress": true
  },
  "prevWeek": {
@@ -21,7 +21,7 @@
   "days": 7,
   "inProgress": false
  },
- "priceVsMaNowPct": -30.6,
+ "priceVsMaNowPct": -30.65,
  "priceVsMaPrevPct": -32.21,
  "maYearAgo": 56301.35,
  "maSlopePerWeek": 233.9,
@@ -4019,9 +4019,9 @@
   ],
   [
    "2026-12-07",
-   47602.06,
+   47568.4,
    46876.63,
-   68593.14
+   68592.97
   ]
  ]
 }
