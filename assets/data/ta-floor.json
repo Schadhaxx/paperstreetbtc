@@ -18,7 +18,7 @@
  "floorNow": 62887.35,
  "floorPlus52": 74494.95,
  "projIdx": 312,
- "pctAbove": -24.4,
+ "pctAbove": -24.3,
  "touches": [
   {
    "i": 91,
@@ -120,9 +120,9 @@
    "low": 58558.86
   }
  ],
- "lastClose": 47568.4,
+ "lastClose": 47585.77,
  "firstClose": 46707.02,
- "chg5y": 1.8,
+ "chg5y": 1.9,
  "ath": {
   "date": "2025-09-29",
   "price": 123513.48
@@ -134,9 +134,9 @@
  "maxUnderPct": -25.94,
  "lastCompletedWeek": "2026-12-07",
  "lastCompletedSunday": "2026-12-13",
- "lastCompletedClose": 47568.4,
+ "lastCompletedClose": 47585.77,
  "floorAtLastCompleted": 62887.35,
- "pctAtLastCompleted": -24.4,
+ "pctAtLastCompleted": -24.3,
  "inProgressWeek": null,
  "inProgressClose": null,
  "inProgressPct": null,
@@ -1183,7 +1183,7 @@
   ],
   [
    "2026-12-07",
-   47568.4
+   47585.77
   ]
  ]
 }
