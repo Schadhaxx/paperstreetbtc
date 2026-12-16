@@ -15,13 +15,13 @@
   "month_totals": {
    "2026-12": {
     "cash": {
-     "berkshire": 101.2,
-     "hf": 50.65,
-     "hodlr": 50.65,
-     "saylor": 253.0
+     "berkshire": 107.27,
+     "hf": 53.69,
+     "hodlr": 53.69,
+     "saylor": 268.18
     },
     "declared": true,
-    "per_share": 0.5
+    "per_share": 0.53
    }
   },
   "per_share_note": "Modelled \u2014 the per-day $/share is approximate, pending source-confirmed payable precision; the declared monthly total stands.",
@@ -39,39 +39,53 @@
     "per_share": 0.04,
     "per_share_modelled": true,
     "record": "2026-12-15"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2026-12-16",
+    "pay": "2026-12-17",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2026-12-16"
    }
   ]
  },
- "generated": "2026-12-16T02:30:35Z",
+ "generated": "2026-12-16T09:00:37Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-15",
  "history_sessions": 241,
- "history_sha256": "bade180b6f7410b87a6edbd5551a8205849a7e8b3a66bdf1b816b549d1d0297e",
+ "history_sha256": "1c0674ded748bf20cf7eadf9decda7790664a60950f11123a8d68a4e50a61348",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
-   "above_start": -25177.02,
+   "above_start": -25178.69,
    "above_start_pct": -25.18,
-   "below_peak": 29071.96,
+   "below_peak": 29073.63,
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 74822.98
+   "value": 74821.31
   },
   "hf": {
-   "above_start": -49128.46,
+   "above_start": -49130.62,
    "above_start_pct": -49.13,
-   "below_peak": 61483.03,
+   "below_peak": 61485.19,
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "value": 50871.54
+   "value": 50869.38
   },
   "hodlr": {
-   "above_start": -47060.95,
+   "above_start": -47063.73,
    "above_start_pct": -47.06,
-   "below_peak": 58327.44,
+   "below_peak": 58330.22,
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 52939.05
+   "value": 52936.27
   },
   "saylor": {
    "above_start": -31793.38,
@@ -112,7 +126,7 @@
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
    "since_launch_pct": -25.18,
-   "value": 74822.98,
+   "value": 74821.31,
    "vol_ann_pct": 32.94,
    "worst_day": {
     "date": "2026-02-05",
@@ -256,15 +270,15 @@
     "2026-09": 9.05,
     "2026-10": -9.39,
     "2026-11": -25.87,
-    "2026-12": -23.46
+    "2026-12": -23.47
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -23.46,
+   "mtd_pct": -23.47,
    "name": "Hedge Fund Killer",
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
    "since_launch_pct": -49.13,
-   "value": 50871.54,
+   "value": 50869.38,
    "vol_ann_pct": 54.71,
    "worst_day": {
     "date": "2026-02-05",
@@ -302,7 +316,7 @@
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
    "since_launch_pct": -47.06,
-   "value": 52939.05,
+   "value": 52936.27,
    "vol_ann_pct": 49.38,
    "worst_day": {
     "date": "2026-02-05",
