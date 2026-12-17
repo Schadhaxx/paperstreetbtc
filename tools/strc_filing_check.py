@@ -79,6 +79,7 @@ skips the vendor cross-check.
 import argparse
 import datetime as dt
 import gzip
+import html as html_lib
 import html.parser
 import json
 import os
@@ -246,7 +247,10 @@ def parse_dividend_rate(html, year, month):
     rate announcement for (year, month), as a float percent (12.0 for
     January 2027), or None when the filing states no such rate. Reads
     only the STRC rate sentence."""
-    text = ' '.join(re.sub(r'<[^>]+>', ' ', html).split())
+    text = ' '.join(html_lib.unescape(
+        re.sub(r'<[^>]+>', ' ', html)).split())
+    # EDGAR filings use curly quotes (&#8220;STRC&#8221;).
+    text = text.replace('\u201c', '"').replace('\u201d', '"')
     month_name = [name for name, num in MONTHS.items() if num == month][0]
     m = re.search(
         r'STRC"\) for dividends with record dates from %s \d{1,2}, %d '
@@ -320,8 +324,14 @@ def parse_declaration_table(html, year, month):
             hdr, rec_i, pay_i, amt_i = multi
             for row in table[hdr + 1:]:
                 if row and row[0].strip().lower().startswith('total'):
-                    if amt_i < len(row):
-                        amt = _parse_amount(row[amt_i])
+                    # The real January total label is colspan="2" (Record
+                    # + Payment) and _TableParser does not expand
+                    # colspan, so the total row has fewer cells than the
+                    # header row and STRC sits that many cells left of
+                    # its header index.
+                    idx = amt_i - max(0, len(table[hdr]) - len(row))
+                    if 0 <= idx < len(row):
+                        amt = _parse_amount(row[idx])
                         if amt is not None:
                             total = amt
                     continue
