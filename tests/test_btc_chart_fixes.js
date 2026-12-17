@@ -120,7 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta24 (Stage 2 tlCandleIndices gap fix, 16 Dec 2026)', /btcchart-ta\.js\?v=ta24/.test(panel));
+chk('TA pin ta25 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta25/.test(panel));
 
 /* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
 chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));
@@ -136,6 +136,23 @@ chk('view memory: /clock inline mount restores too',
 chk('view memory: restored values are validated against known sets',
   /RANGES\.indexOf\(o\.rng\)>=0\|\|isYearRng\(o\.rng\)/.test(panel)
   && /o\.RGCT==='line'\|\|o\.RGCT==='candles'/.test(panel));
+
+/* --- Dwight Desk review cosmetics 4-9 (17 Dec 2026) --- */
+const ta = fs.readFileSync(path.join(R, 'assets/js/btcchart-ta.js'), 'utf8');
+const ind = fs.readFileSync(path.join(R, 'assets/js/screener-indicator-chart.js'), 'utf8');
+chk('item 4: MA right-edge tag per active MA, fmtP value, test hook',
+  /MA_LBL\[k\]\+' '\+fmtP\(v\)/.test(ta) && /__TA_MA_TAGS/.test(ta) && /maTagBlockers/.test(ta));
+chk('item 5: panel publishes LIVE pill/word + right-edge tag rects; TA stacks clear',
+  /liveTag:liveTagRect,liveWord:liveWordRect/.test(panel) && /TAGEOM\.rtTags=/.test(panel)
+  && /rightEdgeBlockers/.test(ta) && /__TA_TL_LABELS/.test(ta));
+chk('item 7: candle views cap trendlines via tlCapCandleLines',
+  /g\.kind\.indexOf\('candles'\)===0/.test(ta) && /tlCapCandleLines\(sel\.drawn,liveClose\)/.test(ta));
+chk('item 8: Desk tags left-clamped at padL+4 (level, sloped, MA)',
+  (ind.match(/Math\.max\(padL \+ 4,/g) || []).length >= 3,
+  (ind.match(/Math\.max\(padL \+ 4,/g) || []).length);
+chk('item 9: candle header says open, line header says close, both 2 decimals',
+  /\(open '\+fmt\(a0\)/.test(panel) && /\(close '\+pa\+/.test(panel)
+  && /item 9: 2 decimals, same as the candle header/.test(panel));
 
 console.log('BTC CHART FIXES TESTS', n, 'FAIL', f);
 process.exit(f ? 1 : 0);

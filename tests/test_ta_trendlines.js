@@ -118,6 +118,25 @@ chk('sloped: 4h line 8 h after anchor is 2 intervals', close(M.tlSlopedPriceAt(s
   var win = [t0 + 10 * H, t0 + 11 * H, t0 + 60 * H];
   chk('indices: anchor before window offsets, hole still one step',
     JSON.stringify(M.tlCandleIndices(win, t0, '1h')) === JSON.stringify([10, 11, 12]));
+  /* Dwight's Stage 2 must-fix (16 Dec 2026): a hole BEFORE the
+     anchor must not shift the indices. The anchor is the candle
+     after a 49 h hole, so it is index 0 and its neighbours are
+     -1/+1/+2 by array position — the old wall-clock offset from
+     the first visible candle gave [-49,-48,-47,-46]. */
+  var holeFirst = [t0, t0 + 49 * H, t0 + 50 * H, t0 + 51 * H];
+  chk('indices: hole before anchor does not shift (anchor inside window)',
+    JSON.stringify(M.tlCandleIndices(holeFirst, t0 + 49 * H, '1h')) === JSON.stringify([-1, 0, 1, 2]),
+    JSON.stringify(M.tlCandleIndices(holeFirst, t0 + 49 * H, '1h')));
+  var slHole = slp('support', -10, new Date(t0 + 49 * H).toISOString(), 100);
+  chk('sloped: edge with hole before anchor is 80 by index, not wall-clock',
+    close(M.tlSlopedPriceAt(slHole, holeFirst, '1h'), 80));
+  /* Anchor between visible candles: fraction of that one step
+     (daily anchor 3 days into a weekly candle = 3 of 7 units),
+     and a hole before it still does not shift the count. */
+  var wkHole = [t0, t0 + 30 * 24 * H, t0 + 37 * 24 * H];
+  chk('indices: anchor inside a weekly candle after a hole',
+    JSON.stringify(M.tlCandleIndices(wkHole, t0 + 33 * 24 * H, '1d')) === JSON.stringify([-7, 0, 7])  /* Dwight binary-search anchor: nearest candle is 0 */,
+    JSON.stringify(M.tlCandleIndices(wkHole, t0 + 33 * 24 * H, '1d')));
   chk('indices: no times / bad anchor -> []',
     M.tlCandleIndices([], t0, '1h').length === 0 && M.tlCandleIndices(times, NaN, '1h').length === 0);
 })();
@@ -230,21 +249,21 @@ chk('browser: 1d sloped edge uses the 1d interval (Feb 2025 anchor, ~56647)', (f
 })());
 
 /* --- tlLabel --- */
-chk('label: ranked support is just the price', M.tlLabel({kind: 'support', price: 76300, extreme: false, tf: '1h'}, '1h') === '$76,300');
-chk('label: ranked resistance is just the price', M.tlLabel({kind: 'resistance', price: 79200, extreme: false, tf: '1h'}, '1h') === '$79,200');
-chk('label: EXT support is "range low"', M.tlLabel({kind: 'support', price: 74800, extreme: true, tf: '1h'}, '1h') === 'range low $74,800');
-chk('label: EXT resistance is "range high"', M.tlLabel({kind: 'resistance', price: 81000, extreme: true, tf: '1d'}, '1d') === 'range high $81,000');
-chk('label: foreign timeframe is prefixed', M.tlLabel({kind: 'resistance', price: 65286, extreme: false, tf: '1d'}, '1h') === '1d $65,286');
-chk('label: foreign EXT is prefixed and labelled', M.tlLabel({kind: 'support', price: 57655, extreme: true, tf: '1d'}, '1h') === '1d range low $57,655');
+chk('label: ranked support is S + price (item 4)', M.tlLabel({kind: 'support', price: 76300, extreme: false, tf: '1h'}, '1h') === 'S $76,300');
+chk('label: ranked resistance is R + price (item 4)', M.tlLabel({kind: 'resistance', price: 79200, extreme: false, tf: '1h'}, '1h') === 'R $79,200');
+chk('label: EXT support is "range low"', M.tlLabel({kind: 'support', price: 74800, extreme: true, tf: '1h'}, '1h') === 'S range low $74,800');
+chk('label: EXT resistance is "range high"', M.tlLabel({kind: 'resistance', price: 81000, extreme: true, tf: '1d'}, '1d') === 'R range high $81,000');
+chk('label: foreign timeframe + kind are prefixed', M.tlLabel({kind: 'resistance', price: 65286, extreme: false, tf: '1d'}, '1h') === '1d R $65,286');
+chk('label: foreign EXT is prefixed and labelled', M.tlLabel({kind: 'support', price: 57655, extreme: true, tf: '1d'}, '1h') === '1d S range low $57,655');
 
 /* --- tlLabel: anchored to the level's own USD price (Job 4, 22 Nov 2026) ---
    The old fmtP path converted USD->CAD at the LIVE rate, so the same fixed
    level drifted C$83,548 -> 83,637 -> 83,646 as the FX rate ticked. tlLabel
    no longer takes a formatter: the label is always the level's own USD
    price, so it changes only when the file changes. */
-chk('label: a level ignores a live-rate CAD formatter (Job 4 anchor)', M.tlLabel({kind: 'support', price: 60000, extreme: false, tf: '1d'}, '1d', function (v) { return 'C$' + Math.round(v * 1.39247).toLocaleString('en-US'); }) === '$60,000');
-chk('label: the same level labels identically at another FX rate (Job 4 anchor)', M.tlLabel({kind: 'support', price: 60000, extreme: false, tf: '1d'}, '1d', function (v) { return 'C$' + Math.round(v * 1.39410).toLocaleString('en-US'); }) === '$60,000');
-chk('label: a sloped line ignores a live-rate CAD formatter (Job 4 anchor)', M.tlLabel({type: 'sloped', kind: 'resistance', edgePrice: 75860, extreme: false, tf: '1h'}, '1h', function (v) { return 'C$' + Math.round(v * 1.39410).toLocaleString('en-US'); }) === '$75,860');
+chk('label: a level ignores a live-rate CAD formatter (Job 4 anchor)', M.tlLabel({kind: 'support', price: 60000, extreme: false, tf: '1d'}, '1d', function (v) { return 'C$' + Math.round(v * 1.39247).toLocaleString('en-US'); }) === 'S $60,000');
+chk('label: the same level labels identically at another FX rate (Job 4 anchor)', M.tlLabel({kind: 'support', price: 60000, extreme: false, tf: '1d'}, '1d', function (v) { return 'C$' + Math.round(v * 1.39410).toLocaleString('en-US'); }) === 'S $60,000');
+chk('label: a sloped line ignores a live-rate CAD formatter (Job 4 anchor)', M.tlLabel({type: 'sloped', kind: 'resistance', edgePrice: 75860, extreme: false, tf: '1h'}, '1h', function (v) { return 'C$' + Math.round(v * 1.39410).toLocaleString('en-US'); }) === 'R $75,860');
 
 /* --- tlLabel: sloped lines use edgePrice ($NaN fix, 21 Nov 2026) --- */
 chk('label: every sloped line in the fixture labels its drawn right-edge value (within $1)', (function () {
@@ -253,14 +272,60 @@ chk('label: every sloped line in the fixture labels its drawn right-edge value (
   return s.every(function (l) {
     var lab = M.tlLabel(l, '1h');
     if (!lab || lab.indexOf('NaN') >= 0) return false;
-    var num = Number(lab.replace(/^(1h|4h|1d) /, '').replace(/[$,]/g, ''));
+    var num = Number(lab.replace(/^(1h|4h|1d) /, '').replace(/^[RS] /, '').replace(/[$,]/g, ''));
     return isFinite(num) && Math.abs(num - l.edgePrice) <= 1;
   });
 })());
-chk('label: sloped line on its own tf labels just the price', M.tlLabel({type: 'sloped', kind: 'support', edgePrice: 75860, extreme: false, tf: '1h'}, '1h') === '$75,860');
-chk('label: foreign-tf sloped line is prefixed', M.tlLabel({type: 'sloped', kind: 'support', edgePrice: 56646.88, extreme: false, tf: '1d'}, '1h') === '1d $56,647');
+chk('label: sloped line on its own tf labels S + price', M.tlLabel({type: 'sloped', kind: 'support', edgePrice: 75860, extreme: false, tf: '1h'}, '1h') === 'S $75,860');
+chk('label: foreign-tf sloped line is prefixed', M.tlLabel({type: 'sloped', kind: 'support', edgePrice: 56646.88, extreme: false, tf: '1d'}, '1h') === '1d S $56,647');
 chk('label: sloped line with NaN edgePrice hides its label (never $NaN)', M.tlLabel({type: 'sloped', kind: 'support', edgePrice: NaN, extreme: false, tf: '1h'}, '1h') === '');
 chk('label: sloped line with missing edgePrice hides its label', M.tlLabel({type: 'sloped', kind: 'resistance', extreme: false, tf: '1h'}, '1h') === '');
+
+/* --- tlPlaceLabels: items 5/6 (17 Dec 2026) --- */
+chk('place: clear label stays at its line', M.tlPlaceLabels([{y:100,blockers:[]}],18,318)[0]===100);
+chk('place: label on the LIVE pill stacks clear of it, nearest spot', (function(){
+  var y=M.tlPlaceLabels([{y:100,blockers:[{y:100,h:16}]}],18,318)[0];
+  return y===117; /* 16px pill + 1px gap, down first on a tie */
+})());
+chk('place: LIVE word blocker (h=12) needs only 15px clearance', (function(){
+  var y=M.tlPlaceLabels([{y:80,blockers:[{y:80,h:12}]}],18,318)[0];
+  return Math.abs(y-80)===15;
+})());
+chk('place: landscape short plot caps displacement (~18% of 125px = 23px, never 68)', (function(){
+  /* Cluster of blockers around the ideal spot: old placer could go 68px. */
+  var bl=[];for(var y=60;y<=110;y+=17)bl.push({y:y,h:16});
+  var p=M.tlPlaceLabels([{y:85,blockers:bl}],18,143)[0];
+  return p===null||Math.abs(p-85)<=23;
+})());
+chk('place: no clear spot inside the cap drops the pill (null), line still draws', (function(){
+  var bl=[];for(var y=18;y<=318;y+=17)bl.push({y:y,h:16});
+  return M.tlPlaceLabels([{y:160,blockers:bl}],18,318)[0]===null;
+})());
+chk('place: two labels 5px apart end at least 17px apart, both near their lines', (function(){
+  var p=M.tlPlaceLabels([{y:100,blockers:[]},{y:105,blockers:[]}],18,318);
+  return Math.abs(p[0]-p[1])>=17&&Math.abs(p[0]-100)<=17&&Math.abs(p[1]-105)<=17;
+})());
+chk('place: off-plot label is dropped', M.tlPlaceLabels([{y:5,blockers:[]},{y:400,blockers:[]}],18,318).join()===',');
+
+/* --- tlCapCandleLines: item 7 (17 Dec 2026) --- */
+chk('cap: broken hidden + 3 nearest kept, original order, reasons given', (function(){
+  var lines=[{kind:'support',price:58000,broken:true},{kind:'support',price:50000},
+    {kind:'support',price:60000},{kind:'resistance',price:65000},{kind:'resistance',price:70000}];
+  var r=M.tlCapCandleLines(lines,62000);
+  return r.drawn.map(function(l){return l.price;}).join() === '60000,65000,70000'
+    && r.omitted.length===2 && /broken/.test(r.omitted[0].omit) && /3 nearest/.test(r.omitted[1].omit);
+})());
+chk('cap: 3 or fewer non-broken lines pass through untouched', (function(){
+  var lines=[{kind:'support',price:60000},{kind:'resistance',price:65000}];
+  var r=M.tlCapCandleLines(lines,62000);
+  return r.drawn.length===2&&r.omitted.length===0;
+})());
+chk('cap: sloped lines rank by edgePrice', (function(){
+  var lines=[{type:'sloped',kind:'support',edgePrice:61500},{kind:'support',price:40000},
+    {kind:'resistance',price:90000},{kind:'resistance',price:63000}];
+  var r=M.tlCapCandleLines(lines,62000);
+  return r.drawn.length===3&&r.drawn[0].edgePrice===61500;
+})());
 
 console.log('TA TRENDLINES:', fails ? 'FAIL (' + fails + '/' + n + ')' : 'PASS (' + n + ' checks)');
 process.exit(fails ? 1 : 0);

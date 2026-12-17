@@ -224,3 +224,36 @@ body.ps-clock .v4-stage .bc-inline.ta-cmp-out-on .ta-rsi{grid-row:5}
 @media (max-width:760px){
   body.ps-clock .v4-stage .bc-inline .ta-rsi{margin-bottom:24px;}
 }
+
+/* Dwight Desk review item 13 (17 Dec 2026): with RSI on, phones gave
+   the strip no room — at 390x844 the sheet scrolled internally
+   (809px of content in a 742px sheet; on 5Y/10Y the strip sat wholly
+   below the fold under the wrapped chip rows), and at 844x390 the
+   strip bottomed past the viewport. RSI-on only (ta-rsi-on = strip
+   actually showing): the strip takes its space from the chart box
+   and the chrome tightens, so the strip is fully visible without
+   scrolling. RSI off, desktop popover and clock inline untouched. */
+.bc-w.sheet.ta-rsi-on .bc-box{height:min(264px,32vh)}
+.bc-w.sheet.ta-rsi-on .ta-rsi{height:58px;margin-top:4px}
+.bc-w.sheet.ta-rsi-on .ta-rsi.col{height:20px}
+.bc-w.sheet.ta-rsi-on .bc-px{font-size:1.55rem}
+.bc-w.sheet.ta-rsi-on .bc-rg{margin:8px 0 6px}
+.bc-w.sheet.ta-rsi-on .bc-rgs button{min-height:38px}
+.bc-w.sheet.ta-rsi-on .bc-row2{margin:0 0 6px}
+.bc-w.sheet.ta-rsi-on .bc-k-spx{min-height:38px}
+.bc-w.sheet.ta-rsi-on .bc-nt{margin-top:6px;min-height:0}
+.bc-w.sheet.ta-rsi-on .bc-cl{margin-top:6px}
+@media (orientation:landscape) and (max-height:500px){
+  .bc-w.pop.ta-rsi-on{padding:8px 20px 6px}
+  .bc-w.pop.ta-rsi-on .bc-box{height:104px}
+  .bc-w.pop.ta-rsi-on .ta-rsi{height:44px;margin-top:4px}
+  .bc-w.pop.ta-rsi-on .ta-rsi.col{height:18px}
+  .bc-w.pop.ta-rsi-on .bc-px{font-size:1.25rem}
+  .bc-w.pop.ta-rsi-on .bc-rg{margin:5px 0 4px}
+  .bc-w.pop.ta-rsi-on .bc-rgs button{min-height:28px}
+  .bc-w.pop.ta-rsi-on .bc-sc button{min-height:28px}
+  .bc-w.pop.ta-rsi-on .bc-row2{margin:0 0 4px}
+  .bc-w.pop.ta-rsi-on .bc-k-spx{min-height:28px}
+  .bc-w.pop.ta-rsi-on .bc-nt{margin-top:5px;min-height:0}
+  .bc-w.pop.ta-rsi-on .bc-cl{margin-top:5px}
+}

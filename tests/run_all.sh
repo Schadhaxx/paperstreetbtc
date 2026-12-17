@@ -4,7 +4,13 @@
 set -eu
 # DISK SAFETY (bp2): stage ONLY the git-tracked repo (git archive), never cp from / or /proc; temp dir removed on EXIT;
 # df checked before/after every big step, abort if disk use grows > 2 GB (DISK_MAX_GROWTH_KB to override).
-cd "$(dirname "$0")/.."; REPO=$(git rev-parse --show-toplevel); cd "$REPO"; PORT=${PORT:-8799}
+cd "$(dirname "$0")/.."; REPO=$(git rev-parse --show-toplevel); cd "$REPO"
+# Ports (Desk review, 17 Dec 2026): honour $PORT, always within
+# 8781-8784 (parallel reviewers each take one). An explicit PORT
+# outside the range is refused; with no PORT the server pick below
+# takes the first free port in the range — never a random one.
+PORT_EXPLICIT=${PORT:+1}; PORT=${PORT:-8781}; export PORT
+case "$PORT" in 8781|8782|8783|8784) ;; *) echo "REFUSING: PORT=$PORT is outside 8781-8784"; exit 2;; esac
 case "$REPO" in /|/proc|/proc/*|/sys|/sys/*|/dev|/dev/*|/tmp|"$HOME") echo "REFUSING: repo root is $REPO"; exit 2;; esac
 [ -f "$REPO/tests/run_all.sh" ] && [ -d "$REPO/assets" ] || { echo "REFUSING: $REPO is not the paperstreet repo"; exit 2; }
 # INFRA (test-suite tightening, Nov 2026): several suites need the Python
@@ -102,6 +108,9 @@ run btc_chart_fixes node tests/test_btc_chart_fixes.js                     # BTC
 run btc_price_line node tests/test_btc_price_line.js
 run btc_price_line_pw python3 tests/test_btc_price_line_pw.py               # BTC price line Playwright: vertical hover, tag no-jitter, tap/clear, compare hidden, popup/clock USD+CAD, dark/light                       # BTC price line (wr33): linear/log round-trip 1e-9, $0 floor, CAD fmt, tap state, compare/OOB hide
 run ta_stage1_dec16_pw python3 tests/test_ta_stage1_dec16_pw.py        # TA Stage 1 (16 Dec 2026): S2-1 RSI popover clip at 800px + trend-support/200W MA on 5Y candles
+run desk_review_a_dec17_pw python3 tests/test_desk_review_a_dec17_pw.py  # Dwight Desk review 4-7+9 (17 Dec 2026): R/S labels, MA tags, LIVE-stack, landscape cap, candle cap, header open/close
+run desk_review_b_dec17_pw python3 tests/test_desk_review_b_dec17_pw.py  # Dwight Desk review 10-15 (17 Dec 2026)
+run tl_candle_indices_gap node tests/test_tl_candle_indices_gap.js  # Dwight tlCandleIndices fix 13/13
 runf ta_floor_py python3 tests/test_ta_floor.py                              # skunkworks floor: tools/ta_floor.py reproduces the verified floor numbers + break rule
 runf ta_floor_js node tests/test_ta_floor.js                                 # skunkworks floor: panel floorAt/floorBroken (P._floor hook) vs the ta-floor.json fixture
 runf ta_ma200_py python3 tests/test_ta_ma200.py                              # skunkworks 200W MA: tools/ta_ma200.py reproduces the verified MA numbers
@@ -123,6 +132,10 @@ run review_fixes_dec9 node tests/test_review_fixes_dec9.js                  # De
 run pins python3 tests/test_pins.py                                         # INFRA: version pins — one value per file, loader/panel pairs match, files exist (no live pin values changed)
 run pins_selftest python3 tests/test_pins_selftest.py                      # INFRA r1 (fix c): the pin check is keyed by full path — synthetic trees prove it
 run strc_ledger python3 tests/test_strc_ledger.py                          # STRC dividend fix (Dec 2026): ledger/compare/recap lists match Portfolio's strc_dividends_applied.csv mirror; fails when the ledger lags the mirror
+# STRC filing-check verifier (PR #81 on main, 55 checks there; this
+# base carries the 38-check version). Wired conditionally so the
+# line also lands cleanly on a base without the file.
+if [ -f tests/test_strc_filing_check.py ]; then run strc_filing_check python3 tests/test_strc_filing_check.py; else echo "skip strc_filing_check (tests/test_strc_filing_check.py absent on this base)"; fi
 run year_rollover python3 tests/test_year_rollover.py                    # Future-proofing (§4/§10): the first 2027 session rolls the pack's tile-YTD base in the real nightly order (synthetic bars, no network)
 run clock_worker_memo node tests/test_clock_worker_memo.js                  # INFRA r1 (item 3 + fix b): /clock/ shared Worker fetch — one fetch per cycle, failures never cached
 run orphan_anomaly python3 tests/test_anomaly.py                            # INFRA: orphan suites run_all.sh used to omit (Python supercharge slices + misc)
@@ -149,19 +162,30 @@ echo '["2026-10-22"]' > "$WORK/btc-heal-once.json"   # R-s: the one-time heal li
 run recap_gen bash -c "cd '$WORK/stage' && python3 tools/btc_daily.py assets/data/btc-daily.json '$WORK/history.json' --heal-list '$WORK/btc-heal-once.json' || true; python3 tools/recap_gen.py --history '$WORK/history.json' --repo ."
 run test_recap bash -c "cd '$WORK/stage' && python3 tests/test_recap.py --history '$WORK/history.json' --repo ."
 run recap_chart node tests/test_recap_chart.js                              # monthly recap chart (enhancements 5): series slice, draw, shipped pages
-# v7 (GB v6-2): own server only. Free port picked automatically (PORT env only if free), PID alive, and /assets/js/et.js must match the staged file.
-PORT=$(python3 - "$PORT" <<'PY'
+# v7 (GB v6-2): own server only, PID alive, and /assets/js/et.js must match the staged file.
+# Port (Desk review, 17 Dec 2026): an explicit $PORT is used exactly
+# (busy = refuse, so parallel reviewers never steal each other's
+# port); otherwise the first free port in 8781-8784. No random port.
+PORT=$(python3 - "$PORT" "${PORT_EXPLICIT:-}" <<'PY'
 import socket, sys
 def free(p):
     s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
     try: s.bind(('127.0.0.1', p)); return True
     except OSError: return False
     finally: s.close()
-p = int(sys.argv[1])
-if not free(p): s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close()
-print(p)
+p, explicit = int(sys.argv[1]), bool(sys.argv[2])
+if explicit:
+    if not free(p):
+        sys.stderr.write("REFUSING: explicit PORT %d is busy\n" % p); sys.exit(2)
+    print(p)
+else:
+    for cand in range(8781, 8785):
+        if free(cand): print(cand); break
+    else:
+        sys.stderr.write("REFUSING: no free port in 8781-8784\n"); sys.exit(2)
 PY
-)
+) || exit 2
+export PORT
 ( cd "$WORK/stage" && exec python3 -m http.server "$PORT" --bind 127.0.0.1 > "$WORK/server.log" 2>&1 ) & SRV=$!
 ok=0; for i in $(seq 1 40); do
   sleep 0.25; kill -0 $SRV 2>/dev/null || break
@@ -173,7 +197,6 @@ run datatest_strict env DT_HISTORY="$WORK/history.json" DT_PRICES="$REPO/tests/f
 run headless env PS_PRICES_FIXTURE="$REPO/tests/fixtures/prices-2026-11-29.json" PS_HISTORY_FIXTURE="$WORK/history.json" python3 tests/headless_matrix.py "http://127.0.0.1:$PORT" "$WORK/shots"
 run ta_indicators node tests/test_ta_indicators.js  # TA Stage 2: SMA/EMA/Bollinger/RSI reference values
 run ta_trendlines node tests/test_ta_trendlines.js  # TA Stage 4: trendline validate/stale/map/sloped/filter/label (pure functions)
-run tl_candle_indices_gap node tests/test_tl_candle_indices_gap.js  # Stage 2 must-fix: tlCandleIndices anchors by candle timestamp, hole before the anchor (pin ta24)
 run ta_pack_cases node tests/test_ta_pack_cases.js  # TA Stage 4: Grok Bot test pack's 16 cases + anchor-missing (17) against tlSelectLines (fixtures are repo copies of the pack's)
 run review_fixes_dec9_headless python3 tests/test_review_fixes_dec9_headless.py "http://127.0.0.1:$PORT" "$WORK/shots"   # Dec 9 review fixes: mocked 1-5 Jan 2027 (hero/S6/calculator year agree, single-point chart), no dangling card "·" at 360/390
 run ta_gating node tests/test_ta_gating.js  # TA drawing fixes Stage 1 + Jobs 1-3: per-view toggle gating (pure functions; trendlines ungated by Job 1, Bollinger + SMA/EMA 200 ungated by Job 2, RSI ungated by Job 3)

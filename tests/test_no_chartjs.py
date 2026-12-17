@@ -62,6 +62,15 @@ chk('chart-theme.js trimmed to psC only', 'window.psC' in THEME and 'Chart' not 
 
 
 def free_port():
+    # Port (Desk review, 17 Dec 2026): honour $PORT within 8781-8784
+    # when set (run_all exports it; servers here are sequential and
+    # run before run_all's own server). Otherwise random free, as before.
+    env = os.environ.get('PORT')
+    if env:
+        p = int(env)
+        if p not in (8781, 8782, 8783, 8784):
+            raise SystemExit(f'REFUSING: PORT={p} is outside 8781-8784')
+        return p
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 
 

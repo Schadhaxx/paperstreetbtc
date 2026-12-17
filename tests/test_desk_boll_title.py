@@ -17,7 +17,15 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 # /usr/bin/google-chrome — the old hard default made the test fail
 # before it even launched). Same fix as test_oi001_compare_scope.py.
 CHROME = os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
-s = socket.socket(); s.bind(('127.0.0.1', 0)); PORT = s.getsockname()[1]; s.close()
+# Port (Desk review, 17 Dec 2026): honour $PORT within 8781-8784
+# (run_all exports it; this suite runs before its server starts).
+# Standalone with no PORT: a random free port, as before.
+if os.environ.get('PORT'):
+    PORT = int(os.environ['PORT'])
+    if PORT not in (8781, 8782, 8783, 8784):
+        raise SystemExit(f'REFUSING: PORT={PORT} is outside 8781-8784')
+else:
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); PORT = s.getsockname()[1]; s.close()
 fails = 0
 def chk(name, ok, info=''):
     global fails

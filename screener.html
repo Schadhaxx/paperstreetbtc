@@ -387,13 +387,13 @@
       <span class="ind-seg-group"><span class="ind-seg-label">Type</span>
       <span id="ind-type-mode" class="ind-boll-mode" role="group" aria-label="Chart type" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-charttype="line" aria-pressed="false">Line</button><button type="button" class="btn ind-boll-mode-btn" data-charttype="candles" aria-pressed="true">Candles</button></span></span>
       <span class="ind-seg-group"><span class="ind-seg-label">Range</span>
-      <span id="ind-range-mode" class="ind-boll-mode" role="group" aria-label="Range" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-range="26" aria-pressed="false">6M</button><button type="button" class="btn ind-boll-mode-btn" data-range="52" aria-pressed="true">1Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="104" aria-pressed="false">2Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="9999" aria-pressed="false">All</button></span></span>
+      <span id="ind-range-mode" class="ind-boll-mode" role="group" aria-label="Range" style="display:inline-flex;"><button type="button" class="btn ind-boll-mode-btn" data-range="ytd" aria-pressed="true">YTD</button><button type="button" class="btn ind-boll-mode-btn" data-range="26" aria-pressed="false">6M</button><button type="button" class="btn ind-boll-mode-btn" data-range="52" aria-pressed="false">1Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="104" aria-pressed="false">2Y</button><button type="button" class="btn ind-boll-mode-btn" data-range="9999" aria-pressed="false">All</button></span></span>
       <button type="button" class="btn ind-enh-btn" data-enh="boll" aria-pressed="false">Bollinger (20, 2σ)</button>
+      <span id="ind-boll-mode" class="ind-boll-mode" style="display:none;"><button type="button" class="btn ind-boll-mode-btn" data-bollmode="weekly" aria-pressed="true">Weekly</button><button type="button" class="btn ind-boll-mode-btn" data-bollmode="daily" aria-pressed="false">Daily</button></span>
       <button type="button" class="btn ind-enh-btn" data-enh="ta" aria-pressed="false">Trendlines</button>
       <button type="button" class="btn ind-enh-btn" data-enh="patterns" aria-pressed="false">Pattern hints</button>
-      <span id="ind-boll-mode" class="ind-boll-mode" style="display:none;"><button type="button" class="btn ind-boll-mode-btn" data-bollmode="weekly" aria-pressed="true">Weekly</button><button type="button" class="btn ind-boll-mode-btn" data-bollmode="daily" aria-pressed="false">Daily</button></span>
       <button type="button" class="btn ind-enh-btn" data-enh="ma" aria-pressed="false">Moving averages</button>
-      <span id="ind-ma-mode" class="ind-ma-mode" style="display:none;"><button type="button" class="btn ind-ma-mode-btn" data-matype="sma" aria-pressed="true">SMA</button><button type="button" class="btn ind-ma-mode-btn" data-matype="ema" aria-pressed="false">EMA</button><span class="ind-ma-mode-sep"></span><button type="button" class="btn ind-ma-mode-btn" data-maperiod="20" aria-pressed="true">20</button><button type="button" class="btn ind-ma-mode-btn" data-maperiod="50" aria-pressed="false">50</button><button type="button" class="btn ind-ma-mode-btn" data-maperiod="200" aria-pressed="false">200</button></span>
+      <span id="ind-ma-mode" class="ind-ma-mode" style="display:none;"><button type="button" class="btn ind-ma-mode-btn" data-matype="sma" aria-pressed="true">SMA</button><button type="button" class="btn ind-ma-mode-btn" data-matype="ema" aria-pressed="false">EMA</button><span class="ind-ma-mode-sep"></span><button type="button" class="btn ind-ma-mode-btn" data-maperiod="20" aria-pressed="true">20</button><button type="button" class="btn ind-ma-mode-btn" data-maperiod="50" aria-pressed="false">50</button><button type="button" class="btn ind-ma-mode-btn" data-maperiod="200" aria-pressed="false" title="200-week moving average">200W</button></span>
       <button type="button" class="btn ind-enh-btn" data-enh="volume" aria-pressed="false">Volume</button>
       <button type="button" class="btn ind-enh-btn" data-enh="rsi" aria-pressed="false">RSI (14)</button>
     </div>
@@ -404,10 +404,10 @@
   </div>
 </div>
 <script src="assets/js/screener.js?v=scr19"></script>
-<script src="assets/js/screener-indicator-chart.js?v=deskta9"></script>
+<script src="assets/js/screener-indicator-chart.js?v=deskta11"></script>
 <script src="assets/js/screener-chart.js?v=cmp19"></script>
-<script src="assets/js/et.js?v=et2"></script>
-<script src="assets/js/btcchart.js?v=wr35"></script>
+<script src="assets/js/et.js?v=et3"></script>
+<script src="assets/js/btcchart.js?v=wr36"></script>
 <script src="assets/js/theme-pill.js?v=lm3" defer></script>
 
 <a class="clock-float" href="clock/index.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.4 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Live BTC Chart</a>

@@ -328,6 +328,66 @@ def main():
             divs[str(ts)] = {'amount': a, 'date': ts}
         return {'chart': {'result': [{'events': {'dividends': divs}}]}}
 
+    # Frozen inputs (Desk review, 17 Dec 2026): sections (7) onward
+    # are written against the Dec 9 2026 state (ledger ends Dec 9,
+    # December-only schedule ending Dec 31). The live files have
+    # moved on (ledger through Dec 16, schedule now 62 dates incl.
+    # January), which stale-dated 20 checks. Freeze led/mirror here
+    # and truncate every temp tree to the same state; sections
+    # (1)-(6) above still test the live files.
+    led = [r for r in led if r[0] <= '2026-12-09']
+    mirror = [r for r in mirror if r[0] <= '2026-12-09']
+    chk('frozen inputs: ledger + mirror end 2026-12-09 (53 rows)',
+        len(led) == 53 and led[-1][0] == '2026-12-09'
+        and len(mirror) == 53 and mirror[-1][0] == '2026-12-09',
+        (len(led), led[-1:] , len(mirror), mirror[-1:]))
+
+    def _freeze_tree(tmp):
+        # ledger.js: drop 4-field rows after the freeze.
+        lp = os.path.join(tmp, 'assets/js/ledger.js')
+        text = open(lp).read()
+        text = LEDGER_4.sub(
+            lambda m: m.group(0) if m.group(1) <= '2026-12-09' else '',
+            text)
+        # Removing a row leaves its trailing comma/line; collapse the
+        # blank lines and any ',,' or '[,' the removal created.
+        text = re.sub(r'\n[ \t]*,', '\n', text)
+        text = re.sub(r',\s*,', ',', text)
+        text = re.sub(r'\[\s*,', '[', text)
+        # The frozen last row keeps its trailing comma and blank
+        # lines where rows were removed; the tool's list-end finder
+        # needs "last row\n  ]\n};" exactly.
+        text = re.sub(r'(\]),?\s*\n\s*\]\n\};', r'\1\n  ]\n};', text)
+        open(lp, 'w').write(text)
+        # mirror + schedule CSVs: December/frozen rows only.
+        mp = os.path.join(tmp, 'assets/data/strc_dividends_applied.csv')
+        lines = open(mp).read().splitlines()
+        open(mp, 'w').write('\n'.join(
+            [lines[0]] + [ln for ln in lines[1:]
+                          if ln.split(',')[0] <= '2026-12-09']) + '\n')
+        sp = os.path.join(tmp, 'assets/data/strc_declared_schedule.csv')
+        lines = open(sp).read().splitlines()
+        open(sp, 'w').write('\n'.join(
+            [lines[0]] + [ln for ln in lines[1:]
+                          if ln.startswith('2026-12-')]) + '\n')
+        # compare.js + recap pages: drop 3-field entries after the
+        # freeze (ex date == record date for these rows), with the
+        # comma that precedes each entry.
+        entry3 = re.compile(
+            r",?\['(\d{4}-\d\d-\d\d)','\d{4}-\d\d-\d\d',[\d.]+\]")
+        for path in [os.path.join(tmp, 'assets/js/compare.js')] + \
+                sorted(glob.glob(os.path.join(tmp, 'recap', '20*',
+                                              'index.html'))):
+            if not os.path.exists(path):
+                continue
+            text = open(path).read()
+            if 'strc:[[' not in text:
+                continue
+            text = entry3.sub(
+                lambda m: m.group(0) if m.group(1) <= '2026-12-09' else '',
+                text)
+            open(path, 'w').write(text)
+
     def _temp_tree():
         tmp = tempfile.mkdtemp(prefix='strc-yahoo-')
         for sub in ('assets/js', 'assets/data', 'recap'):
@@ -338,6 +398,7 @@ def main():
             shutil.copy2(os.path.join(repo, f), os.path.join(tmp, f))
         shutil.copytree(os.path.join(repo, 'recap'),
                         os.path.join(tmp, 'recap'), dirs_exist_ok=True)
+        _freeze_tree(tmp)
         return tmp
 
     # (7) the Yahoo advisory cross-check, end to end on a temp copy
@@ -410,6 +471,10 @@ def main():
     hol = strc_autoadd.load_holidays()
     sched = strc_autoadd.read_schedule(
         os.path.join(repo, 'assets/data/strc_declared_schedule.csv'), hol)
+    # Frozen December schedule (see _freeze_tree): the live file now
+    # also carries January (62 dates); these checks pin December.
+    sched = {d: v for d, v in sched.items()
+             if d.year == 2026 and d.month == 12}
     chk('December schedule loads: 31 dates, $1.00 total, $0.04 on 3/6/9/12/15/23/31',
         len(sched) == 31 and
         sum(int(round(float(v[0]) * 100)) for v in sched.values()) == 100 and

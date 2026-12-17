@@ -24,7 +24,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 R = Path(__file__).resolve().parents[1]
-BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8799'
+BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:%s' % os.environ.get('PORT', '8781')  # honour $PORT (8781-8784)
 
 def _find_chrome():
     for p in ['/usr/bin/google-chrome', '/usr/bin/chromium']:

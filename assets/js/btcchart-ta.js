@@ -342,6 +342,12 @@ function tlLabel(line,chartTf){
   var fmt=tlPlainFmt;
   var s='';
   if(line.tf&&chartTf&&line.tf!==chartTf)s=line.tf+' ';
+  /* Dwight Desk review item 4 (17 Dec 2026): prefix the kind — "R $65,224"
+     / "S $42,597" — so a pill reads as resistance/support without relying
+     on colour alone (light theme, colour-blind, screenshot). Foreign-tf
+     and EXT keep their words after it: "1d R $65,286", "S range low $…". */
+  if(line.kind==='resistance')s+='R ';
+  else if(line.kind==='support')s+='S ';
   if(line.extreme)s+=(line.kind==='support'?'range low ':'range high ');
   var p=line.price;
   if(line.type==='sloped'){
@@ -482,7 +488,73 @@ function tlSelectLinesForChart(file,chartTf,livePrice,nowMs,times){
   });
   return out;
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={sma:taSMA,ema:taEMA,bollinger:taBB,rsi:taRSI,tlValidate:tlValidate,tlTfOk:tlTfOk,tlIsStale:tlIsStale,tlChartTf:tlChartTf,tlSlopedPriceAt:tlSlopedPriceAt,tlCandleIndices:tlCandleIndices,tlSelectLines:tlSelectLines,tlSelectLinesForChart:tlSelectLinesForChart,tlLabel:tlLabel,tlStaleAfterMs:TL_STALE_MS,tlTimeMs:tlTimeMs,taGated:taGated,taMaGated:taMaGated,taIsLineView:taIsLineView,tlExpandLoHi:tlExpandLoHi,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,allowedSizes:allowedSizes,sizeLabel:sizeLabel};return;}
+function tlPlaceLabels(items,top,bottom){
+  /* Dwight Desk review items 5+6 (17 Dec 2026): right-edge label
+     placement. items = [{y:ideal centre, blockers:[{y,h}]}] in priority
+     order; returns placed centres (same order), null = drop the pill
+     (the line still draws). The old placer stepped in 17px multiples up
+     to 4 steps (68px) from the ideal spot and only knew the live-price
+     Y, so on phones pills landed on the LIVE price pill / LIVE word /
+     right-edge tags (item 5), and in landscape (plot ~125px tall) a
+     pill could float 68px — over half the plot — from its line
+     (item 6; the y mapping itself was never mismatched: line and label
+     share g.yFor). Now: blockers carry heights (LIVE pill, LIVE word,
+     panel right-edge tags, MA tags), the search scans 1px at a time
+     for the NEAREST clear centre (down first on a tie), and the
+     displacement cap scales with plot height — at most 34px, at most
+     ~18% of a short plot, never under one label height. No clear spot
+     inside the cap: drop the pill rather than float it. */
+  var SP=17,plotH=bottom-top;
+  var maxDisp=Math.max(SP,Math.min(34,Math.round(plotH*0.18)));
+  var placed=[];
+  return items.map(function(it){
+    if(!it||!isFinite(it.y)||it.y<top||it.y>bottom)return null;
+    var y0=Math.min(Math.max(it.y,top+8),bottom-8);
+    var blockers=(it.blockers||[]).concat(placed.map(function(y){return {y:y,h:16};}));
+    var clash=function(yy){
+      for(var k=0;k<blockers.length;k++){
+        var b=blockers[k];
+        if(isFinite(b.y)&&Math.abs(yy-b.y)<(16+(b.h||16))/2+1)return true;
+      }
+      return false;
+    };
+    for(var d=0;d<=maxDisp;d++){
+      var yd=y0+d,yu=y0-d;
+      if(yd<=bottom-8&&!clash(yd)){placed.push(yd);return yd;}
+      if(d&&yu>=top+8&&!clash(yu)){placed.push(yu);return yu;}
+    }
+    return null;
+  });
+}
+function tlCapCandleLines(drawn,livePrice){
+  /* Dwight Desk review item 7 (17 Dec 2026): candle views draw at most
+     the 3 trendlines nearest the live price, and never a broken
+     (flipped) line — 1Y weekly drew all 5 daily lines including the
+     broken $58k level, crowding the right edge where the LIVE tag
+     lives. Line views are untouched (full set, rule 4 flipped lines
+     included); this cap is applied by the drawer only when the
+     geometry kind is a candle view. Returns {drawn, omitted} with the
+     kept lines in their original order and a reason on each omission,
+     so the debug probe and status count stay honest. */
+  var kept=[],omitted=[];
+  (drawn||[]).forEach(function(ln){
+    if(ln.broken){var o=Object.assign({},ln);o.omit='broken line hidden on candle view';omitted.push(o);}
+    else kept.push(ln);
+  });
+  if(kept.length>3&&isFinite(livePrice)){
+    var priceOf=function(ln){return ln.type==='sloped'?ln.edgePrice:ln.price;};
+    var ranked=kept.slice().sort(function(a,b){
+      return Math.abs(priceOf(a)-livePrice)-Math.abs(priceOf(b)-livePrice);
+    });
+    var keepSet=ranked.slice(0,3);
+    kept=kept.filter(function(ln){
+      if(keepSet.indexOf(ln)>=0)return true;
+      var o=Object.assign({},ln);o.omit='candle view: beyond 3 nearest lines';omitted.push(o);return false;
+    });
+  }
+  return {drawn:kept,omitted:omitted};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={sma:taSMA,ema:taEMA,bollinger:taBB,rsi:taRSI,tlValidate:tlValidate,tlTfOk:tlTfOk,tlIsStale:tlIsStale,tlChartTf:tlChartTf,tlSlopedPriceAt:tlSlopedPriceAt,tlCandleIndices:tlCandleIndices,tlSelectLines:tlSelectLines,tlSelectLinesForChart:tlSelectLinesForChart,tlLabel:tlLabel,tlPlaceLabels:tlPlaceLabels,tlCapCandleLines:tlCapCandleLines,tlStaleAfterMs:TL_STALE_MS,tlTimeMs:tlTimeMs,taGated:taGated,taMaGated:taMaGated,taIsLineView:taIsLineView,tlExpandLoHi:tlExpandLoHi,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,allowedSizes:allowedSizes,sizeLabel:sizeLabel};return;}
 /* ---------- Stage 2: overlay drawing (browser only) ---------- */
 function fmtP(v){try{return (window.__BTCP&&window.__BTCP.fmt)?window.__BTCP.fmt(v):('$'+Math.round(v).toLocaleString('en-US'));}catch(e){return '$'+Math.round(v);}}
 function psC2(d,l){try{return window.psC?window.psC(d,l):d;}catch(e){return d;}}
@@ -575,6 +647,25 @@ function traceLine(ctx,vals,xs,yFor,col,width,dash){
   if(dash)ctx.setLineDash(dash);else ctx.setLineDash([]);
   ctx.stroke();ctx.setLineDash([]);
 }
+var maTagBlockers=[]; /* placed MA tag centres, for tlDrawLabels (item 5) */
+function rightEdgeBlockers(g,x0,x1,liveClose){
+  /* Rects already occupying the right edge, as {y,h} blockers for a pill
+     spanning x0..x1: the live-price Y, the panel's LIVE price pill and
+     LIVE word, and its right-edge tags (Support/Trigger/BTC/MA200) —
+     published on the geometry by btcchart-panel.js. X-overlap is
+     checked per pill, so a LIVE pill ending well left of the label
+     column (sparse candles) does not push labels around. */
+  var out=[];
+  var add=function(r){
+    if(!r||!isFinite(r.y))return;
+    if(isFinite(r.x)&&isFinite(r.w)&&(r.x+r.w<x0||r.x>x1))return;
+    out.push({y:r.y+(r.h?r.h/2:0),h:r.h||16});
+  };
+  if(isFinite(liveClose))out.push({y:g.yFor(liveClose),h:16});
+  add(g.liveTag);add(g.liveWord);
+  (g.rtTags||[]).forEach(add);
+  return out;
+}
 function drawOverlays(g,vals){
   var c=el('bcC');if(!c)return;
   var ctx=c.getContext('2d');if(!ctx)return;
@@ -596,6 +687,48 @@ function drawOverlays(g,vals){
   }
   if(S.ma&&vals.mas)maOn().forEach(function(k){if(vals.mas[k]&&!taMaGated(k,st))traceLine(ctx,vals.mas[k],g.xs,g.yFor,maCol(k),2);});
   ctx.restore();
+  /* Dwight Desk review item 4 (17 Dec 2026): a right-edge value tag per
+     active MA — "SMA 50 $…" in the MA's colour, fmtP (display currency,
+     same as the tooltip) — so simultaneous MAs are identifiable at the
+     edge without hovering. Tags de-collide against the live price, the
+     LIVE pill/word and the panel's right-edge tags via tlPlaceLabels
+     (items 5/6), and publish their centres so trendline pills stack
+     around them instead of landing on them. __TA_MA_TAGS is the test
+     hook (text must read MA_LBL + fmtP of the last value). */
+  maTagBlockers=[];
+  var maTags=[];
+  if(S.ma&&vals.mas){
+    var liveClose=g.closes[g.n-1],T=g.pad.t,B=g.pad.t+g.plotH;
+    var cand=[];
+    maOn().forEach(function(k){
+      if(!vals.mas[k]||taMaGated(k,st))return;
+      var v=null;
+      for(var i=vals.mas[k].length-1;i>=0;i--)if(vals.mas[k][i]!=null){v=vals.mas[k][i];break;}
+      if(v==null||!isFinite(v))return;
+      var y=g.yFor(v);
+      if(!isFinite(y)||y<T||y>B)return;
+      cand.push({key:k,text:MA_LBL[k]+' '+fmtP(v),y:y,col:maCol(k)});
+    });
+    cand.sort(function(a,b){return a.y-b.y;});
+    ctx.font='11px Inter, sans-serif';
+    var placedY=tlPlaceLabels(cand.map(function(t){
+      var w=ctx.measureText(t.text).width+12;
+      t.w=w;t.x=g.pad.l+g.plotW-4-w;
+      return {y:t.y,blockers:rightEdgeBlockers(g,t.x,t.x+w,liveClose)};
+    }),T,B);
+    ctx.textAlign='right';ctx.textBaseline='middle';
+    cand.forEach(function(t,i){
+      var y=placedY[i];
+      if(y==null)return;
+      ctx.fillStyle=psC2('rgba(2,6,23,.72)','rgba(255,255,255,.85)');
+      ctx.fillRect(t.x,y-8,t.w,16);
+      ctx.fillStyle=t.col;
+      ctx.fillText(t.text,g.pad.l+g.plotW-6,y);
+      maTagBlockers.push({y:y,h:16});
+      maTags.push({key:t.key,text:t.text,x:t.x,y:y-8,w:t.w,h:16});
+    });
+  }
+  try{window.__TA_MA_TAGS=maTags;}catch(e){}
 }
 function rsiLastVal(vals){
   /* Last non-null RSI value, for the strip header. */
@@ -738,58 +871,34 @@ function tlDrawSloped(ctx,g,ln,tf){
   return g.yFor(ln.edgePrice);
 }
 function tlDrawLabels(ctx,g,labels,liveClose){
-  /* Right-edge labels, one per drawn line, de-collided so they never
-     overlap each other or the live price. Skipped when the line's y is
-     off the plot. */
-  var T=g.pad.t,B=g.pad.t+g.plotH,liveY=g.yFor(liveClose);
-  /* Keep a label when its line is on the plot at all (even just inside
-     the edge); clamp the drawn position so the pill stays fully inside
-     instead of dropping the label for a line at the edge. */
+  /* Right-edge labels, one per drawn line, stacked clear of each other,
+     the live price, the LIVE pill/word, the panel's right-edge tags and
+     the MA tags (Dwight items 5/6, 17 Dec 2026 — see tlPlaceLabels).
+     Skipped when the line's y is off the plot or no clear spot exists
+     within the displacement cap; the line itself still draws. Placed
+     rects publish to __TA_TL_LABELS for the overlap tests. */
+  var T=g.pad.t,B=g.pad.t+g.plotH;
   var items=labels.filter(function(lb){return lb.y!=null&&isFinite(lb.y)&&lb.y>=T&&lb.y<=B;});
   items.sort(function(a,b){return a.y-b.y;});
-  /* Must-fix (27 Nov 2026): pills are 16px tall, so the old 14px
-     spacing (12px from the live price) still let neighbours touch, and
-     nudging only downward piled ten tags up at the plot bottom on 1D
-     (three 4h tags collided there). Spacing is now 17px from everything,
-     and the search runs both ways from the ideal spot (down, then up,
-     alternating) so a tag keeps its price instead of sliding to the
-     bottom. Follow-ups (28 Nov 2026): the search is capped at 4 steps
-     (~68px) so a pill never lands far from its line, and when no free
-     spot is found the pill is dropped instead of falling back to the
-     ideal spot — a dropped label beats an overlap; the line still
-     draws, only its pill is skipped. */
-  var SP=17,placed=[];
-  items.forEach(function(lb){
-    /* Clamp into the plot first, then de-collide — so the clamp can never
-       push a label into its neighbour. */
-    var y0=Math.min(Math.max(lb.y,T+8),B-8),y=y0;
-    var clash=function(yy){
-      if(isFinite(liveY)&&Math.abs(yy-liveY)<SP)return true;
-      for(var k=0;k<placed.length;k++)if(Math.abs(yy-placed[k])<SP)return true;
-      return false;
-    };
-    if(clash(y0)){
-      var found=false;
-      for(var s=1;s<=4&&!found;s++){
-        var yd=y0+s*SP,yu=y0-s*SP;
-        if(yd<=B-8&&!clash(yd)){y=yd;found=true;break;}
-        if(yu>=T+8&&!clash(yu)){y=yu;found=true;break;}
-      }
-      if(!found){lb._drop=true;return;}
-    }
-    placed.push(y);
-    lb.y=y;
-  });
   ctx.font='11px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
-  items.forEach(function(lb){
-    if(lb._drop)return;
-    var x=g.pad.l+g.plotW-4;
-    var w=ctx.measureText(lb.text).width;
+  var placedY=tlPlaceLabels(items.map(function(lb){
+    var w=ctx.measureText(lb.text).width+12;
+    lb.w=w;lb.x=g.pad.l+g.plotW-4-w;lb.idealY=lb.y;
+    return {y:lb.y,blockers:rightEdgeBlockers(g,lb.x,lb.x+w,liveClose).concat(maTagBlockers)};
+  }),T,B);
+  var drawn=[];
+  items.forEach(function(lb,i){
+    var y=placedY[i];
+    if(y==null)return;
+    lb.y=y;
     ctx.fillStyle=psC2('rgba(2,6,23,.72)','rgba(255,255,255,.85)');
-    ctx.fillRect(x-w-8,lb.y-8,w+12,16);
+    ctx.fillRect(lb.x,y-8,lb.w,16);
     ctx.fillStyle=lb.col;
-    ctx.fillText(lb.text,x-2,lb.y);
+    ctx.fillText(lb.text,g.pad.l+g.plotW-6,y);
+    drawn.push({text:lb.text,x:lb.x,y:y-8,w:lb.w,h:16,idealY:lb.idealY});
   });
+  try{window.__TA_TL_LABELS=drawn;}catch(e){}
+  return drawn;
 }
 function tlExpandLoHi(drawn,lo,hi){
   /* Job 1 (Line-view trendlines): pure helper — the expanded y-range
@@ -902,6 +1011,13 @@ function tlDrawLines(g){
      showing its full set); missing/bad timeframes do not set this. */
   res.stale=['1h','4h','1d'].some(function(t2){return TL_RANK[t2]>=TL_RANK[tf]&&sel.perTf[t2]==='stale';});
   if(!sel.freshTfs.length){res.status='updating';tlSetStatus('updating');return res;}
+  /* Item 7: candle views cap to the 3 nearest non-broken lines. */
+  if(g.kind&&g.kind.indexOf('candles')===0){
+    var capped=tlCapCandleLines(sel.drawn,liveClose);
+    sel.drawn=capped.drawn;
+    sel.omitted=sel.omitted.concat(capped.omitted);
+    res.lines=sel.drawn;res.omitted=sel.omitted;
+  }
   sel.drawn.forEach(function(ln){ln.label=tlLabel(ln,tf);});
   sel.omitted.forEach(function(ln){if(ln.type==='level'||ln.type==='sloped')ln.label=tlLabel(ln,tf);});
   res.status='live';
@@ -922,7 +1038,7 @@ function tlDrawLines(g){
     if(y!=null&&ln.label)labels.push({y:y,text:ln.label,col:tlCol(ln.kind)});
   });
   ctx.restore();
-  tlDrawLabels(ctx,g,labels,liveClose);
+  res.labels=tlDrawLabels(ctx,g,labels,liveClose);
   return res;
 }
 function syncTlStatus(){
@@ -1084,9 +1200,14 @@ function placeFloat(anchor,fl){
   var ar=anchor.getBoundingClientRect(),pr=op.getBoundingClientRect();
   var ox=op.clientLeft||0,oy=op.clientTop||0;
   var pw=fl.offsetWidth,ph=fl.offsetHeight;
-  var left=Math.min(ar.right-pr.left-ox,pr.right-pr.left-ox)-pw;
+  /* Dwight Desk review item 12 (17 Dec 2026): the float is absolutely
+     positioned inside a scrollable sheet/popover, so the anchor's
+     viewport rect must be converted with the offsetParent's scroll
+     offsets — without them a scrolled sheet placed the Candles/Line
+     menu scrollTop px too high, partly covering the + S&P 500 chip. */
+  var left=Math.min(ar.right-pr.left-ox,pr.right-pr.left-ox)-pw+(op.scrollLeft||0);
   if(left<0)left=0;
-  var top=(ar.bottom-pr.top-oy)+6;
+  var top=(ar.bottom-pr.top-oy)+6+(op.scrollTop||0);
   fl.style.left=left+'px';fl.style.top=top+'px';
   var maxH=window.innerHeight-6-(ar.bottom+6);
   if(top+ph>window.innerHeight-6&&maxH>120){fl.style.maxHeight=maxH+'px';fl.style.overflowY='auto';}
@@ -1117,7 +1238,17 @@ function syncRsi(){
      Stage 1 gating: RSI is greyed out on every view for now, so the
      strip never shows until the strip rework (Stage 3) lifts the gate. */
   rsiEl.hidden=!S.rsi||isCmp()||taGated('rsi',viewState());
-  dlg.classList.toggle('ta-rsi-on',!!S.rsi);
+  /* Item 13: ta-rsi-on means the strip is actually showing (the phone
+     CSS gives it room from the chart box) — a comparison-hidden strip
+     must not shrink the chart. A flip while visible schedules one
+     redraw so the canvas is re-sized to the new box height at once
+     (syncRsi also runs inside afterDraw; the class only flips once,
+     so the scheduled redraw cannot loop). */
+  var rsiWas=dlg.classList.contains('ta-rsi-on');
+  dlg.classList.toggle('ta-rsi-on',!rsiEl.hidden);
+  if(rsiWas!==!rsiEl.hidden&&!dlg.hidden&&API.draw&&window.requestAnimationFrame){
+    requestAnimationFrame(function(){if(dlg&&!dlg.hidden&&API.draw)API.draw();});
+  }
   if(S.rsi){
     rsiEl.classList.toggle('col',!!S.rsiCol);
     var t=rsiEl.querySelector('.ta-rsi-t');

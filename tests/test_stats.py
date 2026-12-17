@@ -182,11 +182,17 @@ def real():
     hist = json.load(open(REAL_HISTORY))
     with open(REAL_LEDGER) as f:
         base, start, sleeves, strc = S.parse_ledger(f.read())
-    # 53 records as of Dec 9, 2026 (Dec 8 + Dec 9 rows, PR #58); bump
-    # when the ledger grows — the count tracks the live ledger size.
-    check("real ledger: 4 sleeves, 53 STRC events",
+    # Frozen-fixture pin (Desk review, 17 Dec 2026): the history is
+    # the frozen 2026-11-29 fixture, so the ledger is cut at the same
+    # freeze (through 2026-11-30, completing November's declared
+    # $1.00) instead of tracking the live ledger, whose daily growth
+    # stale-dated the old 53 count (60 by Dec 16). Events after the
+    # cutoff are ignored here; the end-to-end tool run below still
+    # smokes the live ledger file.
+    strc = [e for e in strc if e[0] <= "2026-11-30"]
+    check("real ledger: 4 sleeves, 44 STRC events through frozen 2026-11-30",
           list(sleeves) == ["berkshire", "hodlr", "hf", "saylor"]
-          and len(strc) == 53, (list(sleeves), len(strc)))
+          and len(strc) == 44, (list(sleeves), len(strc)))
     dates = sorted(hist["closes"])
     # INFRA: every expectation below is derived from the history actually
     # read (last session / session count), not the 2026-11-06 snapshot

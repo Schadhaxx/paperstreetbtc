@@ -7,8 +7,9 @@ once — see each file's note), the daily candles from the real-OHLC
 fixture tests/fixtures/ta/btc-daily-ohlc.json. No network, no server.
 
 Exit 0 = PASS, 1 = FAIL. Prints "TA LINES: PASS (n checks)" or the
-failure list. The replay gate writes its full results to
-handback/ta/ta-stage3-replay.json (next to the repo root).
+failure list. The replay gate writes its full results to a temp
+copy (ta-stage3-replay-*.json under TMPDIR) — never the tracked
+handback/ta/ta-stage3-replay.json, which a test run must not modify.
 
 The replay gate (draft Stage 3a, Chief's build-time decision gate):
 build the scorer, run it over the last few weeks in one batch, check
@@ -204,8 +205,22 @@ def test_daily_ohlc():
     chk("daily OHLC fixture loads (1421 rows)",
         len(daily) == 1421, str(len(daily)))
     a_real = TL.atr(daily)
-    derived = TL.daily_from_closes(
-        os.path.join(ROOT, "assets", "data", "btc-daily.json"), days=730)
+    # Frozen pin (Desk review, 17 Dec 2026): derive the closes-only
+    # bars from the same Nov 21 fixture, not the live btc-daily.json
+    # — the live window's derived ATR rose to ~1,617 by Dec 17
+    # (ratio 1.63), stale-dating the >1.8 check even though the
+    # fixture comparison (real 2,639 vs derived ~1,385, ratio 1.91)
+    # is unchanged. Same 730-day window, same closes.
+    import datetime as _dt2
+    _d = [[_dt2.datetime.fromtimestamp(b[0] / 1000, _dt2.timezone.utc)
+           .strftime("%Y-%m-%d"), b[4]] for b in daily[-731:]]
+    _fd, _path = tempfile.mkstemp(suffix=".json")
+    with os.fdopen(_fd, "w") as _f:
+        json.dump({"d": _d}, _f)
+    try:
+        derived = TL.daily_from_closes(_path, days=730)
+    finally:
+        os.remove(_path)
     a_derived = TL.atr(derived)
     chk("real daily ATR >> derived daily ATR (wicks matter)",
         a_real is not None and a_derived is not None
@@ -880,9 +895,11 @@ def test_replay():
     }
     daily_bars = load_daily_ohlc()
     res = replay(hourly_by_window, daily_bars)
-    out_path = os.path.join(ROOT, "handback", "ta", "ta-stage3-replay.json")
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    with open(out_path, "w") as f:
+    # Temp copy only: writing the tracked handback file dirtied the
+    # tree on every run (Desk review, 17 Dec 2026).
+    fd, out_path = tempfile.mkstemp(prefix="ta-stage3-replay-",
+                                     suffix=".json")
+    with os.fdopen(fd, "w") as f:
         json.dump(res, f, indent=1)
         f.write("\n")
     print("  replay results:", json.dumps(res))
@@ -934,7 +951,7 @@ def test_replay():
                 f"worst {gs.get('worst')}, "
                 f"resistance max reversal {gr.get('max_reversal_atr')} "
                 f"worst {gr.get('worst')}")
-    chk("replay report written (handback/ta/ta-stage3-replay.json)",
+    chk("replay report written (temp copy, tracked handback untouched)",
         os.path.exists(out_path)
         and set(json.load(open(out_path))["windows"])
         == {"selloff", "ranging", "uptrend"}, out_path)

@@ -40,9 +40,24 @@ def chk(name, ok, info=''):
         print('PASS', name)
 
 
+# Frozen pin (Desk review, 17 Dec 2026): the shipped files grow a
+# week every Monday (268 weeks / SPCX 28 by Dec 14), which stale-
+# dated every exact count below. The checks pin the frozen prefix
+# through the Dec 7 2026 week (267 weeks, SPCX 27) — historical
+# weeks that must not change — while load() still requires the live
+# file to reach at least the frozen week.
+FROZEN_LAST_MONDAY = '2026-12-07'
+
+
 def load(name):
     with open(os.path.join(DATA, name)) as fh:
-        return json.load(fh)
+        doc = json.load(fh)
+    if not doc['weeks'] or doc['weeks'][-1]['monday'] < FROZEN_LAST_MONDAY:
+        raise AssertionError(
+            f"{name}: live file ends before frozen {FROZEN_LAST_MONDAY}")
+    doc['weeks'] = [w for w in doc['weeks']
+                    if w['monday'] <= FROZEN_LAST_MONDAY]
+    return doc
 
 
 def check_file(label, doc, want_n, want_first):
