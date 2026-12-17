@@ -228,7 +228,7 @@
     return o;
   }
   // Desk fix 1: session close (ET minutes) for the quote's own date —
-  // 5:00 PM for futures/FX (WTI, GOLD, USDCAD, DXY), else the NYSE
+  // 5:00 PM for futures/FX (WTI, GOLD, USDCAD, DXY), 3:00 PM for US10Y, else the NYSE
   // close from et.js (early-close aware), 4:00 PM when et.js is
   // missing or the date has no session. A quote stamped before that on
   // a weekday is intraday; weekend stamps are the Friday close.
@@ -239,6 +239,20 @@
     var mins = (+p.hour % 24) * 60 + (+p.minute);
     var closeAt = 960;
     if (r.symbol === 'WTI' || r.symbol === 'GOLD' || r.symbol === 'USDCAD' || r.symbol === 'DXY') closeAt = 1020;
+    else if (r.symbol === 'US10Y') {
+      // Dwight PR #85 review (17 Dec 2026): the 10-year yield's last
+      // stamp of a trading day is 2:59 PM ET and holds overnight, so its
+      // own session close is 3:00 PM ET (a 2:59 PM stamp is the close).
+      // On an NYSE early-close day the earlier NYSE close is used.
+      closeAt = 900;
+      if (window.ET && window.ET.closeMin) {
+        try {
+          var isoT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+          var nyClose = window.ET.closeMin(isoT);
+          if (nyClose && nyClose < closeAt) closeAt = nyClose;
+        } catch (e) { closeAt = 900; }
+      }
+    }
     else if (window.ET && window.ET.closeMin) {
       try {
         var iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -425,7 +439,7 @@
   // Test hook (same pattern as window.__psDeskSpark above): the clock
   // rules are pure except for window.ET, so the node harness can drive
   // them with explicit timestamps instead of the live clock.
-  window.__psDeskClock = { marketOpenNow: marketOpenNow, futuresOpenNow: futuresOpenNow, fxOpenNow: fxOpenNow, indicatorLiveFn: indicatorLiveFn, etParts: etParts };
+  window.__psDeskClock = { marketOpenNow: marketOpenNow, futuresOpenNow: futuresOpenNow, fxOpenNow: fxOpenNow, indicatorLiveFn: indicatorLiveFn, etParts: etParts, quoteIsIntraday: quoteIsIntraday };
 
   // Phase 3 speed (1): one delivery path only. The direct
   // ScreenerChartUpdate call and the 'screener-rows' event below

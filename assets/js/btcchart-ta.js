@@ -1659,6 +1659,10 @@ function init(api){
       drawOverlays(g,vals);
       if(S.rsi&&!taGated('rsi',viewState()))drawRsiStrip(g,vals);
       if(S.tl)tlDrawLines(g);
+      /* Optional (Dwight PR #85 review, 17 Dec 2026): repaint the live
+         price chip LAST, after the MA tags and the trendline labels, so
+         no right-edge tag can cover it. */
+      var lc=el('bcC');if(lc&&lc.getContext('2d'))repaintLiveChip(lc.getContext('2d'),g);
     }catch(e){}
     syncPill(); /* Job 6: re-sync after the draw — tlLast is fresh now, so the badge counts the lines actually drawn on this view. */
     try{
