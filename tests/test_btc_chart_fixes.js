@@ -120,7 +120,22 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta21 (TA Stage 1 RSI popover, 16 Dec 2026)', /btcchart-ta\.js\?v=ta21/.test(panel));
+chk('TA pin ta24 (Stage 2 tlCandleIndices gap fix, 16 Dec 2026)', /btcchart-ta\.js\?v=ta24/.test(panel));
+
+/* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
+chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));
+chk('view memory: saveView persists rng/CT/RGCT/RGGRAN/last1DCT',
+  /localStorage\.setItem\(VIEW_LSKEY,JSON\.stringify\(\{rng:rng,CT:CT,RGCT:RGCT,RGGRAN:RGGRAN,last1DCT:last1DCT\}\)\)/.test(panel));
+chk('view memory: every user pick saves (1D type, range type, size, range)',
+  (panel.match(/saveView\(\);/g) || []).length >= 5, (panel.match(/saveView\(\);/g) || []).length);
+chk('view memory: open() restores instead of resetting to 1D Line',
+  /function open\(from\)\{if\(INLINE\)return;if\(!dlg\)build\(\);opener=from\|\|pill;[\s\S]{0,200}restoreView\(\);LOG=false;/.test(panel)
+  && !/rng='1D';CT='line';RGCT='line';RGGRAN=defaultGran\(rng\);LOG=false;clearCandState/.test(panel));
+chk('view memory: /clock inline mount restores too',
+  /function mountInline\(\)\{if\(!INLINE\)return;restoreView\(\);/.test(panel));
+chk('view memory: restored values are validated against known sets',
+  /RANGES\.indexOf\(o\.rng\)>=0\|\|isYearRng\(o\.rng\)/.test(panel)
+  && /o\.RGCT==='line'\|\|o\.RGCT==='candles'/.test(panel));
 
 console.log('BTC CHART FIXES TESTS', n, 'FAIL', f);
 process.exit(f ? 1 : 0);

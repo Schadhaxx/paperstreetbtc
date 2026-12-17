@@ -492,6 +492,68 @@
     if (r.symbol === 'DXY') return 'points';
     return '';
   }
+  // Desk speed (candidate 8, 16 Dec 2026): patch-render the cards.
+  // render() used to rebuild both grids with one innerHTML per tick,
+  // so every 5-min refresh destroyed and recreated all 24 card/tile
+  // nodes (sparklines included) even when one price moved — and a
+  // focused card lost focus on every tick. patchCards reconciles by
+  // data-symbol instead: a card whose HTML string is unchanged keeps
+  // its exact DOM node untouched; a changed card keeps its node too
+  // (attributes + innerHTML synced in place, so focus survives);
+  // sort/filter/search reorders move the existing nodes; only a
+  // symbol with no node yet is parsed fresh, and symbols no longer
+  // shown are removed. The HTML strings are built exactly as before,
+  // so the painted output (notes, sparklines, loser highlight) is
+  // identical — only the DOM churn is gone. The per-container cache
+  // holds the last HTML string per symbol; a symbol filtered out is
+  // pruned, so its return always parses fresh.
+  var cardHtmlCache = {};
+  function patchCards(container, items) {
+    if (!container) return;
+    var key = container.id || 'cards';
+    var cache = cardHtmlCache[key] || (cardHtmlCache[key] = {});
+    var existing = {};
+    Array.prototype.forEach.call(container.children || [], function (ch) {
+      var sym = ch.getAttribute && ch.getAttribute('data-symbol');
+      if (sym && !existing[sym]) existing[sym] = ch;
+    });
+    var keep = {};
+    items.forEach(function (it, i) {
+      keep[it.symbol] = 1;
+      var node = existing[it.symbol];
+      if (!node || cache[it.symbol] !== it.html) {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = it.html;
+        var fresh = tmp.firstElementChild || tmp.firstChild;
+        if (node && fresh && node.tagName === fresh.tagName) {
+          Array.prototype.slice.call(node.attributes || []).forEach(function (a) {
+            if (!fresh.hasAttribute(a.name)) node.removeAttribute(a.name);
+          });
+          Array.prototype.forEach.call(fresh.attributes || [], function (a) {
+            if (node.getAttribute(a.name) !== a.value) node.setAttribute(a.name, a.value);
+          });
+          if (node.innerHTML !== fresh.innerHTML) node.innerHTML = fresh.innerHTML;
+        } else if (node && fresh) {
+          container.replaceChild(fresh, node);
+          node = fresh;
+        } else if (fresh) {
+          node = fresh;
+        }
+        cache[it.symbol] = it.html;
+      }
+      var cur = container.children[i];
+      if (node && cur !== node) container.insertBefore(node, cur || null);
+    });
+    for (var j = container.children.length - 1; j >= 0; j--) {
+      var ch = container.children[j];
+      var sym2 = ch.getAttribute && ch.getAttribute('data-symbol');
+      if (!sym2 || !keep[sym2]) container.removeChild(ch);
+    }
+    Object.keys(cache).forEach(function (k) { if (!keep[k]) delete cache[k]; });
+  }
+  // Test hook (same pattern as window.__psDeskTick below).
+  window.__psDeskPatch = { patchCards: patchCards };
+
   function render() {
     var body = document.getElementById('screener-body');
     if (body) {
@@ -512,7 +574,7 @@
           : 'YTD is vs the 31 Dec 2025 close, except SPCX (since listing 12 Jun 2026). Tap a card for weekly candles.';
       }
       noteBySymbol = {};
-      body.innerHTML = list.map(function (r) {
+      patchCards(body, list.map(function (r) {
         if (r.note) noteBySymbol[r.symbol] = r.note;
         var noteBtn = r.note ? ' <button type="button" class="note-btn" data-symbol="' + escapeHtml(r.symbol) + '" aria-label="More about ' + escapeHtml(r.symbol) + '">+</button>' : '';
         var cls = signCls(r.dayChangePct);
@@ -520,31 +582,33 @@
         var chartLabel = (r.ytdBasis === 'listing')
           ? ('Open ' + r.symbol + ' chart since listing')
           : ('Open ' + r.symbol + ' ' + ytdLbl + ' chart');
-        return '<article class="card' + ((r.dayChangePct !== null && r.dayChangePct !== undefined && r.dayChangePct <= -5) ? ' loser' : '') + '" data-symbol="' + escapeHtml(r.symbol) + '" tabindex="0" aria-label="' + escapeHtml(chartLabel) + '">'
+        var html = '<article class="card' + ((r.dayChangePct !== null && r.dayChangePct !== undefined && r.dayChangePct <= -5) ? ' loser' : '') + '" data-symbol="' + escapeHtml(r.symbol) + '" tabindex="0" aria-label="' + escapeHtml(chartLabel) + '">'
           + '<div class="top"><div><div class="sym">' + escapeHtml(r.symbol) + '</div><div class="nm">' + escapeHtml(r.name) + noteBtn + '</div></div>'
           + '<div><div class="price">' + money(r.price) + '</div><span class="day-pill ' + cls + '">' + dayText(r) + '</span></div></div>'
           + '<div class="meta"><span class="ytd">' + (r.ytdBasis === 'listing' ? 'Since listing' : ytdLbl) + ' <b class="' + signCls(r.ytdPct) + '">' + pct(r.ytdPct) + '</b>'
           + (r.ytdBasis === 'listing' ? '<div class="row-note">Since listing 12 Jun 2026</div>' : '') + '</span>'
           + sp
           + '<span class="card-chart" aria-hidden="true">' + CHART_ICON + '</span></div></article>';
-      }).join('');
+        return { symbol: r.symbol, html: html };
+      }));
       var count = document.getElementById('screener-count');
       if (count) count.textContent = list.length + ' of ' + rows.length + ' shown';
       body.classList.remove('is-loading'); /* CLS fix: data rendered, reserved space no longer needed */
     }
     var itbody = document.getElementById('indicators-body');
     if (itbody) {
-      itbody.innerHTML = indRows.map(function (r) {
+      patchCards(itbody, indRows.map(function (r) {
         if (r.note) noteBySymbol[r.symbol] = r.note;
         var noteBtn = r.note ? ' <button type="button" class="note-btn" data-symbol="' + escapeHtml(r.symbol) + '" aria-label="More about ' + escapeHtml(r.symbol) + '">+</button>' : '';
         var cls = signCls(r.dayChangePct);
         var sp = sparkFor(r.symbol);
-        return '<div class="tile" data-symbol="' + escapeHtml(r.symbol) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(r.name) + ' chart"><div class="k">' + escapeHtml(r.name) + ' · ' + unitLabel(r) + '</div>'
+        var html = '<div class="tile" data-symbol="' + escapeHtml(r.symbol) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(r.name) + ' chart"><div class="k">' + escapeHtml(r.name) + ' · ' + unitLabel(r) + '</div>'
           + '<div class="v">' + formatValue(r) + '</div><div class="d ' + cls + '">' + dayText(r) + '</div>'
           + (sp ? '<div class="spark-row">' + sp + '</div>' : '')
           + '<div class="u">' + noteBtn + '</div>'
           + '<span class="tile-chart" aria-hidden="true">' + CHART_ICON + '</span></div>';
-      }).join('');
+        return { symbol: r.symbol, html: html };
+      }));
       itbody.classList.remove('is-loading'); /* CLS fix: data rendered, reserved space no longer needed */
     }
     updatePills();

@@ -49,7 +49,7 @@ chk('recap/assets/chart.umd.min.js deleted', not (R / 'recap/assets/chart.umd.mi
 PANEL = (R / 'assets/js/btcchart-panel.js').read_text()
 chk('panel open()/mountInline() draw 1D at once; getData() loads in the background + retry (BTC chart fixes SHOULD 3)',
     PANEL.count("getData().then(draw).catch(") == 0 and 'Promise.all([getData()' not in PANEL
-    and PANEL.count("getData().then(function(){if(dlg&&!dlg.hidden)draw();})") == 3
+    and PANEL.count("getData().then(function(){if(dlg&&!dlg.hidden)draw();})") == 4  # 4th: S2-7 restored-candles wait in drawRange
     and 'function showDataError' in PANEL and 'if(dataFailed)showDataError()' in PANEL)
 chk('panel has no NATIVE_LINE flag or Chart.js guard', 'NATIVE_LINE' not in PANEL and '!window.Chart' not in PANEL)
 chk('panel: failed native line draw leaves a retry (lineFail + redrawLine)',

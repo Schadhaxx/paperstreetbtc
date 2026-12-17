@@ -114,8 +114,8 @@ else:
 # wr33. Synthetic PINS_ROOT trees (the selftest) use their own pins and
 # are exempt, like the changed-JS check below.
 if not os.environ.get('PINS_ROOT'):
-    chk("btcchart wr pin is wr34 (TA Stage 1, 16 Dec 2026)",
-        set(wr) == {'wr34'} and set(wrp) == {'wr34'},
+    chk("btcchart wr pin is wr35 (TA Stage 2, 16 Dec 2026)",
+        set(wr) == {'wr35'} and set(wrp) == {'wr35'},
         (sorted(wr), sorted(wrp)))
 
 # (4) each *_V constant defined exactly once across shipped JS

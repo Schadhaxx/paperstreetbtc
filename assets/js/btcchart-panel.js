@@ -471,7 +471,14 @@ function candViewActive(){return (rng==='1D'&&CT!=='line')||(isCandleRng(rng)&&R
 function hideCandPill(){var el=$('bcSel');if(el)el.style.display='none';}
 function clearCandState(){CANDSEL=-1;CANDHOV=-1;hideCandPill();}
 function dismissCandInfo(){clearCandState();if(candViewActive()&&((rng==='1D'&&CAND&&CAND.length)||(isCandleRng(rng)&&RGCAND&&RGCAND.length)))redrawCandles();}
-function redrawCandles(){if(!candViewActive()){hideCandPill();return;}if(CANDRANGE)drawCandlesRange();else drawCandles1D(CAND,CANDLBL,CANDPER);}
+function redrawCandles(){if(!candViewActive()){hideCandPill();return;}
+  /* S2-7: a restored candle view is active before its candles have
+     ever drawn (CANDRANGE/CAND still at their initial values), so
+     route by the range and fall back to a full draw when the candle
+     set for this view does not exist yet — never drawCandles1D(null). */
+  if(isCandleRng(rng)){if(RGCAND&&RGCAND.length)drawCandlesRange();else draw();}
+  else if(CAND&&CAND.length)drawCandles1D(CAND,CANDLBL,CANDPER);
+  else draw();}
 /* True pill bubble for a selected candle (v5, user: "more like a pill"):
    fully rounded ends (999px radius), centred text, compact, no arrow — the white outline + dashed guide
    on the selected candle already points at it, so the pill can float cleanly over the chart.
@@ -1644,7 +1651,15 @@ function drawRange(){
     cut=rng==='YTD'?Date.UTC(lastY,0,1):isYearRng(rng)?Date.UTC(+rng,0,1):rng==='Max'?0:Date.now()-need*864e5;
     win=CBEXT.filter(function(p){return p.t>=cut&&(cutEnd===null||p.t<=cutEnd);});
   }else{
-    if(!CBDAILY||CBDAILY.length<2){fallback('Coinbase daily candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
+    if(!CBDAILY||CBDAILY.length<2){
+      /* S2-7: a restored candle view draws before getData() lands
+         (open/mount draw at once, data loads behind). CBDAILY not
+         loaded YET is not a failure — wait for it instead of
+         flipping RGCT to Line, or the remembered candles would
+         fall back on every refresh. Only a settled load with no
+         usable daily candles falls back. */
+      if(!DATA&&!dataFailed){$('bcRr').textContent='Loading candles…';getData().then(function(){if(dlg&&!dlg.hidden)draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});return;}
+      fallback('Coinbase daily candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
     var days=rng==='1W'?7:(rng==='1M'?31:(rng==='3M'?92:183));
     cut=Date.now()-days*864e5;
     win=CBDAILY.filter(function(p){return p.t>=cut;});
@@ -2137,6 +2152,32 @@ function isCandleRng(r){return CANDLE_RANGES.indexOf(r)>=0||isYearRng(r);}
 function isExtRange(r){return r==='YTD'||r==='1Y'||r==='5Y'||r==='10Y'||r==='Max'||isYearRng(r);}
 function humanDate(iso){var p=String(iso).split('-'),M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return (+p[2])+' '+M[+p[1]-1]+' '+p[0];}
 var rng='1D',LOG=false,dlg=null,dim=null,opener=null;
+/* S2-7 (16 Dec 2026): remember the range + chart type across refresh,
+   the way the TA overlays (BB/RSI, ps-ta-v1 in btcchart-ta.js) already
+   are. The panel owns this state, so it owns the key. Saved on every
+   user pick (range pill, 1D type, range type, candle size); restored
+   on open() (home popover) and mountInline() (/clock), instead of
+   always resetting to 1D Line. Values are validated against the known
+   sets — a stale/corrupt entry falls back to the 1D Line default.
+   Transient data-failure fallbacks to Line do NOT overwrite the saved
+   pick: the next refresh retries the view the user actually chose. */
+var VIEW_LSKEY='ps-btc-view-v1';
+function saveView(){try{window.localStorage.setItem(VIEW_LSKEY,JSON.stringify({rng:rng,CT:CT,RGCT:RGCT,RGGRAN:RGGRAN,last1DCT:last1DCT}));}catch(e){}}
+function restoreView(){
+  rng='1D';CT='line';RGCT='line';RGGRAN=defaultGran(rng);
+  try{
+    var o=JSON.parse(window.localStorage.getItem(VIEW_LSKEY)||'null');
+    if(!o||typeof o!=='object')return;
+    if(RANGES.indexOf(o.rng)>=0||isYearRng(o.rng))rng=o.rng;
+    if(o.CT==='line'||o.CT==='1h'||o.CT==='4h')CT=o.CT;
+    if(o.RGCT==='line'||o.RGCT==='candles')RGCT=o.RGCT;
+    if(['4h','daily','weekly','monthly','yearly'].indexOf(o.RGGRAN)>=0)RGGRAN=o.RGGRAN;
+    if(o.last1DCT==='1h'||o.last1DCT==='4h')last1DCT=o.last1DCT;
+    /* Mark the restored range seen so drawRange's first-visit rule
+       does not clobber the restored candle size with the default. */
+    if(isCandleRng(rng))RGSEEN[rng]=true;
+  }catch(e){}
+}
 function isPhone(){return window.innerWidth<=640;}
 /* Popover chart is Spot BTC only (owner decision 29 Oct 2026):
    the vehicle toggle was removed from this popover. The tracker
@@ -2330,7 +2371,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta21');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta21');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta24');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
@@ -2372,7 +2413,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
   /* Price line: compare / chart-type / candle-size changes clear the
      marker (the axis it was read against is going away). Floor/MA
      toggles keep it — the chip overlaps their static tags by design. */
-  $('bcSpx').addEventListener('click',function(){SHOWSPX=!SHOWSPX;clearPriceLine();draw();});$('bcGld').addEventListener('click',function(){SHOWGLD=!SHOWGLD;clearPriceLine();draw();});$('bcMstr').addEventListener('click',function(){SHOWMSTR=!SHOWMSTR;clearPriceLine();draw();});$('bcFloor').addEventListener('click',function(){FLOOR_ON=!FLOOR_ON;draw();});$('bcMA200').addEventListener('click',function(){MA200_ON=!MA200_ON;draw();});$('bcCt').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;CT=b.dataset.ct;if(CT==='1h'||CT==='4h')last1DCT=CT;clearPriceLine();zoomReset();draw();});  $('bcCg').addEventListener('click',function(e){var b=e.target.closest('[data-cg]');if(b){RGCT=b.dataset.cg;/* SHOULD 4: re-picking Candles is an explicit retry — clear the 5-minute candle-failure flags so the fetch runs again at once. */if(b.dataset.cg==='candles'){CBEXT_ERR=false;CB4H_ERR=false;}clearPriceLine();zoomReset();draw();return;}var g=e.target.closest('[data-cggran]');if(g){RGGRAN=g.dataset.cggran;clearPriceLine();zoomReset();draw();}});
+  $('bcSpx').addEventListener('click',function(){SHOWSPX=!SHOWSPX;clearPriceLine();draw();});$('bcGld').addEventListener('click',function(){SHOWGLD=!SHOWGLD;clearPriceLine();draw();});$('bcMstr').addEventListener('click',function(){SHOWMSTR=!SHOWMSTR;clearPriceLine();draw();});$('bcFloor').addEventListener('click',function(){FLOOR_ON=!FLOOR_ON;draw();});$('bcMA200').addEventListener('click',function(){MA200_ON=!MA200_ON;draw();});$('bcCt').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;CT=b.dataset.ct;if(CT==='1h'||CT==='4h')last1DCT=CT;saveView();clearPriceLine();zoomReset();draw();});  $('bcCg').addEventListener('click',function(e){var b=e.target.closest('[data-cg]');if(b){RGCT=b.dataset.cg;saveView();/* SHOULD 4: re-picking Candles is an explicit retry — clear the 5-minute candle-failure flags so the fetch runs again at once. */if(b.dataset.cg==='candles'){CBEXT_ERR=false;CB4H_ERR=false;}clearPriceLine();zoomReset();draw();return;}var g=e.target.closest('[data-cggran]');if(g){RGGRAN=g.dataset.cggran;saveView();clearPriceLine();zoomReset();draw();}});
   $('bcX').addEventListener('click',close);
   /* Tapping a non-interactive part of the popover (header, note, gaps) dismisses
      the candle pill — a way out of candle-select without closing the graph.
@@ -2408,7 +2449,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
     syncMoreMenu();
     /* Re-clicking the range already shown changes nothing (a redundant
        1D click must not reset a 4H view to 1H). */
-    if(b.dataset.r===oldRng){zoomReset();draw();return;}
+    if(b.dataset.r===oldRng){saveView();zoomReset();draw();return;}
     /* Pinch-to-zoom: a range click resets the zoom — a re-click of the
        range already shown is the "show me this range" gesture, so it
        resets too (the harness checks this). The log/lin toggle below
@@ -2442,7 +2483,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
       if(isCandleRng(rng)){RGCT='line';}
       RGGRAN=defaultGran(rng);
     }
-  }else if(b.dataset.s){LOG=b.dataset.s==='log';clearPriceLine();}draw();});
+  }else if(b.dataset.s){LOG=b.dataset.s==='log';clearPriceLine();}saveView();draw();});
   document.addEventListener('keydown',function(e){if(INLINE||dlg.hidden)return;if(e.key==='Escape'){var m=$('bcMoreMenu');if(m&&!m.hidden){e.preventDefault();closeMoreMenu();return;}e.preventDefault();close();}
     if(e.key==='Tab'){var f=[].slice.call(dlg.querySelectorAll('button,a[href]'));var a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}}});
   var y0=null;dlg.addEventListener('touchstart',function(e){y0=(dlg.classList.contains('sheet')&&dlg.scrollTop<=0&&!e.target.closest('canvas'))?e.touches[0].clientY:null;},{passive:true});
@@ -2967,7 +3008,7 @@ function draw1DNative(pts,cmp){
        clipped outside the plot. Falls back to the tight range when the
        TA module or the file is not ready yet. */
     var _tlR=null;
-    try{if(window.__BTTA&&window.__BTTA.tlExpandRange)_tlR=window.__BTTA.tlExpandRange(window.__BCTA.state(),pts[pts.length-1].v,pts[pts.length-1].t,lo,hi);}catch(e){} /* Pinch-to-zoom: the trendline selection matches the drawer, which uses the FULL last close — not the window's last value. */
+    try{if(window.__BTTA&&window.__BTTA.tlExpandRange)_tlR=window.__BTTA.tlExpandRange(window.__BCTA.state(),pts[pts.length-1].v,pts[pts.length-1].t,lo,hi,pts.map(function(p){return p.t;}));}catch(e){} /* Pinch-to-zoom: the trendline selection matches the drawer, which uses the FULL last close — not the window's last value. */
     if(_tlR&&isFinite(_tlR.lo)&&isFinite(_tlR.hi)&&_tlR.hi>_tlR.lo){lo=_tlR.lo;hi=_tlR.hi;}
     /* Job 12: same for the overlays — a Bollinger band or MA line that
        runs outside the price range widens the axis instead of being
@@ -3277,7 +3318,7 @@ function drawDailyNative(d,cmp){
          gated and already show their lines. */
       if(rng==='1W'){
         var _tlR2=null;
-        try{if(window.__BTTA&&window.__BTTA.tlExpandRange)_tlR2=window.__BTTA.tlExpandRange(window.__BCTA.state(),d[d.length-1][1],Date.parse(d[d.length-1][0]+'T00:00:00Z'),lo,hi);}catch(e){}
+        try{if(window.__BTTA&&window.__BTTA.tlExpandRange)_tlR2=window.__BTTA.tlExpandRange(window.__BCTA.state(),d[d.length-1][1],Date.parse(d[d.length-1][0]+'T00:00:00Z'),lo,hi,d.map(function(p){return Date.parse(p[0]+'T00:00:00Z');}));}catch(e){}
         if(_tlR2&&isFinite(_tlR2.lo)&&isFinite(_tlR2.hi)&&_tlR2.hi>_tlR2.lo){lo=_tlR2.lo;hi=_tlR2.hi;}
       }
       /* Job 12: same for the overlays, on every Line range — a Bollinger
@@ -3613,7 +3654,7 @@ function morphToPill(el){
   if(!pr.width||!pr.height||!fr.width||!fr.height)return null;
   return {dx:pr.left-fr.left,dy:pr.top-fr.top,sx:pr.width/fr.width,sy:pr.height/fr.height};}
 function open(from){if(INLINE)return;if(!dlg)build();opener=from||pill;if(menu&&!menu.hidden){var mb=$('mnavBtn');if(mb)mb.click();}
-  rng='1D';CT='line';RGCT='line';RGGRAN=defaultGran(rng);LOG=false;clearCandState();clearPriceLine();zoomReset();dim.hidden=false;dlg.hidden=false;
+  restoreView();LOG=false;clearCandState();clearPriceLine();zoomReset();dim.hidden=false;dlg.hidden=false;
   /* Follow-ups (28 Nov 2026): lock the page behind the open popup
      (html.bc-lock, next to the prd-lock rule in nav.css) so the mouse
      wheel cannot scroll it; the sheet itself still scrolls, and
@@ -3692,7 +3733,7 @@ P.panelReady=true;
 /* V2 6 Nov 2026: inline mount. On a page with a #bcInline host, build the
    chart once and show it there on page load — no pill, no dialog, no dim.
    Same data, same ranges (1D..Max), same candles, same compare toggles. */
-function mountInline(){if(!INLINE)return;if(!dlg)build();dlg.hidden=false;
+function mountInline(){if(!INLINE)return;restoreView();if(!dlg)build();dlg.hidden=false;
   /* SHOULD 3, as in open(): 1D draws at once; DATA loads in the background. */
   getData().then(function(){if(dlg&&!dlg.hidden)draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
   draw();}

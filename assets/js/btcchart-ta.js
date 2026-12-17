@@ -73,6 +73,10 @@ function taRSI(closes,per){
    the JOB's validate(); the front end draws what's in the file and never
    pads a side (rule 2). sloped: at most 2, each {kind, slope (price per
    candle index of the line's timeframe), anchor:{t,price}, priceNow}.
+   CONTRACT (Stage 4 note, 16 Dec 2026): sloped.slope is price per
+   CANDLE INDEX — draw in index space over an explicit candle-index
+   array (tlCandleIndices), never wall-clock elapsed time. A hole in
+   the candle list is one index step, however long it lasted.
    missingSupport/missingResistance only mean "no ranked horizontal and
    no EXT on that side" — sloped lines on that side still draw (rule 1). */
 var TL_STALE_MS={'1h':2*3600*1000+20*60*1000,'4h':2*4*3600*1000+30*60*1000,'1d':2*24*3600*1000+2*3600*1000};
@@ -254,18 +258,71 @@ function taMaGated(maKey,st){
   var g=TA_GATE_MA[maKey];
   return !!g&&g.indexOf(st.rng)>=0;
 }
-function tlSlopedPriceAt(sl,tMs,tf){
-  /* Sloped lines live in candle-index space: price = anchor + slope x
-     (candles since the anchor). BTC's bars are uniform in wall clock
-     (Coinbase 15-min/hourly/daily/4h, no holes), so the candle count is
-     the elapsed time divided by the line timeframe's interval — which
-     stays correct across gaps in the visible window and across chart
-     granularities (15-min points, weekly/monthly candles). The exact
-     index math over an explicit candle array (pack rule 8, incl. the
-     weekend-hole case) lives in _tlRefSlopedEdge, used by tlSelectLines. */
+function tlCandleIndices(times,anchorMs,tf){
+  /* Explicit candle-index array (item 9, 16 Dec 2026): one index per
+     visible candle/point, in units of the LINE timeframe's candles,
+     relative to the anchor candle (anchor = 0). The array is walked
+     candle by candle: each step to the next visible candle advances
+     the index by that candle's size in line-timeframe units (the
+     median visible spacing / the line interval — 1 for same-size
+     candles, 1/24 for hourly points under a 1d line, 7 for weekly
+     candles over a 1d line), REGARDLESS of any hole between visible
+     candles: a weekend-sized hole is one step, not 49 (pack rule 8).
+     Only the initial offset (anchor to the first visible candle,
+     which may sit before the visible window where no candle array
+     exists to walk) is measured from the timestamps, in line-candle
+     units. Returns [] for no times / a bad anchor. */
+  if(!Array.isArray(times)||!times.length||!isFinite(anchorMs))return [];
   var iv=TL_INTERVAL_MS[tf]||3600*1000;
-  var aMs=Date.parse(sl.anchor.t);
-  return sl.anchor.price+sl.slope*((tMs-aMs)/iv);
+  var diffs=[],i;
+  for(i=1;i<times.length;i++){var d=times[i]-times[i-1];if(isFinite(d)&&d>0)diffs.push(d);}
+  diffs.sort(function(a,b){return a-b;});
+  var step=diffs.length?diffs[Math.floor((diffs.length-1)/2)]/iv:1; /* lower median: a hole must not inflate the step */
+  /* Anchor by its actual candle (Stage 2 must-fix, 16 Dec 2026): the
+     old initial offset (times[0]-anchorMs)/iv was wall-clock, so a
+     hole BEFORE the anchor (inside the visible array) shifted every
+     index. When the anchor is at or after the first visible candle,
+     find its candle by timestamp (binary search, as tools/ta_lines.py
+     bisects the bar times): the candle at or before the anchor, or
+     the next one if that is nearer (a tie keeps the earlier candle).
+     Index i is then (i - anchorIndex) x step, so holes anywhere count
+     as one step. An anchor past the last candle keeps the timestamp
+     offset, measured back from the last candle, so every index stays
+     negative and the line is not drawn (anchor past the live edge).
+     An anchor BEFORE the first visible candle has no candles to walk
+     between it and the window, so it keeps the timestamp offset. */
+  var n=times.length,a=0;
+  if(anchorMs>=times[0]&&anchorMs<=times[n-1]){
+    var lo=0,hi=n-1,k=0;
+    while(lo<=hi){var mid=(lo+hi)>>1;if(times[mid]<=anchorMs){k=mid;lo=mid+1;}else hi=mid-1;}
+    a=k;
+    if(times[k]!==anchorMs&&k+1<n&&(times[k+1]-anchorMs)<(anchorMs-times[k]))a=k+1;
+    var out2=[];
+    for(i=0;i<n;i++)out2.push((i-a)*step);
+    return out2;
+  }
+  var out;
+  if(anchorMs>times[n-1]){
+    out=new Array(n);out[n-1]=(times[n-1]-anchorMs)/iv;
+    for(i=n-2;i>=0;i--)out[i]=out[i+1]-step;
+    return out;
+  }
+  out=[(times[0]-anchorMs)/iv];
+  for(i=1;i<times.length;i++)out.push(out[i-1]+step);
+  return out;
+}
+function tlSlopedPriceAt(sl,times,tf){
+  /* Price of a sloped line at the LAST candle of the explicit times
+     array, in candle-index space: anchor.price + slope x index (see
+     tlCandleIndices). A bare number is treated as a one-candle array
+     (the live edge only). A missing/invalid anchor yields NaN — the
+     caller omits the line, never throws (anchor-missing case). */
+  var aMs=tlTimeMs(sl&&sl.anchor&&sl.anchor.t),ap=Number(sl&&sl.anchor&&sl.anchor.price),slope=Number(sl&&sl.slope);
+  if(!isFinite(aMs)||!isFinite(ap)||!isFinite(slope))return NaN;
+  var arr=Array.isArray(times)?times:[times];
+  var idx=tlCandleIndices(arr,aMs,tf);
+  if(!idx.length||!isFinite(idx[idx.length-1]))return NaN;
+  return ap+slope*idx[idx.length-1];
 }
 function tlLabel(line,chartTf){
   /* EXT is labelled "range low" / "range high", never like a ranked line.
@@ -344,13 +401,16 @@ function _tlRefSlopedEdge(sl,candles){
      them -> OMIT. (The pack's ref falls back to priceNow here; the spec
      says omit — the spec's reading is implemented, flagged in the
      handover. No pack case covers this edge.) */
+  var aMs=tlTimeMs(sl.anchor&&sl.anchor.t),ap=Number(sl.anchor&&sl.anchor.price),slope=Number(sl.slope);
+  /* Anchor-missing (item 10): without a valid anchor the line cannot
+     be placed in index space — omit it, even for the priceNow
+     fallback, rather than drawing an unanchored price. */
+  if(!isFinite(aMs)||!isFinite(ap)||!isFinite(slope))return null;
   if(!candles||!candles.length){
     var pn=Number(sl.priceNow);
     if(!isFinite(pn))return null;
     return {edge:pn,endpoints:null};
   }
-  var aMs=tlTimeMs(sl.anchor&&sl.anchor.t),ap=Number(sl.anchor&&sl.anchor.price),slope=Number(sl.slope);
-  if(!isFinite(aMs)||!isFinite(ap)||!isFinite(slope))return null;
   var times=candles.map(function(b){return tlBarT(b);});
   var i0=times.indexOf(aMs);
   if(i0<0)return null;
@@ -388,14 +448,15 @@ function tlSelectLines(file,timeframe,chartTf,livePrice,now,candles){
   var sel=_tlTfLines(tf,timeframe,live,function(sl){return _tlRefSlopedEdge(sl,candles);});
   return sel.drawn.map(function(ln){return _tlRefItem(ln,tfLabel);});
 }
-function tlSelectLinesForChart(file,chartTf,livePrice,nowMs,lastMs){
+function tlSelectLinesForChart(file,chartTf,livePrice,nowMs,times){
   /* Browser selection (rule 5, same-or-higher): every timeframe at or
      above the chart's own, in rank order, each validated and stale-
-     checked on its own asOf (rule 6). A sloped line's live-edge price is
-     recomputed from its anchor + slope at the chart's last candle time
-     (time-based, which equals the ref's index math on BTC's uniform
-     bars — see tlSlopedPriceAt). Returns {drawn, omitted, freshTfs,
-     perTf, fileOk, fileReason} for the drawer, the panel and the probe. */
+     checked on its own asOf (rule 6). A sloped line's live-edge price
+     is recomputed from its anchor + slope over the explicit
+     candle-index array of the visible times (item 9 — index space,
+     not wall-clock; a bare lastMs number is a one-candle array).
+     Returns {drawn, omitted, freshTfs, perTf, fileOk, fileReason}
+     for the drawer, the panel and the probe. */
   var out={drawn:[],omitted:[],freshTfs:[],perTf:{},fileOk:false,fileReason:''};
   var v=tlValidate(file);
   if(!v.ok){out.fileReason=v.reason;return out;}
@@ -411,16 +472,17 @@ function tlSelectLinesForChart(file,chartTf,livePrice,nowMs,lastMs){
     out.perTf[tf]='live';
     out.freshTfs.push(tf);
     var sel=_tlTfLines(tfd,tf,live,function(sl){
-      var aMs=tlTimeMs(sl.anchor&&sl.anchor.t),ap=Number(sl.anchor&&sl.anchor.price),slope=Number(sl.slope);
-      if(!isFinite(aMs)||!isFinite(ap)||!isFinite(slope)||!isFinite(lastMs))return null;
-      return {edge:ap+slope*((lastMs-aMs)/(TL_INTERVAL_MS[tf]||3600*1000)),endpoints:null};
+      /* Missing anchor -> NaN edge -> the line is omitted cleanly. */
+      var edge=tlSlopedPriceAt(sl,times,tf);
+      if(!isFinite(edge))return null;
+      return {edge:edge,endpoints:null};
     });
     out.drawn.push.apply(out.drawn,sel.drawn);
     out.omitted.push.apply(out.omitted,sel.omitted);
   });
   return out;
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={sma:taSMA,ema:taEMA,bollinger:taBB,rsi:taRSI,tlValidate:tlValidate,tlTfOk:tlTfOk,tlIsStale:tlIsStale,tlChartTf:tlChartTf,tlSlopedPriceAt:tlSlopedPriceAt,tlSelectLines:tlSelectLines,tlSelectLinesForChart:tlSelectLinesForChart,tlLabel:tlLabel,tlStaleAfterMs:TL_STALE_MS,tlTimeMs:tlTimeMs,taGated:taGated,taMaGated:taMaGated,taIsLineView:taIsLineView,tlExpandLoHi:tlExpandLoHi,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,allowedSizes:allowedSizes,sizeLabel:sizeLabel};return;}
+if(typeof module!=='undefined'&&module.exports){module.exports={sma:taSMA,ema:taEMA,bollinger:taBB,rsi:taRSI,tlValidate:tlValidate,tlTfOk:tlTfOk,tlIsStale:tlIsStale,tlChartTf:tlChartTf,tlSlopedPriceAt:tlSlopedPriceAt,tlCandleIndices:tlCandleIndices,tlSelectLines:tlSelectLines,tlSelectLinesForChart:tlSelectLinesForChart,tlLabel:tlLabel,tlStaleAfterMs:TL_STALE_MS,tlTimeMs:tlTimeMs,taGated:taGated,taMaGated:taMaGated,taIsLineView:taIsLineView,tlExpandLoHi:tlExpandLoHi,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,allowedSizes:allowedSizes,sizeLabel:sizeLabel};return;}
 /* ---------- Stage 2: overlay drawing (browser only) ---------- */
 function fmtP(v){try{return (window.__BTCP&&window.__BTCP.fmt)?window.__BTCP.fmt(v):('$'+Math.round(v).toLocaleString('en-US'));}catch(e){return '$'+Math.round(v);}}
 function psC2(d,l){try{return window.psC?window.psC(d,l):d;}catch(e){return d;}}
@@ -644,23 +706,26 @@ function tlDrawLevel(ctx,g,ln){
   return y;
 }
 function tlDrawSloped(ctx,g,ln,tf){
-  /* From the anchor forward, in candle-index space: the price at each
-     visible candle comes from the anchor + slope x (candles since the
-     anchor), so the line stays correct across gaps and granularities. */
-  var anchorMs=Date.parse(ln.anchor.t);
-  var iv=TL_INTERVAL_MS[tf]||3600*1000;
+  /* From the anchor forward, in candle-index space over the explicit
+     index array (tlCandleIndices): price = anchor.price + slope x
+     index, one index step per visible candle, so the line stays
+     correct across holes and granularities. A missing/invalid
+     anchor draws nothing (anchor-missing case), never throws. */
+  var anchorMs=tlTimeMs(ln&&ln.anchor&&ln.anchor.t);
+  var anchorPrice=Number(ln&&ln.anchor&&ln.anchor.price),slope=Number(ln&&ln.slope);
+  if(!isFinite(anchorMs)||!isFinite(anchorPrice)||!isFinite(slope))return null;
   var times=g.times||[];
+  var idx=tlCandleIndices(times,anchorMs,tf);
   var i0=0,i;
   if(times.length){
     i0=g.n;
-    for(i=0;i<g.n;i++){if(times[i]>=anchorMs){i0=i;break;}}
+    for(i=0;i<g.n;i++){if(idx[i]>=0){i0=i;break;}}
     if(i0===g.n)return null; /* anchor is past the live edge: nothing to draw */
   }
   var started=false;
   ctx.beginPath();
   for(var j=i0;j<g.n;j++){
-    var tMs=times.length?times[j]:anchorMs+(j-i0)*iv;
-    var p=ln.anchor.price+ln.slope*((tMs-anchorMs)/iv);
+    var p=anchorPrice+slope*(times.length?idx[j]:j-i0);
     var y=g.yFor(p);
     if(!isFinite(y))continue;
     var x=g.xs[j];
@@ -746,7 +811,7 @@ function tlExpandLoHi(drawn,lo,hi){
   if(nlo===lo&&nhi===hi)return null;
   return {lo:nlo,hi:nhi};
 }
-function tlExpandRange(st,livePrice,lastMs,lo,hi){
+function tlExpandRange(st,livePrice,lastMs,lo,hi,times){
   /* Job 1: the range the Line view should use when trendlines are on —
      the drawn lines' prices (same selection as the drawer), bounded by
      tlExpandLoHi. Null when trendlines are off, the file is not cached,
@@ -760,7 +825,7 @@ function tlExpandRange(st,livePrice,lastMs,lo,hi){
   var tf=tlChartTf(st);
   if(!tf)return null;
   if(!isFinite(livePrice)||!isFinite(lastMs))return null;
-  var sel=tlSelectLinesForChart(tlCache.data,tf,livePrice,Date.now(),lastMs);
+  var sel=tlSelectLinesForChart(tlCache.data,tf,livePrice,Date.now(),(times&&times.length)?times:lastMs);
   if(!sel.drawn||!sel.drawn.length)return null;
   return tlExpandLoHi(sel.drawn,lo,hi);
 }
@@ -830,7 +895,7 @@ function tlDrawLines(g){
   if(!tlCache.data||!tlCache.ok){res.status='updating';tlSetStatus('updating');return res;}
   res.fileOk=true;
   var lastMs=(g.times&&g.times.length)?g.times[g.n-1]:NaN;
-  var sel=tlSelectLinesForChart(tlCache.data,tf,liveClose,Date.now(),lastMs);
+  var sel=tlSelectLinesForChart(tlCache.data,tf,liveClose,Date.now(),(g.times&&g.times.length)?g.times:lastMs);
   res.freshTfs=sel.freshTfs;res.perTf=sel.perTf;
   res.lines=sel.drawn;res.omitted=sel.omitted;
   /* Stale if any same-or-higher timeframe is stale (the chart is not

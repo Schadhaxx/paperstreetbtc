@@ -84,15 +84,61 @@ chk('chartTf: 6M/YTD/1Y -> 1d', M.tlChartTf({rng: '6M', RGCT: 'line'}) === '1d' 
 chk('chartTf: 5Y/10Y/Max -> null', M.tlChartTf({rng: '5Y', RGCT: 'line'}) === null && M.tlChartTf({rng: '10Y', RGCT: 'line'}) === null && M.tlChartTf({rng: 'Max', RGCT: 'line'}) === null);
 chk('chartTf: no state -> null', M.tlChartTf(null) === null && M.tlChartTf({}) === null);
 
-/* --- tlSlopedPriceAt: candle-index space, not wall-clock position --- */
+/* --- tlSlopedPriceAt / tlCandleIndices: explicit candle-index array
+   (item 9, 16 Dec 2026), not wall-clock elapsed time --- */
 var sl1 = slp('support', -39.1838, '2026-10-31T21:00:00Z', 77283.19);
-chk('sloped: price at anchor is the anchor price', close(M.tlSlopedPriceAt(sl1, Date.parse('2026-10-31T21:00:00Z'), '1h'), 77283.19));
-chk('sloped: 1h line 12 h after anchor', close(M.tlSlopedPriceAt(sl1, Date.parse('2026-11-01T09:00:00Z'), '1h'), 77283.19 - 39.1838 * 12));
+chk('sloped: price at anchor is the anchor price', close(M.tlSlopedPriceAt(sl1, [Date.parse('2026-10-31T21:00:00Z')], '1h'), 77283.19));
+chk('sloped: 1h line 12 hourly candles after anchor', close(M.tlSlopedPriceAt(sl1, [Date.parse('2026-10-31T21:00:00Z'), Date.parse('2026-11-01T09:00:00Z')], '1h'), 77283.19 - 39.1838 * 12));
 var slD = slp('support', -35.2898, '2025-02-28T00:00:00Z', 78167.81);
-chk('sloped: 1d line 10 d after anchor', close(M.tlSlopedPriceAt(slD, Date.parse('2025-03-10T00:00:00Z'), '1d'), 78167.81 - 35.2898 * 10));
+chk('sloped: 1d line 10 daily candles after anchor', close(M.tlSlopedPriceAt(slD, [Date.parse('2025-02-28T00:00:00Z'), Date.parse('2025-03-10T00:00:00Z')], '1d'), 78167.81 - 35.2898 * 10));
 var slW = slp('support', -100, '2026-10-30T00:00:00Z', 70000);
-chk('sloped: Friday anchor to Monday is 3 daily candles, not 1', close(M.tlSlopedPriceAt(slW, Date.parse('2026-11-02T00:00:00Z'), '1d'), 69700));
-chk('sloped: 4h line 8 h after anchor is 2 intervals', close(M.tlSlopedPriceAt(slp('resistance', -50, '2026-10-30T00:00:00Z', 80000), Date.parse('2026-10-30T08:00:00Z'), '4h'), 79900));
+chk('sloped: Friday anchor to Monday is 3 daily candles, not 1', close(M.tlSlopedPriceAt(slW, [Date.parse('2026-10-30T00:00:00Z'), Date.parse('2026-11-02T00:00:00Z')], '1d'), 69700));
+chk('sloped: 4h line 8 h after anchor is 2 intervals', close(M.tlSlopedPriceAt(slp('resistance', -50, '2026-10-30T00:00:00Z', 80000), [Date.parse('2026-10-30T00:00:00Z'), Date.parse('2026-10-30T08:00:00Z')], '4h'), 79900));
+/* The index array walks candle by candle: a hole between visible
+   candles is ONE step, however long it lasted (pack rule 8). */
+(function () {
+  var t0 = Date.parse('2026-11-20T21:00:00Z'), H = 3600 * 1000;
+  var times = [t0, t0 + H, t0 + 2 * H, t0 + 51 * H, t0 + 52 * H];
+  var idx = M.tlCandleIndices(times, t0, '1h');
+  chk('indices: weekend hole is one index step (0,1,2,3,4)',
+    JSON.stringify(idx) === JSON.stringify([0, 1, 2, 3, 4]), JSON.stringify(idx));
+  var sl = slp('support', -10, '2026-11-20T21:00:00Z', 100);
+  chk('sloped: edge across the hole is 60 by index, not ~-420 by wall clock',
+    close(M.tlSlopedPriceAt(sl, times, '1h'), 60));
+  /* Finer visible candles under a coarser line: hourly points step
+     1/24 of a daily candle; weekly candles step 7. */
+  var hourly = []; for (var i = 0; i <= 24; i++) hourly.push(t0 + i * H);
+  chk('indices: 24 hourly points = 1 daily candle',
+    close(M.tlCandleIndices(hourly, t0, '1d')[24], 1));
+  var weekly = [t0, t0 + 7 * 24 * H, t0 + 14 * 24 * H];
+  chk('indices: weekly candles step 7 daily candles',
+    JSON.stringify(M.tlCandleIndices(weekly, t0, '1d')) === JSON.stringify([0, 7, 14]));
+  /* Anchor before the visible window: initial offset in line-candle
+     units, then one step per visible candle. */
+  var win = [t0 + 10 * H, t0 + 11 * H, t0 + 60 * H];
+  chk('indices: anchor before window offsets, hole still one step',
+    JSON.stringify(M.tlCandleIndices(win, t0, '1h')) === JSON.stringify([10, 11, 12]));
+  chk('indices: no times / bad anchor -> []',
+    M.tlCandleIndices([], t0, '1h').length === 0 && M.tlCandleIndices(times, NaN, '1h').length === 0);
+})();
+/* Anchor-missing (item 10): no anchor / bad anchor -> NaN price, the
+   selector omits the line cleanly, other lines still draw. */
+chk('anchor-missing: tlSlopedPriceAt is NaN, never throws',
+  isNaN(M.tlSlopedPriceAt({kind: 'support', slope: -10}, [0], '1h'))
+  && isNaN(M.tlSlopedPriceAt({kind: 'support', slope: -10, anchor: null}, [0], '1h'))
+  && isNaN(M.tlSlopedPriceAt({kind: 'support', slope: -10, anchor: {t: 'junk', price: 100}}, [0], '1h'))
+  && isNaN(M.tlSlopedPriceAt(null, [0], '1h')));
+(function () {
+  var f = validFile();
+  delete f.timeframes['1h'].sloped[0].anchor;
+  var b = M.tlSelectLinesForChart(f, '1h', 77500, Date.parse('2026-10-30T20:00:00Z'), [Date.parse('2026-10-30T20:00:00Z')]);
+  chk('anchor-missing: browser selector omits it, rest still draw',
+    b.drawn.length === 11 && b.omitted.some(function (l) { return l.type === 'sloped' && l.omit === 'no live edge'; }),
+    'drawn=' + b.drawn.length + ' omitted=' + JSON.stringify(b.omitted));
+  var r = M.tlSelectLines(f, '1h', '1h', 77500, Date.parse('2026-10-30T20:00:00Z'), null);
+  chk('anchor-missing: pack selector omits it cleanly (priceNow fallback needs an anchor too)',
+    r.length === 5, JSON.stringify(r));
+})();
 
 /* --- tlSelectLines: the ref port — rules 1, 3, 4, 5, 6, 8 --- */
 var LAST = Date.parse('2026-10-30T20:00:00Z'); /* last visible candle time */
