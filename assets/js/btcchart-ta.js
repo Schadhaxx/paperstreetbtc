@@ -268,18 +268,41 @@ function tlCandleIndices(times,anchorMs,tf){
      candles, 1/24 for hourly points under a 1d line, 7 for weekly
      candles over a 1d line), REGARDLESS of any hole between visible
      candles: a weekend-sized hole is one step, not 49 (pack rule 8).
-     Only the initial offset (anchor to the first visible candle,
-     which may sit before the visible window where no candle array
-     exists to walk) is measured from the timestamps, in line-candle
-     units. Returns [] for no times / a bad anchor. */
+     When the anchor is INSIDE the visible times its offset is
+     counted in steps from the anchor's array position — measuring
+     it from the first visible candle by wall clock would let a
+     hole BEFORE the anchor shift every index (Dwight's Stage 2
+     must-fix, 16 Dec 2026). Only an anchor before the window
+     (where no candle array exists to walk) keeps the wall-clock
+     offset from the first visible candle, in line-candle units;
+     an anchor after the last candle likewise offsets by wall
+     clock from that last candle's position. An anchor between
+     two visible candles sits at the matching fraction of that
+     one step (a daily anchor 3 days into a weekly candle is
+     3 of its 7 daily units). Returns [] for no times / a bad
+     anchor. */
   if(!Array.isArray(times)||!times.length||!isFinite(anchorMs))return [];
   var iv=TL_INTERVAL_MS[tf]||3600*1000;
   var diffs=[],i;
   for(i=1;i<times.length;i++){var d=times[i]-times[i-1];if(isFinite(d)&&d>0)diffs.push(d);}
   diffs.sort(function(a,b){return a-b;});
   var step=diffs.length?diffs[Math.floor((diffs.length-1)/2)]/iv:1; /* lower median: a hole must not inflate the step */
-  var out=[(times[0]-anchorMs)/iv];
-  for(i=1;i<times.length;i++)out.push(out[i-1]+step);
+  var out=[];
+  if(anchorMs<times[0]){
+    out=[(times[0]-anchorMs)/iv];
+    for(i=1;i<times.length;i++)out.push(out[i-1]+step);
+    return out;
+  }
+  /* Anchor inside (or after) the window: find its array position —
+     the last candle at or before it — and count steps from there,
+     so a hole before the anchor cannot shift the indices. */
+  var pos=0;
+  for(i=0;i<times.length;i++){if(times[i]<=anchorMs)pos=i;else break;}
+  var frac=0;
+  if(pos<times.length-1&&times[pos+1]>times[pos])frac=(anchorMs-times[pos])/(times[pos+1]-times[pos]);
+  else if(pos===times.length-1&&anchorMs>times[pos])frac=(anchorMs-times[pos])/iv/step;
+  var anchorPos=pos+frac;
+  for(i=0;i<times.length;i++)out.push((i-anchorPos)*step);
   return out;
 }
 function tlSlopedPriceAt(sl,times,tf){

@@ -118,6 +118,25 @@ chk('sloped: 4h line 8 h after anchor is 2 intervals', close(M.tlSlopedPriceAt(s
   var win = [t0 + 10 * H, t0 + 11 * H, t0 + 60 * H];
   chk('indices: anchor before window offsets, hole still one step',
     JSON.stringify(M.tlCandleIndices(win, t0, '1h')) === JSON.stringify([10, 11, 12]));
+  /* Dwight's Stage 2 must-fix (16 Dec 2026): a hole BEFORE the
+     anchor must not shift the indices. The anchor is the candle
+     after a 49 h hole, so it is index 0 and its neighbours are
+     -1/+1/+2 by array position — the old wall-clock offset from
+     the first visible candle gave [-49,-48,-47,-46]. */
+  var holeFirst = [t0, t0 + 49 * H, t0 + 50 * H, t0 + 51 * H];
+  chk('indices: hole before anchor does not shift (anchor inside window)',
+    JSON.stringify(M.tlCandleIndices(holeFirst, t0 + 49 * H, '1h')) === JSON.stringify([-1, 0, 1, 2]),
+    JSON.stringify(M.tlCandleIndices(holeFirst, t0 + 49 * H, '1h')));
+  var slHole = slp('support', -10, new Date(t0 + 49 * H).toISOString(), 100);
+  chk('sloped: edge with hole before anchor is 80 by index, not wall-clock',
+    close(M.tlSlopedPriceAt(slHole, holeFirst, '1h'), 80));
+  /* Anchor between visible candles: fraction of that one step
+     (daily anchor 3 days into a weekly candle = 3 of 7 units),
+     and a hole before it still does not shift the count. */
+  var wkHole = [t0, t0 + 30 * 24 * H, t0 + 37 * 24 * H];
+  chk('indices: anchor inside a weekly candle after a hole',
+    JSON.stringify(M.tlCandleIndices(wkHole, t0 + 33 * 24 * H, '1d')) === JSON.stringify([-10, -3, 4]),
+    JSON.stringify(M.tlCandleIndices(wkHole, t0 + 33 * 24 * H, '1d')));
   chk('indices: no times / bad anchor -> []',
     M.tlCandleIndices([], t0, '1h').length === 0 && M.tlCandleIndices(times, NaN, '1h').length === 0);
 })();

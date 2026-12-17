@@ -34,9 +34,9 @@ chk('8: render patch-renders both grids, no whole-grid innerHTML left',
   scr.indexOf('patchCards(itbody,') !== -1 &&
   scr.indexOf('body.innerHTML = list.map') === -1 &&
   scr.indexOf('itbody.innerHTML = indRows.map') === -1);
-chk('pins: screener scr19 + indicator deskta9 (fresh, beyond wr35/ta22)',
+chk('pins: screener scr19 + indicator deskta10 (desk pill charts, beyond wr36/ta23)',
   page.indexOf('assets/js/screener.js?v=scr19') !== -1 &&
-  page.indexOf('assets/js/screener-indicator-chart.js?v=deskta9') !== -1);
+  page.indexOf('assets/js/screener-indicator-chart.js?v=deskta10') !== -1);
 
 // --- (7) behavioural: fetchWeekly in a vm sandbox ---
 const fetchCalls = [];

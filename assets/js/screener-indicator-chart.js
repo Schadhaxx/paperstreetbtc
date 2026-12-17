@@ -25,7 +25,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
 // plainly with a Retry button; it never invents candles and never
 // labels a failure as live.
 // Pattern, copied from gold: tap the indicator tile itself (not its
-// "+" button) opens "SYMBOL — 1Y weekly candles"; weekly candles,
+// "+" button) opens "SYMBOL — YTD weekly candles"; weekly candles,
 // UTC Monday-Sunday weeks; candle colours green #22c55e /
 // red #ef4444; one x-axis label per month (3-letter month, first
 // candle of that month by Thursday); a dashed cyan current line
@@ -472,8 +472,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // for this symbol. The draw guard lives here, not in draw().
   // Sloped-line anchors are indices into the FULL backfilled series
   // the Python job ran on (entry.weeks, 267 weeks), but the modal
-  // shows only the selected range in state.weeks (default 1Y, 52
-  // weeks). Subtract state.weekOffset (full weeks minus displayed
+  // shows only the selected range in state.weeks (default YTD). Subtract state.weekOffset (full weeks minus displayed
   // weeks, set in loadData and on every range change) from anchor[0] so every call site (y-range,
   // draw, end label) works in displayed-index space and the fixture
   // itself is never rewritten. Levels are prices and need no shift.
@@ -843,26 +842,49 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // Default weekly — the switch only appears while Bollinger is on,
   // and a symbol change resets it to weekly.
   var bollMode = 'weekly';
-  // Chart type and range (Dec 2026, Spaces parity): the modal opens
-  // on Candles + 1Y, like the desk-pill-chart-redesign app. Type is
-  // 'candles' or 'line' (line draws weekly closes); range is the
-  // number of trailing weeks shown — 26 (6M), 52 (1Y), 104 (2Y) or
-  // 9999 (All: every week in the shipped file, capped per asset).
-  // A symbol change resets both to the defaults (see openModal).
+  // Chart type and range: the modal opens on Candles + YTD
+  // (Sunil, 15 Dec 2026; YTD replaced the 1Y default). Type is
+  // 'candles' or 'line' (line draws weekly closes); rangeWeeks is
+  // 'ytd' (the weeks whose Sunday falls in the calendar year of
+  // the last week's Sunday — derived from the data, never the
+  // wall clock) or the number of trailing weeks shown — 26 (6M),
+  // 52 (1Y), 104 (2Y) or 9999 (All: every week in the shipped
+  // file, capped per asset). Every open resets both to the
+  // defaults (see openModal).
   var chartType = 'candles';
-  var rangeWeeks = 52;
+  var rangeWeeks = 'ytd';
   // 'line' in Line mode, 'candles' otherwise — the title and the
   // modal/canvas labels are built from this, so switching type
   // renames the chart instead of leaving it "weekly candles".
   function chartNoun() { return chartType === 'line' ? 'line' : 'candles'; }
   function rangeLabel() {
+    if (rangeWeeks === 'ytd') return 'YTD';
     if (rangeWeeks === 26) return '6M';
     if (rangeWeeks === 104) return '2Y';
     if (rangeWeeks === 9999) return 'All';
     return '1Y';
   }
+  // Calendar year of a week's Sunday (Date or YYYY-MM-DD string),
+  // or null when it cannot be read.
+  function sundayYear(w) {
+    var d = w && w.sunday;
+    if (d instanceof Date) return isNaN(d.getTime()) ? null : d.getUTCFullYear();
+    if (typeof d === 'string' && /^\d{4}-/.test(d)) return +d.slice(0, 4);
+    return null;
+  }
   function sliceRange(weeks, n) {
     if (!weeks.length) return weeks;
+    if (n === 'ytd') {
+      // Weeks whose Sunday falls in the last week's Sunday year.
+      // Early January that can be 1-2 weeks — draw() handles a
+      // very short window. An unreadable Sunday year fails open
+      // to the whole file rather than an empty chart.
+      var y = sundayYear(weeks[weeks.length - 1]);
+      if (y == null) return weeks.slice();
+      var i = weeks.length - 1;
+      while (i > 0 && sundayYear(weeks[i - 1]) === y) i--;
+      return weeks.slice(i);
+    }
     if (n >= weeks.length) return weeks.slice();
     return weeks.slice(weeks.length - n);
   }
@@ -890,9 +912,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   /* Year for the modal (§4): the year of the loaded weeks' last
      session. Derived from the data, never the wall clock. Before the
      file loads there is no year and the title keeps the shipped
-     "YTD". Every range names itself in the title (6M / 1Y / 2Y /
-     All) — 52 weeks is not the calendar year, so the 1Y title must
-     say 1Y, not the year. */
+     "YTD". Every range names itself in the title (YTD / 6M / 1Y /
+     2Y / All) — 52 weeks is not the calendar year, so the 1Y title
+     must say 1Y, not the year. */
   function modalYear() {
     if (!state.weeks.length) return null;
     var last = state.weeks[state.weeks.length - 1];
@@ -941,8 +963,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   function modalAriaLabel() {
     if (!state.cfg) return '';
     if (state.cfg.stock) return yearTitle();
-    // The range label, not the calendar year: the title says 1Y, so
-    // the label must too ("Indicator 2026 weekly" disagrees with it).
+    // The range label, not the calendar year: the title says YTD /
+    // 1Y, so the label must too ("Indicator 2026 weekly" disagrees).
     return 'Indicator ' + rangeTitleWord() + ' weekly ' + (chartType === 'line' ? 'line chart' : 'candle chart');
   }
   function canvasAriaLabel() {
@@ -978,22 +1000,26 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   }
   function syncRangeUI() {
     var full = state.fullWeeks ? state.fullWeeks.length : 0;
-    // A chosen range longer than the file shows every week in it —
-    // the same chart as All — so All is the pressed button, not the
-    // disabled overlong one (SPCX: 1Y pressed while disabled).
-    var overlong = full > 0 && rangeWeeks !== 9999 && rangeWeeks > full;
+    // A chosen numeric range longer than the file shows every week
+    // in it — the same chart as All — so All is the pressed button,
+    // not the disabled overlong one (SPCX: 1Y pressed while
+    // disabled). YTD is never overlong: it is a calendar window,
+    // however short the file (SPCX YTD is its whole listing year).
+    var overlong = full > 0 && typeof rangeWeeks === 'number' && rangeWeeks !== 9999 && rangeWeeks > full;
     document.querySelectorAll('[data-range]').forEach(function (b) {
-      var n = parseInt(b.getAttribute('data-range'), 10);
+      var raw = b.getAttribute('data-range');
+      var n = raw === 'ytd' ? 'ytd' : parseInt(raw, 10);
       var on = overlong ? (n === 9999) : (n === rangeWeeks);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.classList.toggle('active', on);
-      // A range longer than the shipped file shows the same chart as
-      // All — disable it (except All itself, the show-everything
-      // option), so a short file like SPCX (27 weeks) does not offer
-      // 1Y/2Y as if they were different views. While the file has not
-      // loaded yet there is nothing to compare against, so the buttons
-      // stay as they are.
-      if (full > 0 && n !== 9999 && n > full) {
+      // A numeric range longer than the shipped file shows the same
+      // chart as All — disable it (except All itself, the
+      // show-everything option, and YTD, which is always a real
+      // calendar view), so a short file like SPCX does not offer
+      // 1Y/2Y as if they were different views. While the file has
+      // not loaded yet there is nothing to compare against, so the
+      // buttons stay as they are.
+      if (full > 0 && typeof n === 'number' && n !== 9999 && n > full) {
         b.disabled = true;
         b.title = 'Only ' + full + ' weeks in the file — use All to see them.';
       } else {
@@ -1019,16 +1045,27 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       b.title = noDaily ? 'No daily history for this symbol' : '';
     });
   }
-  // Moving averages: SMA or EMA over weekly closes, period 20/50/200.
-  // Default SMA 20 when first enabled; a new symbol resets to it (like
-  // Bollinger's weekly default). Any period longer than the loaded file
-  // is disabled with the reason in its title — the Desk files hold 267
-  // weeks after the Nov 2026 backfill (SPCX 27, IBIT 153), so 50 and
-  // 200 are greyed out only on the short files, never partial lines
-  // mislabelled 50 or 200. The selector only appears while
-  // Moving averages is on.
+  // Moving averages: SMA or EMA over weekly closes, periods
+  // 20/50/200, MULTIPLE at once (Sunil, 15 Dec 2026) — the period
+  // buttons toggle independently, the SMA/EMA type applies to all
+  // selected, and zero selected is allowed (the note says so).
+  // Default SMA + [20] when first enabled; a new symbol resets to
+  // it (like Bollinger's weekly default). Any period longer than
+  // the loaded file is disabled with the reason in its title —
+  // the Desk files hold 267+ weeks after the Nov 2026 backfill
+  // (SPCX short, IBIT mid), so 50 and 200 are greyed out only on
+  // the short files, never partial lines mislabelled 50 or 200.
+  // The selector only appears while Moving averages is on.
   var maType = 'sma';
-  var maPeriod = 20;
+  var maPeriods = [20];
+  // One colour per period, readable on dark and light: 20 keeps
+  // the original orange, 50 magenta, 200 blue (distinct from the
+  // green/red candles and the cyan current-price line).
+  function maColour(period) {
+    if (period === 50) return psC('#e879f9', '#c026d3');
+    if (period === 200) return psC('#60a5fa', '#2563eb');
+    return '#f97316';
+  }
   // Last week-count syncMAUI ran with, so draw() refreshes the
   // 200-week disabled state once a symbol's weeks have loaded.
   var maWeeksSynced = -1;
@@ -1043,7 +1080,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var have = (state.weeks ? state.weeks.length : 0) + (state.maPrefix ? state.maPrefix.length : 0);
     document.querySelectorAll('[data-maperiod]').forEach(function (b) {
       var p = parseInt(b.getAttribute('data-maperiod'), 10);
-      var on = p === maPeriod;
+      var on = maPeriods.indexOf(p) !== -1;
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.classList.toggle('active', on);
       var dis = have < p;
@@ -1270,10 +1307,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (!m) return;
     var switched = !state.cfg || state.cfg.symbol !== cfg.symbol;
     state.cfg = cfg;
-    // Every open starts on the defaults (Candles + 1Y), like the
-    // Spaces app — a range or type picked on one symbol does not
-    // carry over to the next open.
-    rangeWeeks = 52; chartType = 'candles';
+    // Every open starts on the defaults (Candles + YTD) — a range
+    // or type picked on one symbol does not carry over to the
+    // next open.
+    rangeWeeks = 'ytd'; chartType = 'candles';
     syncTypeUI(); syncRangeUI();
     syncTitle();
     var sub = el('ind-sub');
@@ -1327,8 +1364,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       // A new symbol starts on weekly Bollinger with no daily data:
       // the daily file is per-symbol and is fetched on demand.
       bollMode = 'weekly';
-      // A new symbol starts on SMA 20 moving averages, same as Bollinger.
-      maType = 'sma'; maPeriod = 20;
+      // A new symbol starts on SMA + [20] moving averages, same as Bollinger.
+      maType = 'sma'; maPeriods = [20];
       // Reset the sync marker too: draw() only re-runs syncMAUI when
       // the week count changes, so switching between two 267-week
       // files (TSLA -> PLTR) would otherwise leave the period buttons
@@ -1342,10 +1379,11 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       syncTitle(); // the title follows this symbol's mode, not the last one's
       loadData();
     } else if (state.weeks.length && state.loadedSymbol === cfg.symbol) {
-      // Same symbol, reopened: openModal reset the range to 1Y above,
-      // but state.weeks still holds the old window (e.g. All, 267
-      // weeks) — re-slice before drawing, or the 1Y button is
-      // highlighted over the wrong chart. applyRange also rebuilds
+      // Same symbol, reopened: openModal reset the range to YTD
+      // above, but state.weeks still holds the old window (e.g.
+      // All, 267 weeks) — re-slice before drawing, or the YTD
+      // button is highlighted over the wrong chart. applyRange
+      // also rebuilds
       // the daily Bollinger bands for the new window.
       applyRange();
       syncTitle();
@@ -1425,7 +1463,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     fetchWeekly(cfg.dataUrl)
       .then(function (data) {
         if (token !== state.loadToken || !state.cfg || state.cfg.symbol !== cfg.symbol) return; // stale response: ignore
-        // The modal shows the selected range (default 1Y, 52 weeks),
+        // The modal shows the selected range (default YTD),
         // but the TA-line anchors index the FULL backfilled series.
         // applyRange() records how many weeks were sliced off the
         // front in state.weekOffset so taForSymbol() can shift
@@ -1623,30 +1661,46 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       bands.up.forEach(function (v) { if (v != null) hi = Math.max(hi, v); });
       bands.lo.forEach(function (v) { if (v != null) lo = Math.min(lo, v); });
     }
-    // Weekly moving average: computed on the full shipped series (the
+    // Weekly moving averages (multiple periods at once): each
+    // selected period is computed on the full shipped series (the
     // pre-range prefix plus the shown window), then sliced to the
-    // shown window, so MA 50/200 have their history and the line
-    // stays continuous at any range. Refresh the 50/200-week disabled
-    // state once a
-    // symbol's weeks have loaded (the switch-time sync ran on empty).
+    // shown window, so MA 50/200 have their history and the lines
+    // stay continuous at any range. Refresh the 50/200-week
+    // disabled state once a symbol's weeks have loaded (the
+    // switch-time sync ran on empty).
     var maHave = (state.maPrefix ? state.maPrefix.length : 0) + state.weeks.length;
     if (maHave !== maWeeksSynced) { maWeeksSynced = maHave; syncMAUI(); }
-    var fullMA = null;
-    if (ENH.ma) fullMA = enhMA((state.maPrefix || []).concat(state.weeks), maType, maPeriod);
-    var ma = fullMA ? fullMA.slice((state.maPrefix ? state.maPrefix.length : 0) + viewStart) : null;
-    // Test hook: MA coverage of the shown window (length, first
-    // non-null index, last value, period/type), so the headless test
-    // can assert the line is computed on the full shipped series and
-    // matches an independent SMA/EMA calculation (like rsiDrawn).
+    var maSeries = [];
+    if (ENH.ma) {
+      var maSrc = (state.maPrefix || []).concat(state.weeks);
+      var maPre = (state.maPrefix ? state.maPrefix.length : 0) + viewStart;
+      maPeriods.slice().sort(function (a, b) { return a - b; }).forEach(function (period) {
+        maSeries.push({ period: period, values: enhMA(maSrc, maType, period).slice(maPre) });
+      });
+    }
+    // Test hook: MA coverage of the shown window. len/first/last/
+    // period/type describe the FIRST selected period (backward
+    // compatible with the single-select hook); periods + lasts
+    // carry every selected period and its last value. MA on with
+    // zero selected: period null, periods [], lasts [].
     state.maDrawn = null;
-    if (ma) {
-      var maFirst = -1, maLastV = null;
-      for (var mii = 0; mii < ma.length; mii++) { if (ma[mii] != null) { if (maFirst < 0) maFirst = mii; maLastV = ma[mii]; } }
-      state.maDrawn = { len: ma.length, first: maFirst, last: maLastV == null ? null : Math.round(maLastV * 10000) / 10000, period: maPeriod, type: maType };
+    if (ENH.ma) {
+      var maLasts = maSeries.map(function (ser) {
+        var lv = null;
+        ser.values.forEach(function (v) { if (v != null) lv = v; });
+        return lv == null ? null : Math.round(lv * 10000) / 10000;
+      });
+      if (maSeries.length) {
+        var ma0 = maSeries[0].values, maFirst = -1;
+        for (var mii = 0; mii < ma0.length; mii++) { if (ma0[mii] != null) { maFirst = mii; break; } }
+        state.maDrawn = { len: ma0.length, first: maFirst, last: maLasts[0], period: maSeries[0].period, type: maType, periods: maSeries.map(function (ser) { return ser.period; }), lasts: maLasts };
+      } else {
+        state.maDrawn = { len: 0, first: -1, last: null, period: null, type: maType, periods: [], lasts: [] };
+      }
     }
-    if (ma) {
-      ma.forEach(function (v) { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
-    }
+    maSeries.forEach(function (ser) {
+      ser.values.forEach(function (v) { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+    });
     // RSI (14): computed on the full shipped series (the pre-range
     // prefix plus the shown window), then sliced to the shown window,
     // like the MA — a 6M window still shows real RSI, not a re-seeded
@@ -1865,37 +1919,40 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       bandLine(bands.sma);
       ctx.restore();
     }
-    // Weekly moving average (skunkworks TA 2.0): SMA/EMA over the
-    // shipped weekly closes, drawn on the shown window. Solid orange,
-    // with an end tag at the last drawn value. The last point is the
-    // last shipped shown week — the in-progress week's live price is
-    // never a close, so the line never wiggles with the live tick.
-    if (ma) {
-      var maLast = -1;
+    // Weekly moving averages (skunkworks TA 2.0): SMA/EMA over the
+    // shipped weekly closes, one line per selected period, drawn
+    // on the shown window, each in its period colour (maColour)
+    // with an end tag naming the period ("20 $x") so simultaneous
+    // lines stay identifiable; tags nudge apart via enhLabelYs.
+    // The last point is the last shipped shown week — the
+    // in-progress week's live price is never a close, so the lines
+    // never wiggle with the live tick.
+    maSeries.forEach(function (ser) {
+      var ma = ser.values, maLast = -1;
       for (var mai = viewWeeks.length - 1; mai >= 0; mai--) { if (ma[mai] != null) { maLast = mai; break; } }
-      if (maLast >= 0) {
-        ctx.save();
-        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        var maStarted = false;
-        viewWeeks.forEach(function (w, i) {
-          if (ma[i] == null) return;
-          var x = padL + slot * i + slot / 2;
-          if (!maStarted) { ctx.moveTo(x, y(ma[i])); maStarted = true; } else ctx.lineTo(x, y(ma[i]));
-        });
-        ctx.stroke();
-        var maLab = fmt(ma[maLast]);
-        ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
-        var maTw = ctx.measureText(maLab).width;
-        var maBx = padL + slot * maLast + slot / 2 - maTw - 12, maBy = y(ma[maLast]) - 8;
-        if (maBy < 14) maBy = y(ma[maLast]) + 16;
-        maBy = nudgeLabelY(maBy, enhLabelYs, labelMaxY);
-        ctx.fillStyle = psC('#0b1226', '#f1f5f9'); ctx.fillRect(maBx - 4, maBy - 11, maTw + 8, 16);
-        ctx.fillStyle = '#f97316'; ctx.fillText(maLab, maBx, maBy);
-        enhLabelYs.push(maBy);
-        ctx.restore();
-      }
-    }
+      if (maLast < 0) return;
+      var col = maColour(ser.period);
+      ctx.save();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      var maStarted = false;
+      viewWeeks.forEach(function (w, i) {
+        if (ma[i] == null) return;
+        var x = padL + slot * i + slot / 2;
+        if (!maStarted) { ctx.moveTo(x, y(ma[i])); maStarted = true; } else ctx.lineTo(x, y(ma[i]));
+      });
+      ctx.stroke();
+      var maLab = ser.period + ' ' + fmt(ma[maLast]);
+      ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
+      var maTw = ctx.measureText(maLab).width;
+      var maBx = padL + slot * maLast + slot / 2 - maTw - 12, maBy = y(ma[maLast]) - 8;
+      if (maBy < 14) maBy = y(ma[maLast]) + 16;
+      maBy = nudgeLabelY(maBy, enhLabelYs, labelMaxY);
+      ctx.fillStyle = psC('#0b1226', '#f1f5f9'); ctx.fillRect(maBx - 4, maBy - 11, maTw + 8, 16);
+      ctx.fillStyle = col; ctx.fillText(maLab, maBx, maBy);
+      enhLabelYs.push(maBy);
+      ctx.restore();
+    });
     // Skunkworks TA 2.0: Python Stage 3a trendlines, drawn on the same
     // patched candle set (dw) the modal uses. Shipped index of dw
     // position i is viewStart + i, so the line maths works at any
@@ -2203,9 +2260,15 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         lines.push(bands && bands.up[viewWeeks.length - 1] != null ? 'Bollinger (' + modeLab + ', 2σ): SMA ' + fmt(bands.sma[viewWeeks.length - 1]) + ' · upper ' + fmt(bands.up[viewWeeks.length - 1]) + ' · lower ' + fmt(bands.lo[viewWeeks.length - 1]) : needLab);
       }
       if (ENH.ma) {
-        var maName = (maType === 'ema' ? 'EMA' : 'SMA') + ' ' + maPeriod;
-        if (ma && ma[viewWeeks.length - 1] != null) lines.push(maName + ' (weekly closes): ' + fmt(ma[viewWeeks.length - 1]) + '.');
-        else lines.push(maName + ' needs ' + maPeriod + ' weeks; this chart has ' + maHave + '.');
+        if (!maSeries.length) {
+          lines.push('No moving average selected — tap 20, 50 or 200 to show one.');
+        } else {
+          maSeries.forEach(function (ser) {
+            var maName = (maType === 'ema' ? 'EMA' : 'SMA') + ' ' + ser.period;
+            if (ser.values[viewWeeks.length - 1] != null) lines.push(maName + ' (weekly closes): ' + fmt(ser.values[viewWeeks.length - 1]) + '.');
+            else lines.push(maName + ' needs ' + ser.period + ' weeks; this chart has ' + maHave + '.');
+          });
+        }
         if (maHave < 50) lines.push('50- and 200-week need 50 and 200 weeks — this chart has ' + maHave + '.');
         else if (maHave < 200) lines.push('200-week needs 200 weeks — this chart has ' + maHave + '.');
       }
@@ -2523,14 +2586,15 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         draw();
       });
     });
-    // Range switch: 6M / 1Y / 2Y / All. Re-slices the shipped file
+    // Range switch: YTD / 6M / 1Y / 2Y / All. Re-slices the shipped file
     // (already loaded — no refetch), recomputes weekOffset so the TA
     // anchors stay correct, and clears the candle selection (its
     // index belongs to the old window).
     document.querySelectorAll('[data-range]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var n = parseInt(b.getAttribute('data-range'), 10);
-        if (!(n === 26 || n === 52 || n === 104 || n === 9999)) return;
+        var raw = b.getAttribute('data-range');
+        var n = raw === 'ytd' ? 'ytd' : parseInt(raw, 10);
+        if (!(n === 'ytd' || n === 26 || n === 52 || n === 104 || n === 9999)) return;
         if (!state.fullWeeks.length) return; // file not loaded yet
         rangeWeeks = n;
         state.selected = -1;
@@ -2545,10 +2609,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         draw();
       });
     });
-    // Moving-average type/period switch: one set at a time, same pattern
-    // as the Bollinger switch. Shown only while Moving averages is on
-    // (syncMAUI). A period longer than the loaded file is disabled
-    // (syncMAUI), so it never fires.
+    // Moving-average type switch (one type at a time, applies to
+    // every selected period) and period toggles (independent —
+    // 20 + 50 + 200 can all show at once, and zero is allowed).
+    // Shown only while Moving averages is on (syncMAUI). A period
+    // longer than the loaded file is disabled (syncMAUI), so it
+    // never fires.
     document.querySelectorAll('[data-matype]').forEach(function (b) {
       b.addEventListener('click', function () {
         var m = b.getAttribute('data-matype');
@@ -2565,7 +2631,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         var p = parseInt(b.getAttribute('data-maperiod'), 10);
         if (p !== 20 && p !== 50 && p !== 200) return;
         if (!ENH.ma) return;
-        maPeriod = p;
+        var at = maPeriods.indexOf(p);
+        if (at === -1) maPeriods.push(p); else maPeriods.splice(at, 1);
         syncMAUI();
         draw();
       });
@@ -2573,5 +2640,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   });
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null }; } } };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null }; } } };
 })();

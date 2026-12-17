@@ -2371,7 +2371,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta21');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta22');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta23');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
