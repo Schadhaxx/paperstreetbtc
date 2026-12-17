@@ -227,6 +227,39 @@
     parts.forEach(function (x) { o[x.type] = x.value; });
     return o;
   }
+  // Desk fix 1: session close (ET minutes) for the quote's own date —
+  // 5:00 PM for futures/FX (WTI, GOLD, USDCAD, DXY), else the NYSE
+  // close from et.js (early-close aware), 4:00 PM when et.js is
+  // missing or the date has no session. A quote stamped before that on
+  // a weekday is intraday; weekend stamps are the Friday close.
+  function quoteIsIntraday(r, qt) {
+    var d = new Date(qt * 1000);
+    var p = etParts(d);
+    if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
+    var mins = (+p.hour % 24) * 60 + (+p.minute);
+    var closeAt = 960;
+    if (r.symbol === 'WTI' || r.symbol === 'GOLD' || r.symbol === 'USDCAD' || r.symbol === 'DXY') closeAt = 1020;
+    else if (window.ET && window.ET.closeMin) {
+      try {
+        var iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+        closeAt = window.ET.closeMin(iso) || 960;
+      } catch (e) { closeAt = 960; }
+    }
+    // One-minute grace: a close print stamped 3:59:59 PM is the close.
+    return mins < closeAt - 1;
+  }
+  function etTimeLabel(d) {
+    try {
+      return new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hour12: true }).format(d) + ' ET';
+    } catch (e) { return ''; }
+  }
+  // Caption key for a dated row: "16 Dec 2026 close" for a real close,
+  // "intraday as of 8:40 AM ET 17 Dec 2026" for an intraday quote.
+  function datedLabel(r) {
+    var d = r._closeDate || fmtIso(packAsOf);
+    if (r._intraday && r._asOfTime) return 'intraday as of ' + r._asOfTime + ' ' + d;
+    return d + ' close';
+  }
   function etDateLabel(d) {
     var p = etParts(d);
     return p.day + ' ' + p.month + ' ' + p.year;
@@ -360,10 +393,21 @@
       var qtValid = (qt > 0 && qt < 1e11);
       var fresh = qtValid ? (Date.now() - qt * 1000) < 30 * 60 * 1000 : false;
       var inHours = isLiveFn ? isLiveFn(r) : marketOpenNow();
+      r._intraday = false;
+      r._asOfTime = null;
       if (fresh && inHours) {
         r._src = 'live';
       } else {
         r._src = 'close';
+        // Desk fix 1 (17 Dec 2026, Portfolio review): a dated quote is a
+        // CLOSE only when its own timestamp is at/after that session's
+        // close. A pre-market or in-session quote (US10Y/VIX stamped
+        // 8:40 AM ET) is an intraday quote and the caption says so,
+        // with its time — it never reads "close".
+        if (qtValid && quoteIsIntraday(r, qt)) {
+          r._intraday = true;
+          r._asOfTime = etTimeLabel(new Date(qt * 1000));
+        }
         // Date the quote itself belongs to, not the file-write date:
         // a morning file carrying yesterday's closes must say yesterday.
         r._closeDate = qtValid ? etDateLabel(new Date(qt * 1000))
@@ -414,20 +458,22 @@
       // today vs stock close yesterday): group by close date instead of
       // lumping every dated row under the first row's date.
       var groups = {};
-      close.forEach(function (r) { var d = r._closeDate || fmtIso(packAsOf); (groups[d] = groups[d] || []).push(r.symbol); });
-      var gs = Object.keys(groups).map(function (d) { return d + ' close for ' + groups[d].join(', '); });
-      return gs.join(' · ') + ' — site pipeline, not a live quote.';
+      close.forEach(function (r) { var d = datedLabel(r); (groups[d] = groups[d] || []).push(r.symbol); });
+      var gs = Object.keys(groups).map(function (d) { return d + ' for ' + groups[d].join(', '); });
+      var gsTxt = gs.join(' · ');
+      return gsTxt.charAt(0).toUpperCase() + gsTxt.slice(1) + ' — site pipeline, not a live quote.';
     }
     if (snap.length === list.length) return fmtIso(packAsOf) + ' closes from the data pack — not live quotes.';
     var parts = [];
     if (live.length) parts.push('Live for ' + live.join(', '));
     if (close.length) {
       var groups2 = {};
-      close.forEach(function (r) { var d = r._closeDate || fmtIso(packAsOf); (groups2[d] = groups2[d] || []).push(r.symbol); });
-      Object.keys(groups2).forEach(function (d) { parts.push(d + ' close for ' + groups2[d].join(', ')); });
+      close.forEach(function (r) { var d = datedLabel(r); (groups2[d] = groups2[d] || []).push(r.symbol); });
+      Object.keys(groups2).forEach(function (d) { parts.push(d + ' for ' + groups2[d].join(', ')); });
     }
     if (snap.length) parts.push(fmtIso(packAsOf) + ' closes for ' + snap.join(', ') + ' (no pipeline quote)');
-    return parts.join(' · ') + '.';
+    var pTxt = parts.join(' · ');
+    return pTxt.charAt(0).toUpperCase() + pTxt.slice(1) + '.';
   }
 
   function renderStatus() {

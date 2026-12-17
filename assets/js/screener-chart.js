@@ -388,11 +388,34 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // refresh on tab return, wired by the caller): re-fetches desk-live.json
   // and re-renders. No timer lives in this file.
   window.ScreenerChartRefreshDeskLive = function () { fetchDeskLive(true); fetchWorkerLive(); };
+  // Desk fix 2 (17 Dec 2026, Portfolio review): BTC trades every day
+  // on UTC days, so its own file / the Worker spot could run a day past
+  // the other drawn series (tooltip "17 Dec" at the live price while
+  // the caption said "Closes through 16 Dec"). The BTC benchmark stops
+  // at the last date the other drawn series reach (asOf when it is the
+  // only line) and uses the chart's own stored daily closes; it gets a
+  // today point only when another drawn line has one (live session).
+  function btcCapDate() {
+    var names = selectedStocks().concat(BENCH.filter(function (b) { return benchOn[b] && b !== 'BTC'; }));
+    var last = null;
+    names.forEach(function (n) {
+      var ser = seriesFor(n);
+      if (ser && ser.dates && ser.dates.length) {
+        var d = ser.dates[ser.dates.length - 1];
+        if (!last || d > last) last = d;
+      }
+    });
+    return last || asOf();
+  }
   function seriesFor(sym) {
     var s = daily && daily.symbols && daily.symbols[sym];
     if (!s || !s.dates || !s.closes) return null;
     var dates = s.dates.slice();
     var closes = s.closes.slice();
+    var btcCap = (sym === 'BTC') ? btcCapDate() : null;
+    if (btcCap) {
+      while (dates.length > 1 && dates[dates.length - 1] > btcCap) { dates.pop(); closes.pop(); }
+    }
     var row = rowBy(sym);
     if (row && CmpMath.isNum(row.price) && s.kind === 'stock') {
       var session = rowSession(row);
@@ -420,7 +443,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // lines stopped at yesterday's close while the note claimed closes
     // through today. BTC's daily file runs on UTC days, so without this
     // its line ended a day early.
-    if (today && lastD < today) {
+    if (today && lastD < today && (!btcCap || btcCap === today)) {
       var wp = workerPointFor(sym);
       var dl = (wp !== null) ? wp : deskLivePointFor(sym, today);
       if (dl === null && sym === 'SPY' && window.__psSpy && CmpMath.isNum(window.__psSpy.c)) {
@@ -597,6 +620,37 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return { ctx: ctx, w: w, h: h };
   }
+  // 1-D label stacker: wants[] are ideal centre Ys; returns Ys (same
+  // order) at least `gap` apart, clamped to [lo, hi], with each
+  // cluster of colliding labels centred on its members' ideal Ys so
+  // every label stays as close to its own line as the stack allows.
+  function stackTagYs(wants, lo, hi, gap) {
+    var idx = wants.map(function (w, i) { return i; }).sort(function (a, b) { return wants[a] - wants[b]; });
+    var blocks = [];
+    idx.forEach(function (i) {
+      var b = { ids: [i], sum: wants[i], start: wants[i] };
+      blocks.push(b);
+      while (blocks.length > 1) {
+        var cur = blocks[blocks.length - 1], prev = blocks[blocks.length - 2];
+        clampBlock(prev); clampBlock(cur);
+        if (prev.start + prev.ids.length * gap <= cur.start) break;
+        prev.ids = prev.ids.concat(cur.ids);
+        prev.sum = 0;
+        prev.ids.forEach(function (id, k) { prev.sum += wants[id] - k * gap; });
+        prev.start = prev.sum / prev.ids.length;
+        blocks.pop();
+      }
+      clampBlock(blocks[blocks.length - 1]);
+    });
+    function clampBlock(b) {
+      var span = (b.ids.length - 1) * gap;
+      b.start = Math.max(lo, Math.min(hi - span, b.start));
+      if (b.start < lo) b.start = lo;
+    }
+    var out = [];
+    blocks.forEach(function (b) { b.ids.forEach(function (id, k) { out[id] = b.start + k * gap; }); });
+    return out;
+  }
   function paintNativeLines() {
     if (!native || native.kind !== 'lines') return;
     var canvas = document.getElementById('screener-chart');
@@ -690,15 +744,22 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       }
     }
     // Lines (spanGaps: connect across missing dates).
-    sets.forEach(function (st) {
+    // Desk fix 2a (17 Dec 2026): benchmarks draw LAST, over the stock
+    // lines, and fade less when another line is highlighted — the
+    // dashed BTC line tracks IBIT almost exactly and was painted under
+    // the highlighted IBIT line at 28% alpha, so toggling BTC on looked
+    // like it drew nothing.
+    var drawOrder = sets.filter(function (st) { return st.kind !== 'benchmark'; })
+      .concat(sets.filter(function (st) { return st.kind === 'benchmark'; }));
+    drawOrder.forEach(function (st) {
       var xs = [], ys = [];
       st.pts.forEach(function (p) { if (p) { xs.push(p.x); ys.push(p.y); } });
       if (xs.length < 2) return;
       ctx.save();
       ctx.beginPath();
       nativeSpline(ctx, xs, ys, 0.3, { l: x0, r: x1, t: y0, b: y1 });
-      ctx.strokeStyle = fade(st.col, st.dim);
-      ctx.lineWidth = st.sym === native.hi ? 3 : (st.kind === 'benchmark' ? 1.5 : 2);
+      ctx.strokeStyle = st.kind === 'benchmark' ? (st.dim ? hexAlpha(st.col, 0.75) : st.col) : fade(st.col, st.dim);
+      ctx.lineWidth = st.sym === native.hi ? 3 : (st.kind === 'benchmark' ? 2 : 2);
       ctx.setLineDash(st.kind === 'benchmark' ? [5, 4] : []);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -718,7 +779,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       for (var i = st.pts.length - 1; i >= 0; i--) { if (st.pts[i]) { last = st.pts[i]; break; } }
       if (!last) return;
       var label = st.sym + ' ' + CmpMath.fmtPct(st.end);
-      var dim = st.dim;
+      var dim = st.dim && st.kind !== 'benchmark';
       if (dim && phone) return;
       var tw = ctx.measureText(label).width;
       var x = last.x + 6;
@@ -739,12 +800,16 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       }
       return false;
     }
+    // Desk fix 2a / A (17 Dec 2026): end labels STACK (13px minimum
+    // pitch, clamped inside the plot, each as close to its line's end
+    // as the stack allows) instead of dropping a label that collides —
+    // the BTC label sat 0.4pp from IBIT's and was silently skipped.
+    // On phones (labels drawn over the plot) a non-highlight label
+    // that would cross another line is still skipped.
+    var stackY = stackTagYs(cands.map(function (cd) { return cd.y; }), y0 + 6, y1 - 6, 13);
+    cands.forEach(function (cd, ci) { cd.y = stackY[ci]; });
     cands.forEach(function (cd) {
-      for (var p = 0; p < placed.length; p++) {
-        var o = placed[p];
-        if (Math.abs(o.y - cd.y) < 13 && cd.x < o.x + o.w + 4 && o.x < cd.x + cd.w + 4) return;
-      }
-      if (cd.pri > 0 && crossesLine(cd)) return;
+      if (phone && cd.pri > 0 && crossesLine(cd)) return;
       placed.push(cd);
       ctx.fillStyle = fade(cd.st.col, cd.dim);
       ctx.fillText(cd.label, cd.x, cd.y);
@@ -1105,14 +1170,23 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   function renderSummary(model) {
     var el = document.getElementById('cmp-summary');
     if (!el) return;
-    var stocks = model ? model.models.filter(function (m) { return m.kind !== 'benchmark' && CmpMath.isNum(m.pct); }) : [];
+    // Desk polish (17 Dec 2026): Bars/Heat summarise the same metric the
+    // visible Best/Worst cells show (day change or YTD, renderStats),
+    // not the hidden line model — it read "Best: IBIT -50.13%" while the
+    // visible BEST said "IBIT -3.54%".
+    var stocks = (model && view === 'lines')
+      ? model.models.filter(function (m) { return m.kind !== 'benchmark' && CmpMath.isNum(m.pct); })
+      : selectedStocks().map(function (sym) {
+          return { sym: sym, pct: barMetric === 'day' ? dayPct(sym) : ytdPct(sym) };
+        }).filter(function (m) { return CmpMath.isNum(m.pct); });
     var ranked = CmpMath.rankDesc(stocks);
+    var metricTxt = view === 'lines' ? '' : (barMetric === 'day' ? 'Day change. ' : ytdLbl() + '. ');
     if (!ranked.length) {
       el.textContent = 'Comparison chart, closes through ' + closesThrough() + '.';
       return;
     }
     var best = ranked[0], worst = ranked[ranked.length - 1];
-    el.textContent = 'Best: ' + best.sym + ' ' + CmpMath.fmtPct(best.pct) + ', worst: ' + worst.sym + ' ' + CmpMath.fmtPct(worst.pct) + ', closes through ' + closesThrough() + '.';
+    el.textContent = metricTxt + 'Best: ' + best.sym + ' ' + CmpMath.fmtPct(best.pct) + ', worst: ' + worst.sym + ' ' + CmpMath.fmtPct(worst.pct) + ', closes through ' + closesThrough() + '.';
   }
 
   function renderFail() {

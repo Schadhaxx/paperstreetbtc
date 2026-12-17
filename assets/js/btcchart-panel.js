@@ -1332,7 +1332,7 @@ function drawCandlesRange(){
     var tag=fmt(live.usd), tw2=ctx.measureText(tag).width;
     ctx.textAlign='left';
     var pr=Math.max(L+tw2+8,lg.x-lg.bw/2-8);
-    liveTagRect={x:pr-tw2-8,y:ly2-8,w:tw2+8,h:16}; /* price-line chip steps aside from this */
+    liveTagRect={x:pr-tw2-8,y:ly2-8,w:tw2+8,h:16,text:tag,bg:psC('#22d3ee','#0891b2'),fg:psC('#0b1226','#ffffff')}; /* price-line chip steps aside from this; text/colours let btcchart-ta.js repaint it over TA lines (Desk fix A, 17 Dec 2026) */
     ctx.fillStyle=psC('#22d3ee','#0891b2');ctx.fillRect(pr-tw2-8,ly2-8,tw2+8,16);
     ctx.fillStyle=psC('#0b1226','#ffffff');ctx.fillText(tag,pr-tw2-4,ly2+4);
     ctx.restore();
@@ -2384,7 +2384,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta22');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta25');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta26');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
