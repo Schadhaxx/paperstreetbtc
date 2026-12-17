@@ -648,6 +648,19 @@ function traceLine(ctx,vals,xs,yFor,col,width,dash){
   ctx.stroke();ctx.setLineDash([]);
 }
 var maTagBlockers=[]; /* placed MA tag centres, for tlDrawLabels (item 5) */
+function repaintLiveChip(ctx,g){
+  /* Desk fix A (17 Dec 2026, Market God): MA and trendlines are drawn
+     after the panel's live-price chip, so on 1Y/6M candles a line ran
+     straight through "$45,251" at the right edge. Repaint the chip (same
+     rect, text and colours the panel published) on top of the TA lines. */
+  var t=g&&g.liveTag;
+  if(!t||!t.text||!isFinite(t.x)||!isFinite(t.y))return;
+  ctx.save();
+  ctx.font='bold 11px Inter, sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.fillStyle=t.bg||'#22d3ee';ctx.fillRect(t.x,t.y,t.w,t.h);
+  ctx.fillStyle=t.fg||'#0b1226';ctx.fillText(t.text,t.x+4,t.y+12);
+  ctx.restore();
+}
 function rightEdgeBlockers(g,x0,x1,liveClose){
   /* Rects already occupying the right edge, as {y,h} blockers for a pill
      spanning x0..x1: the live-price Y, the panel's LIVE price pill and
@@ -687,6 +700,7 @@ function drawOverlays(g,vals){
   }
   if(S.ma&&vals.mas)maOn().forEach(function(k){if(vals.mas[k]&&!taMaGated(k,st))traceLine(ctx,vals.mas[k],g.xs,g.yFor,maCol(k),2);});
   ctx.restore();
+  if(S.ma&&vals.mas)repaintLiveChip(ctx,g);
   /* Dwight Desk review item 4 (17 Dec 2026): a right-edge value tag per
      active MA — "SMA 50 $…" in the MA's colour, fmtP (display currency,
      same as the tooltip) — so simultaneous MAs are identifiable at the
@@ -720,7 +734,7 @@ function drawOverlays(g,vals){
     cand.forEach(function(t,i){
       var y=placedY[i];
       if(y==null)return;
-      ctx.fillStyle=psC2('rgba(2,6,23,.72)','rgba(255,255,255,.85)');
+      ctx.fillStyle=psC2('rgba(2,6,23,.9)','rgba(255,255,255,.94)');
       ctx.fillRect(t.x,y-8,t.w,16);
       ctx.fillStyle=t.col;
       ctx.fillText(t.text,g.pad.l+g.plotW-6,y);
@@ -891,7 +905,7 @@ function tlDrawLabels(ctx,g,labels,liveClose){
     var y=placedY[i];
     if(y==null)return;
     lb.y=y;
-    ctx.fillStyle=psC2('rgba(2,6,23,.72)','rgba(255,255,255,.85)');
+    ctx.fillStyle=psC2('rgba(2,6,23,.9)','rgba(255,255,255,.94)');
     ctx.fillRect(lb.x,y-8,lb.w,16);
     ctx.fillStyle=lb.col;
     ctx.fillText(lb.text,g.pad.l+g.plotW-6,y);
@@ -1038,6 +1052,7 @@ function tlDrawLines(g){
     if(y!=null&&ln.label)labels.push({y:y,text:ln.label,col:tlCol(ln.kind)});
   });
   ctx.restore();
+  repaintLiveChip(ctx,g);
   res.labels=tlDrawLabels(ctx,g,labels,liveClose);
   return res;
 }

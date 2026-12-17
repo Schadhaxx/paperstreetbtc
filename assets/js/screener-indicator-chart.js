@@ -1218,12 +1218,79 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     }
     return want;
   }
+  // Desk fix A (17 Dec 2026, Portfolio + Market God): right-edge tags
+  // are QUEUED while the chart draws and laid out together at the end
+  // (flushRightTags) — a 1-D stack with an 18px pitch (16px box + 2px),
+  // clamped inside the price plot, each cluster centred on its members'
+  // ideal Ys so every tag stays as close to its own line as possible.
+  // The old greedy nudge placed tags one at a time in draw order, so a
+  // later tag could be pushed far from its line (MSTR 390 SMA20 vs
+  // trendline, TSLA 844x390 three tags touching).
+  var pendingTags = null;
+  var TAG_PITCH = 18;
+  function stackTagYs(wants, lo, hi, gap) {
+    var idx = wants.map(function (w, i) { return i; }).sort(function (a, b) { return wants[a] - wants[b]; });
+    var blocks = [];
+    function clampBlock(b) {
+      var span = (b.ids.length - 1) * gap;
+      b.start = Math.max(lo, Math.min(hi - span, b.start));
+    }
+    idx.forEach(function (i) {
+      blocks.push({ ids: [i], start: wants[i] });
+      clampBlock(blocks[blocks.length - 1]);
+      while (blocks.length > 1) {
+        var cur = blocks[blocks.length - 1], prev = blocks[blocks.length - 2];
+        if (prev.start + prev.ids.length * gap <= cur.start + 1e-6) break;
+        prev.ids = prev.ids.concat(cur.ids);
+        var sum = 0;
+        prev.ids.forEach(function (id, k) { sum += wants[id] - k * gap; });
+        prev.start = sum / prev.ids.length;
+        clampBlock(prev);
+        blocks.pop();
+      }
+    });
+    var out = [];
+    blocks.forEach(function (b) { b.ids.forEach(function (id, k) { out[id] = b.start + k * gap; }); });
+    return out;
+  }
+  // tag: {want, x, w, text, color, bg, font, boxTop, boxH, fitR}
+  function queueRightTag(ctx, tag) {
+    if (pendingTags) { pendingTags.push(tag); return null; }
+    drawRightTag(ctx, tag, tag.want);
+    return tag.want;
+  }
+  function drawRightTag(ctx, t, by) {
+    ctx.save();
+    ctx.font = t.font;
+    ctx.fillStyle = t.bg;
+    var bw = t.w + 8;
+    if (t.fitR) bw = Math.min(bw, t.fitR - t.x + 4);
+    ctx.fillRect(t.x - 4, by - t.boxTop, bw, t.boxH);
+    ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, by);
+    ctx.restore();
+  }
+  function flushRightTags(ctx, lo, hi) {
+    var tags = pendingTags || [];
+    pendingTags = null;
+    if (!tags.length) return [];
+    // A short plot (844x390 with Volume + RSI) may not fit every tag at
+    // 18px: tighten to the 16px box height before giving up room.
+    var pitch = tags.length > 1 ? Math.max(16, Math.min(TAG_PITCH, (hi - lo) / (tags.length - 1))) : TAG_PITCH;
+    var ys = stackTagYs(tags.map(function (t) { return t.want; }), lo, hi, pitch);
+    tags.forEach(function (t, i) { drawRightTag(ctx, t, ys[i]); });
+    return ys;
+  }
   function enhHLine(ctx, yv, padL, cssW, padR, color, dash, label, labelColor, labelYs, maxY) {
     ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash(dash);
     ctx.beginPath(); ctx.moveTo(padL, yv); ctx.lineTo(cssW - padR, yv); ctx.stroke(); ctx.setLineDash([]);
     ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
     var tw = ctx.measureText(label).width, bx = Math.max(padL + 4, cssW - padR - tw - 10), by = yv - 8; /* item 8: never paint the tag over the y-axis */
     if (by < 14) by = yv + 16;
+    if (pendingTags) {
+      ctx.restore();
+      queueRightTag(ctx, { want: by, x: bx, w: tw, text: label, color: labelColor, bg: psC('#0b1226','#f1f5f9'), font: 'bold 11px -apple-system, system-ui, sans-serif', boxTop: 11, boxH: 16 });
+      return;
+    }
     if (labelYs) { by = nudgeLabelY(by, labelYs, maxY); labelYs.push(by); }
     ctx.fillStyle = psC('#0b1226','#f1f5f9'); ctx.fillRect(bx - 4, by - 11, tw + 8, 16);
     ctx.fillStyle = labelColor; ctx.fillText(label, bx, by); ctx.restore();
@@ -1613,6 +1680,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // so it takes its own height out of plotH like the volume pane.
     var rsiH = ENH.rsi ? (shortLand ? 40 : 56) : 0;
     var enhLabelYs = [];
+    pendingTags = [];
     // Right margin 24, not 8: the in-progress last candle sits at the
     // far right of the plot, and its live dashed outline extends 5px
     // past the body on each side. With an 8px margin the outline ran
@@ -1986,10 +2054,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       var maTw = ctx.measureText(maLab).width;
       var maBx = Math.max(padL + 4, padL + slot * maLast + slot / 2 - maTw - 12), maBy = y(ma[maLast]) - 8; /* item 8: same left clamp for the MA tag */
       if (maBy < 14) maBy = y(ma[maLast]) + 16;
-      maBy = nudgeLabelY(maBy, enhLabelYs, labelMaxY);
-      ctx.fillStyle = psC('#0b1226', '#f1f5f9'); ctx.fillRect(maBx - 4, maBy - 11, maTw + 8, 16);
-      ctx.fillStyle = col; ctx.fillText(maLab, maBx, maBy);
-      enhLabelYs.push(maBy);
+      queueRightTag(ctx, { want: maBy, x: maBx, w: maTw, text: maLab, color: col, bg: psC('#0b1226', '#f1f5f9'), font: 'bold 11px -apple-system, system-ui, sans-serif', boxTop: 11, boxH: 16 });
       ctx.restore();
     });
     // Skunkworks TA 2.0: Python Stage 3a trendlines, drawn on the same
@@ -2038,10 +2103,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
           var lab = fmt(endV);
           var tw = ctx.measureText(lab).width, bx = Math.max(padL + 4, cssW - padR - tw - 10), by = y(endV) - 8; /* item 8 */
           if (by < 14) by = y(endV) + 16;
-          by = nudgeLabelY(by, enhLabelYs, labelMaxY);
-          ctx.fillStyle = psC('#0b1226', '#f1f5f9'); ctx.fillRect(bx - 4, by - 11, tw + 8, 16);
-          ctx.fillStyle = col; ctx.fillText(lab, bx, by);
-          enhLabelYs.push(by);
+          queueRightTag(ctx, { want: by, x: bx, w: tw, text: lab, color: col, bg: psC('#0b1226', '#f1f5f9'), font: 'bold 11px -apple-system, system-ui, sans-serif', boxTop: 11, boxH: 16 });
         }
         ctx.restore();
         drawnSloped.push({ type: ln.type, points: pts, endValue: (endV != null && isFinite(endV)) ? endV : null, anchor: Array.isArray(ln.anchor) ? ln.anchor.slice() : null });
@@ -2255,14 +2317,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       var bx = Math.max(padL + 4, cssW - padR - btw - 6);
       var bly = by - 8;
       if (bly < 14) bly = by + 14;
-      bly = nudgeLabelY(bly, enhLabelYs, labelMaxY);
-      ctx.fillStyle = psC('rgba(15,23,42,0.88)','#f1f5f9');
-      ctx.fillRect(bx - 3, bly - 10, Math.min(btw + 6, cssW - padR - bx + 3), 14);
-      ctx.fillStyle = psC('#cbd5e1','#0f172a');
-      ctx.fillText(blab, bx, bly);
-      enhLabelYs.push(bly);
+      queueRightTag(ctx, { want: bly, x: bx + 1, w: btw - 2, text: blab, color: psC('#cbd5e1','#0f172a'), bg: psC('rgba(15,23,42,0.88)','#f1f5f9'), font: '10px -apple-system, system-ui, sans-serif', boxTop: 10, boxH: 14, fitR: cssW - padR });
       ctx.restore();
     }
+    // Desk fix A: lay out and paint every queued right-edge tag (MA end
+    // tags, level/sloped trendline ends, baseline) in one pass.
+    enhLabelYs = flushRightTags(ctx, 14, labelMaxY);
     // The baseline label is drawn after the TA block, so refresh the
     // hook's label list with it included (the test asserts spacing).
     if (state.taDrawn) state.taDrawn.labelYs = enhLabelYs.slice();

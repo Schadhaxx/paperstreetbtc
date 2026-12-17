@@ -138,6 +138,29 @@
   .ind-seg-group { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
   #ind-retry { display:none; margin-top:10px; }
   .ind-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  /* Desk fix 3 (17 Dec 2026, Portfolio review): the dialog scrolls
+     internally (max-height + overflow:auto) and the header — title, "+"
+     and close — sticks to its top, so turning overlays on (which grows
+     the canvas and scrolls the toggles into view) can never push the
+     title or the close button out of reach at 390x844 or 844x390. */
+  .ind-dialog { max-height:calc(100dvh - 32px); }
+  @media (orientation:landscape) and (max-height:500px){ .ind-dialog{ max-height:calc(100dvh - 24px); padding-top:10px; } }
+  .ind-head { position:sticky; top:-18px; z-index:5; margin:-18px -18px 8px; padding:14px 18px 8px; background:#1b2537; border-radius:24px 24px 0 0; }
+  .ind-head h3 { min-width:0; }
+  @media (orientation:landscape) and (max-height:500px){ .ind-head{ top:-10px; margin-top:-10px; padding-top:8px; } }
+  html[data-theme="light"] .ind-head { background:#ffffff; }
+  /* Desk polish (17 Dec 2026): at 390px the search box shrank to ~80px
+     and clipped its placeholder to "Search s"; on phones it takes the
+     full first row and the filter/sort pills wrap below it. */
+  @media (max-width:640px){ .controls input#screener-search { flex:1 1 100%; } }
+  /* Desk polish B (17 Dec 2026, Portfolio + Market God): on phones the
+     floating Light/Dark pill covered card text (DIA price, BRK.B YTD,
+     TSLA chip, IBIT row, captions, footer). On the Desk it docks in the
+     empty top-right corner of the page header instead of floating over
+     the cards, so it never covers content. */
+  @media (max-width:760px){
+    .ps-theme-pill { position:absolute !important; top:calc(40px + env(safe-area-inset-top, 0px)) !important; right:calc(16px + env(safe-area-inset-right, 0px)) !important; left:auto !important; bottom:auto !important; }
+  }
   .tile .k { font-size:11px; letter-spacing:.14em; color:var(--mut); font-weight:800; text-transform:uppercase; }
   .tile .v { font-size:27px; font-weight:850; letter-spacing:-.02em; margin:7px 0 3px; line-height:1.1; }
   .tile .d { font-weight:800; font-size:14px; }
@@ -403,11 +426,11 @@
     <button type="button" class="btn" id="ind-retry">Retry</button>
   </div>
 </div>
-<script src="assets/js/screener.js?v=scr19"></script>
-<script src="assets/js/screener-indicator-chart.js?v=deskta11"></script>
-<script src="assets/js/screener-chart.js?v=cmp19"></script>
+<script src="assets/js/screener.js?v=scr20"></script>
+<script src="assets/js/screener-indicator-chart.js?v=deskta12"></script>
+<script src="assets/js/screener-chart.js?v=cmp20"></script>
 <script src="assets/js/et.js?v=et3"></script>
-<script src="assets/js/btcchart.js?v=wr36"></script>
+<script src="assets/js/btcchart.js?v=wr37"></script>
 <script src="assets/js/theme-pill.js?v=lm3" defer></script>
 
 <a class="clock-float" href="clock/index.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.4 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Live BTC Chart</a>
