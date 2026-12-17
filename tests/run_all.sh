@@ -173,6 +173,7 @@ run datatest_strict env DT_HISTORY="$WORK/history.json" DT_PRICES="$REPO/tests/f
 run headless env PS_PRICES_FIXTURE="$REPO/tests/fixtures/prices-2026-11-29.json" PS_HISTORY_FIXTURE="$WORK/history.json" python3 tests/headless_matrix.py "http://127.0.0.1:$PORT" "$WORK/shots"
 run ta_indicators node tests/test_ta_indicators.js  # TA Stage 2: SMA/EMA/Bollinger/RSI reference values
 run ta_trendlines node tests/test_ta_trendlines.js  # TA Stage 4: trendline validate/stale/map/sloped/filter/label (pure functions)
+run tl_candle_indices_gap node tests/test_tl_candle_indices_gap.js  # Stage 2 must-fix: tlCandleIndices anchors by candle timestamp, hole before the anchor (pin ta24)
 run ta_pack_cases node tests/test_ta_pack_cases.js  # TA Stage 4: Grok Bot test pack's 16 cases + anchor-missing (17) against tlSelectLines (fixtures are repo copies of the pack's)
 run review_fixes_dec9_headless python3 tests/test_review_fixes_dec9_headless.py "http://127.0.0.1:$PORT" "$WORK/shots"   # Dec 9 review fixes: mocked 1-5 Jan 2027 (hero/S6/calculator year agree, single-point chart), no dangling card "·" at 360/390
 run ta_gating node tests/test_ta_gating.js  # TA drawing fixes Stage 1 + Jobs 1-3: per-view toggle gating (pure functions; trendlines ungated by Job 1, Bollinger + SMA/EMA 200 ungated by Job 2, RSI ungated by Job 3)

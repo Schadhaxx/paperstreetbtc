@@ -278,7 +278,36 @@ function tlCandleIndices(times,anchorMs,tf){
   for(i=1;i<times.length;i++){var d=times[i]-times[i-1];if(isFinite(d)&&d>0)diffs.push(d);}
   diffs.sort(function(a,b){return a-b;});
   var step=diffs.length?diffs[Math.floor((diffs.length-1)/2)]/iv:1; /* lower median: a hole must not inflate the step */
-  var out=[(times[0]-anchorMs)/iv];
+  /* Anchor by its actual candle (Stage 2 must-fix, 16 Dec 2026): the
+     old initial offset (times[0]-anchorMs)/iv was wall-clock, so a
+     hole BEFORE the anchor (inside the visible array) shifted every
+     index. When the anchor is at or after the first visible candle,
+     find its candle by timestamp (binary search, as tools/ta_lines.py
+     bisects the bar times): the candle at or before the anchor, or
+     the next one if that is nearer (a tie keeps the earlier candle).
+     Index i is then (i - anchorIndex) x step, so holes anywhere count
+     as one step. An anchor past the last candle keeps the timestamp
+     offset, measured back from the last candle, so every index stays
+     negative and the line is not drawn (anchor past the live edge).
+     An anchor BEFORE the first visible candle has no candles to walk
+     between it and the window, so it keeps the timestamp offset. */
+  var n=times.length,a=0;
+  if(anchorMs>=times[0]&&anchorMs<=times[n-1]){
+    var lo=0,hi=n-1,k=0;
+    while(lo<=hi){var mid=(lo+hi)>>1;if(times[mid]<=anchorMs){k=mid;lo=mid+1;}else hi=mid-1;}
+    a=k;
+    if(times[k]!==anchorMs&&k+1<n&&(times[k+1]-anchorMs)<(anchorMs-times[k]))a=k+1;
+    var out2=[];
+    for(i=0;i<n;i++)out2.push((i-a)*step);
+    return out2;
+  }
+  var out;
+  if(anchorMs>times[n-1]){
+    out=new Array(n);out[n-1]=(times[n-1]-anchorMs)/iv;
+    for(i=n-2;i>=0;i--)out[i]=out[i+1]-step;
+    return out;
+  }
+  out=[(times[0]-anchorMs)/iv];
   for(i=1;i<times.length;i++)out.push(out[i-1]+step);
   return out;
 }
