@@ -34,7 +34,12 @@ later week — a shipped week is never edited in place.
 
 Fails loud. A Yahoo error, a null OHLC in a returned bar, or an
 inconsistent bar aborts with exit 1 and writes nothing. A failed run
-never exits 0 while leaving stale data looking fresh.
+never exits 0 while leaving stale data looking fresh. (The one
+exception is opt-in and not used by this tool's own runs: desk-intraday
+passes repair_from=<current Monday> to bars_from_payload so a
+current-week daily bar with a cents-level impossible envelope is
+envelope-repaired and logged instead of freezing the tile — see
+stock_weekly.repair_envelope. Historical bars stay strict.)
 
 usage:
   python3 tools/indicator_weekly.py [--out-dir assets/data]
@@ -132,7 +137,14 @@ def fetch_yahoo(ysym):
     return res[0]
 
 
-def bars_from_payload(key, payload):
+def bars_from_payload(key, payload, repair_from=None):
+    """Daily bars from a Yahoo payload, keyed by UTC date.
+
+    `repair_from` (a Monday date) opts the current week's bars into
+    envelope repair (stock_weekly.repair_envelope, used by
+    desk-intraday); bars from any other week stay strict. Default
+    None: every bar strict (this tool's own rebuilds).
+    """
     nd = SPECS[key][1]
     try:
         q = payload['indicators']['quote'][0]
@@ -165,7 +177,15 @@ def bars_from_payload(key, payload):
         # (desk_intraday) already rounded first. The high/low clamp stays.
         o, h, l, c = (rnd(v, nd) for v in (o, h, l, c))
         if h < max(o, c) - 1e-9 or l > min(o, c) + 1e-9 or l > h:
-            raise RuntimeError(f'{key}: OHLC inconsistent on {day}: o={o} h={h} l={l} c={c}')
+            if repair_from is not None and week_monday(day) == repair_from:
+                # Current-week bar with an impossible envelope (Yahoo
+                # glitch, cents-level): repair from its own open/close
+                # prints and log a FALLBACK line; beyond the sanity
+                # bound repair_envelope raises and the symbol still
+                # fails closed. Historical bars never reach here.
+                h, l = SW.repair_envelope(key, day, o, h, l, c)
+            else:
+                raise RuntimeError(f'{key}: OHLC inconsistent on {day}: o={o} h={h} l={l} c={c}')
         b = {'open': o, 'high': max(h, o, c), 'low': min(l, o, c), 'close': c}
         out[day] = b
     if not out:

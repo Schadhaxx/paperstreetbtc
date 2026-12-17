@@ -13,8 +13,11 @@ on bad Yahoo/fixture data, a null row for today before the first trade
 holiday/early-close list coverage (fails when a year is not covered),
 the partial-failure rule (warn naming stale symbols; fail if > 3 fail;
 ::warning:: on stdout), Yahoo 429 (one 429 fails closed, two in a row
-abort and name the never-tried symbols), and commit-only-on-change (no
-write when nothing changed, even at a later --now).
+abort and name the never-tried symbols), commit-only-on-change (no
+write when nothing changed, even at a later --now), and current-week
+envelope repair (a cents-level impossible daily bar repairs + logs a
+FALLBACK line; historical and grossly inconsistent bars still fail
+closed).
 """
 import copy, datetime as dt, io, json, os, shutil, subprocess, sys, tempfile
 import urllib.error, urllib.request
@@ -194,11 +197,15 @@ finally:
     shutil.rmtree(td, ignore_errors=True)
 
 # --- (c) bad data fails closed: file unchanged ---
+# The inconsistent cases are GROSS violations (>1% of price): a small
+# current-week inconsistency now envelope-repairs instead of failing
+# (section (r), Sunil 17 Dec 2026), so (c) keeps the beyond-the-bound
+# bars failing closed.
 for name, bad_bars in [
     ('empty bars', []),
     ('null close', [bar('2026-01-12', 453.0, 455.0, 451.0, None)]),
-    ('high below close', [bar('2026-01-12', 453.0, 454.0, 451.0, 455.0)]),
-    ('low above open', [bar('2026-01-12', 453.0, 455.0, 454.0, 452.0)]),
+    ('high far below close', [bar('2026-01-12', 453.0, 444.0, 441.0, 455.0)]),
+    ('low far above open', [bar('2026-01-12', 453.0, 465.0, 464.0, 452.0)]),
     ('non-positive close', [bar('2026-01-12', 453.0, 455.0, 451.0, 0.0)]),
     ('non-numeric open', [dict(bar('2026-01-12', 453.0, 455.0, 451.0, 454.0), open='abc')]),
 ]:
@@ -943,6 +950,163 @@ try:
     chk('(p) null row on a past day: file unchanged', open(p, 'rb').read() == before, out + err)
 finally:
     shutil.rmtree(td, ignore_errors=True)
+
+# --- (r) current-week envelope repair (Sunil, 17 Dec 2026) ---
+# Yahoo sometimes serves an in-progress daily bar with an impossible
+# envelope by cents (DIA 2 Dec: low $510.08 vs open $510.05). A small
+# inconsistency in a CURRENT-week bar now repairs from the bar's own
+# open/close prints and logs a FALLBACK line; historical bars and
+# gross inconsistencies (>1% of close) still fail closed.
+def capture(fn):
+    buf = io.StringIO()
+    old = sys.stdout
+    sys.stdout = buf
+    try:
+        return fn(), buf.getvalue()
+    finally:
+        sys.stdout = old
+
+# (r1) stock fixture: Thu bar low $0.03 above open repairs; the weekly
+# candle is exactly the WEEK_BARS candle (bad day is not the extreme).
+td = tempfile.mkdtemp(prefix='di-')
+try:
+    past = wk('2026-01-05', 5, 453.00, 462.50, 449.80, 460.50, 5000)
+    cur = wk('2026-01-12', 4, 453.00, 462.50, 449.80, 455.00, 4000)
+    doc = stock_doc([past, cur])
+    p = os.path.join(td, 'stock-weekly-TSLA.json')
+    open(p, 'w').write(json.dumps(doc, indent=2) + '\n')
+    bad_thu = [dict(r) for r in WEEK_BARS]
+    bad_thu[3] = bar('2026-01-15', 456.00, 458.00, 456.03, 457.00, 1300)
+    fx = {'now': '2026-01-15T12:00:00-05:00', 'stocks': {'TSLA': bad_thu}}
+    fxp = os.path.join(td, 'fx.json'); json.dump(fx, open(fxp, 'w'))
+    code, out, err = run_cli(['--fixture', fxp, '--out-dir', td, '--symbol', 'TSLA'])
+    chk('(r1) small current-week inconsistency: exit 0 (repaired, not failed)', code == 0, f'code={code} out={out} err={err}')
+    chk('(r1) FALLBACK line names symbol and date', 'FALLBACK TSLA: 2026-01-15' in out, out)
+    new = json.load(open(p))
+    w = new['weeks'][1]
+    chk('(r1) weekly candle correct after repair', (w['open'], w['high'], w['low'], w['close'], w['days']) == (453.0, 458.0, 451.0, 457.0, 4), w)
+    chk('(r1) past week byte-identical', json.dumps(new['weeks'][0], sort_keys=True) == json.dumps(past, sort_keys=True), new['weeks'][0])
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+
+# (r2) bad day IS the week's extreme: repaired low is the open print
+# (the accepted caveat — may sit cents short of the true intraday low).
+td = tempfile.mkdtemp(prefix='di-')
+try:
+    past = wk('2026-01-05', 5, 453.00, 462.50, 449.80, 460.50, 5000)
+    cur = wk('2026-01-12', 3, 453.00, 456.00, 451.00, 455.00, 3000)
+    doc = stock_doc([past, cur])
+    p = os.path.join(td, 'stock-weekly-TSLA.json')
+    open(p, 'w').write(json.dumps(doc, indent=2) + '\n')
+    bars = [bar('2026-01-12', 453.00, 455.00, 453.03, 454.00, 1000),
+            bar('2026-01-13', 454.00, 456.00, 453.50, 455.00, 1100),
+            bar('2026-01-14', 455.00, 457.00, 454.50, 456.00, 1200)]
+    fx = {'now': '2026-01-14T12:00:00-05:00', 'stocks': {'TSLA': bars}}
+    fxp = os.path.join(td, 'fx.json'); json.dump(fx, open(fxp, 'w'))
+    code, out, err = run_cli(['--fixture', fxp, '--out-dir', td, '--symbol', 'TSLA'])
+    new = json.load(open(p))
+    w = new['weeks'][1]
+    chk('(r2) bad day is the extreme: exit 0, FALLBACK logged', code == 0 and 'FALLBACK TSLA: 2026-01-12' in out, f'code={code} out={out} err={err}')
+    chk('(r2) weekly low is the repaired open print', (w['open'], w['high'], w['low'], w['close'], w['days']) == (453.0, 457.0, 453.0, 456.0, 3), w)
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+
+# (r3) indicator fixture: DIA with its actual 2 Dec bad bar values.
+td = tempfile.mkdtemp(prefix='di-')
+try:
+    past = wk('2026-01-05', 5, 500.00, 505.00, 498.00, 504.00)
+    cur = wk('2026-01-12', 2, 505.00, 509.00, 504.00, 508.00)
+    doc = {'source': 'Yahoo DIA (SPDR Dow Jones Industrial Average ETF Trust), USD',
+           'asOf': '13 Jan 2026, 12:00 PM ET',
+           'note': ('Weekly candles, UTC Monday-Sunday weeks, since launch. '
+                    'Weekly snapshot — the latest week is in progress until it closes.'),
+           'weeks': [past, cur], 'inProgress': 'in progress, as of 13 Jan 2026, 12:00 PM ET'}
+    p = os.path.join(td, 'dia-weekly.json')
+    open(p, 'w').write(json.dumps(doc, indent=2) + '\n')
+    bars = [bar('2026-01-12', 505.00, 508.00, 504.00, 507.00),
+            bar('2026-01-13', 507.00, 509.00, 506.00, 508.00),
+            bar('2026-01-14', 510.05, 514.18, 510.08, 512.82)]
+    fx = {'now': '2026-01-14T12:00:00-05:00', 'indicators': {'DIA': bars}}
+    fxp = os.path.join(td, 'fx.json'); json.dump(fx, open(fxp, 'w'))
+    code, out, err = run_cli(['--fixture', fxp, '--out-dir', td, '--symbol', 'DIA'])
+    new = json.load(open(p))
+    w = new['weeks'][1]
+    chk('(r3) DIA bad bar repairs: exit 0, FALLBACK logged', code == 0 and 'FALLBACK DIA: 2026-01-14' in out, f'code={code} out={out} err={err}')
+    chk('(r3) DIA weekly candle correct', (w['open'], w['high'], w['low'], w['close'], w['days']) == (505.0, 514.18, 504.0, 512.82, 3), w)
+    chk('(r3) DIA past week untouched', new['weeks'][0] == past, new['weeks'][0])
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+
+# (r4) a small inconsistency in a HISTORICAL week still fails closed,
+# even with valid current-week bars in the same fixture.
+td = tempfile.mkdtemp(prefix='di-')
+try:
+    past = wk('2026-01-05', 5, 453.00, 462.50, 449.80, 460.50, 5000)
+    cur = wk('2026-01-12', 4, 453.00, 462.50, 449.80, 455.00, 4000)
+    doc = stock_doc([past, cur])
+    p = os.path.join(td, 'stock-weekly-TSLA.json')
+    open(p, 'w').write(json.dumps(doc, indent=2) + '\n')
+    before = open(p, 'rb').read()
+    hist_bad = [dict(r) for r in PREV_WEEK_BARS]
+    hist_bad[2] = bar('2026-01-07', 455.00, 457.00, 455.03, 456.00, 1000)
+    fx = {'now': '2026-01-15T12:00:00-05:00', 'stocks': {'TSLA': hist_bad + WEEK_BARS}}
+    fxp = os.path.join(td, 'fx.json'); json.dump(fx, open(fxp, 'w'))
+    code, out, err = run_cli(['--fixture', fxp, '--out-dir', td, '--symbol', 'TSLA'])
+    chk('(r4) historical small inconsistency: file unchanged', open(p, 'rb').read() == before, out + err)
+    chk('(r4) historical small inconsistency: exit 1, no FALLBACK', code == 1 and 'FALLBACK' not in out, f'code={code} out={out} err={err}')
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+
+# (r5) parser units: all three paths, bound edge, consistent untouched.
+mon = dt.date(2026, 1, 12)
+dia_p = ind_payload([('2026-01-14', 510.05, 514.18, 510.08, 512.82)])
+bars, out = capture(lambda: IW.bars_from_payload('DIA', dia_p, repair_from=mon))
+chk('(r5) indicator parser repairs current-week bar + logs',
+    bars[dt.date(2026, 1, 14)]['low'] == 510.05 and 'FALLBACK DIA: 2026-01-14' in out, (bars, out))
+for name, kw in [('no repair_from', {}), ('wrong Monday', {'repair_from': dt.date(2026, 1, 5)})]:
+    try:
+        IW.bars_from_payload('DIA', dia_p, **kw)
+        chk(f'(r5) indicator parser strict with {name}', False, 'no error raised')
+    except RuntimeError as e:
+        chk(f'(r5) indicator parser strict with {name}', 'OHLC inconsistent' in str(e), str(e))
+def stock_payload(rows):
+    ts, o, h, l, c = [], [], [], [], []
+    for r in rows:
+        d = dt.date.fromisoformat(r['date'])
+        ts.append(int(dt.datetime(d.year, d.month, d.day, 12, 0, tzinfo=NY_TZ).timestamp()))
+        o.append(r['open']); h.append(r['high']); l.append(r['low']); c.append(r['close'])
+    return {'meta': {'currency': 'USD'}, 'timestamp': ts,
+            'indicators': {'quote': [{'open': o, 'high': h, 'low': l, 'close': c}]}}
+bad_cur = [dict(r) for r in WEEK_BARS]
+bad_cur[3] = bar('2026-01-15', 456.00, 458.00, 456.03, 457.00, 1300)
+bars, out = capture(lambda: SW.bars_from_yahoo_payload('TSLA', stock_payload(bad_cur), repair_from=mon))
+chk('(r5) stock parser repairs current-week bar + logs',
+    bars[dt.date(2026, 1, 15)]['low'] == 456.0 and 'FALLBACK TSLA: 2026-01-15' in out, (bars, out))
+hist_bad = [dict(r) for r in PREV_WEEK_BARS]
+hist_bad[2] = bar('2026-01-07', 455.00, 457.00, 455.03, 456.00, 1000)
+try:
+    SW.bars_from_yahoo_payload('TSLA', stock_payload(hist_bad + WEEK_BARS), repair_from=mon)
+    chk('(r5) stock parser: historical bar strict even with repair_from', False, 'no error raised')
+except RuntimeError as e:
+    chk('(r5) stock parser: historical bar strict even with repair_from', 'OHLC inconsistent on 2026-01-07' in str(e), str(e))
+try:
+    D.bars_from_fixture_rows('TSLA', [bar('2026-01-12', 453.0, 465.0, 464.0, 452.0)], 2, repair_from=mon)
+    chk('(r5) fixture parser: gross current-week bar still raises', False, 'no error raised')
+except RuntimeError as e:
+    chk('(r5) fixture parser: gross current-week bar still raises', 'OHLC inconsistent' in str(e), str(e))
+# Bound edge: inconsistency exactly 1% of close repairs; above raises.
+(hh, ll), out = capture(lambda: SW.repair_envelope('X', mon, 500.0, 505.0, 505.0, 500.0))
+chk('(r5) inconsistency exactly at 1% bound repairs', (hh, ll) == (505.0, 500.0) and 'FALLBACK X' in out, (hh, ll, out))
+try:
+    SW.repair_envelope('X', mon, 500.0, 505.01, 505.01, 500.0)
+    chk('(r5) inconsistency above 1% bound raises', False, 'no error raised')
+except RuntimeError as e:
+    chk('(r5) inconsistency above 1% bound raises', 'OHLC inconsistent' in str(e), str(e))
+# Consistent bars: untouched, no FALLBACK noise, identical to strict parse.
+(bars_r, vols_r), out = capture(lambda: D.bars_from_fixture_rows('TSLA', WEEK_BARS, 2, repair_from=mon))
+bars_s, vols_s = D.bars_from_fixture_rows('TSLA', WEEK_BARS, 2)
+chk('(r5) consistent bars untouched, no FALLBACK noise',
+    bars_r == bars_s and vols_r == vols_s and 'FALLBACK' not in out, (bars_r, out))
 
 # --- shipped-file sanity: the tool's symbol lists cover the shipped files ---
 shipped_stocks = sorted(f[13:-5] for f in os.listdir(os.path.join(R, 'assets/data'))
