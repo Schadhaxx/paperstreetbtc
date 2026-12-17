@@ -96,10 +96,11 @@ run ta_lines_desk_ma node tests/test_ta_lines_desk_ma.js                        
 run ta_rsi_js node tests/test_ta_lines_desk_rsi.js                              # Desk pill RSI (Dec 2026): enhRSI known-answer vector + edge cases (null/NaN re-seed, flat 50, all-gain 100, all-loss 0, <15 bars)
 run ta_desk_draw python3 tests/test_ta_desk_draw.py                         # PR #63 review (Site Launch): headless modal drawing — sloped lines >=2 pts in canvas, ends match the fixture, SPCX note, pattern hints
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
-run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr33 loader, wr33 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
+run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr34 loader, wr34 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
 run btc_chart_fixes node tests/test_btc_chart_fixes.js                     # BTC chart fixes: 1H/4H clock alignment, stale-price display, first-open gating + try again, 8s timeouts, line-view day rollover
 run btc_price_line node tests/test_btc_price_line.js
 run btc_price_line_pw python3 tests/test_btc_price_line_pw.py               # BTC price line Playwright: vertical hover, tag no-jitter, tap/clear, compare hidden, popup/clock USD+CAD, dark/light                       # BTC price line (wr33): linear/log round-trip 1e-9, $0 floor, CAD fmt, tap state, compare/OOB hide
+run ta_stage1_dec16_pw python3 tests/test_ta_stage1_dec16_pw.py        # TA Stage 1 (16 Dec 2026): S2-1 RSI popover clip at 800px + trend-support/200W MA on 5Y candles
 runf ta_floor_py python3 tests/test_ta_floor.py                              # skunkworks floor: tools/ta_floor.py reproduces the verified floor numbers + break rule
 runf ta_floor_js node tests/test_ta_floor.js                                 # skunkworks floor: panel floorAt/floorBroken (P._floor hook) vs the ta-floor.json fixture
 runf ta_ma200_py python3 tests/test_ta_ma200.py                              # skunkworks 200W MA: tools/ta_ma200.py reproduces the verified MA numbers

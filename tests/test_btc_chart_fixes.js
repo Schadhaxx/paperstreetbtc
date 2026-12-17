@@ -120,7 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta20 (housekeeping comment, 13 Dec 2026)', /btcchart-ta\.js\?v=ta20/.test(panel));
+chk('TA pin ta21 (TA Stage 1 RSI popover, 16 Dec 2026)', /btcchart-ta\.js\?v=ta21/.test(panel));
 
 console.log('BTC CHART FIXES TESTS', n, 'FAIL', f);
 process.exit(f ? 1 : 0);
