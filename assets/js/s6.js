@@ -60,8 +60,8 @@
   window.PSLiveLabel=function(){return isLive();};window.PSMktOpen=function(){return stocksFresh();};
   function asOfLabelOrig(){if(mode==='me')return 'Month-end close · '+meLabel();
     if(!anyLive()||!(cacheUpd||lastTs))return 'Last close · '+fmtD(ASOF);
-    if(!stocksFresh())return 'BTC live · stocks at '+fmtD(ASOF)+' close · updated '+ET.time(new Date(lastTs||cacheUpd));
-    return 'Live market value · updated '+ET.time(new Date(cacheUpd||lastTs));}
+    if(!stocksFresh())return 'BTC live · stocks at '+fmtD(ASOF)+' close · '+(live.BTC?'BTC updated ':'updated ')+ET.time(new Date(lastTs||cacheUpd)); /* Dwight item 11 (17 Dec 2026): name whose clock each 'updated' is — this one is the BTC tick, cacheLabel's is the stock cache */
+    return 'Live market value · stocks updated '+ET.time(new Date(cacheUpd||lastTs));}
   function asOfLabel(){var s=asOfLabelOrig();return (vehicle!=='SPOT'&&vehLoaded)?s+' · You are in '+vehicle+' mode':s;}
   function px(a){if(a==='BTC'&&vehicle!=='SPOT'&&vehLoaded){var vp=vehPx(mode==='me'?ME_D:todayET());if(vp!=null)return vp;}
     if(mode==='me'){var hc=BK.close(ME_D);if(hc&&hc[a])return hc[a];if(ME&&ME[a])return ME[a];}return live[a]||CLOSE[a];}
@@ -73,7 +73,7 @@
   var stkLoaded=false, cacheUpd=0, JSONURL=BK.DATA+'prices.json';
   function cacheLabel(){if(!cacheUpd)return '';var st=mktOpen()&&(Date.now()-cacheUpd>30*60*1000);
     var age=st?Math.round((Date.now()-cacheUpd)/60000):0;
-    return 'Stocks: cached · updated '+ET.time(new Date(cacheUpd))+(st?' (stale — last updated '+age+' min ago)':'');}
+    return 'Stocks: cached · stock cache updated '+ET.time(new Date(cacheUpd))+(st?' (stale — cache is '+age+' min old)':'');}
   function tick(){if(document.hidden)return;if(!stkLoaded||mktOpen())loadStocks();}
   function loadStocks(){
     stkLoaded=true;

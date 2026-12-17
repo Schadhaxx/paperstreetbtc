@@ -11,10 +11,14 @@ custom-line endpoint in every mode; Spot BTC today unchanged in every mode
 (book rule, disclosed); 2+-session gaps and a stale tail REJECT the vehicle file
 (page stays Spot, ETF buttons disabled, reason shown); 390px has no overflow.
 """
-import json, subprocess, sys, time, urllib.request
+import json, os, subprocess, sys, time, urllib.request
 from pathlib import Path
 
-BASE = "http://127.0.0.1:8471/compare/index.html"
+# Port (Desk review, 17 Dec 2026): honour $PORT within 8781-8784.
+PORT = int(os.environ.get("PORT", "8781"))
+if PORT not in (8781, 8782, 8783, 8784):
+    raise SystemExit(f"REFUSING: PORT={PORT} is outside 8781-8784")
+BASE = f"http://127.0.0.1:{PORT}/compare/index.html"
 ROOT = Path.home() / "workspace" / "ps-sleeve-veh"
 SHOTS = Path.home() / "workspace" / "your_files" / "sleeve-vehicle-shots"
 SHOTS.mkdir(parents=True, exist_ok=True)
@@ -29,7 +33,7 @@ def money(s):
     return float(s.replace("$", "").replace(",", "")) if s else None
 
 # --- serve the clone -------------------------------------------------------
-srv = subprocess.Popen([sys.executable, "-m", "http.server", "8471", "--bind", "127.0.0.1"],
+srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT), "--bind", "127.0.0.1"],
                        cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
     for _ in range(30):

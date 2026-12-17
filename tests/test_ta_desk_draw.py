@@ -7,13 +7,15 @@ and asserts each sloped line draws at least 2 points inside the canvas and
 its end label lands where the fixture says it should (expected ends are
 derived from the fixture and the shipped weekly file, so a weekly refresh
 does not break the test; rendered TSLA/PLTR/GOLD ends are printed). The
-default view is 1Y = the last 52 weeks (not the calendar year), so there
-is no year-rollover skip any more. SPCX has no TA data, so it must show
+default view is YTD = the weeks whose Sunday falls in the last week's
+Sunday year (Sunil, 15 Dec 2026), derived from the shipped file, so
+there is no year-rollover skip. SPCX has no TA data, so it must show
 the "no TA data yet" note instead of lines. The Pattern hints button
 must toggle on and its note must appear (Stage 2 restored it after the
 High/low and Drawdown buttons were removed).
 
-Ranges + line (Dec 10, 2026): the Range control (6M / 1Y / 2Y / All)
+Ranges + line (Dec 10, 2026; YTD default Dec 16): the Range control
+(YTD / 6M / 1Y / 2Y / All)
 re-slices the shipped file, so the same end-value checks run at All
 (full file), 2Y (104) and 6M (26) with the offset recomputed per range.
 The Line/Candles type switch draws a polyline through weekly closes
@@ -22,7 +24,7 @@ The Zoom toggle (last 12 weeks) was removed — the Range control covers
 time periods now — so the test asserts the Zoom button is gone.
 
 Post-live review fixes (Grok Bot, Dec 10, 2026): the same-symbol
-reopen re-slices to 1Y, MA buttons re-enable after a symbol switch,
+reopen re-slices to YTD, MA buttons re-enable after a symbol switch,
 Bollinger (weekly + daily) is rebuilt per range with bands from the
 first shown week, the candle pill hides on a range change, Line mode
 renames the title/labels and disables Pattern hints, SPCX disables
@@ -35,11 +37,17 @@ legend "RSI (14) · weekly". Wilder's RSI(14) is computed in the
 browser from weekly closes over the FULL shipped series (like the
 MA), not just the shown window — the test checks the strip starts at
 the first shown week at 6M and the last value matches an
-independent Python calculation at 1Y/6M/All and on SPCX.
+independent Python calculation at YTD/6M/All and on SPCX.
+
+Desk pill charts (16 Dec 2026): YTD is the default range (button
+first, pressed, week count from the file), 1Y still shows 52, the
+Bollinger Weekly/Daily switch sits immediately after the Bollinger
+pill in the DOM, and moving-average periods toggle independently
+(20+50+200 at once, then 50 off leaves 20+200, zero selected says so).
 
 MA integration (13 Dec 2026): Moving averages on the FULL shipped
 series — SMA 50/200 last values match an independent Python recompute
-from the weekly file at 1Y/6M/All (Dec 10 reference: TSLA SMA200
+from the weekly file at YTD/6M/All (Dec 10 reference: TSLA SMA200
 $300.94, SMA50 $386.13; values move with the file, so the test
 recomputes dynamically), EMA 50 matches its twin, buttons enable by
 file length (TSLA both, SPCX neither, IBIT 50 only), switching to
@@ -76,10 +84,18 @@ def weekly_file(sym):
 
 def range_split(sym, n):
     """(full week count, shown week count) of the shipped weekly file
-    for a Range of n weeks — the Python twin of sliceRange: the shown
-    window is the last n weeks, capped at the file length."""
+    for a Range — the Python twin of sliceRange: for a numeric n the
+    shown window is the last n weeks, capped at the file length;
+    for 'ytd' it is the weeks whose Sunday falls in the last week's
+    Sunday year."""
     ws = json.load(open(weekly_file(sym)))['weeks']
+    if n == 'ytd':
+        y = ws[-1]['sunday'][:4]
+        return len(ws), sum(1 for w in ws if w['sunday'][:4] == y)
     return len(ws), min(n, len(ws))
+
+def ytd_n(sym):
+    return range_split(sym, 'ytd')[1]
 
 def pattern_at(ws, i):
     """Python replica of enhPattern() in screener-indicator-chart.js."""
@@ -114,7 +130,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-httpd = socketserver.TCPServer(('127.0.0.1', 0), Handler)
+# Port (Desk review, 17 Dec 2026): honour $PORT within 8781-8784
+# when set (run_all exports it; this suite runs before its server).
+# Standalone with no PORT: random free port, as before.
+_env_port = os.environ.get('PORT')
+if _env_port and int(_env_port) not in (8781, 8782, 8783, 8784):
+    raise SystemExit(f'REFUSING: PORT={_env_port} is outside 8781-8784')
+httpd = socketserver.TCPServer(('127.0.0.1', int(_env_port) if _env_port else 0), Handler)
 port = httpd.server_address[1]
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{port}'
@@ -199,7 +221,7 @@ def check_symbol(page, sym, sel):
     page.click(sel)
     page.wait_for_selector('#ind-modal.open', timeout=10000)
     page.click('button[data-enh="ta"]')
-    full_n, shown_n = range_split(sym, 52)
+    full_n, shown_n = range_split(sym, 'ytd')
     drawn = poll_drawn(page)
     ok(f'{sym} drawn', drawn is not None, 'hook stayed null')
     if not drawn:
@@ -207,8 +229,8 @@ def check_symbol(page, sym, sel):
     entry = FIX[PAGE_TO_FIX[sym]]
     offset = full_n - shown_n
     ok(f'{sym} weeks', drawn['weeks'] == shown_n,
-       f"hook weeks {drawn['weeks']} vs 1Y weeks {shown_n}")
-    check_ends(page, sym, offset, '1Y')
+       f"hook weeks {drawn['weeks']} vs YTD weeks {shown_n}")
+    check_ends(page, sym, offset, 'YTD')
 
 def check_ranges_and_type(page, sym, sel):
     """Range + Line/Candles coverage on one tile (TA must be on)."""
@@ -218,10 +240,14 @@ def check_ranges_and_type(page, sym, sel):
     page.wait_for_selector('#ind-modal.open', timeout=10000)
     page.click('button[data-enh="ta"]')
     full_n, _ = range_split(sym, 9999)
-    v = view_state(page)
-    ok(f'{sym} default Candles+1Y',
-       v and v['type'] == 'candles' and v['range'] == 52,
+    _, shown_ytd = range_split(sym, 'ytd')
+    v = poll_view(page, shown_ytd)
+    ok(f'{sym} default Candles+YTD',
+       v and v['type'] == 'candles' and v['range'] == 'ytd'
+       and v['weeks'] == shown_ytd,
        str(v))
+    ok(f'{sym} YTD pressed by default',
+       page.get_attribute('button[data-range="ytd"]', 'aria-pressed') == 'true')
     ok(f'{sym} default linePoints null',
        v and v['linePoints'] is None, str(v))
     # All: every week in the file, offset 0.
@@ -276,7 +302,7 @@ def check_fix_items(pg, b):
     PR #65 review): calendar-month ticks with every January labelled
     at 390px on 2Y/All, disabled button styles, SPCX All pressed,
     GOLD modal label uses the range, and the _plot wait (flake fix)."""
-    # 1. Same-symbol reopen: TSLA, pick All, close, reopen -> 1Y/52.
+    # 1. Same-symbol reopen: TSLA, pick All, close, reopen -> YTD.
     pg.goto(BASE + '/screener.html')
     pg.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
     pg.click('#screener-body .card[data-symbol="TSLA"]')
@@ -289,12 +315,20 @@ def check_fix_items(pg, b):
     pg.wait_for_timeout(300)
     pg.click('#screener-body .card[data-symbol="TSLA"]')
     pg.wait_for_selector('#ind-modal.open', timeout=10000)
-    v = poll_view(pg, 52)
-    ok('reopen back to 1Y', v and v['weeks'] == 52 and v['range'] == 52, str(v))
-    ok('reopen 1Y pressed',
-       pg.get_attribute('button[data-range="52"]', 'aria-pressed') == 'true')
+    v = poll_view(pg, ytd_n('TSLA'))
+    ok('reopen back to YTD', v and v['weeks'] == ytd_n('TSLA') and v['range'] == 'ytd', str(v))
+    ok('reopen YTD pressed',
+       pg.get_attribute('button[data-range="ytd"]', 'aria-pressed') == 'true')
     title = pg.inner_text('#ind-title')
-    ok('1Y title says 1Y', '1Y' in title and '2026' not in title, title)
+    ok('YTD title says YTD', 'YTD' in title, title)
+    # Clicking 1Y still shows exactly 52 weeks.
+    pg.click('button[data-range="52"]')
+    v = poll_view(pg, 52)
+    ok('click 1Y still 52', v and v['weeks'] == 52 and v['range'] == 52, str(v))
+    ok('1Y title says 1Y', '1Y' in pg.inner_text('#ind-title')
+       and '2026' not in pg.inner_text('#ind-title'), pg.inner_text('#ind-title'))
+    pg.click('button[data-range="ytd"]')
+    poll_view(pg, ytd_n('TSLA'))
     # 3. MA buttons after switching symbols with MAs on: TSLA -> PLTR
     # -> GOLD. The 200-week button must be enabled once the new file
     # loads (both files hold the same week count, so the old code never
@@ -308,8 +342,8 @@ def check_fix_items(pg, b):
         pg.wait_for_timeout(300)
         pg.click(sel)
         pg.wait_for_selector('#ind-modal.open', timeout=10000)
-        v = poll_view(pg, 52)
-        ok(f'{sym} switched weeks', v and v['weeks'] == 52, str(v))
+        v = poll_view(pg, ytd_n(sym))
+        ok(f'{sym} switched weeks', v and v['weeks'] == ytd_n(sym), str(v))
         enabled = False
         for _ in range(20):
             if pg.is_enabled('button[data-maperiod="200"]'):
@@ -321,18 +355,23 @@ def check_fix_items(pg, b):
         ok(f'MA 200 no stale title {sym}',
            t is None or 'this chart has 0' not in t, str(t))
     # 5 (follow-up). GOLD modal aria-label uses the range label like
-    # the title ("Indicator 1Y weekly ..."), not the calendar year.
+    # the title ("Indicator YTD weekly ..."), not the calendar year.
     lab = pg.get_attribute('#ind-modal', 'aria-label') or ''
     ok('GOLD modal label uses range',
-       '1Y' in lab and '2026' not in lab, lab)
+       'YTD' in lab and '2026' not in lab, lab)
     # 2. Bollinger after a range change (GOLD still open, MAs on):
     # weekly bands must start at the first shown week at any range,
     # and the daily bands must be rebuilt to the new window length.
     pg.click('button[data-enh="boll"]')
     pg.wait_for_timeout(500)
+    # Weekly/Daily switch immediately after the Bollinger pill.
+    ok('Bollinger mode right after Bollinger pill',
+       pg.evaluate("() => { const b = document.querySelector('button[data-enh=\"boll\"]');"
+                   " return !!(b && b.nextElementSibling && b.nextElementSibling.id === 'ind-boll-mode'); }"))
+    ok('Bollinger mode visible', pg.is_visible('#ind-boll-mode'))
     v = view_state(pg)
-    ok('Bollinger 1Y len', v and v['bollLen'] == 52, str(v))
-    ok('Bollinger 1Y first', v and v['bollFirst'] == 0, str(v))
+    ok('Bollinger YTD len', v and v['bollLen'] == ytd_n('GOLD'), str(v))
+    ok('Bollinger YTD first', v and v['bollFirst'] == 0, str(v))
     pg.click('button[data-range="26"]')
     pg.wait_for_timeout(500)
     v = view_state(pg)
@@ -402,13 +441,16 @@ def check_fix_items(pg, b):
     ok('SPCX 1Y disabled', not pg.is_enabled('button[data-range="52"]'))
     ok('SPCX 2Y disabled', not pg.is_enabled('button[data-range="104"]'))
     ok('SPCX All enabled', pg.is_enabled('button[data-range="9999"]'))
-    # 7 (follow-up). The overlong default 1Y is disabled, so All —
-    # the view the chart actually shows — is the pressed button,
-    # and the disabled 1Y must look disabled.
+    # 7 (follow-up). The YTD default is never disabled (SPCX YTD is
+    # its whole listing year) and is the pressed button; the
+    # disabled overlong 1Y must look disabled and stay unpressed.
+    ok('SPCX YTD enabled', pg.is_enabled('button[data-range="ytd"]'))
+    ok('SPCX YTD pressed',
+       pg.get_attribute('button[data-range="ytd"]', 'aria-pressed') == 'true')
     ok('SPCX 1Y not pressed',
        pg.get_attribute('button[data-range="52"]', 'aria-pressed') == 'false')
-    ok('SPCX All pressed',
-       pg.get_attribute('button[data-range="9999"]', 'aria-pressed') == 'true')
+    ok('SPCX All not pressed',
+       pg.get_attribute('button[data-range="9999"]', 'aria-pressed') == 'false')
     op = pg.evaluate("() => getComputedStyle(document.querySelector('button[data-range=\"52\"]')).opacity")
     ok('SPCX 1Y disabled style', op == '0.4', str(op))
     # 12. 390px: each Type/Range label stays on the same row as its
@@ -624,12 +666,21 @@ def ma_last_ok(name, v, expected, tol=0.01):
     ok(name, v and v['maLast'] is not None and abs(v['maLast'] - expected) <= tol,
        f"drawn {v and v['maLast']} vs python {expected:.4f}")
 
-def open_tile(pg, sel, weeks=52):
+def open_tile(pg, sel, weeks=None):
+    # Default open is YTD; callers that know the symbol pass its
+    # YTD count, others just wait for the file to land.
     pg.goto(BASE + '/screener.html')
     pg.wait_for_selector(sel, timeout=20000)
     pg.click(sel)
     pg.wait_for_selector('#ind-modal.open', timeout=10000)
-    return poll_view(pg, weeks)
+    if weeks is not None:
+        return poll_view(pg, weeks)
+    for _ in range(40):
+        v = view_state(pg)
+        if v and v['weeks'] > 0 and v['range'] == 'ytd':
+            return v
+        pg.wait_for_timeout(250)
+    return view_state(pg)
 
 def check_ma(pg, b):
     """MA integration (13 Dec 2026): full-series SMA/EMA vs Python twin,
@@ -640,21 +691,26 @@ def check_ma(pg, b):
     sma50, sma200 = sma_series(closes, 50)[-1], sma_series(closes, 200)[-1]
     ema50 = ema_series(closes, 50)[-1]
     print(f'MA reference TSLA SMA50 {sma50:.2f} SMA200 {sma200:.2f} EMA50 {ema50:.2f}')
-    v = open_tile(pg, '#screener-body .card[data-symbol="TSLA"]')
+    v = open_tile(pg, '#screener-body .card[data-symbol="TSLA"]', ytd_n('TSLA'))
     ok('MA off by default', v and v['maLen'] is None, str(v))
     pg.click('button[data-enh="ma"]')
     pg.wait_for_timeout(500)
     ok('MA 50 enabled TSLA', pg.is_enabled('button[data-maperiod="50"]'))
     ok('MA 200 enabled TSLA', pg.is_enabled('button[data-maperiod="200"]'))
+    # Periods toggle independently now: isolate 200 by adding it
+    # and toggling the default 20 off.
     pg.click('button[data-maperiod="200"]')
+    pg.click('button[data-maperiod="20"]')
     pg.wait_for_timeout(500)
     v = view_state(pg)
-    ok('MA TSLA 200 period', v and v['maPeriod'] == 200 and v['maType'] == 'sma', str(v))
-    ok('MA TSLA 200 1Y len/first', v and v['maLen'] == 52 and v['maFirst'] == 0, str(v))
+    ok('MA TSLA 200 period', v and v['maPeriod'] == 200 and v['maType'] == 'sma'
+       and v['maPeriods'] == [200], str(v))
+    ok('MA TSLA 200 YTD len/first', v and v['maLen'] == ytd_n('TSLA') and v['maFirst'] == 0, str(v))
     ma_last_ok('MA TSLA SMA200 last', v, sma200)
     ok('MA note SMA 200', 'SMA 200 (weekly closes)' in pg.inner_text('#ind-enh-note'),
        pg.inner_text('#ind-enh-note')[:160])
     pg.click('button[data-maperiod="50"]')
+    pg.click('button[data-maperiod="200"]')
     pg.wait_for_timeout(500)
     ma_last_ok('MA TSLA SMA50 last', view_state(pg), sma50)
     pg.click('button[data-matype="ema"]')
@@ -672,6 +728,7 @@ def check_ma(pg, b):
     ma_last_ok('MA EMA50 stable after redraw', v, ema50)
     pg.click('button[data-matype="sma"]')
     pg.click('button[data-maperiod="200"]')
+    pg.click('button[data-maperiod="50"]')
     pg.click('button[data-range="26"]')
     v = poll_view(pg, 26)
     pg.wait_for_timeout(500)
@@ -701,12 +758,13 @@ def check_ma(pg, b):
     # IBIT: 50 on, 200 off (file between 50 and 200 weeks).
     ws_i = json.load(open(weekly_file('IBIT')))['weeks']
     assert 50 <= len(ws_i) < 200, len(ws_i)
-    open_tile(pg, '#screener-body .card[data-symbol="IBIT"]')
+    open_tile(pg, '#screener-body .card[data-symbol="IBIT"]', ytd_n('IBIT'))
     pg.click('button[data-enh="ma"]')
     pg.wait_for_timeout(500)
     ok('MA 50 enabled IBIT', pg.is_enabled('button[data-maperiod="50"]'))
     ok('MA 200 disabled IBIT', not pg.is_enabled('button[data-maperiod="200"]'))
     pg.click('button[data-maperiod="50"]')
+    pg.click('button[data-maperiod="20"]')
     pg.wait_for_timeout(500)
     ma_last_ok('MA IBIT SMA50 last', view_state(pg),
                sma_series([w['close'] for w in ws_i], 50)[-1])
@@ -714,7 +772,7 @@ def check_ma(pg, b):
     for sym, sel, tol in (('GOLD', '#indicators-body .tile[data-symbol="GOLD"]', 0.05),
                           ('USDCAD', '#indicators-body .tile[data-symbol="USDCAD"]', 0.0002)):
         ws_x = json.load(open(weekly_file(sym)))['weeks']
-        open_tile(pg, sel)
+        open_tile(pg, sel, ytd_n(sym))
         pg.click('button[data-enh="ma"]')
         enabled = False
         for _ in range(20):
@@ -724,12 +782,62 @@ def check_ma(pg, b):
             pg.wait_for_timeout(250)
         ok(f'MA 200 enabled {sym}', enabled)
         pg.click('button[data-maperiod="200"]')
+        pg.click('button[data-maperiod="20"]')
         pg.wait_for_timeout(500)
         v = view_state(pg)
-        ok(f'MA {sym} 200 len/first', v and v['maLen'] == 52 and v['maFirst'] == 0, str(v))
+        ok(f'MA {sym} 200 len/first', v and v['maLen'] == ytd_n(sym) and v['maFirst'] == 0, str(v))
         ma_last_ok(f'MA {sym} SMA200 last', v,
                    sma_series([w['close'] for w in ws_x], 200)[-1], tol)
 
+
+def check_pill_charts(pg, b):
+    """Desk pill charts (16 Dec 2026): multi-MA selection. 20+50+200
+    all pressed at once with three last values matching the Python
+    SMA twins, toggling 50 off leaves [20, 200], and zero selected
+    is allowed with an honest note."""
+    ws = json.load(open(weekly_file('TSLA')))['weeks']
+    closes = [w['close'] for w in ws]
+    exp = {per: sma_series(closes, per)[-1] for per in (20, 50, 200)}
+    open_tile(pg, '#screener-body .card[data-symbol="TSLA"]', ytd_n('TSLA'))
+    pg.click('button[data-enh="ma"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('multi-MA default [20]', v and v['maPeriods'] == [20], str(v))
+    pg.click('button[data-maperiod="50"]')
+    pg.click('button[data-maperiod="200"]')
+    pg.wait_for_timeout(500)
+    for per in (20, 50, 200):
+        ok(f'multi-MA {per} pressed',
+           pg.get_attribute(f'button[data-maperiod="{per}"]', 'aria-pressed') == 'true')
+    v = view_state(pg)
+    ok('multi-MA periods [20,50,200]', v and v['maPeriods'] == [20, 50, 200], str(v))
+    ok('multi-MA three lasts', v and v['maLasts'] is not None
+       and len(v['maLasts']) == 3
+       and all(abs(got - exp[per]) <= 0.01
+               for got, per in zip(v['maLasts'], (20, 50, 200))),
+       f"drawn {v and v['maLasts']} vs python {[round(exp[p], 4) for p in (20, 50, 200)]}")
+    ok('multi-MA first-period hook compat',
+       v and v['maPeriod'] == 20 and abs(v['maLast'] - exp[20]) <= 0.01, str(v))
+    note = pg.inner_text('#ind-enh-note')
+    ok('multi-MA note lines', all(f'SMA {per} (weekly closes)' in note
+                                  for per in (20, 50, 200)), note[:240])
+    pg.click('button[data-maperiod="50"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('multi-MA 50 off leaves [20,200]', v and v['maPeriods'] == [20, 200]
+       and pg.get_attribute('button[data-maperiod="50"]', 'aria-pressed') == 'false'
+       and pg.get_attribute('button[data-maperiod="20"]', 'aria-pressed') == 'true'
+       and pg.get_attribute('button[data-maperiod="200"]', 'aria-pressed') == 'true',
+       str(v))
+    # Zero selected: allowed, no line, note says how to bring one back.
+    pg.click('button[data-maperiod="20"]')
+    pg.click('button[data-maperiod="200"]')
+    pg.wait_for_timeout(500)
+    v = view_state(pg)
+    ok('multi-MA zero selected', v and v['maPeriods'] == []
+       and v['maPeriod'] is None and v['maLasts'] == [], str(v))
+    ok('multi-MA zero note', 'No moving average selected' in pg.inner_text('#ind-enh-note'),
+       pg.inner_text('#ind-enh-note')[:200])
 
 def check_rsi(pg, b):
     """Desk pill RSI (Dec 10, 2026): toggle off by default, strip below
@@ -743,21 +851,21 @@ def check_rsi(pg, b):
     pg.wait_for_selector('#screener-body .card[data-symbol="TSLA"]', timeout=20000)
     pg.click('#screener-body .card[data-symbol="TSLA"]')
     pg.wait_for_selector('#ind-modal.open', timeout=10000)
-    v = poll_view(pg, 52)
+    v = poll_view(pg, ytd_n('TSLA'))
     # Off by default: no strip, button unpressed.
     ok('RSI off by default',
        pg.get_attribute('button[data-enh="rsi"]', 'aria-pressed') == 'false')
     ok('RSI no strip by default', v and v['rsiLen'] is None, str(v))
-    # Turn it on: strip covers the shown 52 weeks from the first week
+    # Turn it on: strip covers the shown YTD weeks from the first week
     # (full-series computation), last value matches the independent
     # calculation, and the note carries the legend.
     pg.click('button[data-enh="rsi"]')
     pg.wait_for_timeout(500)
     v = view_state(pg)
     ok('RSI on', pg.get_attribute('button[data-enh="rsi"]', 'aria-pressed') == 'true')
-    ok('RSI 1Y len', v and v['rsiLen'] == 52, str(v))
-    ok('RSI 1Y first', v and v['rsiFirst'] == 0, str(v))
-    ok('RSI 1Y last value',
+    ok('RSI YTD len', v and v['rsiLen'] == ytd_n('TSLA'), str(v))
+    ok('RSI YTD first', v and v['rsiFirst'] == 0, str(v))
+    ok('RSI YTD last value',
        v and v['rsiLast'] is not None and abs(v['rsiLast'] - rsi_full[-1]) <= 0.05,
        f"drawn {v and v['rsiLast']} vs python {rsi_full[-1]:.2f}")
     ok('RSI strip height', v and v['rsiH'] == 56, str(v))
@@ -891,10 +999,21 @@ def check_rsi(pg, b):
     pg390.click('button[data-enh="rsi"]')
     pg390.wait_for_timeout(500)
     v = view_state(pg390)
-    ok('RSI 390px strip', v and v['rsiLen'] == 52 and v['rsiH'] == 56, str(v))
-    # IBIT 6M at 390px: the last RSI is ~26.5, so the cyan line runs
-    # right through the "30" band label's box — with the backing chip
-    # no cyan pixel may show inside the label box.
+    ok('RSI 390px strip', v and v['rsiLen'] == ytd_n('TSLA') and v['rsiH'] == 56, str(v))
+    # IBIT 6M at 390px: the last RSI sits below 30, so the cyan line
+    # runs right through the "30" band label's box — with the backing
+    # chip no cyan pixel may show inside the label box. Frozen pin
+    # (Desk review, 17 Dec 2026): serve the IBIT file sliced to the
+    # Dec 7 2026 week (RSI 26.1, below 30) instead of the live file,
+    # whose RSI will recover above 30 eventually and stale-date the
+    # premise. The twin below is computed on the same frozen slice.
+    ibit_frozen = json.load(open(weekly_file('IBIT')))
+    ibit_frozen['weeks'] = [w for w in ibit_frozen['weeks']
+                            if w['monday'] <= '2026-12-07']
+    pg390.route('**/stock-weekly-IBIT.json*',
+                lambda r: r.fulfill(status=200,
+                                    content_type='application/json',
+                                    body=json.dumps(ibit_frozen)))
     pg390.goto(BASE + '/screener.html')
     pg390.wait_for_selector('#screener-body .card[data-symbol="IBIT"]', timeout=20000)
     pg390.click('#screener-body .card[data-symbol="IBIT"]')
@@ -904,7 +1023,10 @@ def check_rsi(pg, b):
     pg390.click('button[data-enh="rsi"]')
     pg390.wait_for_timeout(500)
     v = view_state(pg390)
-    ok('RSI IBIT 6M last ~26.5', v and v['rsiLast'] is not None and abs(v['rsiLast'] - 26.48) <= 0.5, str(v))
+    ibit_rsi = rsi_wilder([w['close'] for w in ibit_frozen['weeks']])[-1]
+    ok('RSI IBIT 6M last matches twin, below 30',
+       v and v['rsiLast'] is not None and abs(v['rsiLast'] - ibit_rsi) <= 0.05
+       and v['rsiLast'] < 30, f"drawn {v and v['rsiLast']} vs python {ibit_rsi:.2f}")
     ok('RSI IBIT 30 label chip clean 390px', label_cyan(pg390, v['rsiTop'], v['rsiH'], 30) == 0, str(v))
     # 844x390 landscape with Volume + RSI + MA + Trendlines: the
     # panes shrink to 40px so the price plot keeps ~104px, and the
@@ -952,9 +1074,11 @@ def main():
         ok('toolbar Type default Candles',
            pg.get_attribute('button[data-charttype="candles"]', 'aria-pressed') == 'true')
         ok('toolbar Range buttons',
-           pg.locator('button[data-range]').count() == 4)
-        ok('toolbar Range default 1Y',
-           pg.get_attribute('button[data-range="52"]', 'aria-pressed') == 'true')
+           pg.locator('button[data-range]').count() == 5)
+        ok('toolbar Range default YTD',
+           pg.get_attribute('button[data-range="ytd"]', 'aria-pressed') == 'true')
+        ok('toolbar Range YTD first',
+           pg.evaluate("() => document.querySelector('button[data-range]').dataset.range === 'ytd'"))
         ok('toolbar Zoom gone',
            pg.locator('button[data-enh="zoom"]').count() == 0)
         # Ranges + Line/Candles on TSLA and GOLD.
@@ -966,6 +1090,8 @@ def main():
         check_rsi(pg, b)
         # MA integration (13 Dec 2026).
         check_ma(pg, b)
+        # Desk pill charts: multi-MA (16 Dec 2026).
+        check_pill_charts(pg, b)
         # 820px viewport (Site Launch saw right-edge labels overlap
         # there too): TSLA labels must still be >= 16px apart.
         pg820 = b.new_page(viewport={'width': 820, 'height': 900})
@@ -995,9 +1121,9 @@ def main():
         ok('patterns note', 'pattern hint' in note.lower(), note[:160])
         # Tooltip: tap the first pattern candle and the pill must show
         # "Pattern hint: ..." (a shape, not a prediction). The shown
-        # window is the last 52 weeks.
+        # window is the YTD weeks.
         wsT = json.load(open(weekly_file('TSLA')))['weeks']
-        ws52 = wsT[-52:]
+        ws52 = wsT[-ytd_n('TSLA'):]
         pidx = next((i for i in range(1, len(ws52)) if pattern_at(ws52, i)), None)
         if len(ws52) >= 2:
             ok('patterns candle found', pidx is not None)

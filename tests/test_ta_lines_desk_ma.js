@@ -70,8 +70,14 @@ chk('unknown type behaves as SMA',
 chk('non-finite close poisons its windows, never NaN',
   ma(W([10, 20, NaN, 40, 50]), 'sma', 3).every((v) => v === null));
 
-// Real shipped files: gold (267 weeks) and SPCX (27 weeks).
-const goldWeeks = JSON.parse(fs.readFileSync(path.join(R, 'assets/data/gold-weekly.json'), 'utf8')).weeks;
+// Real shipped files, frozen prefix (Desk review, 17 Dec 2026):
+// the live files grow weekly (268 / SPCX 28 by Dec 14), so pin the
+// weeks through the Dec 7 2026 Monday — gold 267, SPCX 27 — instead
+// of the live length. Historical weeks must not change.
+const FROZEN_LAST_MONDAY = '2026-12-07';
+const frozenWeeks = (f) => JSON.parse(fs.readFileSync(path.join(R, f), 'utf8')).weeks
+  .filter((w) => w.monday <= FROZEN_LAST_MONDAY);
+const goldWeeks = frozenWeeks('assets/data/gold-weekly.json');
 const goldCloses = goldWeeks.map((w) => w.close);
 const last = goldWeeks.length - 1;
 const meanLast = (arr, k) => arr.slice(-k).reduce((a, b) => a + b, 0) / k;
@@ -98,7 +104,7 @@ chk('gold EMA 200 last is finite',
   isFinite(goldEma200[last]), goldEma200[last]);
 chk('gold EMA 200 first value at idx 199 = mean of first 200 closes',
   close(goldEma200[199], goldCloses.slice(0, 200).reduce((a, b) => a + b, 0) / 200), goldEma200[199]);
-const spcxWeeks = JSON.parse(fs.readFileSync(path.join(R, 'assets/data/stock-weekly-SPCX.json'), 'utf8')).weeks;
+const spcxWeeks = frozenWeeks('assets/data/stock-weekly-SPCX.json');
 chk('SPCX: 27 weeks, SMA 20 last = mean of last 20 closes',
   spcxWeeks.length === 27 &&
   close(ma(spcxWeeks, 'sma', 20)[26], meanLast(spcxWeeks.map((w) => w.close), 20)),

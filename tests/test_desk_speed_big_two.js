@@ -25,31 +25,50 @@ chk('7: loadData goes through fetchWeekly, no direct weekly fetch left',
   ind.indexOf('fetchWeekly(cfg.dataUrl)') !== -1 &&
   ind.indexOf('fetch(cfg.dataUrl') === -1);
 chk('7: first fetch is cache:no-store (per-load only, never across loads)',
-  /weeklyCache\[url\] = fetch\(url, \{ cache: 'no-store' \}\)/.test(ind) &&
+  /entry\.promise = fetch\(url, \{ cache: 'no-store' \}\)/.test(ind) &&
   !/localStorage\./.test(ind));
 chk('7: failure evicts the cache entry (Retry really retries)',
-  /delete weeklyCache\[url\]; throw e;/.test(ind));
+  /if \(weeklyCache\[url\] === entry\) delete weeklyCache\[url\]; throw e;/.test(ind));
+chk('16: weekly cache expires after 15 min, 200-with-no-weeks rejected + evicted',
+  ind.indexOf('WEEKLY_CACHE_MAX_AGE_MS = 15 * 60 * 1000') !== -1 &&
+  ind.indexOf("throw new Error('no static weeks')") !== -1);
+chk('17: ta-lines cached per load, skipped while Trendlines off, fetched on turn-on',
+  ind.indexOf('function fetchTaLinesFile()') !== -1 &&
+  ind.indexOf('if (!state.cfg || !ENH.ta) return;') !== -1 &&
+  ind.indexOf("if (k === 'ta' && ENH.ta) fetchTaLines();") !== -1);
 chk('8: render patch-renders both grids, no whole-grid innerHTML left',
   scr.indexOf('patchCards(body,') !== -1 &&
   scr.indexOf('patchCards(itbody,') !== -1 &&
   scr.indexOf('body.innerHTML = list.map') === -1 &&
   scr.indexOf('itbody.innerHTML = indRows.map') === -1);
-chk('pins: screener scr19 + indicator deskta9 (fresh, beyond wr35/ta22)',
+chk('pins: screener scr19 + indicator deskta11 (desk review 16/17 cache fixes, beyond deskta10)',
   page.indexOf('assets/js/screener.js?v=scr19') !== -1 &&
-  page.indexOf('assets/js/screener-indicator-chart.js?v=deskta9') !== -1);
+  page.indexOf('assets/js/screener-indicator-chart.js?v=deskta11') !== -1);
 
 // --- (7) behavioural: fetchWeekly in a vm sandbox ---
 const fetchCalls = [];
-let failNext = false;
+let failNext = false, emptyNext = false;
+// Fake clock so the 15-min weekly expiry is testable without waiting.
+let fakeNow = Date.now();
+const RealDate = Date;
+function FakeDate(...a) { return a.length ? new RealDate(...a) : new RealDate(fakeNow); }
+FakeDate.now = () => fakeNow;
+FakeDate.parse = RealDate.parse;
+FakeDate.UTC = RealDate.UTC;
+FakeDate.prototype = RealDate.prototype;
 const docStub = { addEventListener() {}, documentElement: { getAttribute: () => 'dark' },
   getElementById: () => null, querySelectorAll: () => [], querySelector: () => null,
   createElement: () => ({ appendChild() {}, setAttribute() {}, style: {} }),
   createTextNode: () => ({}), body: { appendChild() {} } };
 const winInd = { addEventListener() {}, psC: (d) => d, document: docStub };
-const sbInd = { window: winInd, document: docStub, console,
+const sbInd = { window: winInd, document: docStub, console, Date: FakeDate,
   fetch: (url, opts) => {
     fetchCalls.push([String(url), opts && opts.cache]);
     if (failNext) { failNext = false; return Promise.resolve({ ok: false, json: () => Promise.resolve({}) }); }
+    if (emptyNext) { emptyNext = false; return Promise.resolve({ ok: true, json: () => Promise.resolve({ weeks: [] }) }); }
+    if (String(url).indexOf('ta-lines-desk') !== -1) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ TSLA: { levels: [1], sloped: [] } }) });
+    }
     return Promise.resolve({ ok: true, json: () => Promise.resolve({ weeks: [1], url: String(url) }) });
   } };
 vm.createContext(sbInd); vm.runInContext(ind, sbInd);
@@ -147,6 +166,35 @@ async function main() {
   chk('7: failed fetch rejects, is evicted, retry refetches',
     threw && g.url.indexOf('gold') !== -1 &&
     fetchCalls.filter((x) => x[0].indexOf('gold') !== -1).length === 2, fetchCalls);
+  // (16) still cached at 14 min, refetched once past 15 min.
+  fakeNow += 14 * 60 * 1000;
+  await fetchWeekly(u1);
+  chk('16: weekly entry still cached at 14 min',
+    fetchCalls.filter((x) => x[0] === u1).length === 1, fetchCalls);
+  fakeNow += 2 * 60 * 1000;
+  const c2 = await fetchWeekly(u1);
+  chk('16: weekly entry refetched after 15-min expiry',
+    fetchCalls.filter((x) => x[0] === u1).length === 2 && c2 !== c, fetchCalls);
+  // (16) a 200 with no weeks rejects, is not cached, retry refetches.
+  emptyNext = true;
+  let emptyThrew = false;
+  try { await fetchWeekly('assets/data/stock-weekly-MU.json?v=20261210'); } catch (e) { emptyThrew = true; }
+  const muW = await fetchWeekly('assets/data/stock-weekly-MU.json?v=20261210');
+  chk('16: 200 with no weeks rejects, evicted, retry refetches',
+    emptyThrew && muW.weeks.length === 1 &&
+    fetchCalls.filter((x) => x[0].indexOf('MU') !== -1).length === 2, fetchCalls);
+  // (17) ta-lines file fetched once per load, shared object; a
+  // failure is evicted so the next turn-on retries.
+  const fetchTaLinesFile = winInd.IndicatorChart.fetchTaLinesFile;
+  chk('17: fetchTaLinesFile exported for the harness', typeof fetchTaLinesFile === 'function');
+  failNext = true;
+  let taThrew = false;
+  try { await fetchTaLinesFile(); } catch (e) { taThrew = true; }
+  const [t1, t2] = await Promise.all([fetchTaLinesFile(), fetchTaLinesFile()]);
+  const t3 = await fetchTaLinesFile();
+  chk('17: ta-lines failure evicted, success cached once per load',
+    taThrew && t1 === t2 && t2 === t3 && t1.TSLA.levels.length === 1 &&
+    fetchCalls.filter((x) => x[0].indexOf('ta-lines-desk') !== -1).length === 2, fetchCalls);
 
   // (8) first render creates nodes; unchanged re-render keeps them.
   const body = new FakeEl('div'); body.id = 'screener-body';

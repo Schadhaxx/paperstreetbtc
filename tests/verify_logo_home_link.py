@@ -5,6 +5,12 @@ same colours/layout). Screenshots at 390px before/after."""
 import json, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 
+# Ports (Desk review, 17 Dec 2026): honour $PORT within 8781-8784;
+# branch on $PORT, main on $PORT+1 (default 8783/8784).
+PORT = int(os.environ.get("PORT", "8783"))
+if PORT not in (8781, 8782, 8783):
+    raise SystemExit(f"REFUSING: PORT={PORT} must be 8781-8783 (main uses PORT+1, max 8784)")
+MAIN_PORT = PORT + 1
 BRANCH_DIR = "/home/hatch/workspace/ps-logo-link"
 MAIN_DIR = "/tmp/ps-logo-main"
 SHOTS = "/home/hatch/workspace/your_files/logo-link-shots"
@@ -34,7 +40,7 @@ def check(page, url, logo_sel, expect_href_suffix, label):
     with page.expect_navigation(wait_until="domcontentloaded", timeout=10000):
         logo.click()
     out["after_click_url"] = page.url
-    out["lands_home"] = page.url.rstrip("/").endswith("index.html") or page.url.rstrip("/").endswith(":8001") or page.url.rstrip("/").endswith(":8002")
+    out["lands_home"] = page.url.rstrip("/").endswith("index.html") or page.url.rstrip("/").endswith(f":{PORT}") or page.url.rstrip("/").endswith(f":{MAIN_PORT}")
     return out
 
 def shot(page, url, path, width):
@@ -44,7 +50,7 @@ def shot(page, url, path, width):
     page.screenshot(path=path)
 
 results = []
-servers = [serve(8001, BRANCH_DIR), serve(8002, MAIN_DIR)]
+servers = [serve(PORT, BRANCH_DIR), serve(MAIN_PORT, MAIN_DIR)]
 time.sleep(1)
 try:
     with sync_playwright() as p:
@@ -52,17 +58,17 @@ try:
         # desktop + 390px checks on the branch
         for width in (1280, 390):
             pg = b.new_page(viewport={"width": width, "height": 900})
-            results.append(check(pg, "http://127.0.0.1:8001/clock/index.html", "a.brand",
+            results.append(check(pg, f"http://127.0.0.1:{PORT}/clock/index.html", "a.brand",
                                  "index.html", f"clock {width}px"))
-            results.append(check(pg, "http://127.0.0.1:8001/screener.html", "a.brand-row",
+            results.append(check(pg, f"http://127.0.0.1:{PORT}/screener.html", "a.brand-row",
                                  "index.html", f"screener {width}px"))
             pg.close()
         # before/after screenshots at 390px
         pg = b.new_page(viewport={"width": 390, "height": 900})
-        shot(pg, "http://127.0.0.1:8002/clock/index.html", f"{SHOTS}/clock-before-390.png", 390)
-        shot(pg, "http://127.0.0.1:8001/clock/index.html", f"{SHOTS}/clock-after-390.png", 390)
-        shot(pg, "http://127.0.0.1:8002/screener.html", f"{SHOTS}/screener-before-390.png", 390)
-        shot(pg, "http://127.0.0.1:8001/screener.html", f"{SHOTS}/screener-after-390.png", 390)
+        shot(pg, f"http://127.0.0.1:{MAIN_PORT}/clock/index.html", f"{SHOTS}/clock-before-390.png", 390)
+        shot(pg, f"http://127.0.0.1:{PORT}/clock/index.html", f"{SHOTS}/clock-after-390.png", 390)
+        shot(pg, f"http://127.0.0.1:{MAIN_PORT}/screener.html", f"{SHOTS}/screener-before-390.png", 390)
+        shot(pg, f"http://127.0.0.1:{PORT}/screener.html", f"{SHOTS}/screener-after-390.png", 390)
         pg.close()
         b.close()
 finally:

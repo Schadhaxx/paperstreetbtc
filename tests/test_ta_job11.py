@@ -334,8 +334,8 @@ def main():
         chk('Max daily: badge counts 8 drawings (BB+6 MA+RSI, no trendlines on Max)', m['badge'] == '8', 'badge=%s' % m['badge'])
         chk('Max daily: subtitle counts %d daily candles' % n_max_daily(),
             ('%d daily candles' % n_max_daily()) in pg.inner_text('#bcRr'), repr(pg.inner_text('#bcRr'))[:200])
-        chk('Max daily: subtitle starts at the first close (Aug 18, $0.07)',
-            'Aug 18' in pg.inner_text('#bcRr') and '($0.07)' in pg.inner_text('#bcRr'),
+        chk('Max daily: subtitle starts at the first open (Aug 18, open $0.07; item 9)',
+            'Aug 18' in pg.inner_text('#bcRr') and '(open $0.07)' in pg.inner_text('#bcRr'),
             repr(pg.inner_text('#bcRr'))[:200])
         pick_size(pg, 'weekly')
         chk('Max: Weekly pick shows the Weekly pill', pill_label(pg) == 'Candles · Weekly', repr(pill_label(pg)))

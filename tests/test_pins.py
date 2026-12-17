@@ -10,7 +10,7 @@ handback/, proposals/, worker/) and asserts:
    (keyed by its resolved repo-relative PATH, not its basename — r1
    review fix c) carries the same ?v= value. The invariant is PER FILE,
    not per prefix — the et/cr prefixes are shared across different
-   files (et.js et2, s5.js et4, compare.js et36; nav.css cr030, ui5.js
+   files (et.js et3, s5.js et4, compare.js et36; nav.css cr030, ui5.js
    cr015), so grouping by prefix would false-positive.
 2. Loader/panel pairs match: btcchart.js and btcchart-panel.js share
    the same wr pin (the panel is lazy-loaded by the loader's pin).
@@ -114,8 +114,8 @@ else:
 # wr33. Synthetic PINS_ROOT trees (the selftest) use their own pins and
 # are exempt, like the changed-JS check below.
 if not os.environ.get('PINS_ROOT'):
-    chk("btcchart wr pin is wr35 (TA Stage 2, 16 Dec 2026)",
-        set(wr) == {'wr35'} and set(wrp) == {'wr35'},
+    chk("btcchart wr pin is wr36 (desk pill charts + tlCandleIndices must-fix, 16 Dec 2026)",
+        set(wr) == {'wr36'} and set(wrp) == {'wr36'},
         (sorted(wr), sorted(wrp)))
 
 # (4) each *_V constant defined exactly once across shipped JS
