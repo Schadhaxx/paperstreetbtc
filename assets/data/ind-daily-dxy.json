@@ -1,11 +1,11 @@
 {
   "source": "Yahoo DX-Y.NYB unadjusted daily closes",
-  "asOf": "2026-12-15",
-  "asOfLabel": "15 Dec 2026",
+  "asOf": "2026-12-16",
+  "asOfLabel": "16 Dec 2026",
   "unit": "pts",
   "basis": "launch",
   "firstSession": "2026-01-02",
-  "note": "Daily closes since launch. First session 2 Jan 2026. Unadjusted Yahoo closes, ET dates for stocks, UTC dates for indicators. Latest completed session 15 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
+  "note": "Daily closes since launch. First session 2 Jan 2026. Unadjusted Yahoo closes, ET dates for stocks, UTC dates for indicators. Latest completed session 16 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
   "days": [
     {
       "date": "2026-01-02",
@@ -965,7 +965,11 @@
     },
     {
       "date": "2026-12-15",
-      "close": 105.81
+      "close": 105.72
+    },
+    {
+      "date": "2026-12-16",
+      "close": 106.59
     }
   ]
 }
