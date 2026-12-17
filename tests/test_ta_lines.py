@@ -70,6 +70,8 @@ import json
 import math
 import os
 import sys
+import tempfile
+import urllib.error
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "tools"))
@@ -598,6 +600,33 @@ def test_workflow_file():
     chk("workflow never force-pushes",
         "push --force" not in text and "push -f" not in text
         and "push --force-with-lease" not in text)
+    # S3-2 tightening (16 Dec 2026): the on: block is EXACTLY the
+    # hourly schedule + manual dispatch — no other trigger (the old
+    # nice-to-have wording said "only workflow_call", from before
+    # the live design of 21 Nov 2026 made it schedule+dispatch; the
+    # tightening intent is the exact-trigger assertion). And every
+    # git push in the file targets HEAD:data, never main.
+    on_block = []
+    in_on = False
+    for line in text.splitlines():
+        if line.rstrip() == "on:":
+            in_on = True
+            continue
+        if in_on:
+            if line and not line[0].isspace():
+                break
+            on_block.append(line)
+    triggers = sorted({ln.strip().rstrip(":").split(":")[0]
+                       for ln in on_block
+                       if ln.startswith("  ") and not ln.startswith("    ")
+                       and ln.strip() and not ln.strip().startswith("-")})
+    chk("workflow on: is exactly schedule + workflow_dispatch",
+        triggers == ["schedule", "workflow_dispatch"], str(triggers))
+    pushes = [ln.strip() for ln in text.splitlines()
+              if "git push" in ln and not ln.strip().startswith("#")]
+    chk("workflow push ref is HEAD:data (and only that)",
+        len(pushes) == 1 and "git push -q origin HEAD:data" in pushes[0]
+        and "HEAD:main" not in text, str(pushes))
 
 
 # ---------------------------------------------------------------- replay gate
@@ -952,6 +981,211 @@ def test_build_end_to_end():
         str(doc["timeframes"]["1d"]["lastClose"]))
 
 
+
+def test_stage2_nice_to_haves():
+    """S3-1..S3-5 + S3-2 test gaps (16 Dec 2026)."""
+    # S3-1: non-finite ATR is missing, not a scale.
+    bars = [bar(i * 3600000, 100, 101, 99, 100) for i in range(30)]
+    real_atr = TL.atr
+    try:
+        for bad in (float("nan"), float("inf"), -float("inf"), 0.0, None):
+            TL.atr = lambda b, period=TL.ATR_PERIOD, v=bad: v
+            chk(f"compute_tf: ATR {bad} -> None",
+                TL.compute_tf(bars) is None)
+    finally:
+        TL.atr = real_atr
+
+    # S3-3: shared sanitizer — finite, >0, dedupe (last wins), sorted,
+    # short/junk rows dropped.
+    rows = [[2000, 90, 110, 100, 105, 1.0],
+            [1000, 90, 110, 100, 100],
+            [2000, 91, 111, 101, 106],          # dupe ts, last wins
+            [3000, 90, 110, 100, float("nan")],  # non-finite close
+            [4000, 90, 110, 100, -5],            # non-positive
+            [5000, 90, 110],                     # short row
+            "junk", None,
+            [6000, 90, float("inf"), 100, 100]]
+    clean = TL.sanitize_coinbase_rows(rows)
+    chk("sanitizer keeps only clean deduped ascending bars",
+        [b[0] for b in clean] == [1000000, 2000000]
+        and clean[1][4] == 106.0, str(clean))
+    chk("daily_from_ohlc_rows shares the sanitizer",
+        TL.daily_from_ohlc_rows(rows) == clean)
+
+    # S3-4 + S3-2 hysteresis: a flipped incumbent keeps the bonus.
+    # Prev support at 100; now the same line is resistance at 100
+    # (score 1.0) vs a challenger at 110 scoring 1.10 — without the
+    # flip bonus the challenger ranks first, with it (x1.15) the
+    # flipped incumbent does.
+    flipped = {"kind": "resistance", "price": 100.0, "score": 1.0,
+               "touches": 3, "distAtr": 1.0, "held": False}
+    challenger = {"kind": "resistance", "price": 110.0, "score": 1.10,
+                  "touches": 3, "distAtr": 1.0, "held": False}
+    prev = [{"kind": "support", "price": 100.0, "score": 1.0}]
+    ranked = TL.hysteresis_rank([challenger, flipped], prev, 1.0,
+                                lambda l: l["price"])
+    chk("hysteresis: flipped line keeps the bonus (same line)",
+        ranked[0] is flipped, str(ranked))
+    # Same-kind incumbent still boosted; far line is not an incumbent.
+    far = {"kind": "resistance", "price": 130.0, "score": 1.10,
+           "touches": 3, "distAtr": 1.0, "held": False}
+    ranked2 = TL.hysteresis_rank([far, flipped], prev, 1.0,
+                                 lambda l: l["price"])
+    chk("hysteresis: far challenger gets no bonus, incumbent holds",
+        ranked2[0] is flipped, str(ranked2))
+    chk("hysteresis: no prev -> order unchanged",
+        TL.hysteresis_rank([challenger, flipped], None, 1.0,
+                           lambda l: l["price"])[0] is challenger)
+
+    # S3-2 comparative layer: near-duplicate dropped, far line kept;
+    # separation hysteresis keeps a merged pair merged to 1.15 ATR
+    # only when exactly one side is the incumbent.
+    a = {"kind": "support", "price": 100.0, "score": 3.0}
+    b = {"kind": "support", "price": 100.8, "score": 2.0}
+    c = {"kind": "support", "price": 103.0, "score": 1.0}
+    kept = TL.comparative_filter([a, b, c], 1.0)
+    chk("comparative: within-1-ATR duplicate dropped, far kept",
+        kept == [a, c], str(kept))
+    b2 = {"kind": "support", "price": 101.1, "score": 2.0}
+    chk("comparative: 1.1 ATR apart, no prev -> both kept",
+        TL.comparative_filter([a, b2], 1.0) == [a, b2])
+    prev_a = [{"kind": "support", "price": 100.0, "score": 3.0}]
+    chk("comparative: merged pair stays merged at 1.1 ATR (one incumbent)",
+        TL.comparative_filter([a, b2], 1.0, prev_a) == [a])
+    prev_both = [dict(a), dict(b2)]
+    chk("comparative: both displayed before -> 1.1 ATR stays split",
+        TL.comparative_filter([a, b2], 1.0, prev_both) == [a, b2])
+
+    # S3-5: unbroken over the whole history of the level. Support
+    # touched at bars 5/10/15, closed through at bar 12, reclaimed
+    # by the last close: kind is support again but broken, and the
+    # raw score carries NO unbroken bonus.
+    bars2 = [bar(i * 3600000, 100, 100.5, 99.5, 100) for i in range(20)]
+    bars2[12] = bar(12 * 3600000, 99, 99.5, 98.5, 99.0)  # close < 100.03-0.25
+    pivs = [(5, 100.0, "low"), (10, 100.2, "low"), (15, 99.9, "low")]
+    lv = TL.cluster_levels(bars2, pivs, 1.0, 101.0)
+    chk("unbroken: broken-then-reclaimed support is broken",
+        len(lv) == 1 and lv[0]["kind"] == "support"
+        and lv[0]["broken"] is True, str(lv))
+    if lv:
+        exp = (TL.TOUCH_WEIGHT * sum(1.0 / i for i in range(1, 4))
+               + 0.5 ** (4 / 100))  # no +1 unbroken bonus
+        chk("unbroken: reclaimed level scores without the bonus",
+            abs(lv[0]["rawScore"] - round(exp, 3)) < 0.001,
+            str(lv[0]["rawScore"]))
+    # A close through the level BEFORE its first touch does not count.
+    bars3 = [bar(i * 3600000, 100, 100.5, 99.5, 100) for i in range(20)]
+    bars3[2] = bar(2 * 3600000, 99, 99.5, 98.5, 99.0)
+    lv3 = TL.cluster_levels(bars3, pivs, 1.0, 101.0)
+    chk("unbroken: pre-first-touch close does not break the level",
+        len(lv3) == 1 and lv3[0]["broken"] is False, str(lv3))
+    # Resistance mirror: closed above, then back below.
+    bars4 = [bar(i * 3600000, 100, 100.5, 99.5, 100) for i in range(20)]
+    bars4[12] = bar(12 * 3600000, 101, 101.5, 100.5, 101.0)
+    pivs_r = [(5, 100.0, "high"), (10, 100.2, "high"), (15, 99.9, "high")]
+    lv4 = TL.cluster_levels(bars4, pivs_r, 1.0, 99.0)
+    chk("unbroken: broken-then-rejected resistance is broken",
+        len(lv4) == 1 and lv4[0]["kind"] == "resistance"
+        and lv4[0]["broken"] is True, str(lv4))
+
+
+def test_fetch_retries_and_main_no_write():
+    """S3-2: 429/timeout retries; main() writes nothing on fetch fail."""
+    real_urlopen = TL.urllib.request.urlopen
+    real_sleep = TL.time.sleep
+    sleeps = []
+    TL.time.sleep = lambda s: sleeps.append(s)
+
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b"[1, 2]"
+
+    # json.load reads via .read() on the response object.
+    calls = {"n": 0}
+
+    def flaky(req, timeout=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise urllib.error.HTTPError(req.full_url, 429, "rate", {}, None)
+        if calls["n"] == 2:
+            raise urllib.error.URLError("timed out")
+        return Resp()
+
+    try:
+        TL.urllib.request.urlopen = flaky
+        chk("fetch: 429 then timeout then success",
+            TL.fetch("https://example.invalid/x") == [1, 2]
+            and calls["n"] == 3, str(calls))
+        chk("fetch: backoff sleeps are 5s then 15s",
+            sleeps == [5, 15], str(sleeps))
+
+        def always_429(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 429, "rate", {}, None)
+
+        TL.urllib.request.urlopen = always_429
+        sleeps.clear()
+        try:
+            TL.fetch("https://example.invalid/x", tries=4)
+            raised = False
+        except urllib.error.HTTPError:
+            raised = True
+        chk("fetch: persistent 429 raises after 4 tries",
+            raised and sleeps == [5, 15, 30], str(sleeps))
+    finally:
+        TL.urllib.request.urlopen = real_urlopen
+        TL.time.sleep = real_sleep
+
+    # main() no-write on fetch failure: no new file, and an existing
+    # file is left byte-identical.
+    real_fetch_1h = TL.fetch_1h
+    TL.fetch_1h = lambda hours=720: (_ for _ in ()).throw(
+        urllib.error.URLError("down"))
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            out = os.path.join(td, "ta-lines.json")
+            rc = TL.main(["--live", "--out", out])
+            chk("main: fetch fail -> exit 1, no output file",
+                rc == 1 and not os.path.exists(out)
+                and not os.path.exists(out + ".tmp"), str(rc))
+            with open(out, "w") as f:
+                f.write("sentinel")
+            rc = TL.main(["--live", "--out", out])
+            chk("main: fetch fail leaves existing output untouched",
+                rc == 1 and open(out).read() == "sentinel", str(rc))
+    finally:
+        TL.fetch_1h = real_fetch_1h
+
+    # S3-3 integration: a dirty --fixture file is sanitized like live
+    # data (dupes/non-finite/negative dropped) and still builds.
+    with tempfile.TemporaryDirectory() as td:
+        hourly = []
+        base = 1700000000
+        for i in range(200):
+            c = 60000 + (i % 17) * 10
+            hourly.append([base + i * 3600, c - 50, c + 50, c, c + 5, 1.0])
+        hourly.append(hourly[10][:])                    # duplicate
+        hourly.append([base + 999 * 3600, 1, 2, 1, float("nan")])
+        hourly.append([base + 998 * 3600, 1, 2, 1, -10])
+        daily = []
+        for i in range(60):
+            c = 60000 + (i % 13) * 20
+            daily.append([base - (60 - i) * 86400, c - 100, c + 100, c, c + 10])
+        fx = os.path.join(td, "fx.json")
+        dfx = os.path.join(td, "dfx.json")
+        out = os.path.join(td, "out.json")
+        json.dump({"candles": hourly}, open(fx, "w"))
+        json.dump({"candles": daily}, open(dfx, "w"))
+        rc = TL.main(["--fixture", fx, "--daily-fixture", dfx,
+                      "--out", out, "--now", "2026-12-16T00:00:00Z"])
+        chk("main --fixture: dirty rows sanitized, build succeeds",
+            rc == 0 and os.path.exists(out), str(rc))
+
 def main():
     test_atr()
     test_agg4h()
@@ -966,6 +1200,8 @@ def main():
     test_validate()
     test_validate_all_timeframes()
     test_workflow_file()
+    test_stage2_nice_to_haves()
+    test_fetch_retries_and_main_no_write()
     test_build_end_to_end()
     test_replay()
     print("TA LINES: " + ("PASS (%d checks)" % N if not FAILS

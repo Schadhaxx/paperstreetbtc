@@ -114,6 +114,27 @@ MIN_TOUCHES = 2          # a displayed level needs at least 2 tests. A
 MAX_LEVELS = 3           # caps per timeframe
 MAX_SLOPED = 2
 SLOPE_MAX_ATR = 0.25     # sane slope: at most 0.25 ATR of price per candle
+# S3-6 evaluation (16 Dec 2026, the three 1h fixtures in
+# tests/fixtures/ta/, 721 bars each; decision: KEEP k=3 and the 0.25
+# cap, no volume/rejection weighting):
+#  - k=5 pivots on 1h: pivot count falls 141->91 / 148->90 / 138->85
+#    and the ranked level set gets THINNER, not cleaner — selloff
+#    3 ranked levels -> 2, uptrend 3 -> 1 (before the side
+#    guarantee), range keeps 3 but with different prices; the sloped
+#    picks change on all three windows. No fixture shows a benefit
+#    that offsets losing tested levels, so PIVOT_K stays 3.
+#  - Tighter slope cap: caps of 0.15 and 0.10 ATR/candle change the
+#    ranked sloped pair on NONE of the three fixtures (the ranked
+#    lines already sit at |slope| <= 0.08 ATR/candle; the cap is a
+#    sanity bound, not the selector). A 0.05 cap does bite and
+#    replaces a ranked selloff support with a far resistance — a
+#    regression. So the cap stays 0.25.
+#  - Volume weighting: the bar tuple carries no volume (the fetch
+#    sanitizer drops it, agg4h would need it plumbed through, and
+#    only one of the three fixtures even has a volume column), and
+#    rejection-size weighting is untested against the replay gate.
+#    Either is a scoring change that needs its own replay evidence;
+#    not adopted on a guess.
 SLOPE_MIN_SPAN = 10      # anchor pivots must be >= 10 candles apart
 SLOPE_TOUCH_TOL_ATR = 0.5  # a pivot touches a sloped line within this (ATR)
 SLOPE_MIN_TOUCHES = 3
@@ -187,6 +208,30 @@ def fetch(u, tries=4):
             time.sleep([5, 15, 30][min(i, 2)])
 
 
+def sanitize_coinbase_rows(rows):
+    """Shared Coinbase-row sanitizer (S3-3, 16 Dec 2026): rows are
+    [time_s, low, high, open, close, ...]; keep only rows with at
+    least 5 fields, all finite numbers, and positive OHLC; dedupe by
+    timestamp (last row wins, as overlapping fetch windows repeat the
+    edge candle); return ascending [(t_ms, o, h, l, c), ...]. The
+    live fetch paths, the daily-OHLC fixture reader and the --fixture
+    path all go through here, so a dirty fixture is cleaned exactly
+    like live data instead of crashing or skewing the levels."""
+    seen = {}
+    for r in rows or []:
+        if not isinstance(r, (list, tuple)) or len(r) < 5:
+            continue
+        t, lo, hi, o, c = r[0], r[1], r[2], r[3], r[4]
+        if not all(isinstance(x, (int, float)) and math.isfinite(x)
+                   for x in (t, lo, hi, o, c)):
+            continue
+        if c <= 0 or o <= 0 or hi <= 0 or lo <= 0:
+            continue
+        seen[int(t) * 1000] = (int(t) * 1000, float(o), float(hi),
+                               float(lo), float(c))
+    return [seen[t] for t in sorted(seen)]
+
+
 def fetch_1h(hours=720, end=None):
     """Coinbase 1h candles, newest-first API, paginated in 300-candle
     windows (the API caps at 300 rows per request). Returns ascending
@@ -209,24 +254,12 @@ def fetch_1h(hours=720, end=None):
                                          end=end_s))
         if not isinstance(rows, list):
             raise RuntimeError("Coinbase 1h: unexpected response")
-        for r in rows:
-            if len(r) < 5:
-                continue
-            t, lo, hi, o, c = r[0], r[1], r[2], r[3], r[4]
-            if not all(isinstance(x, (int, float)) and math.isfinite(x)
-                       for x in (t, lo, hi, o, c)):
-                continue
-            if c <= 0 or o <= 0 or hi <= 0 or lo <= 0:
-                continue
-            out.append((int(t) * 1000, float(o), float(hi), float(lo),
-                        float(c)))
+        out.extend(rows)
         remaining -= n
         win_end = win_start
-    # Dedupe by timestamp (window edges overlap by one candle) and sort.
-    seen = {}
-    for bar in out:
-        seen[bar[0]] = bar
-    return [seen[t] for t in sorted(seen)]
+    # Shared sanitizer: finite, >0, dedupe by timestamp (window edges
+    # overlap by one candle), ascending.
+    return sanitize_coinbase_rows(out)
 
 
 def agg4h(hourly):
@@ -277,43 +310,17 @@ def fetch_daily(days=730, end=None):
                                          end=end_s))
         if not isinstance(rows, list):
             raise RuntimeError("Coinbase daily: unexpected response")
-        for r in rows:
-            if len(r) < 5:
-                continue
-            t, lo, hi, o, c = r[0], r[1], r[2], r[3], r[4]
-            if not all(isinstance(x, (int, float)) and math.isfinite(x)
-                       for x in (t, lo, hi, o, c)):
-                continue
-            if c <= 0 or o <= 0 or hi <= 0 or lo <= 0:
-                continue
-            out.append((int(t) * 1000, float(o), float(hi), float(lo),
-                        float(c)))
+        out.extend(rows)
         remaining -= n
         win_end = win_start
-    # Dedupe by timestamp (window edges overlap by one candle) and sort.
-    seen = {}
-    for bar in out:
-        seen[bar[0]] = bar
-    return [seen[t] for t in sorted(seen)]
+    return sanitize_coinbase_rows(out)
 
 
 def daily_from_ohlc_rows(rows):
     """Daily bars from real Coinbase daily rows ([t, lo, hi, o, c, ...]
     or [t, lo, hi, o, c]), as saved in tests/fixtures/ta/btc-daily-ohlc.json.
     Same sanitizer as the live path (finite, >0, dedupe, ascending)."""
-    seen = {}
-    for r in rows:
-        if len(r) < 5:
-            continue
-        t, lo, hi, o, c = r[0], r[1], r[2], r[3], r[4]
-        if not all(isinstance(x, (int, float)) and math.isfinite(x)
-                   for x in (t, lo, hi, o, c)):
-            continue
-        if c <= 0 or o <= 0 or hi <= 0 or lo <= 0:
-            continue
-        seen[int(t) * 1000] = (int(t) * 1000, float(o), float(hi),
-                               float(lo), float(c))
-    return [seen[t] for t in sorted(seen)]
+    return sanitize_coinbase_rows(rows)
 
 
 def daily_from_closes(path, days=730):
@@ -426,7 +433,23 @@ def cluster_levels(bars, pivs, atr_v, last_close):
         age = last_i - last_touch_i
         n_low = sum(1 for p in mem if p[2] == "low")
         native = "support" if n_low * 2 >= touches else "resistance"
-        broken = False
+        # S3-5 (16 Dec 2026): "unbroken" is checked over the whole
+        # history of the level — every close from its first touch
+        # onward — not only the last close. A support that was closed
+        # through by more than the break buffer and later reclaimed
+        # is broken (no unbroken bonus) even though it is support
+        # again now; the KIND still follows the last close (a level
+        # below price is support now, whatever it was before).
+        # Closes before the first touch do not count: the level did
+        # not exist yet, and price necessarily traded on the far side
+        # of most levels before they formed.
+        first_touch_i = mem[0][0]
+        if native == "support":
+            broken = any(bars[i][4] < price - buf
+                         for i in range(first_touch_i, len(bars)))
+        else:
+            broken = any(bars[i][4] > price + buf
+                         for i in range(first_touch_i, len(bars)))
         kind = native
         if native == "support" and last_close < price - buf:
             kind = "resistance"
@@ -521,8 +544,8 @@ def hysteresis_rank(cands, prev, atr_v, match_price, match_extra=None):
     """Hysteresis (replay trigger A): a line that was in the previous
     run's set keeps its place unless a challenger beats it by more than
     HYST_BONUS. Implemented as a ranking bonus for incumbents: a
-    candidate matching a previous line (same kind, price within
-    HYST_MATCH_ATR, plus match_extra when given) ranks with
+    candidate matching a previous line (price within HYST_MATCH_ATR,
+    plus match_extra when given) ranks with
     score * (1 + HYST_BONUS). The output score stays the true score;
     lines kept only because of the bonus are marked held=True by the
     caller. Returns the candidates re-ranked by boosted score."""
@@ -538,9 +561,12 @@ def hysteresis_rank(cands, prev, atr_v, match_price, match_extra=None):
 
 
 def _matches_prev(cand, prev, atr_v, match_price, match_extra=None):
+    # S3-4 (16 Dec 2026): kind-agnostic, aligned with the replay
+    # matcher (_match_levels in tests/test_ta_lines.py) and with
+    # _is_incumbent above — a line that flipped support<->resistance
+    # on a close-based break is the SAME line, so it keeps the
+    # hysteresis (flip) bonus instead of competing as a newcomer.
     for p in prev:
-        if p["kind"] != cand["kind"]:
-            continue
         if abs(match_price(p) - match_price(cand)) > HYST_MATCH_ATR * atr_v:
             continue
         if match_extra is not None and not match_extra(p, cand, atr_v):
@@ -800,6 +826,14 @@ def sloped_lines(bars, pivs, atr_v, last_close):
                        + (0.0 if broken else UNBROKEN_BONUS))
                 dist_atr = abs(price_now - last_close) / atr_v
                 eff = raw * 0.5 ** (dist_atr / DIST_HALF_LIFE_ATR)
+                # CONTRACT (Stage 4 note, 16 Dec 2026): slope is
+                # price per CANDLE INDEX of this timeframe
+                # (price = anchor.price + slope * (i - i_anchor)).
+                # Consumers must draw in index space over an
+                # explicit candle array, never wall-clock: a hole in
+                # the candle list is one index step, however long it
+                # lasted. The browser side is tlCandleIndices /
+                # tlDrawSloped in assets/js/btcchart-ta.js.
                 cands.append({
                     "kind": out_kind,
                     "slope": round(slope, 4),
@@ -897,7 +931,10 @@ def _compute_tf_full(bars, prev=None):
     if len(bars) < ATR_PERIOD + 2 * PIVOT_K + 2:
         return None, None
     a = atr(bars)
-    if a is None or a <= 0:
+    # S3-1 (16 Dec 2026): a non-finite ATR (NaN/inf from a dirty bar)
+    # is missing data, not a usable scale — NaN comparisons are all
+    # False, so a plain `a <= 0` let NaN through into every score.
+    if a is None or not math.isfinite(a) or a <= 0:
         return None, None
     last_close = bars[-1][4]
     pivs = pivots(bars)
@@ -1052,13 +1089,10 @@ def main(argv=None):
             with open(args.fixture) as f:
                 fx = json.load(f)
             rows = fx["candles"] if isinstance(fx, dict) else fx
-            hourly = []
-            for r in rows:
-                t, lo, hi, o, c = r[0], r[1], r[2], r[3], r[4]
-                hourly.append((int(t) * 1000, float(o), float(hi),
-                               float(lo), float(c)))
-            hourly.sort(key=lambda b: b[0])
-            hourly = hourly[-args.hours:]
+            # S3-3: the fixture path shares the live sanitizer
+            # (finite, >0, dedupe, ascending) — a dirty fixture row
+            # is dropped, not crashed on or silently kept.
+            hourly = sanitize_coinbase_rows(rows)[-args.hours:]
         elif args.live:
             hourly = fetch_1h(hours=args.hours)
             # Fix 2/3: real daily OHLC (incl. the forming day, so the 1d
