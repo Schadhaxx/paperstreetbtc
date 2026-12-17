@@ -18,6 +18,15 @@ STRK and STRD in a separate table — the parser reads ONLY the STRC
 daily table (the quarterly table has neither Record Date nor Payment
 Date headers), and this tool compares STRC only.
 
+January 2027 changed the format (8-K filed Dec 15, 2026,
+mstr-20261215.htm): one Record Date | Payment Date pair with four
+per-series Cash Dividend Per Share columns side by side (the "Cash
+Dividend Per Share" header sits in its own row above the series
+tickers), split across two tables (Jan 1-25, then Jan 26-31 plus the
+total line). The parser reads ONLY the STRC column of that layout and
+merges rows across both tables; the other series' columns are never
+read, compared, or reported. The December layout still parses.
+
 Finder: pull the submissions feed, walk recent 8-Ks (last 60 days by
 default) newest-first, take the first one containing a "Cash Dividend
 Declaration" table for the target month. No 8-K with the table is a
@@ -70,6 +79,7 @@ skips the vendor cross-check.
 import argparse
 import datetime as dt
 import gzip
+import html as html_lib
 import html.parser
 import json
 import os
@@ -232,31 +242,111 @@ def _parse_amount(text):
         return None
 
 
+def parse_dividend_rate(html, year, month):
+    """The STRC regular dividend rate per annum stated in the filing's
+    rate announcement for (year, month), as a float percent (12.0 for
+    January 2027), or None when the filing states no such rate. Reads
+    only the STRC rate sentence."""
+    text = ' '.join(html_lib.unescape(
+        re.sub(r'<[^>]+>', ' ', html)).split())
+    # EDGAR filings use curly quotes (&#8220;STRC&#8221;).
+    text = text.replace('\u201c', '"').replace('\u201d', '"')
+    month_name = [name for name, num in MONTHS.items() if num == month][0]
+    m = re.search(
+        r'STRC"\) for dividends with record dates from %s \d{1,2}, %d '
+        r'through %s \d{1,2}, %d at ([\d]+(?:\.\d+)?)%%'
+        % (month_name, year, month_name, year), text)
+    if not m:
+        return None
+    return float(m.group(1))
+
+
 def parse_declaration_table(html, year, month):
     """Parse the STRC daily declaration table for (year, month) from
     8-K HTML. Returns (rows, total_cents): rows is a sorted list of
     (record_date, pay_date, amount_cents); total_cents is the 8-K's own
-    stated monthly total (None when the table has no total line).
-    Raises TableNotFound when no table with the daily headers is found
-    or it holds no rows in the target month. The quarterly table (STRF /
-    STRE / STRK / STRD) is ignored — it has no Record Date or Payment
-    Date header."""
+    stated monthly total for STRC (None when the table has no total
+    line). Raises TableNotFound when no table with the daily headers is
+    found or it holds no rows in the target month.
+
+    Two layouts are supported:
+    - December 2026: Record Date | Payment Date | Cash Dividend Per
+      Share, split into two side-by-side column groups in one table.
+      The separate quarterly table is ignored — it has no Record Date
+      or Payment Date header.
+    - January 2027 on: one Record Date | Payment Date pair with one
+      Cash Dividend Per Share column per series side by side, the
+      "Cash Dividend Per Share" header in its own row above the series
+      tickers, split across two tables. Only the STRC column is read;
+      rows merge across tables (identical duplicates collapse, a
+      conflicting duplicate is a loud FilingCheckError)."""
     parser = _TableParser()
     parser.feed(html)
+    by_date = {}
+    total = None
+
+    def add(rec, pay, amt):
+        if rec is None or pay is None or amt is None:
+            return
+        if rec.year != year or rec.month != month:
+            return
+        prev = by_date.get(rec)
+        if prev is not None and prev != (pay, amt):
+            raise FilingCheckError(
+                'conflicting declaration rows for %s: (%s, %d) vs (%s, %d)'
+                % (rec, prev[0], prev[1], pay, amt))
+        by_date[rec] = (pay, amt)
+
     for table in parser.tables:
-        hdr = None
+        legacy_hdr = None
+        multi = None  # (header_row, record_idx, payment_idx, strc_idx)
         for i, row in enumerate(table):
-            cells = [c.lower() for c in row]
-            if (any('record date' in c for c in cells)
-                    and any('payment date' in c for c in cells)
-                    and any('cash dividend per share' in c for c in cells)):
-                hdr = i
+            cells = [c.strip().lower() for c in row]
+            has_rec = any('record date' in c for c in cells)
+            has_pay = any('payment date' in c for c in cells)
+            if not (has_rec and has_pay):
+                continue
+            if any('cash dividend per share' in c for c in cells):
+                legacy_hdr = i
                 break
-        if hdr is None:
+            if 'strc' in cells and any(
+                    'cash dividend per share' in c
+                    for prev in table[max(0, i - 2):i]
+                    for c in (cell.strip().lower() for cell in prev)):
+                multi = (i,
+                         next(j for j, c in enumerate(cells)
+                              if 'record date' in c),
+                         next(j for j, c in enumerate(cells)
+                              if 'payment date' in c),
+                         cells.index('strc'))
+                break
+        if multi is not None:
+            hdr, rec_i, pay_i, amt_i = multi
+            for row in table[hdr + 1:]:
+                if row and row[0].strip().lower().startswith('total'):
+                    # The real January total label is colspan="2" (Record
+                    # + Payment) and _TableParser does not expand
+                    # colspan, so the total row has fewer cells than the
+                    # header row and STRC sits that many cells left of
+                    # its header index.
+                    idx = amt_i - max(0, len(table[hdr]) - len(row))
+                    if 0 <= idx < len(row):
+                        amt = _parse_amount(row[idx])
+                        if amt is not None:
+                            total = amt
+                    continue
+                if max(rec_i, pay_i, amt_i) >= len(row):
+                    continue
+                if not (row[rec_i].strip() and row[pay_i].strip()
+                        and row[amt_i].strip()):
+                    continue
+                add(_parse_date(row[rec_i], year, month),
+                    _parse_date(row[pay_i], year, month),
+                    _parse_amount(row[amt_i]))
             continue
-        rows = []
-        total = None
-        for row in table[hdr + 1:]:
+        if legacy_hdr is None:
+            continue
+        for row in table[legacy_hdr + 1:]:
             if row and row[0].strip().lower().startswith('total'):
                 for cell in row[1:]:
                     amt = _parse_amount(cell)
@@ -273,16 +363,13 @@ def parse_declaration_table(html, year, month):
                 if len(group) < 3 or not group[0].strip() \
                         or not group[1].strip() or not group[2].strip():
                     continue
-                rec = _parse_date(group[0], year, month)
-                pay = _parse_date(group[1], year, month)
-                amt = _parse_amount(group[2])
-                if rec is None or pay is None or amt is None:
-                    continue
-                if rec.year == year and rec.month == month:
-                    rows.append((rec, pay, amt))
-        if rows:
-            rows.sort()
-            return rows, total
+                add(_parse_date(group[0], year, month),
+                    _parse_date(group[1], year, month),
+                    _parse_amount(group[2]))
+    if by_date:
+        rows = sorted((rec, pay, amt)
+                      for rec, (pay, amt) in by_date.items())
+        return rows, total
     raise TableNotFound(
         'no Cash Dividend Declaration table for %04d-%02d in this filing'
         % (year, month))
@@ -539,6 +626,10 @@ def main(argv=None):
           '(total $%s)' % (accession, len(rows), target,
                            ('%.2f' % (edgar_total / 100.0))
                            if edgar_total is not None else 'not stated'))
+    rate = parse_dividend_rate(html, year, month)
+    if rate is not None:
+        print('STRC filing check: STRC regular dividend rate for %s '
+              'is %.2f%% per annum' % (target, rate))
 
     # --- Schedule: load and validate its monthly total against EDGAR.
     declared = {target: edgar_total} if edgar_total is not None else {}

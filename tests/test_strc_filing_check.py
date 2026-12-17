@@ -4,8 +4,13 @@
 Offline fixtures only — no network. The December fixture is the real
 STRC declaration section from Strategy's 8-K filed Nov 16, 2026
 (accession 0001193125-26-462151): the daily table, the quarterly table
-(STRF/STRE/STRK/STRD) and the DTC/Nasdaq paragraph. January fixtures
-are synthetic (not real January rates — the January 8-K has not landed).
+(STRF/STRE/STRK/STRD) and the DTC/Nasdaq paragraph. The January
+fixture reproduces the structure of the 8-K filed Dec 15, 2026
+(mstr-20261215.htm) — one Record/Payment pair, four per-series amount
+columns, split across two tables — with the real STRC amounts/pay
+dates and placeholder amounts in the other columns, proving only the
+STRC column is read. The synthetic legacy-layout January fixture in
+section (3) keeps the December layout covered.
 
 Usage: python3 tests/test_strc_filing_check.py [--repo .]
 """
@@ -27,6 +32,11 @@ import strc_autoadd
 import strc_filing_check as sfc
 
 DEC_FIXTURE = os.path.join(ROOT, 'tests/fixtures/strc-dec-8k-2026-11-16.htm')
+JAN_FIXTURE = os.path.join(ROOT, 'tests/fixtures/strc-jan-8k-2026-12-15.htm')
+JAN_REAL = os.path.join(
+    ROOT, 'tests/fixtures/strc-jan-8k-2026-12-15-real.htm')
+DEC_REAL = os.path.join(
+    ROOT, 'tests/fixtures/strc-dec-8k-2026-11-16-real.htm')
 TOOL = os.path.join(ROOT, 'tools/strc_filing_check.py')
 WORKFLOW = os.path.join(ROOT, '.github/workflows/strc-filing-check.yml')
 D = dt.date
@@ -473,6 +483,114 @@ def main():
         'filing states a different ex-date',
         sfc.compare_mirror(ex_rows, mirror, 2026, 12) == [],
         sfc.compare_mirror(ex_rows, mirror, 2026, 12))
+
+    # (11) January 2027 four-column layout (8-K filed Dec 15, 2026):
+    # one Record/Payment pair, one amount column per series, split
+    # across two tables. Only the STRC column is read — the fixture's
+    # other columns carry placeholder amounts ($0.09/$0.08/$0.07, total
+    # row $9.99/$8.88/$7.77) that must never appear in the parse.
+    jan_html = open(JAN_FIXTURE, encoding='utf-8', errors='replace').read()
+    jrows, jtotal = sfc.parse_declaration_table(jan_html, 2027, 1)
+    chk('Jan 8-K fixture parses to 31 rows across both tables',
+        len(jrows) == 31, len(jrows))
+    chk('Jan $0.04 days are 3, 6, 9, 12, 15, 23, 31 and every other '
+        'day is $0.03',
+        sorted(d.day for d, _, amt in jrows if amt == 4)
+        == [3, 6, 9, 12, 15, 23, 31]
+        and all(amt == 3 for d, _, amt in jrows
+                if d.day not in (3, 6, 9, 12, 15, 23, 31)),
+        [(d.day, amt) for d, _, amt in jrows if amt not in (3, 4)])
+    chk('Jan rows sum to $1.00 and the STRC total line reads $1.00',
+        sum(r[2] for r in jrows) == 100 and jtotal == 100,
+        (sum(r[2] for r in jrows), jtotal))
+    chk('Jan parse reads the STRC column only (no placeholder amounts)',
+        all(amt in (3, 4) for _, _, amt in jrows),
+        [r for r in jrows if r[2] not in (3, 4)])
+    chk('Jan first/last rows: Jan 1 -> Jan 4 $0.03, Jan 31 -> Feb 1 '
+        '$0.04',
+        jrows[0] == (D(2027, 1, 1), D(2027, 1, 4), 3)
+        and jrows[-1] == (D(2027, 1, 31), D(2027, 2, 1), 4),
+        (jrows[0], jrows[-1]))
+    chk('Jan STRC dividend rate reads 12.00% per annum',
+        sfc.parse_dividend_rate(jan_html, 2027, 1) == 12.0,
+        sfc.parse_dividend_rate(jan_html, 2027, 1))
+    jan_schedule = strc_autoadd.read_schedule(
+        os.path.join(repo, 'assets/data/strc_declared_schedule.csv'),
+        strc_autoadd.load_holidays(), {'2027-01': jtotal})
+    chk('Jan 8-K rows match the declared schedule exactly',
+        sfc.compare_schedule(jrows, jan_schedule, 2027, 1) == [],
+        sfc.compare_schedule(jrows, jan_schedule, 2027, 1))
+    # end to end: the tool exits 0 (not 3) on the January filing
+    try:
+        tmp = _temp_repo()
+        r = subprocess.run(
+            [sys.executable, TOOL, '--repo', tmp, '--year', '2027',
+             '--month', '1', '--filing-file', JAN_FIXTURE, '--no-yahoo'],
+            capture_output=True, text=True, timeout=120)
+        chk('tool exits 0 on the January four-column filing and prints '
+            'the 12.00% rate',
+            r.returncode == 0 and 'MATCH' in r.stdout
+            and '12.00%' in r.stdout,
+            (r.returncode, (r.stdout + r.stderr)[:300]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # December still parses after the January change (legacy layout)
+    drows, dtotal = sfc.parse_declaration_table(html, 2026, 12)
+    chk('December legacy layout still parses to 31 rows, total $1.00',
+        len(drows) == 31 and dtotal == 100
+        and sum(r[2] for r in drows) == 100,
+        (len(drows), dtotal))
+
+    # (12) Real filings from SEC EDGAR (verbatim copies): the January
+    # 2027 8-K (mstr-20261215.htm, accession 0001193125-26-498519) has a
+    # colspan="2" total label, so its total row has 5 cells and STRC is
+    # one cell left of its header index, and curly quotes around "STRC"
+    # in the rate sentence. The synthetic fixture must not drift from
+    # that structure again.
+    jr_html = open(JAN_REAL, encoding='utf-8', errors='replace').read()
+    jr_rows, jr_total = sfc.parse_declaration_table(jr_html, 2027, 1)
+    chk('real Jan 8-K parses to 31 rows', len(jr_rows) == 31, len(jr_rows))
+    chk('real Jan 8-K $0.04 days are 3, 6, 9, 12, 15, 23, 31 and every '
+        'other day is $0.03',
+        sorted(d.day for d, _, amt in jr_rows if amt == 4)
+        == [3, 6, 9, 12, 15, 23, 31]
+        and all(amt == 3 for d, _, amt in jr_rows
+                if d.day not in (3, 6, 9, 12, 15, 23, 31)),
+        [(d.day, amt) for d, _, amt in jr_rows])
+    chk('real Jan 8-K STRC total line reads $1.00 (not another series)',
+        jr_total == 100 and sum(r[2] for r in jr_rows) == 100,
+        (jr_total, sum(r[2] for r in jr_rows)))
+    chk('real Jan 8-K STRC dividend rate reads 12.00% (curly quotes)',
+        sfc.parse_dividend_rate(jr_html, 2027, 1) == 12.0,
+        sfc.parse_dividend_rate(jr_html, 2027, 1))
+    jr_schedule = strc_autoadd.read_schedule(
+        os.path.join(repo, 'assets/data/strc_declared_schedule.csv'),
+        strc_autoadd.load_holidays(), {'2027-01': jr_total})
+    chk('real Jan 8-K rows match the declared schedule exactly',
+        sfc.compare_schedule(jr_rows, jr_schedule, 2027, 1) == [],
+        sfc.compare_schedule(jr_rows, jr_schedule, 2027, 1))
+    for label, fixture, year, month in (
+            ('real January 8-K', JAN_REAL, '2027', '1'),
+            ('real December 8-K', DEC_REAL, '2026', '12')):
+        try:
+            tmp = _temp_repo()
+            r = subprocess.run(
+                [sys.executable, TOOL, '--repo', tmp, '--year', year,
+                 '--month', month, '--filing-file', fixture, '--no-yahoo'],
+                capture_output=True, text=True, timeout=120)
+            want_rate = '12.00%' in r.stdout if month == '1' else True
+            chk('tool exits 0 with MATCH on the %s' % label,
+                r.returncode == 0 and 'MATCH' in r.stdout
+                and 'MISMATCH' not in r.stdout + r.stderr and want_rate,
+                (r.returncode, (r.stdout + r.stderr)[:300]))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    dr_rows, dr_total = sfc.parse_declaration_table(
+        open(DEC_REAL, encoding='utf-8', errors='replace').read(), 2026, 12)
+    chk('real December 8-K still parses to 31 rows, total $1.00',
+        len(dr_rows) == 31 and dr_total == 100
+        and sum(r[2] for r in dr_rows) == 100,
+        (len(dr_rows), dr_total))
 
     print('STRC-FILING-CHECK %d checks, %d FAIL' % (n[0], len(fails)))
     return 1 if fails else 0
