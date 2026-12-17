@@ -129,16 +129,16 @@ window.__BTC_PRICE_LINE={priceAtY:plPriceAtY,yAtPrice:plYAtPrice,clampLabelY:plC
 /* Skunkworks 200-week MA prototype (test branch only): the 200-week
    moving average from tools/ta_ma200.py (ta-ma200.json fixture,
    regenerated daily by .github/workflows/ta-lines-refresh.yml).
-   Drawn on 5Y/10Y line views only, never with a
-   comparison on, never on candles. Default OFF (live fixes 1, 28 Nov
+   Drawn on 5Y/10Y (line and candles since 16 Dec 2026), never with a
+   comparison on. Default OFF (live fixes 1, 28 Nov
    2026: the TA plan keeps every overlay off by default); the 200W MA
    toggle shows it. */
 var MA200=null,ma200P=null,MA200_ON=false,ma200FailAt=0;
 var DATA=null,PROV=false,dataP=null,dataFailed=false,DATA_AT_ISO=null,DATA_END=null, /* DATA_END: the shipped btc-daily.json end — the last SHIPPED close (§15) */SPX=null,SPXK=[],SHOWSPX=false,GOLD=null,GOLDK=[],SHOWGLD=false,MSTR=null,MSTRK=[],SHOWMSTR=false,CBDAILY=null;
 /* Skunkworks floor prototype (test branch only): long-term price floor
    from tools/ta_floor.py (ta-floor.json, a generated artifact kept current
-   by .github/workflows/ta-lines-refresh.yml). Drawn on 5Y/10Y line views
-   only, never with a comparison on, never on candles. Default OFF (live
+   by .github/workflows/ta-lines-refresh.yml). Drawn on 5Y/10Y (line and
+   candles since 16 Dec 2026), never with a comparison on. Default OFF (live
    fixes 1, 28 Nov 2026); the "Trend support (weekly closes)" toggle
    shows it. Break rule: only a
    COMPLETED weekly close (Monday-Sunday UTC) 2% or more below the floor
@@ -709,6 +709,25 @@ function drawCandles1D(candles,label,per){
   var v0=zw.v0,v1=zw.v1,vn=zw.vn;
   var vis=candles.slice(v0,v1+1);
   var lo=Math.min.apply(null,vis.map(function(k){return k.l;})), hi=Math.max.apply(null,vis.map(function(k){return k.h;}));
+  /* Long-term lines on candles (16 Dec 2026, Sunil 7 Dec): the same
+     trend-support + 200W MA overlays as the 5Y/10Y line view, through
+     the same hook (syncLtlChips/ltlNoteText). Values are per candle
+     bucket: the floor at the bucket's first day, the MA of the
+     Monday-start week the bucket starts in — the same weekly values
+     the line view plots per day. The visible window's overlay values
+     widen the axis like any plotted series (pinch-to-zoom rescales).
+     No 52-week projection here: it would need empty candle slots
+     past the last candle, so the Support/Trigger tags carry the
+     levels instead. Below-MA week shading only on daily/weekly
+     buckets, where a bucket is inside one week; a monthly/yearly
+     bucket spans weeks the shading rule does not describe. */
+  var ltlFl=(ltlShow()&&FLOOR_ON&&FLOOR)?FLOOR:null,ltlMa=(ltlShow()&&MA200_ON&&MA200)?MA200:null;
+  var ltlFlEv=null,ltlFlBrk=false,ltlFlVals=null,ltlMaVals=null,ltlMaBelow=null;
+  if(ltlFl){try{ltlFlEv=floorEvaluateBreak(ltlFl);}catch(e){ltlFlEv=null;}ltlFlBrk=!!(ltlFlEv&&ltlFlEv.broken);
+    ltlFlVals=candles.map(function(k){return floorAt(ltlFl,new Date(k.t).toISOString().slice(0,10));});}
+  if(ltlMa){var _ltlMap=maWeekMap(ltlMa);ltlMaBelow=maBelowCompleted(ltlMa);
+    ltlMaVals=candles.map(function(k){var v=_ltlMap[maWeekKey(new Date(k.t).toISOString().slice(0,10))];return (typeof v==='number')?v:null;});}
+  [ltlFlVals,ltlMaVals].forEach(function(arr){if(!arr)return;for(var _li=v0;_li<=v1;_li++){var _lv=arr[_li];if(_lv!=null&&isFinite(_lv)){if(_lv<lo)lo=_lv;if(_lv>hi)hi=_lv;}}});
   var pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
   /* Job 12: widen the axis for an overlay that runs outside the candle
      range (1W daily: the 200s sat below the visible range and drew
@@ -748,6 +767,19 @@ function drawCandles1D(candles,label,per){
      guides, not a border. */
   ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');ctx.font='11px Inter, sans-serif';ctx.textAlign='right';
   ticks.forEach(function(v){var y=Y(v);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();var s=yTickDaily(v,false,false);if(s!=null)ctx.fillText(s,L-6,y+4);});
+  /* 200W MA below-week shading (daily/weekly buckets only — see the
+     ltl block above), under the candles, over the grid. A run of
+     below buckets shades from the first bucket's centre to the next
+     bucket's centre, like the line view's day runs. */
+  if(ltlMa&&ltlMaBelow&&(CANDGRAN==='daily'||CANDGRAN==='weekly')){
+    ctx.fillStyle=psC('rgba(239,68,68,.05)','rgba(185,28,28,.06)');
+    var _run=-1;
+    for(var _bi=v0;_bi<=v1+1;_bi++){
+      var _below=_bi<=v1&&ltlMaBelow[maWeekKey(new Date(candles[_bi].t).toISOString().slice(0,10))];
+      if(_below&&_run<0)_run=_bi;
+      if(!_below&&_run>=0){var _x0=X(_run),_x1=_bi<=v1?X(_bi):X(v1);ctx.fillRect(_x0,T,Math.max(1,_x1-_x0),ih);_run=-1;}
+    }
+  }
   ctx.textAlign='center';CANDGEOM=[];
   var labIdx1D=rangeLabelIndices(vn,iw),lastRight1D=-1e9;
   for(var i=v0;i<=v1;i++){var k=candles[i];
@@ -1083,6 +1115,8 @@ function bucketCloseCountdown(gran){
 }
 function drawCandlesRange(){
   var candles=RGCAND;if(!candles||!candles.length)return false;
+  window.__BTC_FLOOR={shown:false}; /* long-term lines: set below when they draw on candles */
+  window.__BTC_MA200={shown:false};
   CANDRANGE=true;CANDGRAN=RGGRAN;CAND=candles;CANDLBL=RGLBL;
   if(CANDSEL<0){var _b=$('bcSel');if(_b)_b.style.display='none';}
   var c=$('bcC'),ctx=c.getContext('2d'),W=c.parentNode.clientWidth||640,H=c.parentNode.clientHeight||300;
@@ -1095,6 +1129,25 @@ function drawCandlesRange(){
   var v0=zw.v0,v1=zw.v1,vn=zw.vn;
   var vis=candles.slice(v0,v1+1);
   var lo=Math.min.apply(null,vis.map(function(k){return k.l;})), hi=Math.max.apply(null,vis.map(function(k){return k.h;}));
+  /* Long-term lines on candles (16 Dec 2026, Sunil 7 Dec): the same
+     trend-support + 200W MA overlays as the 5Y/10Y line view, through
+     the same hook (syncLtlChips/ltlNoteText). Values are per candle
+     bucket: the floor at the bucket's first day, the MA of the
+     Monday-start week the bucket starts in — the same weekly values
+     the line view plots per day. The visible window's overlay values
+     widen the axis like any plotted series (pinch-to-zoom rescales).
+     No 52-week projection here: it would need empty candle slots
+     past the last candle, so the Support/Trigger tags carry the
+     levels instead. Below-MA week shading only on daily/weekly
+     buckets, where a bucket is inside one week; a monthly/yearly
+     bucket spans weeks the shading rule does not describe. */
+  var ltlFl=(ltlShow()&&FLOOR_ON&&FLOOR)?FLOOR:null,ltlMa=(ltlShow()&&MA200_ON&&MA200)?MA200:null;
+  var ltlFlEv=null,ltlFlBrk=false,ltlFlVals=null,ltlMaVals=null,ltlMaBelow=null;
+  if(ltlFl){try{ltlFlEv=floorEvaluateBreak(ltlFl);}catch(e){ltlFlEv=null;}ltlFlBrk=!!(ltlFlEv&&ltlFlEv.broken);
+    ltlFlVals=candles.map(function(k){return floorAt(ltlFl,new Date(k.t).toISOString().slice(0,10));});}
+  if(ltlMa){var _ltlMap=maWeekMap(ltlMa);ltlMaBelow=maBelowCompleted(ltlMa);
+    ltlMaVals=candles.map(function(k){var v=_ltlMap[maWeekKey(new Date(k.t).toISOString().slice(0,10))];return (typeof v==='number')?v:null;});}
+  [ltlFlVals,ltlMaVals].forEach(function(arr){if(!arr)return;for(var _li=v0;_li<=v1;_li++){var _lv=arr[_li];if(_lv!=null&&isFinite(_lv)){if(_lv<lo)lo=_lv;if(_lv>hi)hi=_lv;}}});
   var pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
   /* Job 12: widen the axis for an overlay that runs outside the candle
      range (1W daily: the 200s sat below the visible range and drew
@@ -1138,6 +1191,19 @@ function drawCandlesRange(){
      guides, not a border. */
   ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');ctx.font='11px Inter, sans-serif';ctx.textAlign='right';
   ticks.forEach(function(v){var y=Y(v);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();var s=yTickDaily(v,false,false);if(s!=null)ctx.fillText(s,L-6,y+4);});
+  /* 200W MA below-week shading (daily/weekly buckets only — see the
+     ltl block above), under the candles, over the grid. A run of
+     below buckets shades from the first bucket's centre to the next
+     bucket's centre, like the line view's day runs. */
+  if(ltlMa&&ltlMaBelow&&(CANDGRAN==='daily'||CANDGRAN==='weekly')){
+    ctx.fillStyle=psC('rgba(239,68,68,.05)','rgba(185,28,28,.06)');
+    var _run=-1;
+    for(var _bi=v0;_bi<=v1+1;_bi++){
+      var _below=_bi<=v1&&ltlMaBelow[maWeekKey(new Date(candles[_bi].t).toISOString().slice(0,10))];
+      if(_below&&_run<0)_run=_bi;
+      if(!_below&&_run>=0){var _x0=X(_run),_x1=_bi<=v1?X(_bi):X(v1);ctx.fillRect(_x0,T,Math.max(1,_x1-_x0),ih);_run=-1;}
+    }
+  }
   ctx.textAlign='center';CANDGEOM=[];
   var lastRight=null,lastMd=null,labIdx=rangeLabelIndices(vn,iw);
   for(var i=v0;i<=v1;i++){var k=candles[i];
@@ -1166,6 +1232,58 @@ function drawCandlesRange(){
       if(nr>=0){ctx.fillStyle=psC('#64748b','#475569');ctx.fillText(md,dx,H-24);ctx.fillStyle=psC('#9aa6bc','#475569');lastRight=nr;lastMd=md;}}
     }
   }
+  /* Long-term lines over the candles (under the live tag + price
+     line): floor solid over completed weeks, dashed over the
+     in-progress week, red when broken; 200W MA orange; right-edge
+     tags spread like the line view (Support/Trigger, BTC, MA). */
+  var _rtTags=[];
+  if(ltlFl&&ltlFlVals){
+    var flCol=ltlFlBrk?psC('#ef4444','#b91c1c'):psC('#22c55e','#15803d');
+    var _dashFrom=-1;
+    if(ltlFlEv&&ltlFlEv.inProgressWeek){for(var _di=v0;_di<=v1;_di++){if(new Date(candles[_di].t).toISOString().slice(0,10)>=ltlFlEv.inProgressWeek){_dashFrom=_di;break;}}}
+    var _solidEnd=_dashFrom<0?v1:_dashFrom-1;
+    ctx.strokeStyle=flCol;ctx.lineWidth=2;
+    var _trace=function(from,to,dashed){ctx.setLineDash(dashed?[5,4]:[]);ctx.beginPath();var _st=false;for(var _i=from;_i<=to;_i++){var _v=ltlFlVals[_i];if(_v==null)continue;var _x=X(_i),_y=Y(_v);if(!_st){ctx.moveTo(_x,_y);_st=true;}else ctx.lineTo(_x,_y);}ctx.stroke();ctx.setLineDash([]);};
+    if(_solidEnd>=v0)_trace(v0,_solidEnd,false);
+    if(_dashFrom>=0&&_solidEnd<v1)_trace(Math.max(v0,_solidEnd),v1,true);
+    var _flTags=[];
+    if(!ltlFlBrk){
+      var _fNow=(ltlFlEv&&typeof ltlFlEv.floorNow==='number')?ltlFlEv.floorNow:(typeof ltlFl.floorNow==='number'?ltlFl.floorNow:null);
+      var _fTrig=(ltlFlEv&&typeof ltlFlEv.breakTrigger==='number')?ltlFlEv.breakTrigger:(typeof ltlFl.breakTrigger==='number'?ltlFl.breakTrigger:null);
+      if(_fNow!=null&&isFinite(_fNow))_flTags.push({v:_fNow,col:flCol,pre:'Support ',kind:'support'});
+      if(_fTrig!=null&&isFinite(_fTrig))_flTags.push({v:_fTrig,col:flCol,pre:'Trigger ',kind:'trigger',dash:true});
+    }
+    _flTags.forEach(function(t){_rtTags.push(t);});
+    var _flDisp=floorDisplay(ltlFl);
+    window.__BTC_FLOOR={shown:true,broken:ltlFlBrk,floorNow:ltlFl.floorNow,trigger:(typeof ltlFl.breakTrigger==='number'?ltlFl.breakTrigger:null),projEnd:null,projTag:false,tags:_flTags.map(function(t){return {kind:t.kind,v:t.v,text:t.pre+fmt(t.v)};}),label:_flDisp.label,asOf:_flDisp.asOf,breakRule:_flDisp.breakRule,brokenNote:_flDisp.brokenNote,inProgressWeek:ltlFlEv?ltlFlEv.inProgressWeek:null,inProgressDashed:_dashFrom>=0};
+  }
+  if(ltlMa&&ltlMaVals){
+    ctx.strokeStyle=psC('#f97316','#c2410c');ctx.lineWidth=2;
+    ctx.beginPath();var _mst=false;
+    for(var _mi=v0;_mi<=v1;_mi++){var _mv=ltlMaVals[_mi];if(_mv==null){_mst=false;continue;}if(!_mst){ctx.moveTo(X(_mi),Y(_mv));_mst=true;}else ctx.lineTo(X(_mi),Y(_mv));}
+    ctx.stroke();
+    _rtTags.push({v:candles[v1].c,col:'#22d3ee',pre:'',kind:'btc'});
+    if(ltlMaVals[v1]!=null)_rtTags.push({v:ltlMaVals[v1],col:psC('#f97316','#c2410c'),pre:'',kind:'ma'});
+    window.__BTC_MA200={shown:true,maNow:ltlMa.maNow,priceVsMa:ltlMa.priceVsMaNowPct};
+  }
+  if(_rtTags.length){
+    var _tys=ltlSpreadTags(_rtTags.map(function(t){return Y(t.v);}),_rtTags.length>2?21:27,T+9,T+ih-9);
+    ctx.font='11px Inter, sans-serif';
+    _rtTags.forEach(function(t,_qi){
+      var _tt=t.pre+fmt(t.v);
+      var _tw=ctx.measureText(_tt).width+14,_th=18;
+      var _tx=L+iw-2-_tw,_ty=_tys[_qi]-_th/2;
+      if(_ty<T)_ty=T;if(_ty+_th>T+ih)_ty=T+ih-_th;
+      ctx.fillStyle=psC('rgba(15,23,42,.92)','#ffffff');
+      ctx.strokeStyle=t.col;ctx.lineWidth=1;ctx.setLineDash(t.dash?[3,2]:[]);
+      ctx.beginPath();ctx.rect(_tx,_ty,_tw,_th);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=t.col;ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.fillText(_tt,_tx+7,_ty+_th/2+0.5);
+      t.y=_ty+_th/2;
+    });
+    ctx.textBaseline='alphabetic';
+    window.__BTC_LTL_TAGS=_rtTags.map(function(t){return {kind:t.kind,text:t.pre+fmt(t.v),y:t.y};});
+  }else if(ltlShow())window.__BTC_LTL_TAGS=[];
   var liveTagRect=null;
   if(typeof RGLIVE!=='undefined'&&RGLIVE&&live.usd!=null&&candles.length&&CANDGEOM[candles.length-1]){
     var lg=CANDGEOM[candles.length-1], ly2=Y(live.usd);
@@ -1359,14 +1477,74 @@ function syncCg(){
    silent. Set by fallback() (and the 1D intraday catch); cleared when
    the range changes or a candle draw succeeds. */
 var FALLBACK_NOTE='';
+/* Long-term lines (trend support + 200W MA): one shared hook for the
+   5Y/10Y line view (drawDaily/drawDailyNative) and, since 16 Dec 2026
+   (Sunil, 7 Dec), the 5Y/10Y candle view (drawRange/drawCandlesRange).
+   syncLtlChips shows/hides both toggle chips, keeps their pressed
+   state, wraps the chip row (bc-row2-ltl) and kicks the lazy fixture
+   fetches; ltlNoteText is the note suffix naming the lines, their
+   as-of date and the break rule. Candles are BTC-only, so there is no
+   comparison case to hide them for on that path; the line path passes
+   show=false while a comparison is on. */
+function ltlShow(){return /^(5Y|10Y)$/.test(rng);}
+function syncLtlChips(show){
+  var flBtn=$('bcFloor');
+  if(flBtn){
+    flBtn.style.display=show?'':'none';
+    flBtn.setAttribute('aria-pressed',FLOOR_ON?'true':'false');
+    $('bcFloorT').textContent=FLOOR_ON?FLOOR_LABEL+' ✕':'+ '+FLOOR_LABEL;
+    /* The toggle carries the label; the as-of date and the break rule
+       live in the note under the chart (bcNt) once the fixture loads. */
+    var _flDisp=FLOOR?floorDisplay(FLOOR):null;
+    flBtn.title=_flDisp?FLOOR_LABEL+' — as of '+_flDisp.asOf+'. '+FLOOR_BREAK_RULE+' Lows are close-based — lowest daily close in the week.':FLOOR_LABEL+'. '+FLOOR_BREAK_RULE+' Lows are close-based — lowest daily close in the week.';
+    var _fi=flBtn.querySelector('i');
+    if(_fi){_fi.style.background=psC('#22c55e','#15803d');_fi.style.opacity=FLOOR_ON?'':'0.35';}
+    flBtn.style.borderStyle=FLOOR_ON?'':'dashed';
+  }
+  var maBtn=$('bcMA200');
+  if(maBtn){
+    maBtn.style.display=show?'':'none';
+    maBtn.setAttribute('aria-pressed',MA200_ON?'true':'false');
+    $('bcMA200T').textContent=MA200_ON?'200W MA ✕':'+ 200W MA';
+    var _mi=maBtn.querySelector('i');
+    if(_mi){_mi.style.background=psC('#f97316','#c2410c');_mi.style.opacity=MA200_ON?'':'0.35';}
+    maBtn.style.borderStyle=MA200_ON?'':'dashed';
+  }
+  /* Live fixes 1 (28 Nov 2026): on 5Y/10Y the trend-support and 200W MA
+     chips sit right after BTC and the chip row wraps instead of
+     scrolling (bc-row2-ltl), so on a phone they are in view without a
+     swipe and at 1280 the 200W MA chip no longer butts against Line. */
+  var _r2=$('bcRow2'),_lg=$('bcLg');
+  if(_r2)_r2.classList.toggle('bc-row2-ltl',!!show);
+  if(show&&_lg&&flBtn){var _bk=_lg.querySelector('.bc-k-btc'),_mb0=$('bcMA200');if(_bk&&_mb0&&_bk.nextElementSibling!==flBtn){_lg.insertBefore(_mb0,_bk.nextSibling);_lg.insertBefore(flBtn,_bk.nextSibling);}}
+  if(show&&FLOOR_ON&&!FLOOR)getFloor().then(function(){if(ltlShow()&&FLOOR_ON&&FLOOR)draw();});
+  if(show&&MA200_ON&&!MA200)getMA200().then(function(){if(ltlShow()&&MA200_ON&&MA200)draw();});
+}
+function ltlNoteText(show,shade,proj){
+  /* Skunkworks floor: the note names the line, its as-of date (Sunday
+     of the last completed week) and the break rule — never a bare
+     "Floor" with no date or rule. Lows are close-based: lowest daily
+     close in the week, never intraday. shade=false on monthly/yearly
+     candles, where the below-MA week shading is not drawn; proj=false
+     on candles, where the 52-week projection is not drawn (it would
+     need empty candle slots past the last candle). */
+  var s='';
+  if(show&&FLOOR_ON&&FLOOR){var _d=floorDisplay(FLOOR);s+=' '+_d.label+', as of '+_d.asOf+'. '+_d.breakRule+' Lows are close-based — lowest daily close in the week.'+(_d.brokenNote?' '+_d.brokenNote:' Tags: Support = this week\'s trend-support level; Trigger = 2% under the last completed week\'s level.'+(proj===false?'':' The dashed green line past today is a projection.'));}
+  if(show&&MA200_ON)s+=' In-progress week shown dashed; orange line is the 200-week MA.'+(shade===false?'':' Red shading = completed weeks that closed below the 200-week MA.');
+  return s;
+}
+function syncLtlNoteClass(show){
+  /* Live fixes 1 (28 Nov 2026): the note carries the as-of date, break
+     rule and legend for the long-term lines, so it must stay visible
+     wherever they draw — /clock/ hides .bc-nt otherwise (clock-v4.css
+     shows .bc-nt-ltl). */
+  var _ntc=$('bcNt');if(_ntc)_ntc.classList.toggle('bc-nt-ltl',!!(show&&((FLOOR_ON&&FLOOR)||(MA200_ON&&MA200))));
+}
 function drawRange(){
   head();
-  var _fl=$('bcFloor');if(_fl)_fl.style.display='none'; /* floor: 5Y/10Y line views only */
-  var _ntl=$('bcNt');if(_ntl)_ntl.classList.remove('bc-nt-ltl'); /* live fixes 1: long-term-lines note is 5Y/10Y line only */
-  var _r2l=$('bcRow2');if(_r2l)_r2l.classList.remove('bc-row2-ltl');
+  syncLtlChips(ltlShow()); /* trend support + 200W MA: 5Y/10Y, line and candles (16 Dec 2026) */
   [].forEach.call($('bcRg').querySelectorAll('[data-r]'),function(b){b.classList.toggle('on',b.dataset.r===rng);b.setAttribute('aria-pressed',b.dataset.r===rng);});
   $('bcSc').style.display='none';
-  var _ma=$('bcMA200');if(_ma)_ma.style.display='none'; /* 200W MA: 5Y/10Y line views only */
   /* Candles are BTC-only, same rule as the 1D view: the S&P 500 / Gold / MSTR
      buttons are greyed for the candle view and their line behaviour is untouched. */
   var sb=$('bcSpx');if(sb){sb.setAttribute('aria-pressed','false');sb.classList.add('off');$('bcSpxT').textContent='+ S&P 500';sb.setAttribute('aria-label','S&P 500 unavailable for candle view');}
@@ -1526,7 +1704,8 @@ function drawRange(){
   var a0=disp[0].o,b0=disp[disp.length-1].c,pc0=(b0/a0-1)*100;
   $('bcRr').textContent=rng+': BTC '+((pc0>=0?'+':'')+pc0.toFixed(2)+'%')+' · '+disp.length+' '+RGGRAN+' candles, from '+new Date(disp[0].t).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'})+' ('+fmt(a0)+')'+cadTag();
   var aggTxt=RGGRAN==='monthly'?'by calendar month (UTC)':(RGGRAN==='weekly'?'by Monday-start UTC week':RGGRAN==='yearly'?'by calendar year (UTC)':'by day');
-  $('bcNt').textContent='Coinbase daily candles (UTC days), aggregated '+aggTxt+'. Green = close above open, Red = below. Tap a candle for its Open, High, Low, Close and Change. '+(RGLIVE?'Last candle is live — its close is the live price; this bucket closes in '+bucketCloseCountdown(RGGRAN)+'.':'Last candle is the latest complete UTC day; today\'s live price is not a candle.')+' S&P 500, Gold and MSTR toggles are off for candle view only.';
+  $('bcNt').textContent='Coinbase daily candles (UTC days), aggregated '+aggTxt+'. Green = close above open, Red = below. Tap a candle for its Open, High, Low, Close and Change. '+(RGLIVE?'Last candle is live — its close is the live price; this bucket closes in '+bucketCloseCountdown(RGGRAN)+'.':'Last candle is the latest complete UTC day; today\'s live price is not a candle.')+' S&P 500, Gold and MSTR toggles are off for candle view only.'+ltlNoteText(ltlShow(),RGGRAN==='daily'||RGGRAN==='weekly',false);
+  syncLtlNoteClass(ltlShow());
   clearLineChart();
   CANDSEL=-1;CANDHOV=-1;
   var cc=$('bcC');if(cc){cc.style.transition='opacity .3s ease';cc.style.opacity='0';requestAnimationFrame(function(){cc.style.opacity='1';});}
@@ -1534,12 +1713,12 @@ function drawRange(){
 }
 function draw1D(){
   head();
-  var _fl1=$('bcFloor');if(_fl1)_fl1.style.display='none'; /* floor: 5Y/10Y line views only */
-  var _ntl1=$('bcNt');if(_ntl1)_ntl1.classList.remove('bc-nt-ltl'); /* live fixes 1: long-term-lines note is 5Y/10Y line only */
+  var _fl1=$('bcFloor');if(_fl1)_fl1.style.display='none'; /* floor: 5Y/10Y only */
+  var _ntl1=$('bcNt');if(_ntl1)_ntl1.classList.remove('bc-nt-ltl'); /* live fixes 1: long-term-lines note is 5Y/10Y only */
   var _r2l1=$('bcRow2');if(_r2l1)_r2l1.classList.remove('bc-row2-ltl');
   [].forEach.call($('bcRg').querySelectorAll('[data-r]'),function(b){b.classList.toggle('on',b.dataset.r===rng);b.setAttribute('aria-pressed',b.dataset.r===rng);});
   $('bcSc').style.display='none';
-  var _ma1=$('bcMA200');if(_ma1)_ma1.style.display='none'; /* 200W MA: 5Y/10Y line views only */
+  var _ma1=$('bcMA200');if(_ma1)_ma1.style.display='none'; /* 200W MA: 5Y/10Y only */
   /* Job 10: the compare toggles work on 1D Line (intraday compare);
      they stay off on 1D candles (BTC-only, same as the range candle
      views). The SHOW* state is preserved across ranges, so a toggle
@@ -1645,7 +1824,13 @@ function draw1DCmp(pts){
 
 /* Range-row scroll hint, 29 Oct 2026: tabs run shortest (1D) to longest (Max) left to right, so on a phone the longer ranges sit off-screen to the right and are reached by swiping left. The hint shows only while there is still more to the right. */
 function syncRgHint(){var rs=$('bcRgs'),h=$('bcRgHint');if(!rs||!h)return;var moreRight=rs.scrollWidth-rs.clientWidth-rs.scrollLeft>8;h.style.display=moreRight?'':'none';}
-function draw(){maybeRefreshData();if(rng==='1D'){draw1D();}else if(isCandleRng(rng)&&RGCT==='candles'){drawRange();}else{drawDaily();}syncTypePill();syncRgHint();syncZoomButtons();}
+function draw(){maybeRefreshData();if(rng==='1D'){draw1D();}else if(isCandleRng(rng)&&RGCT==='candles'){drawRange();}else{drawDaily();}
+  /* S2-1: content height changes with the view (RSI strip, 5Y chips
+     wrapping, longer note) after open() placed the popover — re-place
+     so the clamp above keeps the whole box in the viewport. No-op
+     inline (clock) and when the box already fits under the pill. */
+  if(!INLINE&&dlg&&!dlg.hidden)place();
+  syncTypePill();syncRgHint();syncZoomButtons();}
 function onK(K,M,d){var lo=0,hi=K.length-1,a=-1;while(lo<=hi){var mid=(lo+hi)>>1;if(K[mid]<=d){a=mid;lo=mid+1;}else hi=mid-1;}return a<0?null:M[K[a]];}
 function spxOn(d){return onK(SPXK,SPX,d);}function gldOn(d){return onK(GOLDK,GOLD,d);}function mstrOn(d){return onK(MSTRK,MSTR,d);}
 function getData(){if(dataP)return dataP;
@@ -2144,8 +2329,8 @@ var taLoaded=false;
 function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
-    var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta20');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta20');
+    var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta21');document.head.appendChild(l);
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta21');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
@@ -2276,7 +2461,14 @@ function place(){if(INLINE)return;var ph=isPhone();dlg.classList.toggle('sheet',
      chart fits without scrolling. The width cap (900px) matches the CSS:
      wide when landscape and (width>=900 or height<500). */
   if(shortLand){dlg.style.top='12px';dlg.style.left=Math.max(16,(window.innerWidth-w)/2)+'px';}
-  else{dlg.style.top=(r.bottom+10)+'px';dlg.style.left=Math.max(16,Math.min(r.left-20,window.innerWidth-w-16))+'px';}}}
+  else{/* S2-1 (16 Dec 2026): clamp the top so the popover never runs
+     past the viewport bottom — anchored under the pill at an 800px
+     viewport it bottomed at 815px (844px on 5Y with RSI on), cutting
+     the RSI strip / note off-screen. Content taller than the
+     viewport still scrolls inside (max-height + overflow in nav.css);
+     the clamp only moves the box up, never below the pill anchor. */
+    var _top=r.bottom+10,_maxTop=Math.max(12,window.innerHeight-12-dlg.offsetHeight);
+    dlg.style.top=Math.min(_top,_maxTop)+'px';dlg.style.left=Math.max(16,Math.min(r.left-20,window.innerWidth-w-16))+'px';}}}
 function head(){$('bcPx').textContent=live.usd!=null?fmt(live.usd):'—';var c=$('bcChg');c.textContent=typeof live.chg==='number'?(live.chg>=0?'+':'')+live.chg.toFixed(1)+'% 24h':'';c.className='hdr-chg '+(live.chg>=0?'up':'down');
   /* SHOULD 2: show the price age; a price older than two missed polls
      reads STALE and dims, and the pill dot goes grey (markStale in the
@@ -2320,30 +2512,12 @@ function maybeRefreshData(){
 }
 function drawDaily(){if(!DATA){if(dataFailed)showDataError();else $('bcRr').textContent='Loading chart data…';return;}clearCandState();lineDrawn=false;lineHover=-1;linePts=null;lineGeom=null;head();var _cg=$('bcCg');if(_cg)syncCg();
 var d=series(),big=/^(5Y|10Y|Max)$/.test(rng),hasLive=live.usd!=null,stalePx=live.usd!=null&&LiveFresh.isStale(live.at,Date.now()),sxo=SHOWSPX&&SPXK.length>0,gxo=SHOWGLD&&GOLDK.length>0,mxo=SHOWMSTR&&MSTRK.length>0,sx=sxo||gxo||mxo;
-  /* Skunkworks floor: the toggle shows on 5Y/10Y line views only, never
-     with a comparison on (a price floor means nothing on an indexed %
-     chart). The line draws once the fixture loads; a later draw picks it up. */
-  var flBtn=$('bcFloor'),flShow=/^(5Y|10Y)$/.test(rng)&&!sx;
-  if(flBtn){
-    flBtn.style.display=flShow?'':'none';
-    flBtn.setAttribute('aria-pressed',FLOOR_ON?'true':'false');
-    $('bcFloorT').textContent=FLOOR_ON?FLOOR_LABEL+' ✕':'+ '+FLOOR_LABEL;
-    /* The toggle carries the label; the as-of date and the break rule
-       live in the note under the chart (bcNt) once the fixture loads. */
-    var _flDisp=FLOOR?floorDisplay(FLOOR):null;
-    flBtn.title=_flDisp?FLOOR_LABEL+' — as of '+_flDisp.asOf+'. '+FLOOR_BREAK_RULE+' Lows are close-based — lowest daily close in the week.':FLOOR_LABEL+'. '+FLOOR_BREAK_RULE+' Lows are close-based — lowest daily close in the week.';
-    var _fi=flBtn.querySelector('i');
-    if(_fi){_fi.style.background=psC('#22c55e','#15803d');_fi.style.opacity=FLOOR_ON?'':'0.35';}
-    flBtn.style.borderStyle=FLOOR_ON?'':'dashed';
-  }
-  /* Live fixes 1 (28 Nov 2026, Site Launch A/B): on 5Y/10Y the trend-support
-     and 200W MA chips sit right after BTC and the chip row wraps instead
-     of scrolling (bc-row2-ltl), so on a phone they are in view without a
-     swipe and at 1280 the 200W MA chip no longer butts against Line. */
-  var _r2=$('bcRow2'),_lg=$('bcLg');
-  if(_r2)_r2.classList.toggle('bc-row2-ltl',flShow);
-  if(flShow&&_lg){var _bk=_lg.querySelector('.bc-k-btc'),_mb0=$('bcMA200');if(_bk&&flBtn&&_mb0&&_bk.nextElementSibling!==flBtn){_lg.insertBefore(_mb0,_bk.nextSibling);_lg.insertBefore(flBtn,_bk.nextSibling);}}
-  if(flShow&&FLOOR_ON&&!FLOOR)getFloor().then(function(){if(/^(5Y|10Y)$/.test(rng)&&FLOOR_ON&&FLOOR)draw();});
+  /* Skunkworks floor + 200W MA: the toggles show on 5Y/10Y (line and
+     candles), never with a comparison on (a price floor means nothing
+     on an indexed % chart). The lines draw once the fixtures load; a
+     later draw picks them up. Shared hook: syncLtlChips. */
+  var flShow=ltlShow()&&!sx;
+  syncLtlChips(flShow);
   [].forEach.call($('bcRg').querySelectorAll('[data-r]'),function(b){b.classList.toggle('on',b.dataset.r===rng);b.setAttribute('aria-pressed',b.dataset.r===rng);});
   var onb=$('bcRgs').querySelector('.on'),rs=$('bcRgs');if(onb&&rs.scrollWidth>rs.clientWidth){var L=onb.offsetLeft-rs.offsetLeft,R=L+onb.offsetWidth;if(L<rs.scrollLeft+16||R>rs.scrollLeft+rs.clientWidth-16)rs.scrollTo({left:Math.max(0,L-(rs.clientWidth-onb.offsetWidth)/2),behavior:'smooth'});}
   $('bcSc').style.display=big?'':'none';
@@ -2378,35 +2552,14 @@ var d=series(),big=/^(5Y|10Y|Max)$/.test(rng),hasLive=live.usd!=null,stalePx=liv
     if(isFinite(_clo)&&_clo>0&&isFinite(_chi)&&_chi/_clo>50){effLog=true;_autoLog=!LOG;}
   }
   [].forEach.call($('bcSc').children,function(b){var on=(b.dataset.s==='log')===effLog;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(b.dataset.s==='lin')b.disabled=_autoLog;});
-  /* Skunkworks 200W MA: the toggle shows on 5Y/10Y line views only, never
-     with a comparison on (an MA means nothing on an indexed %
-     chart). The line draws once the fixture loads; a later draw picks it up. */
-  var maBtn=$('bcMA200'),maShow=/^(5Y|10Y)$/.test(rng)&&!sx;
-  if(maBtn){
-    maBtn.style.display=maShow?'':'none';
-    maBtn.setAttribute('aria-pressed',MA200_ON?'true':'false');
-    $('bcMA200T').textContent=MA200_ON?'200W MA ✕':'+ 200W MA';
-    var _mi=maBtn.querySelector('i');
-    if(_mi){_mi.style.background=psC('#f97316','#c2410c');_mi.style.opacity=MA200_ON?'':'0.35';}
-    maBtn.style.borderStyle=MA200_ON?'':'dashed';
-  }
-  if(maShow&&MA200_ON&&!MA200)getMA200().then(function(){if(/^(5Y|10Y)$/.test(rng)&&MA200_ON&&MA200)draw();});
+  var maShow=flShow; /* 200W MA toggle: synced with the floor chip above */
   $('bcRr').textContent=rng==='Max'?'Max · from '+humanDate(d[0][0])+' ('+pa+')':rng+': BTC '+fp(pc)+(spc!=null?' · S&P 500 '+fp(spc):'')+(gpc!=null?' · Gold '+fp(gpc):'')+(mpc!=null?' · MSTR '+fp(mpc):'')+' · from '+d[0][0]+' ('+pa+')'+cadTag()+(FALLBACK_NOTE?' · '+FALLBACK_NOTE:'');
-  /* Skunkworks floor: the note names the line, its as-of date (Sunday of
-     the last completed week) and the break rule — never a bare "Floor"
-     with no date or rule. Lows are close-based: lowest daily close in
-     the week, never intraday. */
-  var _flNote=(flShow&&FLOOR_ON&&FLOOR)?(function(){var _d=floorDisplay(FLOOR);return ' '+_d.label+', as of '+_d.asOf+'. '+_d.breakRule+' Lows are close-based — lowest daily close in the week.'+(_d.brokenNote?' '+_d.brokenNote:' Tags: Support = this week\'s trend-support level; Trigger = 2% under the last completed week\'s level. The dashed green line past today is a projection.');})():'';
+  var _flNote=ltlNoteText(flShow,true,true); /* floor + MA note suffix (shared hook) */
   $('bcNt').textContent=(sx?((((sxo?1:0)+(gxo?1:0)+(mxo?1:0))>1)?'All lines':'Both lines')+': % change from the first close in range (BTC daily UTC closes incl. weekends'+(sxo?'; S&P 500 ^GSPC session closes':'')+(gxo?'; Gold GC=F futures session closes':'')+(mxo?'; MSTR session closes':'')+', carried over weekends/holidays). '+(gLate?'Gold data starts '+gLate+'. ':''):'Daily closes (UTC day, weekends included)'+(hasLive?'; ':'. '))+(hasLive?(stalePx?'last point is the last known price (stale, '+LiveFresh.ageText(live.at,Date.now())+').':(sx?'Last BTC point is the live price.':'last point is the live price.')):'')+(PROV?" Today's close is provisional until "+provCloseLabel()+".":'')+(effLog?' Log scale.':'')+(FALLBACK_NOTE?' '+FALLBACK_NOTE:'')+_flNote;
-  if(maShow&&MA200_ON){var _nt=$('bcNt');if(_nt)_nt.textContent+=' In-progress week shown dashed; orange line is the 200-week MA. Red shading = completed weeks that closed below the 200-week MA.';}
-  /* Live fixes 1 (28 Nov 2026): the note carries the as-of date, break
-     rule and legend for the long-term lines, so it must stay visible
-     wherever they draw — /clock/ hides .bc-nt otherwise (clock-v4.css
-     shows .bc-nt-ltl). */
-  var _ntc=$('bcNt');if(_ntc)_ntc.classList.toggle('bc-nt-ltl',!!((flShow&&FLOOR_ON&&FLOOR)||(maShow&&MA200_ON&&MA200)));
+  syncLtlNoteClass(flShow);
   /* Native range line (Chart.js removed 20 Nov 2026; no fallback library). */
   /* Skunkworks floor + 200W MA: drawDailyNative also gets the floor and
-     MA objects (or null) on 5Y/10Y line views with no comparison on. */
+     MA objects (or null) on 5Y/10Y with no comparison on. */
   var nativeOK=drawDailyNative(d,{sx:sx,S:S,G:G,M:M,s0:s0,g0:g0,m0:m0,hasLive:hasLive,log:effLog,floor:(FLOOR_ON&&/^(5Y|10Y)$/.test(rng)&&!sx)?FLOOR:null,ma:(MA200_ON&&/^(5Y|10Y)$/.test(rng)&&!sx)?MA200:null});lineDrawn=nativeOK;
   if(nativeOK)lineRetry=false;else lineFail();
   syncTypePill();}

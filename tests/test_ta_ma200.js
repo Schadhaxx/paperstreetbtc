@@ -84,9 +84,9 @@ chk('no STRF/STRK/STRD in the panel', !/\bSTR[FKD]\b/.test(src));
 /* Site Launch follow-ups (live fixes 1): chips in view, spacing, freeze-safe cron. */
 const taCss = fs.readFileSync(path.join(R, 'assets/css/btcchart-ta.css'), 'utf8');
 chk('5Y/10Y chip row wraps (no side-scroll) via bc-row2-ltl', /#bcRow2\.bc-row2-ltl\{flex-wrap:wrap;row-gap:6px;column-gap:8px\}/.test(taCss) && /#bcRow2\.bc-row2-ltl #bcLg\{display:contents!important\}/.test(taCss));
-chk('panel toggles bc-row2-ltl and clears it on candles/1D', /classList\.toggle\('bc-row2-ltl',flShow\)/.test(src) && (src.match(/classList\.remove\('bc-row2-ltl'\)/g) || []).length === 2);
+chk('panel toggles bc-row2-ltl via the shared ltl hook (line + candles, 16 Dec 2026) and clears it on 1D', /classList\.toggle\('bc-row2-ltl',!!show\)/.test(src) && (src.match(/classList\.remove\('bc-row2-ltl'\)/g) || []).length === 1);
 chk('trend + MA chips moved right after BTC', /_lg\.insertBefore\(_mb0,_bk\.nextSibling\);_lg\.insertBefore\(flBtn,_bk\.nextSibling\);/.test(src));
-chk('panel loads btcchart-ta.css at the new pin ta20', /btcchart-ta\.css\?v=ta20/.test(src));
+chk('panel loads btcchart-ta.css at the new pin ta21', /btcchart-ta\.css\?v=ta21/.test(src));
 const wf = fs.readFileSync(path.join(R, '.github/workflows/ta-lines-refresh.yml'), 'utf8');
 chk("ta-lines-refresh runs at 02:45 UTC (outside the 8:00-9:30 PM ET freeze)", /- cron: '45 2 \* \* \*'/.test(wf) && !/- cron: '30 1 \* \* \*'/.test(wf));
 // 02:45 UTC in ET: 21:45 EST / 22:45 EDT, both after 21:30

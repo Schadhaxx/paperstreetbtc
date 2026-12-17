@@ -192,6 +192,16 @@ html[data-theme="light"] .bc-w .ta-rsi-t b{color:#6d28d9}
   .bc-w .ta-rsi{height:60px}
   .bc-w .ta-rsi.col{height:18px}
 }
+/* S2-1 (16 Dec 2026): desktop popover at an 800px-tall viewport clipped
+   the RSI strip — the 380px chart box (nav.css, landscape >=900px wide
+   and >=600px tall) plus the 76px strip, chips and note overflowed the
+   anchored popover. With RSI on and a shorter desktop viewport, give
+   the strip its space from the chart box instead. place() in
+   btcchart-panel.js also clamps the popover top into the viewport.
+   Clock inline is .bc-inline, never .pop, so it is untouched. */
+@media (orientation:landscape) and (min-width:900px) and (max-height:900px){
+  .bc-w.pop.ta-rsi-on .bc-box{height:300px}
+}
 /* Clock inline: the strip is the grid's row 4 when shown. */
 body.ps-clock .v4-stage .bc-inline .ta-rsi{grid-column:1 / -1;grid-row:4}
 body.ps-clock .v4-stage .bc-inline.ta-rsi-on{grid-template-rows:auto auto 1fr auto !important}
