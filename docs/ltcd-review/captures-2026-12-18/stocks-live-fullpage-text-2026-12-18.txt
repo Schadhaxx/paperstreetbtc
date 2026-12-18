@@ -1,0 +1,1264 @@
+Let the Chart Decide · live
+
+Every Desk symbol plus BTC, painted cold-to-hot. Only COLD / RED HOT are confirmed weekly conditions; ICE is an unconfirmed WATCH setup and HOT is EXTENDED context over a confirmed ROOM TEMP middle state. Tap any tile for its full detail.
+
+How to read this board — labels, confirmation, WATCH
+
+Confirmed call = weekly close with asymmetric confirmation: entering COLD / RED HOT needs 2 consecutive weeks, exiting to the middle state takes 1 — so the headline never sits stale or jumps straight from RED HOT to COLD. Coverage: every symbol on the PaperStreet Desk page plus BTC, minus IBIT (removed Dec 12, 2026 — BTC is on the board on its own) — 24 panels in two sections, Stocks & assets and Gauges, backtested as a full board on extended history (Dec 12, 2026), except US10Y: gauge treatment was not validated for rates, so it carries no zone signal — instead its headline is the validated rates-velocity condition (13-week change in yield: RATES: EASING FAST / EASING / TIGHTENING / TIGHTENING FAST), with yield level and the 10Y−3M curve as context numbers only. EXTENDED is context only for trending assets (never an action headline); RED HOT headlines only for ranging assets. Gauges (DXY, VIX, USDCAD, WTI) describe a condition, not an action, so they read FLOOR ZONE → LOW → MID → HIGH → CEILING ZONE — at the bottom of the 13-week range, leaning low, mid-range, leaning high, at the top — with a subtitle translating what the condition means (e.g. DXY Ceiling Zone: dollar stretched at the top of its range — zero validated signal, condition only). Same states and math underneath; on the colour board gauges are painted by position on the same cold-to-hot hues (floor blue, ceiling red), with no good/bad colour implication. Stocks & assets read on a cold-to-hot scale (scale adopted Dec 15, 2026; the ICE/THAWING split Dec 14, 2026; current names Dec 16, 2026; colour board Dec 17, 2026 — display only, math unchanged. This board is a general-market condition read, not a personal portfolio allocation, so the labels describe market state rather than anyone's position or timing calls; the colour board above paints the same scale — ICE pale blue, COLD blue, THAWING teal, ROOM TEMP green, HOT orange, RED HOT red): ICE (washed-out setup) — forming, gate-blocked, or one leg away; not yet confirmed, nothing has turned, and not a buy recommendation → COLD (washed out) — confirmed at its floor → THAWING (recovering) — was confirmed Cold, now exiting/improving toward Room temp; a condition read, not a buy recommendation → ROOM TEMP (neutral) — no extreme either way, nothing forming either way → HOT (stretched) — running hot, pushing high (EXTENDED context or Red Hot forming); a condition, not a fall prediction → RED HOT (extended zone) — the extreme; context only, not a sell call, and distinct from the EXTENDED context label on trending assets. Ice and Thawing sit on opposite sides of Cold: Ice precedes confirmation, Thawing follows exit — a gate-blocked panel at its floor is Ice, never Thawing. The middle labels are middle-state strata — wording only, same math. They are state-accurate, not return-ranked: measured full-board, Hot historically out-returned Room temp and Ice (see track record), so read the middle as setup state, not ranked expected return. ◉ WATCH = unconfirmed early warning underneath, so a V-bottom isn't missed while confirmation runs — including the capitulation wick flag (adopted Dec 12, 2026): an ICE stock/asset whose daily bars this week printed a >10% lower wick (intraday flush recovered by the close) escalates to Ice — capitulation wick this week, display only, with its measured stats and thin-sample caveat on the panel. Symmetrically, a HOT stock/asset printing euphoria this week (daily RSI >85 or a >10% upper wick) escalates to Hot — euphoria week: wild path ahead (adopted Dec 12, 2026): two-sided path risk, not a top call — the high was exceeded within a year 92% of the time, but drawdowns ran deeper. And when CNN Fear & Greed prints below 20 in a week, ICE panels escalate to Ice — extreme fear: strongest Ice weeks (adopted Dec 12, 2026: flagged weeks +11.9% mean next quarter, 74% up, n=233 vs +5.4% unflagged; current CNN value in the sentiment strip below). Extreme greed gets no warning label — it measured wrong-signed, momentum like every other upside extreme. Live strip = provisional, never flips the headline.
+
+↻ Refresh
+
+Data as of Dec 18, 11:50 AM ET · Yahoo Finance weekly bars + latest price · auto-refreshes on open when over 15 min old, plus daily.● Fresh · 3m old
+
+Not financial advice. This board is a condition-read heuristic built for this tool — it is not a PaperStreet portfolio or rebalancing rule, and its labels (ICE / COLD / THAWING / ROOM TEMP / HOT / RED HOT; FLOOR ZONE … CEILING ZONE on gauges) describe chart state, not buy or sell calls — no validated buy leg. Full methodology and disclosures are in the “Methodology & disclosures” section below the board.
+
+The colour board
+cold → hot at a glance · tap any tile for its full detail below
+ICE
+COLD
+THAWING
+ROOM TEMP
+HOT
+RED HOT
+NO CALL
+← cold end
+hot end → · grey = no call
+ICE — Unconfirmed WATCH setup — forming, gate-blocked, or one leg away over a confirmed ROOM TEMP middle state; nothing has turned yet. Not a buy recommendation.
+COLD — Confirmed weekly condition at its floor — two weekly closes in the cold zone.
+THAWING — Was confirmed Cold, now exiting toward Room temp — confirmed reading is the ROOM TEMP middle state. Not a buy recommendation.
+ROOM TEMP — Confirmed middle state — no extreme either way, nothing forming in either direction.
+HOT — EXTENDED context (or a forming reading) over a confirmed ROOM TEMP middle state — running hot, pushing high. A condition, not a fall prediction.
+RED HOT — Confirmed weekly condition at the extreme end of the scale. Context only — not a sell call.
+NO CALL — Not enough weekly history yet to read the condition.
+Gauges — same hues by position, condition labels FLOOR ZONE → CEILING ZONE; US10Y reads rates velocity (easing teal/green, tightening orange/red). Condition, not action.
+
+Only COLD and RED HOT tiles are a confirmed weekly condition. ICE is an unconfirmed WATCH setup and HOT is EXTENDED context (or a forming reading) — both sit over a confirmed ROOM TEMP middle state, as each tile's status line says. Colour never follows the live tick: the live price on each tile is provisional and never flips the colour mid-week. Rough market context only, not a timing verdict — no validated buy leg.
+
+Stocks & assets · 19 · cold-to-hot
+AAPL
+◉ WATCH
+Apple
+338.18+2.88%
+ICE
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state)
+Tap for detail
+BTC
+◉ WATCH
+Bitcoin
+45,636-0.19%
+ICE
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state)
+Tap for detail
+GOOGL
+◉ WATCH
+Alphabet
+282.03+0.75%
+ICE
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state)
+Tap for detail
+MSFT
+◉ WATCH
+Microsoft
+449.89+2.43%
+ICE
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state)
+Tap for detail
+MSTR
+◉ WATCH
+Strategy (MicroStrategy)
+57.97-1.41%
+ICE
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state)
+Tap for detail
+NVDA
+◉ WATCH
+NVIDIA
+138.24+0.34%
+ICE
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state)
+Tap for detail
+TSLA
+◉ WATCH
+Tesla
+391.33+4.07%
+ICE
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state)
+Tap for detail
+BRK.B
+Berkshire Hathaway B
+576.89+1.81%
+ROOM TEMP
+ROOM TEMP · confirmed: ROOM TEMP (middle state)
+Tap for detail
+DIA
+SPDR Dow Jones ETF
+497.63+1.75%
+ROOM TEMP
+ROOM TEMP · confirmed: ROOM TEMP (middle state)
+Tap for detail
+GOLD
+Gold futures (GC=F)
+3,665-1.87%
+ROOM TEMP
+ROOM TEMP · confirmed: ROOM TEMP (middle state)
+Tap for detail
+META
+Meta Platforms
+713.34+1.36%
+ROOM TEMP
+ROOM TEMP · confirmed: ROOM TEMP (middle state)
+Tap for detail
+NFLX
+Netflix
+62.16+2.77%
+ROOM TEMP
+ROOM TEMP · confirmed: ROOM TEMP (middle state)
+Tap for detail
+QQQ
+Invesco QQQ Trust
+675.79+1.26%
+ROOM TEMP
+ROOM TEMP · confirmed: ROOM TEMP (middle state)
+Tap for detail
+XYZ
+Block, Inc. (formerly Square)
+73.09-0.62%
+ROOM TEMP
+ROOM TEMP · confirmed: ROOM TEMP (middle state)
+Tap for detail
+AMZN
+◉ WATCH
+Amazon
+266.17+2.60%
+HOT
+HOT · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state)
+Tap for detail
+MU
+Micron Technology
+788.53-8.29%
+HOT
+HOT · EXTENDED context · confirmed: ROOM TEMP (middle state)
+Tap for detail
+PLTR
+Palantir
+205.14+5.31%
+HOT
+HOT · EXTENDED context · confirmed: ROOM TEMP (middle state)
+Tap for detail
+SPOT
+Spotify
+591.24+1.56%
+HOT
+HOT · EXTENDED context · confirmed: ROOM TEMP (middle state)
+Tap for detail
+SPCX
+SpaceX
+151.41-0.66%
+NO CALL YET
+NO CALL YET · insufficient history
+Tap for detail
+Gauges · 5 · cold-to-hot
+WTI
+◉ WATCH
+WTI crude futures (CL=F) — gauge
+80.80-0.14%
+FLOOR ZONE
+FLOOR ZONE · confirmed weekly condition
+Tap for detail
+VIX
+VIX index — gauge
+18.02-11.58%
+MID
+MID · confirmed: MID (middle state)
+Tap for detail
+USDCAD
+◉ WATCH
+USD/CAD, CAD per 1 USD (CAD=X) — gauge
+1.44-0.12%
+HIGH
+HIGH · unconfirmed WATCH setup · confirmed: MID (middle state)
+Tap for detail
+DXY
+US Dollar Index — gauge
+106.29+0.23%
+CEILING ZONE
+CEILING ZONE · confirmed weekly condition
+Tap for detail
+US10Y
+US 10Y yield (^TNX) — gauge
+4.98+0.20%
+RATES: EASING
+rates-velocity condition · weekly close · no zone signal
+Tap for detail
+
+Usable as rough market context, not a timing verdict — no validated buy leg. Headline numbers are pooled full-board, overlapping asset-weeks (the same calendar week counted once per symbol; 13-week forward windows overlap), so effective sample is smaller than n and CIs are optimistic. The pooled COLD figure is gauge-driven — not validated vs random for equities (see Methodology). Fall-10%+ rates are measured on weekly closes; measured on lows instead, the rate is about 40–44% — closes flatter the entry. Per-gauge ceiling fall rates are shown without a benchmark/random-entry comparison — do not read them as excess edge versus a benchmark.
+
+Sample: full-board backtest 2015–2026, eras 2015–19 / 2020–21 / 2022–23 / 2024–26; COLD n=864 overlapping asset-weeks (+9.3% mean, 63.7% up, next 13w), full-board red-hot/ceiling-state week pool (RED HOT ranging + CEILING ZONE gauges, not trending EXTENDED context-only) n=1,180 overlapping asset-weeks (+2.3%, fell 43.6%); bottom quality 208 episodes. No trade list is shown for these pooled figures. Era table in Track record below.
+
+Sentiment: CNN Fear & Greed 40.7 (fear) as of Dec 18, 11:44 AM ET · week low 24.0 — above the <20 escalation trigger, so no Ice escalation (CNN's own extreme-fear rating band is 0–25, wider than the backtested trigger). VIX weekly close at the 90th percentile of its trailing 156 weeks — fear confirmation (>90th). Crypto Fear & Greed 10 (extreme fear) — context on the BTC panel only, no escalation. Extreme greed carries no warning label: measured wrong-signed (momentum, not a top — see track record).
+
+◉ WATCH — UNCONFIRMED EARLY WARNING · TAP TO VIEW
+AAPL COLD near — one leg away · AMZN RED HOT forming — live reading only · BTC COLD blocked by regime gate — ADX 29.7, needs <20 · GOOGL COLD blocked by regime gate — ADX 20.5, needs <20 · MSFT COLD blocked by regime gate — ADX 29.2, needs <20 · MSTR COLD blocked by regime gate — ADX 22.5, needs <20 · NVDA COLD blocked by regime gate — ADX 28.2, needs <20 · TSLA COLD forming — week 1 of 2 confirmation · USDCAD CEILING ZONE forming — week 1 of 2 confirmation · WTI FLOOR ZONE fading — live reading only
+All 24
+◉ WATCH · 10
+ICE · 7
+COLD · 0
+THAWING · 0
+ROOM TEMP · 7
+HOT · 4
+RED HOT · 0
+FLOOR ZONE (gauges) · 1
+LOW (gauges) · 0
+MID (gauges) · 1
+HIGH (gauges) · 1
+CEILING ZONE (gauges) · 1
+EXTENDED context · 5
+RATES velocity (US10Y) · 1
+No call · 1
+Stocks & assets
+19 of 19
+
+Equities, ETFs (DIA, QQQ), BTC and gold — condition labels: ICE → COLD → THAWING → ROOM TEMP → HOT → RED HOT
+
+AAPLApple
+◉ WATCH
+RANGING · ADX 20
+ICE
+
+— forming, gate-blocked, or one leg away — not yet confirmed, nothing has turned; not a buy recommendation
+
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 338.65 · week 37 in zone
+
+◉ WATCH
+COLD near — one leg away
+UNCONFIRMED
+
+1.5% above the 13w floor — inside the 1.3% band (or RSI <25, now 55.0) the raw reading flips to COLD. Raw reading is still the middle state; this is proximity, not a signal. Panel label: ICE until confirmation completes — a setup, not thawing under way; not a buy recommendation.
+
+Confirms: Flips to a raw COLD if the leg fires on a weekly close; a confirmed COLD then needs 2 consecutive weekly closes in the zone.
+
+Cancels: Cancels if price moves away from the trigger before the leg fires.
+
+✗
+Near 13w floor
+1.5% above floor · band 1.3%
+✗
+RSI oversold
+RSI 55.0 · needs <25
+✗
+Near 13w ceiling
+5.5% below ceiling · band 1.3%
+✗
+RSI overbought
+RSI 55.0 · needs >75
+13w floor 333.69
+position, not signal
+ceiling 358.54
+LIVE · PROVISIONAL
+338.18
++2.88%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+1.3% above the 13w floor · 5.7% below the ceiling · trigger band 1.3%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+BTCBitcoin
+◉ WATCH
+TRENDING · ADX 30
+ICE
+
+— forming, gate-blocked, or one leg away — not yet confirmed, nothing has turned; not a buy recommendation
+
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 47,586 · week 55 in zone
+
+BTC daily close is provisional before 7:00 PM ET (19:00 ET). BTC's week runs Monday 00:00 UTC to Sunday 24:00 UTC, while stocks/gauges close Friday 16:00 ET — BTC's confirmed week is not aligned with the stock panels; Friday/Saturday cross-panel comparisons compare different week boundaries.
+
+Crypto Fear & Greed 10 — extreme fear (Dec 17, 7:00 PM ET). Context only, no escalation: unlike stock-market fear, crypto extreme fear on BTC Ice weeks historically meant more downside first (13/26-week contrasts −6.1pp / −37.5pp, deeper drawdowns), recovering only by ~1 year.
+
+◉ WATCH
+COLD blocked by regime gate — ADX 29.7, needs <20
+UNCONFIRMED
+
+Under ranging rules this is already a COLD (2.5% above floor · band 3.9%), but ADX 29.7 ≥ 20 keeps trend rules on and trend rules only fire on a dip above a rising 50W MA, which is not the case here, so the raw reading stays the middle state. This is the setup to watch for a bottom forming: if the move stalls and bases, ADX decays. Panel label: ICE until confirmation completes — a setup, not thawing under way; not a buy recommendation.
+
+Confirms: Flips to a raw COLD if ADX falls below 20 on a weekly close while the setup still holds; a confirmed COLD then needs 2 consecutive weekly closes in the zone.
+
+Cancels: Cancels if price rallies away from the floor and RSI recovers (setup gone), or the downtrend re-accelerates and ADX climbs.
+
+✗
+Above rising 50W MA
+close vs 50W MA -34.1% · MA not rising
+✓
+Dip to 13w floor
+2.5% above floor · band 3.9%
+✓
+RSI dip
+RSI 27.9 · needs <30
+✗
+Hot vs 200W MA
+-30.6% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 27.9 · needs >75
+13w floor 46,409
+position, not signal
+ceiling 86,480
+LIVE · PROVISIONAL
+45,636
+-0.19%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+0.0% above the 13w floor · 47.2% below the ceiling · trigger band 3.9%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+GOOGLAlphabet
+EXTENDED CONTEXT
+◉ WATCH
+TRENDING · ADX 21
+ICE
+
+— forming, gate-blocked, or one leg away — not yet confirmed, nothing has turned; not a buy recommendation
+
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 268.85 · week 5 in zone
+
+EXTENDED context (live reading) — strong uptrend, hot vs 200W MA; historically continued rising more often than fallen; not an action signal. Trending assets headline HOT here — the hot stratum of the middle state (context-only EXTENDED, adopted Dec 12, 2026); the stretch legs below are context information.
+
+◉ WATCH
+COLD blocked by regime gate — ADX 20.5, needs <20
+UNCONFIRMED
+
+Under ranging rules this is already a COLD (1.3% above floor · band 2.8%), but ADX 20.5 ≥ 20 keeps trend rules on and trend rules only fire on a dip above a rising 50W MA, which is not the case here, so the raw reading stays the middle state. This is the setup to watch for a bottom forming: if the move stalls and bases, ADX decays. Panel label: ICE until confirmation completes — a setup, not thawing under way; not a buy recommendation.
+
+Confirms: Flips to a raw COLD if ADX falls below 20 on a weekly close while the setup still holds; a confirmed COLD then needs 2 consecutive weekly closes in the zone.
+
+Cancels: Cancels if price rallies away from the floor and RSI recovers (setup gone), or the downtrend re-accelerates and ADX climbs.
+
+✗
+Above rising 50W MA
+close vs 50W MA -18.8% · MA not rising
+✓
+Dip to 13w floor
+1.3% above floor · band 2.8%
+✗
+RSI dip
+RSI 36.4 · needs <30
+✗
+Hot vs 200W MA
++29.2% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 36.4 · needs >75
+13w floor 265.29
+position, not signal
+ceiling 351.66
+LIVE · PROVISIONAL
+282.03
++0.75%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+6.3% above the 13w floor · 19.8% below the ceiling · trigger band 2.8%
+
+Raw reading if the week closed now: MIDDLE STATE. Live reading is in EXTENDED context (>30% above 200W MA OR RSI >75) — context only for a trending asset, not an action signal; the confirmed verdict is unchanged.
+
+EXTENDED context weeks are mostly strong uptrends that kept rising: measured full-board HOT weeks averaged +8.3% over the next 13 weeks pooled 2015–2026 (n=4,663 overlapping asset-weeks), out-returning ROOM TEMP (+6.4%) and ICE (+6.6%, labelled RECOVERING in the Dec 12 measurement) — the middle strata are state descriptions, not a return-ranked scale. Context, not an action signal.
+
+MSFTMicrosoft
+◉ WATCH
+TRENDING · ADX 29
+ICE
+
+— forming, gate-blocked, or one leg away — not yet confirmed, nothing has turned; not a buy recommendation
+
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 439.91 · week 48 in zone
+
+◉ WATCH
+COLD blocked by regime gate — ADX 29.2, needs <20
+UNCONFIRMED
+
+Under ranging rules this is already a COLD (0.0% above floor · band 1.9%), but ADX 29.2 ≥ 20 keeps trend rules on and trend rules only fire on a dip above a rising 50W MA, which is not the case here, so the raw reading stays the middle state. This is the setup to watch for a bottom forming: if the move stalls and bases, ADX decays. Panel label: ICE until confirmation completes — a setup, not thawing under way; not a buy recommendation.
+
+Confirms: Flips to a raw COLD if ADX falls below 20 on a weekly close while the setup still holds; a confirmed COLD then needs 2 consecutive weekly closes in the zone.
+
+Cancels: Cancels if price rallies away from the floor and RSI recovers (setup gone), or the downtrend re-accelerates and ADX climbs.
+
+✗
+Above rising 50W MA
+close vs 50W MA -1.3% · MA not rising
+✓
+Dip to 13w floor
+0.0% above floor · band 1.9%
+✗
+RSI dip
+RSI 40.8 · needs <30
+✗
+Hot vs 200W MA
++5.8% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 40.8 · needs >75
+13w floor 439.91
+position, not signal
+ceiling 535.07
+LIVE · PROVISIONAL
+449.89
++2.43%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+2.3% above the 13w floor · 15.9% below the ceiling · trigger band 1.9%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+MSTRStrategy (MicroStrategy)
+◉ WATCH
+TRENDING · ADX 22
+ICE
+
+— forming, gate-blocked, or one leg away — not yet confirmed, nothing has turned; not a buy recommendation
+
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 60.16 · week 2 in zone
+
+◉ WATCH
+COLD blocked by regime gate — ADX 22.5, needs <20
+UNCONFIRMED
+
+Under ranging rules this is already a COLD (0.0% above floor · band 6.6%), but ADX 22.5 ≥ 20 keeps trend rules on and trend rules only fire on a dip above a rising 50W MA, which is not the case here, so the raw reading stays the middle state. This is the setup to watch for a bottom forming: if the move stalls and bases, ADX decays. Panel label: ICE until confirmation completes — a setup, not thawing under way; not a buy recommendation.
+
+Confirms: Flips to a raw COLD if ADX falls below 20 on a weekly close while the setup still holds; a confirmed COLD then needs 2 consecutive weekly closes in the zone.
+
+Cancels: Cancels if price rallies away from the floor and RSI recovers (setup gone), or the downtrend re-accelerates and ADX climbs.
+
+✗
+Above rising 50W MA
+close vs 50W MA -53.8% · MA not rising
+✓
+Dip to 13w floor
+0.0% above floor · band 6.6%
+✗
+RSI dip
+RSI 31.0 · needs <30
+✗
+Hot vs 200W MA
+-64.4% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 31.0 · needs >75
+13w floor 60.16
+position, not signal
+ceiling 160.01
+LIVE · PROVISIONAL
+57.97
+-1.41%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+0.0% above the 13w floor · 63.8% below the ceiling · trigger band 6.6%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+NVDANVIDIA
+◉ WATCH
+TRENDING · ADX 28
+ICE
+
+— forming, gate-blocked, or one leg away — not yet confirmed, nothing has turned; not a buy recommendation
+
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 127.53 · week 33 in zone
+
+◉ WATCH
+COLD blocked by regime gate — ADX 28.2, needs <20
+UNCONFIRMED
+
+Under ranging rules this is already a COLD (1.6% above floor · band 4.9%), but ADX 28.2 ≥ 20 keeps trend rules on and trend rules only fire on a dip above a rising 50W MA, which is not the case here, so the raw reading stays the middle state. This is the setup to watch for a bottom forming: if the move stalls and bases, ADX decays. Panel label: ICE until confirmation completes — a setup, not thawing under way; not a buy recommendation.
+
+Confirms: Flips to a raw COLD if ADX falls below 20 on a weekly close while the setup still holds; a confirmed COLD then needs 2 consecutive weekly closes in the zone.
+
+Cancels: Cancels if price rallies away from the floor and RSI recovers (setup gone), or the downtrend re-accelerates and ADX climbs.
+
+✗
+Above rising 50W MA
+close vs 50W MA -35.0% · MA not rising
+✓
+Dip to 13w floor
+1.6% above floor · band 4.9%
+✗
+RSI dip
+RSI 31.1 · needs <30
+✗
+Hot vs 200W MA
++1.3% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 31.1 · needs >75
+13w floor 125.53
+position, not signal
+ceiling 233.95
+LIVE · PROVISIONAL
+138.24
++0.34%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+10.1% above the 13w floor · 40.9% below the ceiling · trigger band 4.9%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+TSLATesla
+◉ WATCH
+RANGING · ADX 12
+ICE
+
+— forming, gate-blocked, or one leg away — not yet confirmed, nothing has turned; not a buy recommendation
+
+ICE · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 349.17 · week 1 in zone
+
+◉ WATCH
+COLD forming — week 1 of 2 confirmation
+UNCONFIRMED
+
+Raw weekly reading flipped to COLD this week; the confirmed verdict stays the middle state until confirmation completes. Early warning only, not the backtested signal yet. Live reading has already moved to the middle state — this may cancel at the close. Panel label: ICE until confirmation completes — a setup, not thawing under way; not a buy recommendation.
+
+Confirms: One more consecutive weekly close with the raw reading in COLD confirms it.
+
+Cancels: Cancels if the next weekly raw reading flips back to the middle state or another zone first.
+
+✓
+Near 13w floor
+1.0% above floor · band 4.3%
+✗
+RSI oversold
+RSI 46.0 · needs <25
+✗
+Near 13w ceiling
+15.0% below ceiling · band 4.3%
+✗
+RSI overbought
+RSI 46.0 · needs >75
+13w floor 345.82
+position, not signal
+ceiling 410.65
+LIVE · PROVISIONAL
+391.33
++4.07%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+13.2% above the 13w floor · 4.7% below the ceiling · trigger band 4.3%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+BRK.BBerkshire Hathaway B
+TRENDING · ADX 43
+ROOM TEMP
+
+— no extreme either way
+
+ROOM TEMP · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 560.72 · week 18 in zone
+
+✓
+Above rising 50W MA
+close vs 50W MA 10.8% · MA rising
+✗
+Dip to 13w floor
+11.6% above floor · band 1.3%
+✗
+RSI dip
+RSI 60.1 · needs <30
+✗
+Hot vs 200W MA
++26.3% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 60.1 · needs >75
+13w floor 502.65
+position, not signal
+ceiling 592.94
+LIVE · PROVISIONAL
+576.89
++1.81%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+14.8% above the 13w floor · 2.7% below the ceiling · trigger band 1.3%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+DIASPDR Dow Jones ETF
+TRENDING · ADX 20
+ROOM TEMP
+
+— no extreme either way
+
+ROOM TEMP · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 490.21 · week 10 in zone
+
+✗
+Above rising 50W MA
+close vs 50W MA -2.9% · MA rising
+✗
+Dip to 13w floor
+1.9% above floor · band 1.5%
+✗
+RSI dip
+RSI 41.7 · needs <30
+✗
+Hot vs 200W MA
++15.4% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 41.7 · needs >75
+13w floor 481.08
+position, not signal
+ceiling 523.15
+LIVE · PROVISIONAL
+497.63
++1.75%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+3.4% above the 13w floor · 4.9% below the ceiling · trigger band 1.5%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+GOLDGold futures (GC=F)
+TRENDING · ADX 23
+ROOM TEMP
+
+— no extreme either way
+
+ROOM TEMP · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 3,744 · week 3 in zone
+
+✗
+Above rising 50W MA
+close vs 50W MA -15.3% · MA not rising
+✗
+Dip to 13w floor
+6.5% above floor · band 2.0%
+✗
+RSI dip
+RSI 39.1 · needs <30
+✗
+Hot vs 200W MA
++21.5% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 39.1 · needs >75
+13w floor 3,515
+position, not signal
+ceiling 4,425
+LIVE · PROVISIONAL
+3,665
+-1.87%
+as of Dec 18, 11:40 AM ET · Yahoo Finance
+
+4.3% above the 13w floor · 15.2% below the ceiling · trigger band 2.0%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+METAMeta Platforms
+RANGING · ADX 13
+ROOM TEMP
+
+— no extreme either way
+
+ROOM TEMP · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 687.34 · week 10 in zone
+
+✗
+Near 13w floor
+22.6% above floor · band 3.7%
+✗
+RSI oversold
+RSI 55.4 · needs <25
+✗
+Near 13w ceiling
+8.6% below ceiling · band 3.7%
+✗
+RSI overbought
+RSI 55.4 · needs >75
+13w floor 560.84
+position, not signal
+ceiling 751.66
+LIVE · PROVISIONAL
+713.34
++1.36%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+27.2% above the 13w floor · 5.1% below the ceiling · trigger band 3.7%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+NFLXNetflix
+TRENDING · ADX 27
+ROOM TEMP
+
+— no extreme either way
+
+ROOM TEMP · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 61.89 · week 24 in zone
+
+✗
+Above rising 50W MA
+close vs 50W MA -22.1% · MA not rising
+✗
+Dip to 13w floor
+9.1% above floor · band 2.7%
+✗
+RSI dip
+RSI 39.0 · needs <30
+✗
+Hot vs 200W MA
+-17.4% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 39.0 · needs >75
+13w floor 56.73
+position, not signal
+ceiling 71.79
+LIVE · PROVISIONAL
+62.16
++2.77%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+9.6% above the 13w floor · 12.6% below the ceiling · trigger band 2.7%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+QQQInvesco QQQ Trust
+EXTENDED CONTEXT
+TRENDING · ADX 22
+ROOM TEMP
+
+— no extreme either way
+
+ROOM TEMP · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 640.57 · week 5 in zone
+
+EXTENDED context (live reading) — strong uptrend, hot vs 200W MA; historically continued rising more often than fallen; not an action signal. Trending assets headline HOT here — the hot stratum of the middle state (context-only EXTENDED, adopted Dec 12, 2026); the stretch legs below are context information.
+
+✗
+Above rising 50W MA
+close vs 50W MA -4.6% · MA rising
+✗
+Dip to 13w floor
+5.3% above floor · band 2.2%
+✗
+RSI dip
+RSI 41.9 · needs <30
+✗
+Hot vs 200W MA
++24.9% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 41.9 · needs >75
+13w floor 608.45
+position, not signal
+ceiling 751.27
+LIVE · PROVISIONAL
+675.79
++1.26%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+11.1% above the 13w floor · 10.0% below the ceiling · trigger band 2.2%
+
+Raw reading if the week closed now: MIDDLE STATE. Live reading is in EXTENDED context (>30% above 200W MA OR RSI >75) — context only for a trending asset, not an action signal; the confirmed verdict is unchanged.
+
+EXTENDED context weeks are mostly strong uptrends that kept rising: measured full-board HOT weeks averaged +8.3% over the next 13 weeks pooled 2015–2026 (n=4,663 overlapping asset-weeks), out-returning ROOM TEMP (+6.4%) and ICE (+6.6%, labelled RECOVERING in the Dec 12 measurement) — the middle strata are state descriptions, not a return-ranked scale. Context, not an action signal.
+
+XYZBlock, Inc. (formerly Square)
+TRENDING · ADX 27
+ROOM TEMP
+
+— no extreme either way
+
+ROOM TEMP · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 74.63 · week 10 in zone
+
+✓
+Above rising 50W MA
+close vs 50W MA 3.8% · MA rising
+✗
+Dip to 13w floor
+7.1% above floor · band 3.6%
+✗
+RSI dip
+RSI 48.1 · needs <30
+✗
+Hot vs 200W MA
++8.2% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 48.1 · needs >75
+13w floor 69.66
+position, not signal
+ceiling 85.48
+LIVE · PROVISIONAL
+73.09
+-0.62%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+4.9% above the 13w floor · 14.5% below the ceiling · trigger band 3.6%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+AMZNAmazon
+◉ WATCH
+RANGING · ADX 10
+HOT
+
+— running hot, pushing high
+
+HOT · unconfirmed WATCH setup · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 252.39 · week 6 in zone
+
+◉ WATCH
+RED HOT forming — live reading only
+UNCONFIRMED
+
+If the week closed now the raw reading would be RED HOT, but no weekly close has printed yet and confirmation has not started. Confirmed verdict stays the middle state.
+
+Confirms: Needs this week to close in RED HOT (week 1 of 2), then one more consecutive weekly close to confirm.
+
+Cancels: Cancels if the live price moves back so the raw reading returns to the middle state before the close.
+
+✗
+Near 13w floor
+5.0% above floor · band 1.9%
+✗
+RSI oversold
+RSI 50.3 · needs <25
+✗
+Near 13w ceiling
+5.4% below ceiling · band 1.9%
+✗
+RSI overbought
+RSI 50.3 · needs >75
+13w floor 240.35
+position, not signal
+ceiling 266.66
+LIVE · PROVISIONAL
+266.17
++2.60%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+10.7% above the 13w floor · 0.2% below the ceiling · trigger band 1.9%
+
+Raw reading if the week closed now: RED HOT. If the week closed now, the raw reading would be RED HOT — entering a zone still needs a second consecutive week to change the confirmed verdict.
+
+ICE / THAWING / ROOM TEMP / HOT are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined — exiting a confirmed Cold — was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3% — Hot (mostly hot uptrends) historically out-returned Room temp and Ice, so the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+MUMicron Technology
+EXTENDED CONTEXT
+TRENDING · ADX 28
+HOT
+
+— running hot, pushing high
+
+HOT · EXTENDED context · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 756.75 · week 5 in zone
+
+EXTENDED context — strong uptrend, hot vs 200W MA; historically continued rising more often than fallen; not an action signal. Trending assets headline HOT here — the hot stratum of the middle state (context-only EXTENDED, adopted Dec 12, 2026); the stretch legs below are context information.
+
+✓
+Above rising 50W MA
+close vs 50W MA 5.2% · MA rising
+✗
+Dip to 13w floor
+27.3% above floor · band 6.2%
+✗
+RSI dip
+RSI 47.3 · needs <30
+✓
+Hot vs 200W MA
++193.0% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 47.3 · needs >75
+13w floor 594.51
+position, not signal
+ceiling 1,082
+LIVE · PROVISIONAL
+788.53
+-8.29%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+32.6% above the 13w floor · 27.1% below the ceiling · trigger band 6.2%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+EXTENDED context weeks are mostly strong uptrends that kept rising: measured full-board HOT weeks averaged +8.3% over the next 13 weeks pooled 2015–2026 (n=4,663 overlapping asset-weeks), out-returning ROOM TEMP (+6.4%) and ICE (+6.6%, labelled RECOVERING in the Dec 12 measurement) — the middle strata are state descriptions, not a return-ranked scale. Context, not an action signal.
+
+PLTRPalantir
+EXTENDED CONTEXT
+TRENDING · ADX 22
+HOT
+
+— running hot, pushing high
+
+HOT · EXTENDED context · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 179.83 · week 16 in zone
+
+EXTENDED context — strong uptrend, hot vs 200W MA; historically continued rising more often than fallen; not an action signal. Trending assets headline HOT here — the hot stratum of the middle state (context-only EXTENDED, adopted Dec 12, 2026); the stretch legs below are context information.
+
+✗
+Above rising 50W MA
+close vs 50W MA 15.6% · MA not rising
+✗
+Dip to 13w floor
+25.3% above floor · band 4.8%
+✗
+RSI dip
+RSI 53.8 · needs <30
+✓
+Hot vs 200W MA
++108.0% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 53.8 · needs >75
+13w floor 143.49
+position, not signal
+ceiling 209.05
+LIVE · PROVISIONAL
+205.14
++5.31%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+43.0% above the 13w floor · 1.9% below the ceiling · trigger band 4.8%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+EXTENDED context weeks are mostly strong uptrends that kept rising: measured full-board HOT weeks averaged +8.3% over the next 13 weeks pooled 2015–2026 (n=4,663 overlapping asset-weeks), out-returning ROOM TEMP (+6.4%) and ICE (+6.6%, labelled RECOVERING in the Dec 12 measurement) — the middle strata are state descriptions, not a return-ranked scale. Context, not an action signal.
+
+SPOTSpotify
+EXTENDED CONTEXT
+TRENDING · ADX 23
+HOT
+
+— running hot, pushing high
+
+HOT · EXTENDED context · confirmed: ROOM TEMP (middle state) · week of 2026-12-07 · close 633.95 · week 4 in zone
+
+EXTENDED context — strong uptrend, hot vs 200W MA; historically continued rising more often than fallen; not an action signal. Trending assets headline HOT here — the hot stratum of the middle state (context-only EXTENDED, adopted Dec 12, 2026); the stretch legs below are context information.
+
+✓
+Above rising 50W MA
+close vs 50W MA 23.0% · MA rising
+✗
+Dip to 13w floor
+34.1% above floor · band 2.6%
+✗
+RSI dip
+RSI 64.7 · needs <30
+✓
+Hot vs 200W MA
++53.5% vs 200W MA · needs >+30%
+✗
+RSI overbought
+RSI 64.7 · needs >75
+13w floor 472.89
+position, not signal
+ceiling 633.95
+LIVE · PROVISIONAL
+591.24
++1.56%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+25.0% above the 13w floor · 6.7% below the ceiling · trigger band 2.6%
+
+Raw reading if the week closed now: MIDDLE STATE. If the week closed now, the raw reading would match the confirmed verdict.
+
+EXTENDED context weeks are mostly strong uptrends that kept rising: measured full-board HOT weeks averaged +8.3% over the next 13 weeks pooled 2015–2026 (n=4,663 overlapping asset-weeks), out-returning ROOM TEMP (+6.4%) and ICE (+6.6%, labelled RECOVERING in the Dec 12 measurement) — the middle strata are state descriptions, not a return-ranked scale. Context, not an action signal.
+
+SPCXSpaceX
+INSUFFICIENT HISTORY
+27 wks history
+NO CALL YET
+
+— not enough history yet
+
+NO CALL YET · insufficient history · week of 2026-12-07 · close 144.76
+
+NO CALL YET — insufficient history (27 weeks; 50 needed). Insufficient history for the 200W leg: 27 weeks (<200) — no EXTENDED context until 200 weeks exist; the RSI reading alone does not earn an EXTENDED label.
+
+LIVE · PROVISIONAL
+151.41
+-0.66%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+No call yet — the rule needs 50 weeks of history; SPCX has 27. Live price shown for reference only.
+
+No track record claimed until 50 weeks of history exist.
+
+Gauges
+5 of 5
+
+DXY · VIX · USDCAD · WTI — measuring instruments, condition labels: FLOOR ZONE → LOW → MID → HIGH → CEILING ZONE · US10Y rates-velocity condition, no zone signal · full-board pooled figures are gauge-driven; n = overlapping asset-weeks
+
+WTIWTI crude futures (CL=F) — gauge
+◉ WATCH
+GAUGE · range rules
+FLOOR ZONE
+
+— oil at the floor of its range — condition only, no snap-back implied
+
+FLOOR ZONE · confirmed weekly condition · week of 2026-12-07 · close 77.20 · week 3 in zone
+
+◉ WATCH
+FLOOR ZONE fading — live reading only
+UNCONFIRMED
+
+If the week closed now the raw reading would be the middle state, but no weekly close has printed yet. Confirmed reading stays FLOOR ZONE.
+
+Confirms: If this week closes at the middle state, the headline downgrades to the middle state immediately — exits take one disagreeing week, no second confirmation week.
+
+Cancels: Cancels if the live price moves back so the raw reading returns to FLOOR ZONE before the close.
+
+✓
+Near 13w floor
+0.0% above floor · band 2.8%
+✗
+RSI oversold
+RSI 41.4 · needs <25
+✗
+Near 13w ceiling
+25.9% below ceiling · band 2.8%
+✗
+RSI overbought
+RSI 41.4 · needs >75
+13w floor 77.20
+position, not signal
+ceiling 104.12
+LIVE · PROVISIONAL
+80.80
+-0.14%
+as of Dec 18, 11:40 AM ET · Yahoo Finance
+
+4.7% above the 13w floor · 22.4% below the ceiling · trigger band 2.8%
+
+Raw reading if the week closed now: MID (middle state). If the week closed now, the raw reading would be the middle state — one disagreeing close downgrades the headline to the middle state immediately.
+
+Full-board confirmed extreme-low weeks (Floor Zone on gauges) averaged +9.3% over the next 13 weeks pooled 2015–2026 (median +3.5%, up 63.7% of the time, n=864 overlapping asset-weeks, 95% CI [+6.6, +12.2]), positive in every era — a pooled, gauge-driven figure, not validated vs random for equities: ex-gauges, ranging COLD weeks did not beat random entry (fell a further 10%+ on closes in 39.6% of cases vs a 29.4% random-entry baseline, BQ18; trending COLD weeks were stronger). Fall-10%+ rates are measured on weekly closes; measured on lows instead, the rate is about 40–44% — closes flatter the entry. No trade list is shown for these pooled figures.
+
+VIXVIX index — gauge
+GAUGE · range rules
+MID
+
+— fear mid-range — no extreme either way
+
+MID · confirmed: MID (middle state) · week of 2026-12-07 · close 23.25 · week 5 in zone
+
+✗
+Near 13w floor
+57.0% above floor · band 12.5%
+✗
+RSI oversold
+RSI 53.6 · needs <25
+✗
+Near 13w ceiling
+35.2% below ceiling · band 12.5%
+✗
+RSI overbought
+RSI 53.6 · needs >75
+13w floor 14.81
+position, not signal
+ceiling 35.89
+LIVE · PROVISIONAL
+18.02
+-11.58%
+as of Dec 18, 11:35 AM ET · Yahoo Finance
+
+21.4% above the 13w floor · 49.8% below the ceiling · trigger band 12.5%
+
+Raw reading if the week closed now: MID (middle state). If the week closed now, the raw reading would match the confirmed verdict.
+
+LOW / MID / HIGH are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means, pooled across all scored symbols under their respective labels: confirmed extreme-low +9.3% > HIGH stratum +8.3% > LOW +6.6% ≈ MID +6.4% > red-hot/ceiling-state week pool +2.3% — the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+USDCADUSD/CAD, CAD per 1 USD (CAD=X) — gauge
+◉ WATCH
+GAUGE · range rules
+HIGH
+
+— CAD softening toward its weak end of range
+
+HIGH · unconfirmed WATCH setup · confirmed: MID (middle state) · week of 2026-12-07 · close 1.44 · week 3 in zone
+
+◉ WATCH
+CEILING ZONE forming — week 1 of 2 confirmation
+UNCONFIRMED
+
+Raw weekly reading flipped to CEILING ZONE this week; the confirmed reading stays the middle state until confirmation completes. Early warning only, not the backtested signal yet.
+
+Confirms: One more consecutive weekly close with the raw reading in CEILING ZONE confirms it.
+
+Cancels: Cancels if the next weekly raw reading flips back to the middle state or another zone first.
+
+✗
+Near 13w floor
+3.0% above floor · band 0.5%
+✗
+RSI oversold
+RSI 62.6 · needs <25
+✓
+Near 13w ceiling
+0.0% below ceiling · band 0.5%
+✗
+RSI overbought
+RSI 62.6 · needs >75
+13w floor 1.40
+position, not signal
+ceiling 1.44
+LIVE · PROVISIONAL
+1.44
+-0.12%
+as of Dec 18, 11:50 AM ET · Yahoo Finance
+
+3.2% above the 13w floor · 0.0% below the ceiling · trigger band 0.5%
+
+Raw reading if the week closed now: CEILING ZONE. If the week closed now, the raw reading would be CEILING ZONE — entering a zone still needs a second consecutive week to change the confirmed reading.
+
+LOW / MID / HIGH are strata of the middle state (labels only) — state-accurate, not return-ranked. Measured full-board 13w means, pooled across all scored symbols under their respective labels: confirmed extreme-low +9.3% > HIGH stratum +8.3% > LOW +6.6% ≈ MID +6.4% > red-hot/ceiling-state week pool +2.3% — the middle labels describe setup state, not ranked expected return. No per-stratum predictive claim is made.
+
+DXYUS Dollar Index — gauge
+GAUGE · range rules
+CEILING ZONE
+
+— dollar stretched at the top of its range — Ceiling Zone has zero validated signal; condition only
+
+CEILING ZONE · confirmed weekly condition · week of 2026-12-07 · close 105.51 · week 11 in zone
+
+✗
+Near 13w floor
+5.3% above floor · band 0.5%
+✗
+RSI oversold
+RSI 75.9 · needs <25
+✓
+Near 13w ceiling
+0.0% below ceiling · band 0.5%
+✓
+RSI overbought
+RSI 75.9 · needs >75
+13w floor 100.22
+position, not signal
+ceiling 105.51
+LIVE · PROVISIONAL
+106.29
++0.23%
+as of Dec 18, 11:40 AM ET · Yahoo Finance
+
+5.3% above the 13w floor · 0.0% below the ceiling · trigger band 0.5%
+
+Raw reading if the week closed now: CEILING ZONE. If the week closed now, the raw reading would match the confirmed verdict.
+
+DXY CEILING ZONE: no validated signal — condition only. The earlier combined DXY/VIX ceiling figure was VIX-driven and is withdrawn as a DXY claim; the only validated gauge ceiling condition is VIX on an episode basis (25 episodes, mean −12.30%, median −20.81%, fell 64%). Per-gauge ceiling fall rates are shown without a benchmark/random-entry comparison — do not read them as excess edge versus a benchmark. Full-board red-hot/ceiling-state week pool (RED HOT ranging + CEILING ZONE gauges, NOT trending EXTENDED context-only): +2.3% mean, fell 43.6% (n=1,180 overlapping asset-weeks).
+
+US10YUS 10Y yield (^TNX) — gaugeVELOCITY CONDITION
+GAUGE · rates velocity
+RATES: EASING
+
+— yield 4.88% · 13w −9bp — yields drifting down — measured sample: QQQ +5.6% avg next 13w, 81% up; BTC median +23.1%, 71% up (n=208)
+
+rates-velocity condition · weekly close · no zone signal · week of 2026-12-07 · close 4.88
+
+Condition, not a trade: markets handle yield levels, they choke on speed. Velocity validated Dec 12, 2026; gauge/zone treatment did not (top-of-range yields kept rising, fall rate 38%, n=108), so no zone headline and no WATCH are computed for US10Y.
+
+Level 4.88% (context)
+13w change −9bp
+4w change −27bp
+Range position 6% (context)
+Curve 10Y−3M +64bp (context, not 2s10s)
+
+RANGE LEGS — CONTEXT INFORMATION, NOT THE VELOCITY CONDITION
+
+✓
+Near 13w floor
+0.5% above floor · band 1.4%
+✗
+RSI oversold
+RSI 51.7 · needs <25
+✗
+Near 13w ceiling
+7.5% below ceiling · band 1.4%
+✗
+RSI overbought
+RSI 51.7 · needs >75
+13w floor 4.86
+position, not signal
+ceiling 5.28
+LIVE · PROVISIONAL VELOCITY
+4.98
++0.20%
+as of Dec 18, 11:35 AM ET · Yahoo Finance
+
+2.5% above the 13w floor · 5.6% below the ceiling · range band 1.4%
+
+Live 13w change +1bp — RATES: TIGHTENING if the week closed now; the headline stays on the weekly close. Rates-velocity condition from the weekly close; live yield gives a provisional velocity only and never flips the headline. No zone signal is computed or implied for US10Y.
+
+Velocity condition validated Dec 12, 2026 (610 scored weeks, 2015–2026): forward 13w returns by 13-week yield change — easing fast (<−50bp, n=47) QQQ +13.3% mean / 98% up, BTC +31.9% / 83% up; easing (−50..0, n=208) QQQ +5.6% / 81%, BTC median +23.1%; tightening (0..+50bp, n=262) QQQ +2.7% / 64%, BTC median +0.8%; tightening fast (>+50bp, n=80) BTC median −7.0% / 45% up, QQQ +2.6%. Tightening-fast minus easing-fast contrast: QQQ −10.7pp (95% CI [−18.4, −3.2]), easing beat tightening in all four eras; BTC −29.9pp (CI [−56.8, +0.3]). Caveats: easing-fast partly captures relief bounces after a shock was already priced; ~20 states were tested and velocity was the lens that survived era splits. Level is not validated (era-confounded: <3% is 2015–21, 4–5% is 2024–26; QQQ shows no level effect; above 5% has no forward sample yet — unmeasured, not safe) and curve folklore failed in-sample (inverted 10Y−3M weeks preceded QQQ +7.9%, 87% up, n=125; exactly one un-inversion event, nothing bad followed), so level and curve above are context numbers only. Gauge/zone treatment remains not validated for rates (top-of-range weeks fell 38.0%, n=108) — no zone signal is shown for US10Y.
+
+Methodology & disclosures — read this before the labels
+
+Not financial advice. This is a condition-read heuristic built for this tool. It is not a PaperStreet portfolio or rebalancing rule, and no label here is a buy or sell call: ICE / COLD / THAWING / ROOM TEMP / HOT / RED HOT (stocks & assets) and FLOOR ZONE / LOW / MID / HIGH / CEILING ZONE (gauges) tag chart state/context only. The precise rule, as implemented (clarified Dec 14, 2026 after Portfolio review and corrected Dec 14, 2026 per Portfolio part-3 evidence; math unchanged by either clarification):
+
+Regime switch — ADX(14), weekly. ADX ≥ 20 = trending, ADX < 20 = ranging (gauges always use ranging rules). ADX measures trend strength only — it is directionless. It does not filter direction and does not protect against falling knives: a strong downtrend reads “trending” just as a strong uptrend does, which is exactly why Ice setups in a downtrend show as gate-blocked WATCH rather than COLD.
+Ranging COLD — not validated vs random for equities ex-gauges. Weekly close within the trigger band of the 13-week floor OR weekly Wilder RSI(14) < 25. Corrected per Portfolio part-3 evidence (Dec 14, 2026): the RSI < 25 branch never fired ex-gauges — dead code in practice on stocks/assets (gauges, which always use ranging rules, produced only 5 RSI-only weeks) — so ranging COLD ex-gauges is effectively floor-band only. And ranging COLD weeks ex-gauges did not beat random entry: they fell a further 10%+ on closes in 39.6% of cases versus a 29.4% random-entry baseline (BQ18) — not validated vs random for equities. Fall-10%+ rates are measured on weekly closes; measured on lows instead, the rate is about 40–44% — closes flatter the entry. Ranging RED HOT mirrors the rule: within the band of the 13-week ceiling OR RSI > 75.
+Trending COLD (floor-proximity in an uptrend) — not near-dead; the RSI branch is. In a trend, COLD requires price above a rising 50-week MA AND (within the band of the 13-week floor OR RSI < 30). An earlier disclosure here called this condition near-dead; Portfolio part-3 evidence (Dec 14, 2026) corrects that: the trending condition produced 36.7% of non-gauge headline COLD weeks — all of them via the floor band. What never fired ex-gauges is the RSI < 30 branch (weekly RSI that low almost never coexists with price above a rising 50-week MA), so that branch is dead code in practice and the trending condition is effectively floor-proximity in an uptrend — and trending COLD weeks were stronger than ranging ones ex-gauges. The rule is disclosed as implemented, not silently removed or retuned.
+EXTENDED is an OR, and context only. Trending EXTENDED context = close >30% above the 200-week MA OR RSI > 75 (either leg alone fires it — not both). It never headlines and is not a sell/trim call; trending assets headline HOT.
+Trigger band — units. Band = clamp(0.5 × trailing-13-week weekly volatility, 0.5%, 15%), where volatility is the population standard deviation of the trailing 13 weekly log returns, in percent per week — not annualized (verified against the code Dec 14, 2026). Floor/ceiling are the min/max weekly closes of the trailing 13 weeks including the current confirmed week.
+RSI. 14-period Wilder RSI on weekly closes. The 25–30 zone: in ranging rules RSI 25–30 fires nothing (the trigger is <25; 25–30 only shows as one-leg-away WATCH proximity), while in trending rules RSI <30 counts — but only above a rising 50-week MA. Per Portfolio part-3 evidence, neither low-RSI branch (ranging <25, trending <30) ever fired ex-gauges; both are dead code in practice on stocks/assets, and gauges produced only 5 RSI-only weeks. RSI >75 is the overbought leg in both regimes.
+Confirmation & partial weeks (repaint). Headlines come only from complete weekly closes: entering a zone needs 2 consecutive raw weeks, exiting takes 1 disagreeing week. The in-progress week is not in the confirmed reading — it feeds only the clearly-labelled live provisional strip and live WATCH, both of which can change or un-fire before the close (repaint risk). Nothing provisional flips a headline.
+BTC week alignment caveat. Stocks/gauges close Friday 16:00 ET; BTC’s week runs Monday 00:00 UTC to Sunday 24:00 UTC, so BTC’s confirmed week is not aligned with the stock panels’, and its daily close is provisional before 7:00 PM ET (19:00 ET). Cross-panel comparisons on a Friday/Saturday are comparing different week boundaries.
+Insufficient history. Under 50 weeks: NO CALL YET — insufficient history (50 needed). Any non-gauge panel under 200 weeks always shows the “Insufficient history” badge and line: the 200W leg does not exist yet, so no EXTENDED context is shown until 200 weeks exist and an EXTENDED label is never rested on the RSI reading alone (applies to any short-history symbol, e.g. SPCX on this board; STRC/IBIT-type histories would get the same treatment).
+Validation (with n and period). Full-board backtest, fixed rule, 13-week forward returns, pooled 2015–2026 across eras 2015–19 / 2020–21 / 2022–23 / 2024–26 (era table in the track record below): COLD n=864 overlapping asset-weeks, mean +9.32% (≈+9.3%), up 63.7% (No trade list is shown for these pooled figures.); full-board red-hot/ceiling-state week pool (RED HOT on ranging assets + CEILING ZONE on gauges, NOT trending EXTENDED context-only weeks) n=1,180 overlapping asset-weeks, +2.3% mean, fell only 43.6%. Bottom quality is the honest weakness: across 208 COLD episodes since 2015, 35.1% fell a further 10%+ on closes after the signal and the median entry sat 8.5% above the eventual 26-week low — confirmation guards against falling knives only partly. Fall-10%+ rates are measured on weekly closes; measured on lows instead, the rate is about 40–44% — closes flatter the entry. Restricted claims, corrected per Portfolio part-3 evidence: the pooled COLD figure is gauge-driven and not validated vs random for equities, so it does not validate ranging stock/asset COLD weeks, which ex-gauges did not beat random entry (fell a further 10%+ on closes in 39.6% of cases vs a 29.4% random-entry baseline, BQ18); trending COLD weeks (36.7% of non-gauge headline COLD weeks, all floor-band) were stronger. On the ceiling side the only validated gauge condition is VIX on an episode basis (25 episodes, mean −12.30%, median −20.81%, fell 64%; overlapping weeks n=53, mean −19.96%, fell 79.2%; 2020–21 episodes +15.95%, n=4); WTI (36 episodes, +2.00%, fell 38.9%) and USDCAD (34 episodes, −0.02%, fell 41.2%) failed on episodes, and DXY has no signal. Per-gauge ceiling fall rates are shown without a benchmark/random-entry comparison — do not read them as excess edge versus a benchmark. EXTENDED is context only, and the middle labels are state-accurate, not return-ranked.
+Ice vs Thawing (labels only; ICE/THAWING split Dec 14, 2026, cold-to-hot scale Dec 15, 2026, current names Dec 16, 2026, colour board Dec 17, 2026 — display only). ICE is the middle-state stratum where a cold condition is forming, gate-blocked, or one leg away (raw reading or WATCH target is cold) — not yet confirmed, nothing has turned. THAWING is reserved for a cold condition actually improving: the panel was confirmed COLD, exited to the middle state within the last two weeks, and is not re-forming an Ice setup or turning Hot — heading toward ROOM TEMP. It is a condition read, not a buy recommendation — and neither is Ice — and its count can legitimately be zero while Ice setups are present. Gauges show both strata as LOW (Ice leaning toward the floor; Thawing off the floor). Neither label changes any verdict, threshold, or number; the Dec 12 stratum measurement labelled “Recovering” measured what is now Ice, and Thawing as now defined was not separately measured.
+Floor-reclaim is shadow-only. Waiting for a floor reclaim after a washout is a shadow-test hypothesis being scored off-board. It is hidden — not displayed, not a user signal, and no label on this page implies it.
+Track record — full-board validation, Dec 12, 2026
+
+Plain verdict, corrected Dec 14, 2026 per Portfolio part-3 evidence: usable as rough market context, not a timing verdict — the pooled COLD figure is gauge-driven and not validated vs random for equities (ranging COLD weeks ex-gauges did not beat random entry); trending COLD weeks were stronger; the only validated gauge ceiling condition is VIX on an episode basis (WTI/USDCAD failed on episodes, DXY has no signal); EXTENDED is context only, and RED HOT on ranging compounders is weak. The fixed rule (no tuning) was backtested across all 24 scored symbols on extended weekly history, 13-week forward returns, scored from week 200 where the 200W MA exists (IBIT scored from week 60 with a tiny sample and removed from the board Dec 12, 2026 — BTC already covers it; the numbers below are as measured, IBIT included. SPCX excluded at 27 weeks; MSTR from Aug 2020, PLTR 2020, SPOT 2018). Trending assets headline HOT — the hot stratum of the middle state — with an EXTENDED context label; ranging assets keep RED HOT, and gauges headline CEILING ZONE at the top of their range (FLOOR ZONE at the bottom).
+
+Full-board numbers. COLD weeks pooled 2015–2026: mean +9.3% over the next 13 weeks, median +3.5%, up 63.7% of the time (n=864 overlapping asset-weeks, 95% CI [+6.6, +12.2]; No trade list is shown for these pooled figures.) — positive in every era. Full-board red-hot/ceiling-state week pool (RED HOT on ranging assets + CEILING ZONE on gauges — NOT trending EXTENDED context-only weeks): mean +2.3%, fell only 43.6% of the time (n=1,180 overlapping asset-weeks) — the pool includes ranging quality compounders whose red-hot readings preceded further gains. COLD minus red-hot/ceiling-state pool spread +7.0pp (95% CI [+3.9, +10.2]), flips 6.35 per asset-year. Restricted claims, corrected per Portfolio part-3 evidence: that pooled COLD number is gauge-driven and not validated vs random for equities — ex-gauges, ranging COLD weeks did not beat random entry (fell a further 10%+ on closes in 39.6% of cases vs a 29.4% random-entry baseline, BQ18), while trending COLD weeks were stronger and supplied 36.7% of non-gauge headline COLD weeks, all via the floor band (the RSI < 25 ranging and RSI < 30 trending branches never fired ex-gauges; gauges produced only 5 RSI-only weeks). Fall-10%+ rates are measured on weekly closes; measured on lows instead, the rate is about 40–44% — closes flatter the entry. Quote the pooled figure only with that gauge-driven scope. On the ceiling side, quote only VIX as validated, and only on its episode basis (25 episodes, mean −12.30%, median −20.81%, fell 64%; overlapping weeks n=53, mean −19.96%, fell 79.2%; 2020–21 episodes +15.95%, n=4); WTI (36 episodes, +2.00%, fell 38.9%) and USDCAD (34 episodes, −0.02%, fell 41.2%) failed on episodes despite their overlapping-week fall rates, and DXY has no signal. Per-gauge ceiling fall rates are shown without a benchmark/random-entry comparison — do not read them as excess edge versus a benchmark. Do not quote ranging COLD or RED HOT on equities as validated conditions.
+
+Era	COLD mean / med / up (n)	red-hot/ceiling-state pool mean / fall (n)	Spread
+2015–19	+7.1% / +3.6% / 63.4% (333)	0.0% / 44.9% (554)	+7.1pp
+2020–21	+9.4% / +3.0% / 60.8% (153)	+9.2% / 33.1% (169)	+0.2pp
+2022–23	+7.5% / +1.8% / 57.8% (161)	+0.7% / 48.5% (204)	+6.8pp
+2024–26	+14.0% / +6.6% / 70.5% (217)	+4.0% / 43.5% (253)	+10.0pp
+Pooled 2015–26	+9.3% / +3.5% / 63.7% (864)	+2.3% / 43.6% (1,180)	+7.0pp
+
+n in every era row = overlapping asset-weeks (same calendar week counted once per symbol; 13-week forward windows overlap), so effective sample is smaller than n and CIs are optimistic. red-hot/ceiling-state pool = RED HOT weeks on ranging assets + CEILING ZONE weeks on gauges; trending EXTENDED context-only weeks are not in this pool.
+
+2020–21 remains the weak era (+0.2pp spread — everything rose; red-hot/ceiling-state pool weeks averaged +9.2%). The original 10-asset panel replicates prior work (COLD +10.8%, n=412; spread +12.1pp); the 14 Desk additions carry a thinner edge (COLD +8.0%, median +4.9%, up 68.4%, n=452; red-hot/ceiling-state pool +3.8%, fell 40.6%, n=828; spread +4.2pp), driven by the red-hot/ceiling-state side on compounders. Gauges on an episode basis (Portfolio final must-fixes, Dec 14, 2026): VIX is the only validated gauge ceiling condition (25 episodes, mean −12.30%, median −20.81%, fell 64%; overlapping weeks n=53, mean −19.96%, fell 79.2%; 2020–21 episodes +15.95%, n=4); WTI failed (36 episodes, +2.00%, fell 38.9%, despite overlapping-week fall rate 52.5%, n=139); USDCAD failed (34 episodes, −0.02%, fell 41.2%, despite overlapping-week fall rate 61.7%, n=128); DXY has no signal (the earlier combined DXY/VIX ceiling figure was VIX-driven and is withdrawn as a DXY claim); US10Y perverse (−4.1pp, weeks at the top of the range fell 38.0%, n=108 — yields at the ceiling kept rising; gauge treatment not validated for rates, so US10Y carries no zone headline, no WATCH, and no zone signal claim — it keeps its panel, live yield, and range position in the Gauges section under the rates-velocity condition label below). DIA (+7.4pp) and QQQ (+10.6pp) showed positive spreads. Per-symbol flags (small-n caution throughout): spreads were positive on VIX, QQQ, META, DIA, BRK.B, NVDA and MSFT; the ceiling/extended-state side is weak, failed on episodes, or perverse on WTI, USDCAD, DXY (no signal), NFLX, SPOT, US10Y (now velocity condition), BTC and MU, and roughly flat on AAPL/AMZN/XYZ (their COLD readings were fine).
+
+Middle strata are state-accurate, not return-ranked. Measured full-board 13-week means: COLD +9.3% > HOT +8.3% > ICE +6.6% (labelled RECOVERING in the Dec 12 measurement; THAWING as now defined was not separately measured) ≈ ROOM TEMP +6.4% > red-hot/ceiling-state week pool +2.3%. The pooled ends separate — but per Portfolio part-3 evidence the COLD end is gauge-driven and not validated vs random for equities (ranging COLD ex-gauges did not beat random entry: fell a further 10%+ on closes in 39.6% of cases vs a 29.4% random-entry baseline), so that separation must not be read as validation of the ranging cold condition. Fall-10%+ rates are measured on weekly closes; measured on lows instead, the rate is about 40–44% — closes flatter the entry. The middle does not order as labelled either. Hot — mostly EXTENDED context, i.e. strong uptrends — historically out-returned Room temp and Ice, and Ice ≈ Room temp (blocked or forming setups carried no measurable forward edge versus the middle state pooled). The labels stay as honest descriptions of setup state (Ice forming / Thawing after exit / Room temp / Hot) with condition subtitles; they must not be read as a ranked expected-return scale, and no per-stratum hit rate is claimed as predictive.
+
+Why EXTENDED was demoted (Dec 12, 2026 validation arc): extended-history validation found the earlier quoted figures (+17.5pp spread, 56.9% fall rate, n=262) came from a sample starting Nov 2021, in which the 200-week MA did not exist until Aug 25, 2025 — EXTENDED was RSI-only for most of that test and the MA leg switched on just as the 2025–26 drawdown began, flattering it, while the live tool fetches 10 years so the MA leg was always fully live. Variant testing (RSI-only, MA thresholds 50%/75%, both-legs-required) against a pre-registered bar (pooled fall rate ≥52% and era spread ≥0 in at least 3 of 4 eras): none cleared it — in a trend, RSI heat and MA stretch are momentum readings, not exhaustion readings. Context-only EXTENDED (variant D) was adopted as presentation honesty, not as a signal improvement; its spread gain over the old labelling is mostly relabelling arithmetic from deleting EXTENDED weeks from the RED HOT pool. The old figures survive only in this note.
+
+US10Y velocity condition (Dec 12, 2026 study). Rates needed unique treatment: the question is not whether yields fall, but what yields are doing to everything else. Three lenses were tested against forward 13-week BTC/QQQ/MSTR/TSLA returns (610 scored weeks, 2015–2026). Velocity validated: easing fast (13w yield change <−50bp, n=47) preceded QQQ +13.3% mean, 98% up, and BTC +31.9%; tightening fast (>+50bp, n=80) preceded BTC median −7.0%, 45% up — QQQ contrast −10.7pp (95% CI [−18.4, −3.2]), easing beat tightening in all four eras, monotonic in medians/hit rates. Hence the headline RATES: EASING FAST / EASING / TIGHTENING / TIGHTENING FAST (cutoffs −50 / 0 / +50bp of 13-week yield change, weekly close; live yield is provisional only) — a condition, not a timing trigger, and easing-fast partly captures relief bounces after a shock was already priced. Level did not validate (era-confounded: under 3% is 2015–21, 4–5% is 2024–26; QQQ shows no level effect; above 5% has zero forward sample yet — unmeasured, not safe) and curve folklore failed in-sample (inverted 10Y−3M weeks preceded QQQ +7.9%, 87% up, n=125, because the 2022–24 inversion coincided with the recovery bull; exactly one un-inversion event, Nov 2024, nothing bad followed; curve is 10Y−3M, not 2s10s). Level and curve are therefore context numbers on the panel only, with no zone claim.
+
+Daily overlay study (Dec 12, 2026): capitulation wick adopted, blow-off rejected. The weekly model is blind inside the week — MU printed $1,089 intraday and closed the week at $864; gold $5,586 → $4,745; MSTR $543 → $421.88 — so a daily overlay was backtested on top of the unchanged weekly labels (18 stocks/assets, forward 13-week returns, pre-registered bar). Blow-off legs on Hot failed on direction: daily RSI >85 weeks returned +18.6% next quarter, >10% upper-wick weeks +21.2% (contrast +12.6pp, CI above zero) — upside extremes in a trend are momentum, not exhaustion, the EXTENDED lesson one timeframe down. The flags would have fired on all three cases above; seeing the blow-off is not a return edge, so no blow-off or top-call escalation was adopted (the path-risk display below is a different, two-sided claim). One capitulation leg passed: on Ice weeks (labelled Recovering in the study), a >10% lower wick ((close−low)/close — flushed intraday, bought back by the close) preceded +34.6% mean / +20.4% median next quarter, 77% up, n=22, versus +6.7% for Ice overall; contrast +28.5pp (95% CI [+10.8, +49.0]), positive in all four eras, leave-one-asset-out stable, firing ~0.12×/asset-year. Caveats printed on the panel: n=22 is thin and clustered (March 2020, repeated MSTR), it is the best of six legs tested, and the outcome was measured from the weekly close, not an intraweek entry. The other capitulation legs failed (daily RSI <15 too rare and wrong-signed; floor-reclaim significantly negative — touching the floor is not washout confirmation). Adopted as a WATCH-layer display escalation only — Ice — capitulation wick this week — with no verdict change and no COLD promotion, and a retirement rule: if the next ~10 live flags average at or below unflagged Ice, the flag is retired. Downside wicks inform; upside extremes are momentum.
+
+Euphoria path-risk study (Dec 12, 2026, round 3): two-sided display adopted, ceiling hypothesis rejected. Acceleration and volume-climax legs then failed the same way (parabolic Hot weeks preceded +25.7% mean next quarter — the most wrong-signed leg tested), so the remaining hypothesis was path, not return: euphoria prints a high price can't exceed for months, retests fail with lower highs, and the damage shows in drawdown. Tested on Hot weeks (18 stocks/assets, flag = daily RSI(14) >85 or upper wick >10% any day that week; 125 flagged, 119 with full 52-week forward data) against a pre-registered bar set high because it was round three with outcome-switching. The ceiling hypothesis failed: the flag high was exceeded within a year 92% of the time (new-high failure 8% vs 3% unflagged, +5pp against a 15pp bar — MU itself ran from the $1,089 flag high to $1,255 within 26 weeks before rolling over; gold was the one clean wall, MSTR collapsed without retesting). The drawdown arm cleared narrowly: median max drawdown over the following year −19.3% flagged versus −13.0% unflagged (mean −27.0% vs −18.6%, contrast −8.45pp against an 8pp threshold, 95% CI [−14.0, −2.9], deeper in all four eras), failed lower-high retests common (71% of retests failed and dropped 10%+, versus 37% unflagged) — and forward returns were much higher too (+66% mean over 52 weeks). Euphoria is two-sided violence, not a ceiling. Caveats: round-3 outcome-switching after two return failures, a barely-cleared bar, and MSTR concentration (34 of 125 flags; removing it more than halves the drawdown contrast). Adopted as a WATCH-layer display escalation only — Hot — euphoria week: wild path ahead — with the measured stats, n=119, and provisional caveat on the panel, no ceiling or top-call wording, no verdict change, and a retirement rule: shadow-monitor live flags and retire the display if they don't show deeper drawdowns than unflagged Hot.
+
+Sentiment-factor study (Dec 12, 2026): extreme fear adopted, extreme greed rejected. Fear/greed overlays were tested on the unchanged weekly labels (18 stocks/assets, flag = index extreme any day that week, forward 13-week returns, pre-registered bar; put/call and AAII were not fetchable free and were skipped, not proxied; X sentiment has no free historical series, so it can only be shadow-logged forward). Extreme fear on Ice cleared the bar (labelled Recovering in the study): CNN Fear & Greed <20 weeks averaged +11.9% mean / +9.4% median next quarter, 74% up, n=233, versus +5.4% unflagged — contrast +6.5pp (95% CI [+2.8, +10.3]), positive in every era with data, with shallower subsequent drawdowns (−14.9% vs −20.1% mean max drawdown over 52 weeks). VIX above the 90th percentile of its trailing 156 weeks independently agreed (+10.8%, 74% up, n=235, contrast +5.3pp), though it failed in 2022–23 when fear stayed extreme through a bear. Caveats: the CNN series has a Sep 2020–Dec 2023 gap (most of the 2022 bear missing), and the flag is market-wide, clustering in the same weeks, so effective n is smaller than 233. Adopted as a WATCH-layer display escalation only — Ice — extreme fear: strongest Ice weeks — current CNN value shown on the board, VIX percentile as confirming context, no verdict change, judged at quarterly reviews. Extreme greed failed on direction everywhere: CNN >80 on Hot preceded +11.7% next quarter (contrast +2.4pp, +58.4pp at 52 weeks), shallower drawdowns, and near-zero new-high failure; VIX low-fear readings were the same. Upside extremes are momentum — the EXTENDED/euphoria lesson in sentiment form — so no greed warning label exists; printing one would claim the opposite of the measured base rate. Crypto fear/greed is context only on the BTC panel: crypto extreme fear (<20) on BTC Ice preceded worse 13/26-week returns (contrasts −6.1pp / −37.5pp) and deeper drawdowns, thawing only by ~1 year — stock-fear logic does not transfer to crypto.
+
+ADX gate stays at 20. ADX 15 improved things by reclassification in a sensitivity sweep on the same data — textbook selection bias, spread CI including zero — so it remains a shadow-test hypothesis only, to be scored forward alongside the live gate.
+
+Honest caveats: variant selection ran on the same extended history that exposed the problem, so era folds are only quasi-out-of-sample and nothing here is a clean OOS result. The backtest is on weekly closes; the live provisional strip is a reading aid, not a tested intraday signal. GOLD is GC=F futures; DXY and VIX are the real index levels. SPCX gets no call until it has 50 weeks of history. If a trending-asset action signal is ever wanted, this test says MA stretch and RSI heat cannot build one — it would need different ingredients, pre-registered and tested the same way.
+
+Headline labels. The board reads cold to hot (ICE/THAWING split Dec 14, 2026; cold-to-hot scale Dec 15, 2026; current names Dec 16, 2026; colour board Dec 17, 2026 — display labels and colours only, the rule, verdicts, WATCH logic and every number above unchanged), each with its subtitle — ICE — forming, gate-blocked, or one leg away; not yet confirmed, nothing has turned, not a buy recommendation → COLD — confirmed at its floor → THAWING — was confirmed Cold, now exiting/improving toward Room temp; a condition read, not a buy recommendation → ROOM TEMP — no extreme either way → HOT — running hot, pushing high → RED HOT — the extreme; context only, not a sell call. The framing is general-market condition, not personal allocation or trader timing: a thawing stock reads the same whether or not it sits in anyone's portfolio (allocation language belongs to the sleeves tool). The model rarely prints the two end labels because its confirmation is deliberately tight. “Ice” describes a cold condition forming, gate-blocked, or one leg away — nothing has turned yet, so it is never labelled Thawing; “Thawing” is reserved for a confirmed Cold actually improving (exited to the middle state within the last two weeks and not re-forming a setup); “Hot” describes a pushed-high condition that may keep rising — not a prediction that it falls, and the EXTENDED context caveat stays on those panels. RED HOT (the confirmed ranging-asset extreme) is kept distinct from EXTENDED context (the trending-asset context label, headline HOT). The labels describe market state, not personal allocation or a return ranking (see the middle-strata measurement above). ICE, THAWING, ROOM TEMP, and HOT are strata of the middle state, split by states the model already computes: a display mapping only, with no change to the rule, thresholds, or confirmation — and, per the measurement above, state-accurate rather than return-ranked. Gauges use the same five states with condition words instead of action words — FLOOR ZONE → LOW → MID → HIGH → CEILING ZONE — because a gauge measures conditions (dollar strength, fear, yields, exchange rate, oil) rather than being a position; each gauge subtitle translates the condition, and the extremes are amber (pay attention) rather than green/red. US10Y is the exception: after failing validation as a gauge it shows the rates-velocity condition instead of any zone label (below). Gauge Ceiling Zone weeks are the weeks the backtest scored as the gauge ceiling state above; relabelling changes no number. Of the gauges, only VIX Ceiling Zone is a validated condition, and only on its episode basis; WTI and USDCAD failed on episodes and DXY has no signal, so their Ceiling Zone headlines are condition descriptions only.
+
+The rule: 13-week floor/ceiling with a volatility-scaled band, RSI 25/75, and a regime gate — ADX(14) ≥ 20 means trending, where mean-reversion zones are replaced by dip-recovery (above a rising 50-week MA, near the floor or RSI < 30) and EXTENDED context (>30% above the 200-week MA or RSI > 75 — context label only, headline HOT, the hot stratum of the middle state). Confirmation is asymmetric: entering COLD/RED HOT needs two consecutive weekly closes, but one disagreeing weekly close exits a confirmed zone to the middle state immediately — the headline passes through the middle state and never jumps straight from RED HOT to COLD or COLD to RED HOT.
+
+◉ WATCH is the early-warning layer on top of that rule, not part of it: it flags a raw reading that has flipped but not yet confirmed (week 1 of 2), a live reading diverging before the weekly close, a COLD setup blocked only by the ADX regime gate (ranging rules would already fire — the classic basing-after-a-fall case), or a trigger one leg away (within 1.5× the band or 5 RSI points). No WATCH state implies an action signal for a trending asset. The capitulation wick and euphoria path-risk flags ride in this layer too, as does the extreme-fear escalation on Ice — the WATCH displays with backtests behind them (thin, provisional, and market-wide-clustered samples respectively, stats on the panel). The rest of WATCH is unconfirmed and not backtested — acting on it is acting ahead of the signal, closer to the bottom of a V but with the false-start risk the confirmation exists to filter. Each WATCH states what would confirm it and what would cancel it.
