@@ -1,0 +1,467 @@
+Prices as of Dec 18, 11:50 AM ET · Yahoo Finance daily bars + latest price
+
+↻ Refresh
+
+Updated Dec 18, 11:50 AM ET
+
+LET THE CHART DECIDE · CONFIRMED MONTHLY READ FOR DECEMBER 2026 · TOOL HEURISTIC, NOT A PAPERSTREET RULE
+
+HFK — ICE (most beaten-down sleeve; condition read, not a buy call)
+
+PROVISIONAL — IF CHECKED TODAY (DOES NOT CHANGE CONFIRMED MONTHLY READ)
+
+No sleeve at an extreme (condition read)
+
+Tile categories are looser condition reads than the stricter gate extreme (worst/best 1M and within 3% of support/resistance or RSI <30/>70), so ICE tiles alongside no gate extreme is not a contradiction — neither is a buy or sell call.
+
+MSTR premium (net mNAV): 1.02× · lowest heuristic band (below 1.2×, context only) · MSTR $57.98 · BTC $45,633
+
+mNAV inputs as of Dec 13, 2026 · 5 days old
+Live prices × stored capital-structure inputs.
+
+⚠ WATCH — 3 unconfirmed early warnings in the full detail below.
+
+Not financial advice. Heuristic context only — no validated buy leg. The gate, ranking and mNAV bands are unvalidated heuristics, not PaperStreet rules or actions, and condition reads are not buy or sell calls. Four PaperStreet sleeves, starting weights only, holdings float, no rebalancing; the only trade is STRC dividends redeployed on the pay date.
+
+Sleeves at a glance
+Provisional · if checked today
+TAP A SLEEVE FOR DETAIL
+
+ICE → recovering → ROOM TEMP → stretched → RED HOT. Tiles are a provisional condition read, context only — not buy, sell or rebalance instructions. PaperStreet sleeves do not rebalance: starting weights only, holdings float, and the only trade is STRC dividends redeployed on the pay date. A tile category is a looser condition read than a gate extreme, which requires worst/best 1M and (within 3% of support/resistance or RSI <30/>70) — so ICE tiles can sit beside a confirmed monthly read of no gate extreme without contradiction; neither is a buy or sell call.
+
+Berkshire Killer
+recovering
+Cold-end condition · context only
+Climbing off the lows, still light. Condition read only — not a buy recommendation.
+#4 of 4 · 1M -6.2% · relative leader
+▾ DETAIL BELOW
+Hodler
+ICE
+Cold-end condition · context only
+Beaten down against its own range. ICE is a condition read — not a buy call.
+#2 of 4 · 1M -25.3% · ICE trigger met
+HFK
+ICE
+Cold-end condition · context only
+Beaten down against its own range. ICE is a condition read — not a buy call.
+#1 of 4 · 1M -26.3% · Near ICE trigger
+Saylor Moon
+ICE
+Cold-end condition · context only
+Beaten down against its own range. ICE is a condition read — not a buy call.
+#3 of 4 · 1M -14.7%
+Saylor Bitcoin (hypothetical)
+hypothetical — not a PaperStreet sleeve
+1.758 BTC · $80,236
+Berkshire Killer
+recovering · Cold-end condition · context only
+
+Climbing off the lows, still light. Condition read only — not a buy recommendation.
+
+Berkshire Killer
+
+Starts 40% BTC · 20% STRC · 30% TSLA · 10% PLTR · STRC dividend redeploy on pay date → 100% BTC (modelled at month-end close) · weights drift/float, no rebalancing
+
+Floating weights as of Dec 18, 11:50 AM ET: 33.0% TSLA · 28.2% BTC · 24.3% STRC · 14.6% PLTR
+
+$79,188
+1.735 BTC
+
+from $100k on Dec 31, 2025 · -20.8% with dividends redeployed · index 79.2 (starting-weights price-only 77.7)
+
+Drawdown from peak -23.8% · peak 2026-01-14
+
+LIVE LEGS · PROVISIONAL · IF CHECKED TODAY · TOOL HEURISTIC, CONTEXT ONLY
+
+Rank (worst→best 1M)
+#4 of 4 · relative leader
+Trigger
+Hold
+1M return
+-6.2%
+RSI-14
+45
+Above 6M support
++6.8%
+Below 6M resistance
+−19.0%
+MSTR now (floating)
+0%
+Starting composition
+starts 40% BTC · 20% STRC · 30% TSLA · 10% PLTR
+
+At the confirmed strike (2026-11-30, governing December 2026): rank #4, 1M -10.2%, RSI 44, recovering. The confirmed monthly read only changes at month-end; the live read above does not move it.
+
+▴ Hide full detail
+
+Not financial advice. This is a condition-read tool: heuristic context only — no validated buy leg. The monthly gate, the rankings, the sleeve condition labels and the mNAV bands are unvalidated heuristics, context only — they are not PaperStreet rules, not PaperStreet actions, and not recommendations. PaperStreet sleeves do not rebalance: weights drift/float, and the only sleeve trade is STRC dividend redeployment on the pay date. Nothing here tells you to buy, sell, trim or abandon anything.
+
+⚠ WATCH — 3 unconfirmed early warnings
+
+Forming setups only — tool heuristics, not PaperStreet rules. None of this changes the confirmed monthly read or the gauge bands until it confirms.
+
+Gate reading forming — provisional would read No sleeve at an extreme (condition read) at month-end if inputs hold
+
+Confirmed monthly read for December 2026 is HFK — ICE (most beaten-down sleeve; condition read, not a buy call); the if-checked-today reading is No sleeve at an extreme (condition read). Neither trigger pair fires on live prices — worst HFK is 5.3% above support (RSI 30), best Berkshire Killer is 19.0% below resistance (RSI 45).
+
+Confirms: if the No sleeve at an extreme (condition read) reading still holds at the next month-end strike — intraday moves do not change the confirmed monthly read.
+
+Cancels: if live inputs revert so the if-checked-today reading matches HFK — ICE (most beaten-down sleeve; condition read, not a buy call) again before month-end.
+
+Gate one leg from flipping — ICE leg blocked by the RSI trigger
+
+HFK is worst over 1M (-26.3%) but neither ICE trigger has fired: 5.3% above 6M support (needs ≤3.0%) and RSI 30.2 (needs <30). Either one firing makes the live reading HFK — ICE (most beaten-down sleeve; condition read, not a buy call).
+
+Confirms: if HFK closes within 3% of support or RSI drops under 30 and that holds to the month-end strike.
+
+Cancels: if HFK moves away — more than 6% above support with RSI back over 35 — or stops being the worst sleeve.
+
+mNAV 1.02× approaching the 1.2× hold band from below
+
+0.18× below the 1.2× band edge. At today's BTC price, MSTR at $68 trips 1.2×; holding MSTR at $57.98, BTC falling to $41,275 trips it instead.
+
+Confirms: A month-end close at or above 1.2× moves the gauge to the hold-band reading. Heuristic context only, not a PaperStreet action.
+
+Cancels: if net mNAV falls back below 1.0×, out of the approach zone.
+
+LET THE CHART DECIDE · CONFIRMED MONTHLY READ FOR DECEMBER 2026 · TOOL HEURISTIC, NOT A PAPERSTREET RULE
+
+HFK — ICE (most beaten-down sleeve; condition read, not a buy call)
+
+Monthly rule: unvalidated heuristic — no validated buy leg, not backtest-validated as a standalone rule, not a PaperStreet rule or action, not financial advice. Heuristic context only.
+
+Struck at month-end 2026-11-30 · monthly check · dividend-redeployed sleeve index, base Dec 31, 2025. This monthly gate is the tool's heuristic — PaperStreet sleeves themselves never rebalance. The heuristic reading is ICE — it names the most beaten-down sleeve, a condition read, not a buy call and not a PaperStreet action.
+
+The monthly condition rule, exactly as coded (math unchanged)
+
+The ICE leg fires only when both parts hold: (1) the sleeve is the worst of the four PaperStreet sleeves over the last month (21 trading days), and (2) at least one trigger fires — within 3% of its trailing 6-month support or RSI-14 under 30 (either one is enough; it is an OR, not an AND). The RED HOT leg mirrors it: best sleeve over 1M and (within 3% of trailing 6-month resistance or RSI-14 over 70). If neither leg fires, the reading is no sleeve at an extreme; if both fire, it reads RED HOT + ICE. Support, resistance and RSI-14 (Wilder) are computed on the dividend-redeployed sleeve index. The call strikes only at month-end for the following month — the provisional reading and the ranking labels below never change it, and a sleeve meeting a trigger in the ranking is not by itself the gate's ICE or RED HOT reading. The labels here are condition reads, context only — not buy or sell calls and not recommendations.
+
+ICE LEG
+
+✓
+HFK is worst over 1M
+-28.2% (21 trading days)
+✓
+Within 3% of 6M support
+3.0% above support · needs ≤3.0%
+✓
+RSI-14 oversold
+RSI 26.8 · needs <30
+
+RED HOT LEG
+
+✓
+Berkshire Killer is best over 1M
+-10.2% (21 trading days)
+✗
+Within 3% of 6M resistance
+12.0% below resistance · needs ≤3.0%
+✗
+RSI-14 overbought
+RSI 44.1 · needs >70
+SLEEVE	INDEX	1M	RSI	TO SUPP / RES
+Berkshire Killer	86.0	-10.2%	44	+15.4% / −12.0%
+Hodler	68.9	-25.0%	26	+3.2% / −32.7%
+HFK	66.5	-28.2%	27	+3.0% / −36.2%
+Saylor Moon	79.4	-22.4%	32	+19.8% / −28.4%
+Sleeve ranking — condition ranking, context only
+PROVISIONAL · IF CHECKED TODAY · CONTEXT ONLY
+
+Tool heuristic — not a PaperStreet rule. Ranked worst-to-best over the last month — the gate's relative order, on live prices. ICE trigger met means the sleeve independently meets the gate's ICE trigger (within 3% of 6M support or RSI under 30), so more than one can qualify at once. MSTR exposure differs by sleeve, so a lower-ranked ICE sleeve with less MSTR is a different exposure, not a consolation pick. Near ICE trigger is the approach zone (within 6% of support or RSI under 35); RED HOT trigger met meets the RED HOT trigger (within 3% of 6M resistance or RSI over 70). Every label here — ICE / near ICE / hold / RED HOT and the condition categories — is context only: a condition read, not a recommendation and not a PaperStreet action. This ranking is descriptive and untested — it does not change the confirmed monthly read above and has not been backtested as a separate rule. Floating MSTR weights below are as of the price fetch at the top of the page; they drift between refreshes.
+
+1
+HFK
+ICE
+NEAR ICE TRIGGER
+
+starts 55% BTC · 35% MSTR · 10% STRC · 26.1% MSTR now (floating)
+
+1M -26.3% · RSI 30 · +5.3% above support · −49.9% below resistance
+
+2
+Hodler
+ICE
+ICE TRIGGER MET
+
+starts 70% BTC · 10% STRC · 20% MSTR · 14% MSTR now (floating)
+
+1M -25.3% · RSI 30 · +4.8% above support · −46.8% below resistance
+
+3
+Saylor Moon
+ICE
+HOLD
+
+starts 50% MSTR · 50% STRC · 31.1% MSTR now (floating)
+
+1M -14.7% · RSI 38 · +6.8% above support · −37.0% below resistance
+
+4
+Berkshire Killer
+RECOVERING
+HOLD
+relative leader
+
+starts 40% BTC · 20% STRC · 30% TSLA · 10% PLTR · 0% MSTR now (floating)
+
+1M -6.2% · RSI 45 · +6.8% above support · −19.0% below resistance
+
+Condition runs ICE → recovering → ROOM TEMP → stretched → RED HOT, read descriptively from the same inputs (1M return, support/resistance distance, RSI) — an untested sleeve condition read, context only. STRC has a short trading history, so the 6M support/resistance and RSI windows behind these labels span few market regimes; treat them accordingly. Saylor Bitcoin is a hypothetical comparator, not a PaperStreet sleeve, so it is not ranked here — it appears in the performance ranking below, labelled hypothetical.
+
+Performance ranking — BTC accumulated
+PAST PERFORMANCE
+
+$100k in each sleeve on Dec 31, 2025, holdings floating (no rebalancing), STRC dividends redeployed per sleeve rule — scored in BTC. The ranking is a tool display, not a PaperStreet rule. This is what already happened, not the condition ranking above; the two rankings routinely disagree.
+
+1
+Saylor Bitcoin (hypothetical)
+hypothetical — not a PaperStreet sleeve
+1.758 BTC
+$80,236 · -19.8%
+2
+Berkshire Killer
+1.735 BTC
+$79,188 · -20.8%
+3
+Saylor Moon
+1.531 BTC
+$69,886 · -30.1%
+4
+Hodler
+1.194 BTC
+$54,480 · -45.5%
+5
+HFK
+1.146 BTC
+$52,289 · -47.7%
+
+Dec 11, 2026 books (YTD from Dec 31, 2025 base) — dated snapshot, not live
+
+SLEEVE / BENCHMARK	YTD	GAP VS BTC	GAP VS MSTR
+Berkshire Killer	−25.01%	+21.36pp	+35.40pp
+Hodler	−44.48%	+1.89pp	+15.93pp
+HFK	−46.68%	−0.31pp	+13.73pp
+Saylor Moon	−30.82%	+15.55pp	+29.59pp
+BTC (benchmark)	−46.37%	—	+14.04pp
+MSTR (benchmark)	−60.41%	−14.04pp	—
+
+pp = percentage points. Saylor Moon floating weights on Dec 11, 2026: 32.7% MSTR / 67.3% STRC — not fixed 50/50; weights float, no rebalancing, only STRC dividend redeploy. Those are the dated figures — there is no undated “30% gap” claim.
+
+Provisional · if checked today
+PROVISIONAL — IF CHECKED TODAY (DOES NOT CHANGE CONFIRMED MONTHLY READ)
+No sleeve at an extreme (condition read)
+
+Live prices run through the same rule. This does not change the confirmed monthly read — the gate only strikes at month-end. Worst: HFK -26.3% 1M, RSI 30 · Best: Berkshire Killer -6.2% 1M, RSI 45.
+
+MSTR premium gauge
+net mNAV · tool-heuristic bands, not PaperStreet rules
+1.02×
+Below 1.2× — lowest heuristic band (context only)
+
+MSTR $57.98 · BTC $45,633 · Gross (market cap ÷ BTC value) 0.65×
+
+mNAV inputs as of Dec 13, 2026 · 5 days old
+Live prices × stored capital-structure inputs.
+
+now 1.02×
+0.50×
+1.2
+1.5
+1.8
+3.50×
+
+1.2 caution · 1.5 shadow trim (watch only) · 1.8 abandon · 3.4× historical gross peak, Nov ’24 (gross, not net)
+
+What if MSTR were $58? → net mNAV 1.02×
+
+Slider spans net mNAV 0.50×–3.50× at today's BTC price ($28–$198 MSTR) and starts at the live price. The 1.2× caution line sits at MSTR $68, the 1.5× shadow trim zone at $85, and the 1.8× abandon line at $102.
+
+Range is set to premiums MSTR has actually plausibly traded at over the last five years: gross mNAV (market cap ÷ BTC value) peaked near 3.4× in November 2024 and its deepest discounts were roughly 0.5–0.7× gross, in 2022 and again in late 2026. Gross and net are different series — net history can't be reconstructed cleanly because the definition and capital structure changed — so 0.50×–3.50× is a practical net what-if span, not a claim that net mNAV printed both ends. Nothing here changes the heuristic bands: below 1.2× the lowest band, 1.2×–1.8× the hold band, above 1.8× past the abandon line — heuristic context only; 1.5× is a shadow trim zone to watch, not a trigger. These bands — and abandon/trim — are this tool's heuristics, not PaperStreet rules or actions.
+
+Shadow trim zone (1.5–1.8×): not active — net mNAV is 0.48× below it. Hypothesis only, inside the hold band; it never instructs a trim.
+
+Shadow-zone log — 11 observations recorded · none in the 1.5–1.8× zone yet
+
+Dec 18, 11:50 AM ET
+1.02×
+below 1.2× band
+MSTR $57.98 · BTC $45,633
+Dec 18, 8:19 AM ET
+1.10×
+below 1.2× band
+MSTR $58.80 · BTC $43,905
+Dec 17, 9:37 AM ET
+1.02×
+below 1.2× band
+MSTR $56.81 · BTC $45,164
+Dec 17, 8:08 AM ET
+0.95×
+below 1.2× band
+MSTR $53.63 · BTC $45,560
+Dec 16, 4:11 PM ET
+1.01×
+below 1.2× band
+MSTR $53.63 · BTC $43,761
+Dec 16, 8:06 AM ET
+1.06×
+below 1.2× band
+MSTR $56.76 · BTC $44,011
+Dec 15, 4:11 PM ET
+1.01×
+below 1.2× band
+MSTR $56.76 · BTC $45,303
+Dec 15, 7:57 AM ET
+1.03×
+below 1.2× band
+MSTR $59.05 · BTC $45,834
+
+Each price refresh logs date/time (ET), net mNAV and zone; repeat reads of the same fetch and near-duplicates (same ET day and zone, under 0.02× moved) collapse into one entry, so zone crossings always record. The log is the evidence base for deciding whether 1.5× ever earns promotion from shadow to a live band.
+
+What this mNAV actually computes (the inputs the code uses)
+
+Net = (FDSO × MSTR price) ÷ (BTC held × BTC price + USD assets − converts − preferred)
+
+Gross = (basic shares × MSTR price) ÷ (BTC held × BTC price), no netting
+
+Net mNAV = (diluted shares (FDSO) × live MSTR price) ÷ (BTC held × live BTC price + USD assets − convertible debt − preferred notional). So debt and preferred are subtracted and USD assets (USD reserve + cash) are added — they are netted, not ignored. Gross mNAV = (basic shares × live MSTR price) ÷ (BTC held × live BTC price), with no debt, preferred or cash netting. Prices are live from the fetch at the top of the page; the capital-structure inputs below are stored, dated and editable, and are re-verified when they age past a week.
+
+Capital-structure inputs as of Dec 13, 2026:
+
+BTC held: 853,500 · as of Dec 13, 2026
+Diluted shares (FDSO, used in net): 443.749M · as of Dec 13, 2026
+Basic shares (used in gross only): 439.828M · as of Dec 13, 2026
+Convertible debt principal (subtracted in net): $6.714B · stored as of Dec 13, 2026
+Preferred stock notional (subtracted in net): STRC $6.6777B + other preferred stock, aggregate $4.9236B = $11.6013B total · stored as of Dec 13, 2026
+USD assets, reserve + cash (added in net): $4.5274B · stored as of Dec 13, 2026
+
+Source for every input above, as stored: Strategy 8-K filed 2026-12-14: 853,500 BTC, USD Reserve $3.68B + USD Cash $0.8474B as of 2026-12-13; 3,341,810 STRC repurchased, no preferred sold. Issuer 2026-12-13 share table basic 439.828M/FDSO 443.749M; issuer debt page convertible principal $6.714B; issuer preferred pages STRC $6.6777B + other preferred stock, aggregate $4.9236B = $11.6013B total preferred. BTCorMSTR confirms Dec 13 BTC/shares (preferred proxy $11.84B, older anchor). STRC $1.00/mo Dec 2026 per 8-K 2026-11-16. One stored source note and as-of date cover the set — holdings and share counts carry that as-of date, and the debt, preferred and USD-asset figures are the briefing figures named in the source note, stored under the same date. The STRC dividend assumption ($1.00/share/month) is a sleeve-modelling input, not part of mNAV.
+
+Bands are tool heuristics, context only — not PaperStreet rules or actions: below 1.2× lowest-band reading, 1.2×–1.8× hold-band reading (with 1.5×–1.8× a shadow trim zone inside it, hypothesis only), above 1.8× abandon reading. Thresholds are provisional risk discipline anchored on one cycle — the study could not validate 1.8 vs 1.5 vs 2.2.
+
+PaperStreet sleeves — $100k each, holdings float
+
+Four PaperStreet sleeves only, starting weights at the Dec 31, 2025 close, no rebalancing — weights float with prices. The only trade is STRC dividend redeployment on the pay date (modelled at month-end close, $1.00/share/month, $11.00/share paid so far — editable below): Berkshire Killer and Hodler 100% to BTC, HFK 50/50 BTC/MSTR, Saylor Moon 100% to MSTR. Moon does not rebalance back to 50/50 — on Dec 11 it sat at ~32.7% MSTR / 67.3% STRC. Saylor Bitcoin below is a hypothetical comparator, not a PaperStreet sleeve; gold is benchmark-only and no PaperStreet sleeve holds it. BTC column is the score that matters: did the sleeve collect Bitcoin? Floating weights on each card are as of the price fetch at the top of the page and drift as prices move — hit Refresh to update them; between refreshes they are a dated snapshot, not live weights.
+
+Berkshire Killer
+
+Starts 40% BTC · 20% STRC · 30% TSLA · 10% PLTR · STRC dividend redeploy on pay date → 100% BTC (modelled at month-end close) · weights drift/float, no rebalancing
+
+Floating weights as of Dec 18, 11:50 AM ET: 33.0% TSLA · 28.2% BTC · 24.3% STRC · 14.6% PLTR
+
+$79,188
+1.735 BTC
+
+from $100k on Dec 31, 2025 · -20.8% with dividends redeployed · index 79.2 (starting-weights price-only 77.7)
+
+Drawdown from peak -23.8% · peak 2026-01-14
+
+Hodler
+
+Starts 70% BTC · 10% STRC · 20% MSTR · STRC dividend redeploy on pay date → 100% BTC (modelled at month-end close) · weights drift/float, no rebalancing
+
+Floating weights as of Dec 18, 11:50 AM ET: 68.3% BTC · 17.7% STRC · 14.0% MSTR
+
+$54,480
+1.194 BTC
+
+from $100k on Dec 31, 2025 · -45.5% with dividends redeployed · index 54.5 (starting-weights price-only 53.8)
+
+Drawdown from peak -51.0% · peak 2026-01-14
+
+HFK
+
+Starts 55% BTC · 35% MSTR · 10% STRC · STRC dividend redeploy on pay date → 50% BTC · 50% MSTR (modelled at month-end close) · weights drift/float, no rebalancing
+
+Floating weights as of Dec 18, 11:50 AM ET: 55.5% BTC · 26.1% MSTR · 18.4% STRC
+
+$52,289
+1.146 BTC
+
+from $100k on Dec 31, 2025 · -47.7% with dividends redeployed · index 52.3 (starting-weights price-only 51.7)
+
+Drawdown from peak -53.5% · peak 2026-01-14
+
+Saylor Moon
+
+Starts 50% MSTR · 50% STRC · STRC dividend redeploy on pay date → 100% MSTR (modelled at month-end close) · weights drift/float, no rebalancing
+
+Floating weights as of Dec 18, 11:50 AM ET: 68.9% STRC · 31.1% MSTR
+
+$69,886
+1.531 BTC
+
+from $100k on Dec 31, 2025 · -30.1% with dividends redeployed · index 69.9 (starting-weights price-only 67.2)
+
+Drawdown from peak -40.7% · peak 2026-05-11
+
+Saylor Bitcoin (hypothetical)
+hypothetical — not a PaperStreet sleeve
+
+Starts 45% BTC · 45% STRC · 10% GOLD · hypothetical — STRC dividends modelled as cash, no dividend redeploy · weights drift/float, no rebalancing
+
+Floating weights as of Dec 18, 11:50 AM ET: 54.0% STRC · 29.2% BTC · 10.5% GOLD · 6.2% CASH
+
+$80,236
+1.758 BTC
+
+from $100k on Dec 31, 2025 · -19.8% with dividends redeployed · index 80.2 (starting-weights price-only 75.2)
+
+Drawdown from peak -24.4% · peak 2026-01-14
+
+Sleeve index since Dec 31, 2025
+100 = $100k · dividends redeployed, weights float · tap to inspect
+Berkshire Killer
+Hodler
+HFK
+Saylor Moon
+Saylor Bitcoin (hypothetical)
+2025-12-31
+2026-12-18
+
+2026-12-18Berkshire Killer 79.2Hodler 54.5HFK 52.3Saylor Moon 69.9Saylor Bitcoin (hypothetical) 80.2
+
+Components
+BTC Bitcoin
+$45,633-47.9% since baseDec 18, 11:50 AM ET
+MSTR Strategy
+$57.98-61.8% since baseDec 18, 11:50 AM ET
+STRC STRC preferred
+$95.10-3.7% since baseDec 18, 11:50 AM ET
+TSLA Tesla
+$391.23-13.0% since baseDec 18, 11:50 AM ET
+PLTR Palantir
+$205.11+15.4% since baseDec 18, 11:50 AM ET
+GOLD Gold futures
+$3,665-15.6% since baseDec 18, 11:40 AM ET
+Track record — what the study actually found
+
+Live window (Dec 31, 2025 → Dec 7, 2026, BTC −45.8%), terminal BTC per $100k: Berkshire 1.573 · Saylor Bitcoin (hypothetical — not a PaperStreet sleeve) 1.569 · LTCD-rotate 1.453 · Saylor Moon 1.418 · equal-weight sleeves 1.326 · all-BTC 1.143. Eight no-extreme readings, ICE readings: Berkshire in July, HFK in November, never a RED HOT reading.
+
+5-year synthetic (STRC modelled mean-reverting to par with real volatility, 200 simulations): LTCD median 2.61 BTC vs all-BTC 1.58 and equal-weight 2.38 — but it beat equal-weight in only 119 of 200 simulations, and static Berkshire (3.41) matched or beat the rotation in both windows. Saylor Bitcoin (hypothetical — not a PaperStreet sleeve) accumulated 2.64 with by far the shallowest drawdown (−38% vs −56% to −75%).
+
+Honest read: the gate's own edge is small and not robust — most of the BTC accumulation is sleeve composition (STRC dividends + ballast into BTC drawdowns), not timing. In a strong BTC bull the sleeves lag all-BTC by construction. The premium overlay helps a static Saylor Moon but hurts LTCD — don't stack them.
+
+Falsifiers — printed so they can't be forgotten:
+
+STRC closes a month below $85 without recovery the next month, or a dividend cut → the heuristic falsifier reading is to cut STRC-heavy sleeves, Saylor Moon first (context only, not a PaperStreet action).
+LTCD another 12 months at or below equal-weight sleeves in BTC terms → demote it to a display tool; the static comparators are hypothetical Saylor Bitcoin and Berkshire Killer.
+Net mNAV closes a month above 1.8× → heuristic abandon reading for MSTR-heavy sleeves toward all-BTC or hypothetical Saylor Bitcoin (context only, not a PaperStreet action).
+
+Monthly maintenance / leverage sleeves are undefined and not implemented in this tool — not a trigger, not an action, and nothing here computes or acts on them. Note the study numbers above were struck on the earlier price-only/cash-accrual approximation; the live board now models actual floating holdings with dividend redeployment, so live values will differ slightly from the study's. The gate, rankings and mNAV bands are tool heuristics, not PaperStreet rules, and abandon/trim are not PaperStreet actions.
+
+Routine: one check at month-end — premium gauge first, gate call second. The model switched ~2 times a year in the study; friction is negligible, taxes are the real cost. Study: Dec 12, 2026. Past windows include two BTC drawdowns and a start near the 2021 top, which flatter every ballasted sleeve.
+
+Edit mNAV inputs & STRC dividend assumption
+
+These come from Strategy's weekly filings and are re-verified automatically when they age past a week. Edit here if a newer filing lands first.
+
+BTC held
+Diluted shares (M)
+Basic shares (M)
+Debt ($B)
+Preferred notional ($B)
+USD assets ($B)
+STRC dividend ($/share/month)
+As of (YYYY-MM-DD)
+Source
+Save inputs
