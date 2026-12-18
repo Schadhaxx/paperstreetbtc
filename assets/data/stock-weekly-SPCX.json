@@ -1,15 +1,15 @@
 {
   "source": "Yahoo SPCX unadjusted daily OHLC",
-  "asOf": "2026-12-17",
-  "asOfLabel": "17 Dec 2026",
+  "asOf": "2026-12-18",
+  "asOfLabel": "18 Dec 2026",
   "unit": "usd",
   "basis": "listing",
   "baseClose": 160.95,
   "baseSession": "2026-06-12",
   "baseLabel": "Listing close",
-  "lastSession": "2026-12-17",
-  "inProgress": "in progress, through last completed session 17 Dec 2026 \u2014 week not finished",
-  "note": "Weekly candles since listing, UTC Monday-Sunday weeks. First week is partial: 1 trading day (12 Jun 2026), week starting Mon 8 Jun 2026. Nothing before listing is included. The baseline is the first trading close, not an IPO print. The first candle open is the first trade and is not that baseline. Latest week is in progress as of 17 Dec 2026, 4:15 PM ET; its close is not a final close. Dated snapshot shipped with the screener \u2014 not a live quote.",
+  "lastSession": "2026-12-18",
+  "inProgress": null,
+  "note": "Weekly candles since listing, UTC Monday-Sunday weeks. First week is partial: 1 trading day (12 Jun 2026), week starting Mon 8 Jun 2026. Nothing before listing is included. The baseline is the first trading close, not an IPO print. The first candle open is the first trade and is not that baseline. Latest week is a final close through 18 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
   "weeks": [
     {
       "monday": "2026-06-08",
@@ -312,12 +312,12 @@
       "monday": "2026-12-14",
       "sunday": "2026-12-20",
       "label": "14 Dec 2026 \u2013 20 Dec 2026",
-      "days": 4,
+      "days": 5,
       "open": 144.79,
-      "high": 152.71,
+      "high": 155.2,
       "low": 143.79,
-      "close": 152.41,
-      "volume": 450780310
+      "close": 154.0,
+      "volume": 820343513
     }
   ]
 }
