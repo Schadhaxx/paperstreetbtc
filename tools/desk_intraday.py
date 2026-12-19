@@ -32,7 +32,15 @@ USDCAD=X).
 
 Fails closed per symbol. A Yahoo error, empty bars, a null/inconsistent
 bar, or a candle that fails validation keeps the last good file, warns,
-and moves on to the next symbol. Every failure is named: the run prints a
+and moves on to the next symbol. One narrow exception (Sunil, 17 Dec
+2026): a daily bar in the CURRENT week whose envelope is impossible by
+a small amount (Yahoo glitch: low above open by cents — DIA/XYZ/SPOT/
+BRK.B all froze this way) is envelope-repaired from its own open/close
+prints and logged as a FALLBACK line, instead of freezing the pill on
+last week's candle; the inconsistency must be at most 1% of the close
+or the symbol still fails closed, and historical bars (previous-week
+finalisation, gap backfill) stay strict. See
+stock_weekly.repair_envelope. Every failure is named: the run prints a
 ::warning:: listing the stale symbols (and a plain log line with the same
 names), so a run never passes quietly with part of the Desk stale. The
 run FAILS (exit 1) if more than 3 symbols fail, if every symbol fails,
@@ -477,12 +485,15 @@ def volumes_from_payload(payload, tz):
 
 # --- fixture bars (offline tests; same shape as stock_weekly fixtures) ---
 
-def bars_from_fixture_rows(sym, rows, nd):
+def bars_from_fixture_rows(sym, rows, nd, repair_from=None):
     """Validate fixture rows exactly like the Yahoo parsers do.
 
     `nd` is the rounding (2 for stocks, the SPECS decimals for indicators).
     A null / non-finite / non-positive / inconsistent row raises — the
     caller treats that as a per-symbol failure and keeps the last good file.
+    `repair_from` (a Monday date) mirrors the Yahoo parsers: current-week
+    rows with a small envelope inconsistency are repaired and logged,
+    everything else stays strict.
     """
     out = {}
     vols = {}
@@ -498,7 +509,10 @@ def bars_from_fixture_rows(sym, rows, nd):
                 raise RuntimeError(f'{sym}: bad {name} {v!r} on {day}')
         o, h, l, c = (float(format(float(v), f'.{nd}f')) for v in vals)
         if h < max(o, c) - 1e-9 or l > min(o, c) + 1e-9 or l > h:
-            raise RuntimeError(f'{sym}: OHLC inconsistent on {day}: o={o} h={h} l={l} c={c}')
+            if repair_from is not None and SW.week_monday(day) == repair_from:
+                h, l = SW.repair_envelope(sym, day, o, h, l, c)
+            else:
+                raise RuntimeError(f'{sym}: OHLC inconsistent on {day}: o={o} h={h} l={l} c={c}')
         out[day] = {'open': o, 'high': max(h, o, c), 'low': min(l, o, c), 'close': c}
         if row.get('volume') is not None:
             v = row['volume']
@@ -644,7 +658,9 @@ def refresh_stock(sym, out_dir, now, fixture_bars, check_only):
     else:
         payload = fetch_yahoo_payload(yahoo_symbol(sym), fetch_since)
         try:
-            bars = SW.bars_from_yahoo_payload(yahoo_symbol(sym), payload)
+            # Current-week bars may envelope-repair (logged); the
+            # previous-week/gap bars in the same payload stay strict.
+            bars = SW.bars_from_yahoo_payload(yahoo_symbol(sym), payload, repair_from=cur_mon)
         except RuntimeError as e:
             # A null row for TODAY before the first trade is "no bar yet",
             # not a failure: the market has not printed today. Any other
@@ -797,7 +813,9 @@ def refresh_indicator(key, out_dir, now, fixture_bars, check_only):
         ysym = IW.SPECS[key][0]
         payload = fetch_yahoo_payload(ysym, fetch_since)
         try:
-            bars = IW.bars_from_payload(key, payload)
+            # Current-week bars may envelope-repair (logged); the
+            # previous-week/gap bars in the same payload stay strict.
+            bars = IW.bars_from_payload(key, payload, repair_from=cur_mon)
         except RuntimeError as e:
             # A null row for TODAY before the first trade is "no bar yet",
             # not a failure. Any other null row still fails closed.
@@ -885,22 +903,28 @@ def refresh_indicator(key, out_dir, now, fixture_bars, check_only):
 
 # --- CLI ---
 
-def load_fixture(path):
+def load_fixture(path, now=None):
     """Fixture -> {(kind, sym): ('ok', bars, vols) | ('error', message)}.
 
     A bad fixture entry for one symbol is a per-symbol failure (fail
     closed, keep its last good file), never a load-time abort: an empty
     bars list or a null/inconsistent row must behave exactly like the
-    same bad data arriving from Yahoo.
+    same bad data arriving from Yahoo. That includes envelope repair:
+    rows in the current week (per `now`, else the fixture's own 'now';
+    ET weeks for stocks, UTC weeks for indicators, as in the refresh
+    paths) may repair, historical rows stay strict.
     """
     try:
         fx = json.load(open(path))
     except Exception as e:
         raise RuntimeError(f'fixture unreadable: {type(e).__name__}: {e}')
+    now_et = SW.parse_now(now if now is not None else fx.get('now'))
+    repair_mon = {'stock': SW.week_monday(now_et.date()),
+                  'indicator': SW.week_monday(now_et.astimezone(UTC).date())}
     out = {}
     def _add(kind, sym, rows, nd):
         try:
-            out[(kind, sym)] = ('ok',) + bars_from_fixture_rows(sym, rows, nd)
+            out[(kind, sym)] = ('ok',) + bars_from_fixture_rows(sym, rows, nd, repair_from=repair_mon[kind])
         except Exception as e:
             out[(kind, sym)] = ('error', str(e))
     for sym, rows in (fx.get('stocks') or {}).items():
@@ -978,7 +1002,7 @@ def main(argv):
     fx = fx_bars = None
     if fixture:
         try:
-            fx, fx_bars = load_fixture(fixture)
+            fx, fx_bars = load_fixture(fixture, now)
         except Exception as e:
             print(str(e), file=sys.stderr); return 1
         if now is None:
