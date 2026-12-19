@@ -1450,7 +1450,7 @@ function rollRefetch(){
    (CB4H_ERR_AT), not the session — a single failure no longer turns
    candles off for the visit, and re-picking Candles retries at once
    (see the bcCg handler). */
-var CB4H=null,CB4H_AT=0,CB4H_ERR=false,CB4H_ERR_AT=0;
+var CB4H=null,CB4H_AT=0,CB4H_ERR=false,CB4H_ERR_AT=0,CB4H_P=null;
 function agg4hFromHourly(hourly){
   var buckets={},order=[];
   hourly.forEach(function(b){
@@ -1467,15 +1467,33 @@ function agg4hFromHourly(hourly){
   return out.slice(-42);
 }
 function load4h(){
-  var now=Date.now(),start=new Date(now-8*864e5).toISOString(),end=new Date(now).toISOString();
-  /* SHOULD 4: tf8 8s abort — a hung 1h fetch used to hang the 4H view with no timeout (raw fetch). */
-  return tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+start+'&end='+end,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
-    if(!Array.isArray(j))throw new Error('bad candles');
-    var hourly=j.map(function(c){return {t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);}).sort(function(a,b){return a.t-b.t;});
-    var bars=agg4hFromHourly(hourly);
-    if(bars.length<2)throw new Error('too few candles');
-    CB4H=bars;CB4H_AT=Date.now();return bars;
-  }).catch(function(e){CB4H_ERR=true;CB4H_ERR_AT=Date.now();throw e;});
+  /* 19 Dec 2026: in-flight guard, mirroring loadExtendedDaily's CBEXT_P.
+     Without it every live-tick redraw while the first fetch was still
+     loading fired another identical Coinbase hourly request; the burst
+     could rate-limit (429) the very fetch the view was waiting on, and
+     the sticky-error path then reverted 1W 4H to Line. One shared
+     promise per load; cleared on settle so a later stale-cache refresh
+     or an explicit re-pick can fetch again. */
+  if(CB4H_P)return CB4H_P;
+  var attempt=function(){
+    var now=Date.now(),start=new Date(now-8*864e5).toISOString(),end=new Date(now).toISOString();
+    /* SHOULD 4: tf8 8s abort — a hung 1h fetch used to hang the 4H view with no timeout (raw fetch). */
+    return tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+start+'&end='+end,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
+      if(!Array.isArray(j))throw new Error('bad candles');
+      var hourly=j.map(function(c){return {t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);}).sort(function(a,b){return a.t-b.t;});
+      var bars=agg4hFromHourly(hourly);
+      if(bars.length<2)throw new Error('too few candles');
+      return bars;
+    });
+  };
+  CB4H_P=attempt().catch(function(){
+    /* One bounded retry after a short pause: a transient 429/network
+       blip on the first attempt should not cost the whole 4H view. */
+    return new Promise(function(res){setTimeout(res,1500);}).then(attempt);
+  }).then(function(bars){
+    CB4H=bars;CB4H_AT=Date.now();CB4H_P=null;return bars;
+  },function(e){CB4H_P=null;CB4H_ERR=true;CB4H_ERR_AT=Date.now();throw e;});
+  return CB4H_P;
 }
 function syncCg(){
   var cg=$('bcCg');if(!cg)return;
