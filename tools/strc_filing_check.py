@@ -253,7 +253,7 @@ def parse_dividend_rate(html, year, month):
     text = text.replace('\u201c', '"').replace('\u201d', '"')
     month_name = [name for name, num in MONTHS.items() if num == month][0]
     m = re.search(
-        r'STRC"\) for dividends with record dates from %s \d{1,2}, %d '
+        r'STRC(?:"\)| Stock) for dividends with record dates from %s \d{1,2}, %d '
         r'through %s \d{1,2}, %d at ([\d]+(?:\.\d+)?)%%'
         % (month_name, year, month_name, year), text)
     if not m:

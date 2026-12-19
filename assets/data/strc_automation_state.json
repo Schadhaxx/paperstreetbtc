@@ -1,0 +1,13 @@
+{
+  "kill_switch": false,
+  "last_rate_percent": 12.0,
+  "processed": {
+    "0001193125-26-498519": {
+      "classification": "no_change",
+      "decision": "no_change",
+      "gate": "green",
+      "hash": "87a6893a6f37db9abfc4a83f21728b448ed8dd6d66708ff8c5aa4550c1f384ec",
+      "period": "2027-01"
+    }
+  }
+}
