@@ -1723,23 +1723,6 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     }
     var lo = Infinity, hi = -Infinity;
     dw.forEach(function (w) { lo = Math.min(lo, w.low); hi = Math.max(hi, w.high); });
-    if (typeof state.hoverPrice === 'number' && isFinite(state.hoverPrice)) {
-      var hy = y(state.hoverPrice);
-      if (hy >= padT && hy <= padT + plotH) {
-        ctx.save();
-        ctx.strokeStyle = psC('rgba(232,238,247,0.85)','rgba(15,23,42,.7)'); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
-        ctx.beginPath(); ctx.moveTo(padL, hy); ctx.lineTo(cssW - padR, hy); ctx.stroke();
-        ctx.setLineDash([]);
-        var hlab = fmt(state.hoverPrice);
-        ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
-        var hw = ctx.measureText(hlab).width + 10;
-        ctx.fillStyle = psC('#1e293b','#e2e8f0');
-        ctx.fillRect(cssW - padR - hw, hy - 9, hw, 18);
-        ctx.fillStyle = psC('#e8eef7','#0f172a');
-        ctx.fillText(hlab, cssW - padR - hw + 5, hy + 4);
-        ctx.restore();
-      }
-    }
     if (baseInRange()) {
       lo = Math.min(lo, state.base.value); hi = Math.max(hi, state.base.value);
     }
@@ -2414,6 +2397,35 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     }
     // Tap targets are the DISPLAYED weeks (dw), so a tap on the
     // appended desk-live candle maps to that candle, not to last week.
+    // Hover price line (19 Dec 2026, Dwight live-review must-fix):
+    // drawn LAST, after the y-range is final (baseline, trendlines,
+    // Bollinger, MAs and the 5% padding all widen lo/hi above) and
+    // after fmt/y exist. The first cut drew it right after the
+    // candle lo/hi scan, before `var fmt` was assigned, so mouse
+    // hover threw "fmt is not a function" after clearRect and wiped
+    // the chart blank until pointerleave; its y also used the
+    // pre-widening range while the pointer handler converts with
+    // the final canvas._plot range, so line and cursor disagreed.
+    // state.hoverDrawn is the headless-test hook.
+    state.hoverDrawn = null;
+    if (typeof state.hoverPrice === 'number' && isFinite(state.hoverPrice)) {
+      var hy = y(state.hoverPrice);
+      if (hy >= padT && hy <= padT + plotH) {
+        ctx.save();
+        ctx.strokeStyle = psC('rgba(232,238,247,0.85)','rgba(15,23,42,.7)'); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(padL, hy); ctx.lineTo(cssW - padR, hy); ctx.stroke();
+        ctx.setLineDash([]);
+        var hlab = fmt(state.hoverPrice);
+        ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
+        var hw = ctx.measureText(hlab).width + 10;
+        ctx.fillStyle = psC('#1e293b','#e2e8f0');
+        ctx.fillRect(cssW - padR - hw, hy - 9, hw, 18);
+        ctx.fillStyle = psC('#e8eef7','#0f172a');
+        ctx.fillText(hlab, cssW - padR - hw + 5, hy + 4);
+        ctx.restore();
+        state.hoverDrawn = { price: state.hoverPrice, label: hlab, y: hy };
+      }
+    }
     state.viewWeeks = dw; state.viewStart = viewStart;
     canvas._plot = { padL: padL, slot: slot, n: n, padT: padT, plotH: plotH, lo: lo, hi: hi };
     if (prog < 1 && !reducedM) requestAnimationFrame(function () { draw(); });
@@ -2767,5 +2779,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   });
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, fetchTaLinesFile: fetchTaLinesFile, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null }; } } };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, fetchTaLinesFile: fetchTaLinesFile, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null, hover: state.hoverDrawn || null }; } } };
 })();
