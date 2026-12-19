@@ -122,12 +122,22 @@
      history is NYSE sessions only, so on the first 2027 session (Jan 4)
      B.last is still 31 Dec 2026 while btc-daily.json already ends in
      2027 (BTC trades Jan 1-3). The live labels follow the later of the
-     two; month-end views keep their own year. btc-daily.json is the
-     same shipped file the BTC panel reads; until it loads (or if it
-     fails) this falls back to curYear(). Fires 'psdatayear' once known. */
-  B.btcEnd=null;
+     two; month-end views keep their own year. Home only needs that
+     one end date, so it reads the tiny btc-meta.json summary the
+     btc_daily pipeline writes in the same run as btc-daily.json
+     (mitigation: a missing/invalid meta falls back to the full
+     btc-daily.json exactly as before; until either loads, or if both
+     fail, this falls back to curYear()). Fires 'psdatayear' once known. */
+  B.btcEnd=null; B.btcEndSource=null;
   B.dataYear=function(){var y=B.last?+B.last.slice(0,4):null;if(B.btcEnd){var by=+String(B.btcEnd).slice(0,4);if(!y||by>y)y=by;}return y;};
-  try{fetch('assets/data/btc-daily.json').then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&/^\d{4}-\d{2}-\d{2}$/.test(j.end||'')){B.btcEnd=j.end;try{window.dispatchEvent(new Event('psdatayear'));}catch(e){}}}).catch(function(){});}catch(e){}
+  function btcEndFrom(url,source){return fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
+    var end=j&&j.end;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(end||''))throw new Error('bad end');
+    var p=end.split('-'),d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));
+    if(d.getUTCFullYear()!==+p[0]||d.getUTCMonth()!==+p[1]-1||d.getUTCDate()!==+p[2])throw new Error('bad end');
+    return {end:end,source:source};});}
+  try{btcEndFrom('assets/data/btc-meta.json','meta').catch(function(){return btcEndFrom('assets/data/btc-daily.json','daily');})
+    .then(function(x){B.btcEnd=x.end;B.btcEndSource=x.source;try{window.dispatchEvent(new Event('psdatayear'));}catch(e){}}).catch(function(){});}catch(e){}
   /* benchmarks: index (100 = base close). SPY/QQQ total return (distributions reinvested at the ex-date close). Gold = GLD ETF close (price return).
      baseDate (optional) re-indexes to 100 at that session's close instead
      of the launch base — the year view passes yearBase(year). */

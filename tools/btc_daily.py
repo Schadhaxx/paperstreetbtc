@@ -48,6 +48,17 @@ if '--heal-list' in sys.argv:                 # R-s (1): one-time heal list from
 CHECK = '--check-only' in sys.argv          # v7 (SL v6c1-4): weekend stall alarm; reads history.json only, never fetches or writes
 if CHECK: sys.argv.remove('--check-only')
 F = sys.argv[1] if len(sys.argv) > 1 else 'assets/data/btc-daily.json'
+# Tiny home summary (19 Dec 2026): home needs only btc-daily's end date
+# for its live-year label, not 16 years of closes. This tool is the one
+# writer of btc-daily.json, so it writes btc-meta.json ({"end": ...})
+# beside it in the same run — the two can never be generated apart.
+# book.js falls back to the full file if the meta is missing/invalid.
+META = os.path.join(os.path.dirname(F), 'btc-meta.json') if os.path.basename(F) == 'btc-daily.json' else (F[:-5] + '-meta.json' if F.endswith('.json') else F + '.meta.json')
+def sync_meta(end):
+    try:
+        if json.load(open(META)).get('end') == end: return
+    except Exception: pass
+    tmp = META + '.tmp'; json.dump({'end': end}, open(tmp, 'w'), separators=(',', ':')); json.load(open(tmp)); os.replace(tmp, META)
 def fetch(u, tries=4):
     for i in range(tries):
         try:
@@ -173,6 +184,7 @@ try:
         print(f'::error title=btc-daily stale::final UTC day(s) {", ".join(miss_)} missing from {F} (no final Yahoo bar and no usable Coinbase bar); last date {new[-1] if new else last}; file unchanged')
         done(0) if STALL else sys.exit(1)   # done(0) exits 3 when STALL
     if not new and not HEAL and sorted(PROV) == PROV0:
+        sync_meta(j.get('end') or last)
         print(f'btc-daily up to date (through {last})' + (f'; provisional (fallback, waiting for Yahoo): {sorted(PROV)}' if PROV else '')); done(0)
     for d_, v_ in HEAL.items():                               # sanity: a heal is never a large jump vs. the neighbouring stored closes
         nb = [v for x, v in j['d'] if x != d_ and abs((dt.date.fromisoformat(x) - dt.date.fromisoformat(d_)).days) == 1]
@@ -186,7 +198,7 @@ try:
     if new: j['end'] = new[-1]
     if PROV: j['provisional'] = sorted(PROV)
     else: j.pop('provisional', None)
-    tmp = F + '.tmp'; json.dump(j, open(tmp, 'w'), separators=(',', ':')); json.load(open(tmp)); os.replace(tmp, F)
+    tmp = F + '.tmp'; json.dump(j, open(tmp, 'w'), separators=(',', ':')); json.load(open(tmp)); os.replace(tmp, F); sync_meta(j.get('end') or j['d'][-1][0])
     if HEAL: print('btc-daily HEALED to the final close:', ', '.join(f'{d} {v}' for d, v in sorted(HEAL.items())))
     if new: print('btc-daily appended:', ', '.join(f'{d} {bars[d]}' for d in new))
     print('btc-daily provisional (fallback, waiting for Yahoo):', sorted(PROV) if PROV else 'none')

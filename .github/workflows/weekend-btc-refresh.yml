@@ -110,11 +110,11 @@ jobs:
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/data/btc-daily.json assets/data/ta-floor.json assets/data/ta-ma200.json
+          git add assets/data/btc-daily.json assets/data/btc-meta.json assets/data/ta-floor.json assets/data/ta-ma200.json
           # BTC-only scope guard: fail if any file outside the three BTC
           # files changed (staged or not) — this job must never touch
           # stocks, prices.json, history.json, the books or recap pages.
-          if git status --porcelain | grep -vE '^[M ]  assets/data/(btc-daily|ta-floor|ta-ma200)\.json$' | grep -q .; then
+          if git status --porcelain | grep -vE '^[M ]  assets/data/(btc-daily|btc-meta|ta-floor|ta-ma200)\.json$' | grep -q .; then
             echo "UNEXPECTED change outside the three BTC files — refusing"; git status --porcelain; exit 1
           fi
           git diff --cached --quiet && { echo "no BTC change"; exit 0; }
