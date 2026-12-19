@@ -113,8 +113,8 @@ SUN = '2026-12-06T09:05:00'   # Sunday cron time: Dec 5 final, Dec 6 in progress
 MON = '2026-12-07T09:05:00'   # Monday: Dec 6 final
 MON_WD = '2026-12-07T09:01:00'   # Monday weekday (history.json) run
 GUARD = os.path.join(ROOT, 'tools', 'weekend_freeze_guard.py')
-BTC3 = {'assets/data/btc-daily.json', 'assets/data/ta-floor.json',
-        'assets/data/ta-ma200.json'}
+BTC3 = {'assets/data/btc-daily.json', 'assets/data/btc-meta.json',
+        'assets/data/ta-floor.json', 'assets/data/ta-ma200.json'}  # + tiny home summary, same btc_daily run
 
 
 def guard(now_iso):
@@ -189,7 +189,7 @@ def main():
     pi = byname('Commit + push')
     push_run = steps[pi].get('run', '') if pi >= 0 else ''
     adds = [l for _, l in runs if l.startswith('git add ')]
-    chk('commit: git add exactly the three BTC files; push without force',
+    chk('commit: git add exactly the BTC files (incl. btc-meta); push without force',
         len(adds) == 1 and set(adds[0].split()[2:]) == BTC3 and '--force' not in push_run and ' -f ' not in push_run, adds)
     def wr(rel, txt='{"x":1}'):
         return lambda t: open(os.path.join(t, rel), 'w').write(txt)
