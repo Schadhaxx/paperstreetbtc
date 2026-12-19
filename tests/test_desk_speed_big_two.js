@@ -41,9 +41,9 @@ chk('8: render patch-renders both grids, no whole-grid innerHTML left',
   scr.indexOf('patchCards(itbody,') !== -1 &&
   scr.indexOf('body.innerHTML = list.map') === -1 &&
   scr.indexOf('itbody.innerHTML = indRows.map') === -1);
-chk('pins: screener scr21 + indicator deskta13 (desk review 16/17 cache fixes, beyond deskta10)',
+chk('pins: screener scr21 + indicator deskta14 (19 Dec hover-crash fix, beyond deskta13)',
   page.indexOf('assets/js/screener.js?v=scr21') !== -1 &&
-  page.indexOf('assets/js/screener-indicator-chart.js?v=deskta13') !== -1);
+  page.indexOf('assets/js/screener-indicator-chart.js?v=deskta14') !== -1);
 
 // --- (7) behavioural: fetchWeekly in a vm sandbox ---
 const fetchCalls = [];

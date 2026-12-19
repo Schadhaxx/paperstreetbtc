@@ -1135,6 +1135,41 @@ def main():
             pg.wait_for_timeout(800)
             pill = pg.inner_text('#ind-pill')
             ok('patterns tooltip', 'Pattern hint:' in pill, pill[:200])
+        # Hover price line (19 Dec 2026, Dwight live-review must-fix):
+        # mouse hover must not blank the chart (the first cut called
+        # fmt() before it was assigned, throwing after clearRect),
+        # candles must remain drawn, and the hover label must match
+        # the price under the cursor in the FINAL y-range.
+        plot = wait_plot(pg)
+        box = pg.locator('#ind-canvas').bounding_box()
+        hover_y = plot['padT'] + plot['plotH'] * 0.35
+        pg.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + hover_y)
+        pg.wait_for_timeout(600)
+        hov = pg.evaluate(
+            "() => window.IndicatorChart._view.view().hover")
+        ok('hover line drawn', hov is not None, str(hov))
+        if hov:
+            expect = plot['hi'] - 0.35 * (plot['hi'] - plot['lo'])
+            ok('hover price matches cursor',
+               abs(hov['price'] - expect) < 0.01 * (plot['hi'] - plot['lo']),
+               f"hov={hov} expect~{expect:.2f} plot={plot}")
+            ok('hover label matches price',
+               hov['label'] == f"${hov['price']:,.2f}", str(hov))
+            ok('hover y matches cursor', abs(hov['y'] - hover_y) < 2,
+               f"hov={hov} hover_y={hover_y}")
+        candle_px = pg.evaluate("""() => {
+          const c = document.querySelector('#ind-canvas');
+          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i+1], b = d[i+2];
+            if ((g > 150 && r < 110 && b < 130) || (r > 190 && g < 110 && b < 110)) n++;
+          }
+          return n;
+        }""")
+        ok('hover keeps candles drawn', candle_px > 500, f'candle_px={candle_px}')
+        pg.mouse.move(box['x'] + 5, box['y'] - 20)
+        pg.wait_for_timeout(400)
         # SPCX: no TA data, so Trendlines on must show the note and draw
         # no lines (hook stays null).
         pg.goto(BASE + '/screener.html')
