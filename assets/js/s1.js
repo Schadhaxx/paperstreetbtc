@@ -15,7 +15,7 @@ document.querySelectorAll('.read-toggle').forEach(btn => {
       ${coverHtml}
       <div class="modal-hero">
         <div class="modal-brand">
-          <img src="assets/img/owl-220.png" alt="" class="modal-logo">
+          <picture><source type="image/webp" srcset="assets/img/owl-220.webp"><img src="assets/img/owl-220.png" alt="" class="modal-logo"></picture>
           <div>
             <p class="modal-date">${date}</p>
             <h2>${title}</h2>

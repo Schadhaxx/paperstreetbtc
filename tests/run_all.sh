@@ -95,6 +95,7 @@ run candle_date_guardrail node tests/test_candle_date_guardrail.js             #
 run desk_clock node tests/test_desk_clock.js                                  # Desk follow-ups: CME halt/early-close, FX hours, UTC indicator weeks, et.js fail-closed
 run screener_speed node tests/test_screener_speed.js                           # Desk TA stage 3 speed: single notifyChart delivery, search debounce, preconnects, tick-skip, script-eval fetches, hidden-tab timer
 run desk_speed_big_two node tests/test_desk_speed_big_two.js             # Desk speed big two (16 Dec 2026): weekly-file per-load cache (fetch once, failure evicted) + patch-render cards (node identity, reorder/filter)
+run optimization_dec19 node tests/test_optimization_dec19.js                   # Safe optimization bundle 19 Dec: owl WebP, preconnect/font parity, passive/cached scroll, clock visibility+hashrate, rAF hover
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
 run ta_lines_desk_py python3 tests/test_ta_lines_desk.py                        # skunkworks TA 2.0: tools/ta_lines_desk.py reproduces the verified gold site-file numbers for all 24 Desk assets
 run ta_backfill_weekly python3 tests/test_ta_backfill_weekly.py                     # skunkworks TA 2.0: Desk weekly files backfilled to 200+ weeks, shipped 50 untouched (SPCX/IBIT short)
