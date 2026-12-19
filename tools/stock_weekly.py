@@ -137,14 +137,76 @@ def remaining_in_week(last_session, now):
         d += dt.timedelta(days=1)
     return rem
 
-def _check_raw(sym, day, o, h, l, c):
+def _check_values(sym, day, o, h, l, c):
     for name, v in (('open', o), ('high', h), ('low', l), ('close', c)):
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
             raise RuntimeError(f'{sym}: bad {name} {v!r} on {day}')
+
+def _check_raw(sym, day, o, h, l, c):
+    _check_values(sym, day, o, h, l, c)
     if h < max(o, c) - 1e-6 or l > min(o, c) + 1e-6 or l > h:
         raise RuntimeError(f'{sym}: OHLC inconsistent on {day}: o={o} h={h} l={l} c={c}')
 
-def bar_from_raw(sym, day, o, h, l, c):
+# Envelope repair (desk-intraday current week only, Sunil 17 Dec 2026).
+# Yahoo sometimes serves an in-progress daily bar whose envelope is
+# impossible by cents — low above open (DIA 2 Dec +$0.03, XYZ +$0.01,
+# BRK.B 1 Dec +$0.20, SPOT/WTI 8 Dec, DIA 17 Dec) — and the strict
+# check then fails the whole symbol closed, freezing its Desk pill on
+# last week's candle until Yahoo revises the bar or the week closes.
+# The held daily files are closes-only, so the bar cannot be rebuilt
+# exactly; instead, for a current-week bar only, the envelope is
+# repaired from the bar's own open/close prints (real prints, never
+# invented): low = min(low, open, close), high = max(high, open,
+# close). Weekly open/close stay exact; only if the bad day is itself
+# the week's extreme can that extreme sit a few cents short of the
+# true intraday extreme. Every repair logs a FALLBACK line so a
+# persistently broken Yahoo feed stays visible in run logs.
+# Sanity bound: repair only when the inconsistency is at most 1% of
+# the close. Observed glitches are at most ~0.04% of price, so 1% is
+# ~25x headroom; a grossly corrupt bar (decimal shift, wrong symbol,
+# unadjusted split) violates by far more and still fails closed —
+# beyond the bound the open/close prints themselves are not trusted.
+# Historical bars and full-rebuild paths never repair: callers opt in
+# per bar (repair=True / repair_from=<current Monday>) and the
+# defaults stay strict.
+REPAIR_MAX_FRAC = 0.01
+
+def envelope_violation(o, h, l, c):
+    """How far the (rounded) envelope misses open/close; 0 = consistent."""
+    return max(l - min(o, c), max(o, c) - h, 0.0)
+
+def repair_envelope(sym, day, o, h, l, c):
+    """Repair a rounded bar's envelope; return (high, low).
+
+    A consistent bar returns (h, l) untouched and logs nothing. A
+    small inconsistency is repaired and logged as a FALLBACK line
+    naming Yahoo's values vs the repaired ones. An inconsistency
+    beyond REPAIR_MAX_FRAC of the close raises, exactly like the
+    strict check.
+    """
+    v = envelope_violation(o, h, l, c)
+    if v <= 1e-9:
+        return h, l
+    if v > REPAIR_MAX_FRAC * c:
+        raise RuntimeError(f'{sym}: OHLC inconsistent on {day}: o={o} h={h} l={l} c={c} '
+                           f'(inconsistency {v:g} exceeds the {REPAIR_MAX_FRAC:.0%} envelope-repair bound)')
+    nh, nl = max(h, o, c), min(l, o, c)
+    print(f'FALLBACK {sym}: {day} daily bar envelope repaired '
+          f'(Yahoo o={o} h={h} l={l} c={c} -> h={nh} l={nl}; '
+          f'inconsistency {v:g}, {v / c:.3%} of close, within the {REPAIR_MAX_FRAC:.0%} bound)')
+    return nh, nl
+
+def bar_from_raw(sym, day, o, h, l, c, repair=False):
+    if repair:
+        # Current-week desk-intraday path: round first, then check the
+        # rounded bar (rounding is monotonic, so a raw-consistent bar
+        # stays consistent and untouched), repairing a small envelope
+        # inconsistency instead of failing the symbol. Bad values
+        # (null / non-finite / non-positive) still raise.
+        _check_values(sym, day, o, h, l, c)
+        b = {'open': cents(o), 'high': cents(h), 'low': cents(l), 'close': cents(c)}
+        b['high'], b['low'] = repair_envelope(sym, day, b['open'], b['high'], b['low'], b['close'])
+        return b
     _check_raw(sym, day, o, h, l, c)
     b = {'open': cents(o), 'high': cents(h), 'low': cents(l), 'close': cents(c)}
     # Rounding to the cent can nudge high/low by a cent. Pull them back
@@ -153,8 +215,13 @@ def bar_from_raw(sym, day, o, h, l, c):
     b['low'] = min(b['low'], b['open'], b['close'])
     return b
 
-def bars_from_yahoo_payload(sym, payload):
-    """Pure parser. `payload` is the chart.result[0] object. Dates are ET."""
+def bars_from_yahoo_payload(sym, payload, repair_from=None):
+    """Pure parser. `payload` is the chart.result[0] object. Dates are ET.
+
+    `repair_from` (a Monday date) opts the current week's bars into
+    envelope repair (see repair_envelope); bars from any other week
+    stay strict. Default None: every bar strict (full rebuilds).
+    """
     res_meta = payload.get('meta') or {}
     cur = res_meta.get('currency')
     if cur not in (None, 'USD'):
@@ -174,7 +241,8 @@ def bars_from_yahoo_payload(sym, payload):
         day = dt.datetime.fromtimestamp(int(t), NY).date()
         if day in out:
             raise RuntimeError(f'{sym}: duplicate bar {day}')
-        out[day] = bar_from_raw(sym, day, float(o), float(h), float(l), float(c))
+        repair = repair_from is not None and week_monday(day) == repair_from
+        out[day] = bar_from_raw(sym, day, float(o), float(h), float(l), float(c), repair=repair)
     if not out:
         raise RuntimeError(f'{sym}: Yahoo returned no daily bars')
     return out

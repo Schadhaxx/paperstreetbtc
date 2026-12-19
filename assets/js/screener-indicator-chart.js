@@ -1192,8 +1192,15 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var upSh = w.high - Math.max(w.open, w.close), loSh = Math.min(w.open, w.close) - w.low;
     var prevBodyUp = p.close >= p.open;
     var eps = 1e-9;
-    if (!prevBodyUp && w.close >= w.open && w.open <= p.close + eps && w.close >= p.open - eps) return 'Bullish engulfing';
-    if (prevBodyUp && w.close < w.open && w.open >= p.close - eps && w.close <= p.open + eps) return 'Bearish engulfing';
+    // Minimum-body filter (19 Dec 2026): engulfing a near-doji is
+    // not a meaningful pattern (IBIT Dec 2026: prior body $0.04 on a
+    // ~$26 price labelled bearish engulfing). Both bodies must be
+    // at least 0.5% of price, and the engulfing body at least a
+    // quarter of its own range, or no engulfing hint is shown.
+    var prevBody = Math.abs(p.close - p.open);
+    var engulfOk = body >= 0.25 * range && body >= 0.005 * Math.abs(w.close) && prevBody >= 0.005 * Math.abs(p.close);
+    if (engulfOk && !prevBodyUp && w.close >= w.open && w.open <= p.close + eps && w.close >= p.open - eps) return 'Bullish engulfing';
+    if (engulfOk && prevBodyUp && w.close < w.open && w.open >= p.close - eps && w.close <= p.open + eps) return 'Bearish engulfing';
     if (loSh >= 2 * body - eps && upSh <= 0.5 * body + eps) return 'Hammer';
     if (body <= 0.10 * range + eps) return 'Doji';
     return null;
@@ -1716,6 +1723,23 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     }
     var lo = Infinity, hi = -Infinity;
     dw.forEach(function (w) { lo = Math.min(lo, w.low); hi = Math.max(hi, w.high); });
+    if (typeof state.hoverPrice === 'number' && isFinite(state.hoverPrice)) {
+      var hy = y(state.hoverPrice);
+      if (hy >= padT && hy <= padT + plotH) {
+        ctx.save();
+        ctx.strokeStyle = psC('rgba(232,238,247,0.85)','rgba(15,23,42,.7)'); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(padL, hy); ctx.lineTo(cssW - padR, hy); ctx.stroke();
+        ctx.setLineDash([]);
+        var hlab = fmt(state.hoverPrice);
+        ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
+        var hw = ctx.measureText(hlab).width + 10;
+        ctx.fillStyle = psC('#1e293b','#e2e8f0');
+        ctx.fillRect(cssW - padR - hw, hy - 9, hw, 18);
+        ctx.fillStyle = psC('#e8eef7','#0f172a');
+        ctx.fillText(hlab, cssW - padR - hw + 5, hy + 4);
+        ctx.restore();
+      }
+    }
     if (baseInRange()) {
       lo = Math.min(lo, state.base.value); hi = Math.max(hi, state.base.value);
     }
@@ -2290,19 +2314,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       ctx.fillText('RSI', 4, rsiTop + 10);
       ctx.restore();
     }
-    // Current line: horizontal dashed cyan. EXPERIMENTAL LIVE FEEL: when
-    // the tile row is live, this line moves to the live price; otherwise
-    // it is exactly the old shipped-close line. The filled price labels
-    // that used to sit on it (left "Live $x"/"Current $x" box, right green
-    // "LIVE $x" box) were removed 9 Nov 2026 (Sunil: they covered the
-    // chart and repeat the header "Live $x" / card "Current $x").
-    var current = state.liveOn ? state.livePrice : dw[n - 1].close;
-    var cy = y(current);
-    ctx.save();
-    ctx.strokeStyle = psC('#22d3ee','#0891b2'); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
-    ctx.beginPath(); ctx.moveTo(padL, cy); ctx.lineTo(cssW - padR, cy); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
+    // Generic blue current-price line removed 19 Dec 2026 (Sunil:
+    // the daily line makes it redundant on each pill chart). The
+    // hover price line below replaces it on mouse-over.
     if (baseInRange()) {
       var by = y(state.base.value);
       ctx.save();
@@ -2401,7 +2415,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // Tap targets are the DISPLAYED weeks (dw), so a tap on the
     // appended desk-live candle maps to that candle, not to last week.
     state.viewWeeks = dw; state.viewStart = viewStart;
-    canvas._plot = { padL: padL, slot: slot, n: n };
+    canvas._plot = { padL: padL, slot: slot, n: n, padT: padT, plotH: plotH, lo: lo, hi: hi };
     if (prog < 1 && !reducedM) requestAnimationFrame(function () { draw(); });
   }
 
@@ -2623,7 +2637,20 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       // Mockup 2 scrub: drag across the chart and the pill follows
       // candle by candle. Small movements (<= SCRUB_PX) do not move the
       // selection, so a tap is not mistaken for a scrub.
+      canvas.addEventListener('pointerleave', function () {
+        if (state.hoverPrice != null) { state.hoverPrice = null; draw(); }
+      });
       canvas.addEventListener('pointermove', function (e) {
+        // Hover price line (mouse only; touch keeps tap/scrub).
+        if (e.pointerType === 'mouse' && canvas._plot && canvas._plot.plotH) {
+          var rectH = canvas.getBoundingClientRect();
+          var hyPx = e.clientY - rectH.top;
+          var pl = canvas._plot;
+          if (hyPx >= pl.padT && hyPx <= pl.padT + pl.plotH) {
+            state.hoverPrice = pl.hi - (hyPx - pl.padT) / pl.plotH * (pl.hi - pl.lo);
+          } else state.hoverPrice = null;
+          draw();
+        }
         if (!scrubbing) return;
         var d = Math.max(Math.abs(e.clientX - downX), Math.abs(e.clientY - downY));
         if (d <= SCRUB_PX) return;
