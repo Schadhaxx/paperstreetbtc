@@ -512,10 +512,11 @@ function s2SetHover(idx){
 (function s2WireHover(){
   var cv = document.getElementById('ytdChart');
   if (!cv) return;
-  cv.addEventListener('mousemove', function(e){ s2SetHover(s2NearestIndex(e)); });
+  var hoverRaf=0,hoverEv=null;function queueHover(e){hoverEv={clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:e.clientX)};if(hoverRaf)return;hoverRaf=requestAnimationFrame(function(){hoverRaf=0;s2SetHover(s2NearestIndex(hoverEv));});}
+  cv.addEventListener('mousemove', queueHover);
   cv.addEventListener('mouseleave', function(){ s2SetHover(-1); });
   cv.addEventListener('touchstart', function(e){ s2SetHover(s2NearestIndex(e)); }, { passive: true });
-  cv.addEventListener('touchmove', function(e){ s2SetHover(s2NearestIndex(e)); }, { passive: true });
+  cv.addEventListener('touchmove', queueHover, { passive: true });
   cv.addEventListener('touchend', function(){
     setTimeout(function(){ s2SetHover(-1); }, 1000);
   }, { passive: true });

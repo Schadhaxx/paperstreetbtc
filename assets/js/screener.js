@@ -920,7 +920,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closeNotePill();
     });
-    window.addEventListener('scroll', closeNotePill, true);
+    window.addEventListener('scroll', closeNotePill, { passive: true, capture: true });
     /* Batch B bug 5 (revised 24 Nov 2026): the floating 'Live BTC Chart'
        pill overlaps stock tile prices. The old version hid it on any
        scroll and showed it 200ms after scrolling stopped, so it sat on
@@ -950,10 +950,12 @@
        needs to catch layout changes promptly and never hides a pill
        that is safely placed. */
     var clockFloat = document.querySelector('.clock-float'), lastScrollY = window.scrollY || window.pageYOffset || 0, pillHideTimer = null, pillScrollingDown = false;
+    var pillTilesCache = null; // tile list cached; MutationObserver below invalidates on re-render
     function pillOverlapsTile() {
       if (!clockFloat) return false;
       var pr = clockFloat.getBoundingClientRect();
-      var tiles = document.querySelectorAll('#screener-body .card[data-symbol], #indicators-body .tile[data-symbol]');
+      if (!pillTilesCache) pillTilesCache = document.querySelectorAll('#screener-body .card[data-symbol], #indicators-body .tile[data-symbol]');
+      var tiles = pillTilesCache;
       for (var i = 0; i < tiles.length; i++) {
         var tr = tiles[i].getBoundingClientRect();
         if (tr.bottom <= 0 || tr.top >= window.innerHeight) continue;
@@ -989,12 +991,12 @@
         lastScrollY = y;
         queuePillRefresh();
         pillHideTimer = setTimeout(queuePillRefresh, 1000);
-      }, true);
+      }, { passive: true, capture: true });
       window.addEventListener('resize', refreshPill);
       window.addEventListener('load', refreshPill);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshPill);
       if (typeof MutationObserver !== 'undefined') {
-        var pillObs = new MutationObserver(refreshPill);
+        var pillObs = new MutationObserver(function () { pillTilesCache = null; refreshPill(); });
         ['screener-body', 'indicators-body'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el) pillObs.observe(el, { childList: true, subtree: true });
@@ -1018,7 +1020,7 @@
         scrollSaveQueued = false;
         saveScrollY();
       });
-    }, true);
+    }, { passive: true, capture: true });
     window.addEventListener('pagehide', saveScrollY);
     document.addEventListener('visibilitychange', function () { if (document.hidden) saveScrollY(); });
     ['wheel', 'touchmove'].forEach(function (ev) {

@@ -365,10 +365,11 @@ function cmpSetHover(idx){
 (function cmpWireHover(){
   var cv = document.getElementById('pvChart');
   if (!cv) return;
-  cv.addEventListener('mousemove', function(e){ cmpSetHover(cmpNearestIndex(e)); });
+  var hoverRaf=0,hoverEv=null;function queueHover(e){hoverEv={clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:e.clientX)};if(hoverRaf)return;hoverRaf=requestAnimationFrame(function(){hoverRaf=0;cmpSetHover(cmpNearestIndex(hoverEv));});}
+  cv.addEventListener('mousemove', queueHover);
   cv.addEventListener('mouseleave', function(){ cmpSetHover(-1); });
   cv.addEventListener('touchstart', function(e){ cmpSetHover(cmpNearestIndex(e)); }, { passive: true });
-  cv.addEventListener('touchmove', function(e){ cmpSetHover(cmpNearestIndex(e)); }, { passive: true });
+  cv.addEventListener('touchmove', queueHover, { passive: true });
   cv.addEventListener('touchend', function(){
     setTimeout(function(){ cmpSetHover(-1); }, 1000);
   }, { passive: true });

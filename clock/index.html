@@ -14,6 +14,9 @@
 <meta name="twitter:image" content="https://paperstreetbtc.com/assets/og-card.png">
 <meta name="twitter:image:alt" content="Paperstreet BTC owl logo">
 <link rel="canonical" href="https://paperstreetbtc.com/clock/">
+<link rel="preconnect" href="https://paperstreet-quotes.schadha08.workers.dev">
+<link rel="preconnect" href="https://mempool.space">
+<link rel="preload" href="../assets/fonts/outfit-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/css/nav.css?v=cr031">
 <link rel="stylesheet" href="../light.css?v=lm10">
 <script src="../assets/js/ps-err.js?v=err1"></script>
@@ -291,7 +294,7 @@ function fetchDiff(){return fetch('https://mempool.space/api/v1/difficulty-adjus
 function showPane(i){pi=i;panes.forEach(function(id,j){$(id).classList.toggle('on',j===i);});document.querySelectorAll('.dots button').forEach(function(b,j){b.classList.toggle('on',j===i);});}
 document.querySelectorAll('.dots button').forEach(function(b,j){b.addEventListener('click',function(){showPane(j);});});
 $('pauseBtn').addEventListener('click',function(){paused=!paused;this.textContent=paused?'Resume rotation':'Pause rotation';});
-setInterval(function(){if(!paused)showPane((pi+1)%panes.length);},12000);
+setInterval(function(){if(!paused&&!document.hidden)showPane((pi+1)%panes.length);},12000);
 function render(){
 var ec=effCur(),pv=ec==='CAD'?lastCad:lastPrice;
 $('curLab').textContent='Bitcoin · '+ec+' · live price';
@@ -357,7 +360,12 @@ if(priceOk&&blockOk){lastFetch=Date.now();}
 failed=r.some(function(x){return x.status==='rejected';});
 nextAt=Date.now()+60000;render();});}
 $('refreshBtn').addEventListener('click',update);
-render();/* Paint the initial state at once (restored CAD, or the CAD loading state) instead of waiting for the first fetch. */update();tick();setInterval(tick,1000);setInterval(update,60000);
+render();/* Paint the initial state at once (restored CAD, or the CAD loading state) instead of waiting for the first fetch. */update();tick();
+/* Visibility pause (19 Dec 2026): no 1s tick / 60s poll work while the tab
+   is hidden; on return, refresh at once so nothing stale is shown. */
+setInterval(function(){if(!document.hidden)tick();},1000);
+setInterval(function(){if(!document.hidden)update();},60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){tick();update();}});
 </script>
 <script src="../assets/js/et.js?v=et3" defer></script>
 <script src="../assets/js/btcchart.js?v=wr38" defer></script>
@@ -412,14 +420,14 @@ function fetchHash(){
     HASH.lastGood=pts;
     var cur=(typeof d.currentHashrate==='number'?d.currentHashrate/1e18:0);
     if(cur>0)$('hashNow').textContent=fmtHash(cur);
-    $('hashNote').textContent='Daily averages · '+pts.length+' points · mempool.space · refreshes every 60s'+(HASH.log?' · log scale':'');
+    $('hashNote').textContent='Daily averages · '+pts.length+' points · mempool.space · refreshes every 10 min'+(HASH.log?' · log scale':'');
     drawHash();
   }).catch(function(){if(HASH.lastGood){HASH.data=HASH.lastGood;drawHash();$('hashNote').textContent='Feed failed — showing last good values, retrying.';}});
 }
 document.querySelectorAll('#hashRg button').forEach(function(b){b.addEventListener('click',function(){HASH.range=b.dataset.h;document.querySelectorAll('#hashRg button').forEach(function(x){x.style.background='';x.style.color='';});b.style.background='#22d3ee';b.style.color='#041018';fetchHash();});});
 document.querySelector('#hashRg button[data-h="1m"]').style.background='#22d3ee';document.querySelector('#hashRg button[data-h="1m"]').style.color='#041018';
 $('hashLog').addEventListener('click',function(){HASH.log=!HASH.log;this.style.background=HASH.log?'#22d3ee':'';this.style.color=HASH.log?'#041018':'';drawHash();});
-fetchHash();setInterval(fetchHash,60000);
+fetchHash();/* Daily buckets: 10-min refresh is plenty (was 60s); paused while hidden, refreshed on return. */setInterval(function(){if(!document.hidden)fetchHash();},600000);document.addEventListener('visibilitychange',function(){if(!document.hidden)fetchHash();});
 </script>
 <script>/* Keep screen on (Screen Wake Lock API), 9 Nov 2026. Clock page only.
    Hidden where navigator.wakeLock is missing. Tap requests the lock (WebKit needs a tap);
