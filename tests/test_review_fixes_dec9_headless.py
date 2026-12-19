@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Review fixes (Dec 9 2026) — headless checks on a served checkout.
 Takes a base URL argv[1] (and an unused shots dir argv[2], as run_all.sh
-passes). History / prices / btc-daily are fulfilled per scenario from the
+passes). History / prices / btc-daily (+ btc-meta, same end) are fulfilled per scenario from the
 repo fixtures; every off-host request is aborted; the clock is faked.
 
 Mocked 1-5 Jan 2027 (history ends 31 Dec 2026; 2027 sessions only in E):
@@ -97,6 +97,7 @@ def make_route(H, PJ, BD):
         u = r.request.url
         if 'history.json' in u: return r.fulfill(status=200, body=H, content_type='application/json')
         if 'prices.json' in u: return r.fulfill(status=200, body=PJ, content_type='application/json')
+        if BD is not None and 'btc-meta.json' in u: return r.fulfill(status=200, body=json.dumps({'end': json.loads(BD)['end']}), content_type='application/json')  # meta is generated with daily, same end
         if BD is not None and 'btc-daily.json' in u: return r.fulfill(status=200, body=BD, content_type='application/json')
         if u.startswith('http://127.0.0.1') or u.startswith('http://localhost'): return r.continue_()
         return r.abort()
