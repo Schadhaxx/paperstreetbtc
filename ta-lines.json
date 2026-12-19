@@ -1,22 +1,22 @@
 {
  "v": 1,
  "kind": "ta-lines",
- "asOf": "2026-12-19T07:22:46Z",
+ "asOf": "2026-12-19T08:22:53Z",
  "timeframes": {
   "1h": {
-   "asOf": "2026-12-19T07:00:00Z",
-   "lastClose": 47128.5,
-   "atr": 490.26,
+   "asOf": "2026-12-19T08:00:00Z",
+   "lastClose": 47266.2,
+   "atr": 482.34,
    "levels": [
     {
      "price": 47081.13,
-     "kind": "resistance",
-     "score": 6.727,
-     "rawScore": 6.817,
-     "distAtr": 0.1,
+     "kind": "support",
+     "score": 6.458,
+     "rawScore": 6.811,
+     "distAtr": 0.38,
      "touches": 10,
      "lastTouch": "2026-12-19T01:00:00Z",
-     "ageCandles": 6,
+     "ageCandles": 7,
      "broken": true,
      "held": false,
      "extreme": false
@@ -24,12 +24,12 @@
     {
      "price": 47995.72,
      "kind": "resistance",
-     "score": 4.578,
-     "rawScore": 5.85,
-     "distAtr": 1.77,
+     "score": 4.741,
+     "rawScore": 5.848,
+     "distAtr": 1.51,
      "touches": 8,
      "lastTouch": "2026-12-14T00:00:00Z",
-     "ageCandles": 127,
+     "ageCandles": 128,
      "broken": true,
      "held": false,
      "extreme": false
@@ -37,12 +37,12 @@
     {
      "price": 46099.97,
      "kind": "support",
-     "score": 4.078,
-     "rawScore": 5.455,
-     "distAtr": 2.1,
+     "score": 3.899,
+     "rawScore": 5.451,
+     "distAtr": 2.42,
      "touches": 6,
      "lastTouch": "2026-12-15T18:00:00Z",
-     "ageCandles": 85,
+     "ageCandles": 86,
      "broken": true,
      "held": true,
      "extreme": false
@@ -51,16 +51,16 @@
    "sloped": [
     {
      "kind": "resistance",
-     "slope": -6.9775,
+     "slope": -5.6088,
      "anchor": {
-      "t": "2026-12-13T18:00:00Z",
-      "price": 48126.32
+      "t": "2026-12-12T22:00:00Z",
+      "price": 48147.73
      },
      "touches": 6,
-     "score": 6.725,
-     "rawScore": 6.859,
-     "distAtr": 0.14,
-     "priceNow": 47198.32,
+     "score": 6.818,
+     "rawScore": 6.853,
+     "distAtr": 0.04,
+     "priceNow": 47283.97,
      "broken": false,
      "held": false
     },
@@ -72,12 +72,12 @@
       "price": 48147.73
      },
      "touches": 7,
-     "score": 5.182,
-     "rawScore": 6.6,
-     "distAtr": 1.74,
-     "priceNow": 47983.94,
+     "score": 5.369,
+     "rawScore": 6.598,
+     "distAtr": 1.49,
+     "priceNow": 47982.87,
      "broken": false,
-     "held": true
+     "held": false
     }
    ],
    "missingSupport": false,
@@ -85,15 +85,15 @@
   },
   "4h": {
    "asOf": "2026-12-19T04:00:00Z",
-   "lastClose": 47128.5,
-   "atr": 1073.45,
+   "lastClose": 47214.43,
+   "atr": 1084.1,
    "levels": [
     {
      "price": 46087.46,
      "kind": "support",
-     "score": 4.464,
+     "score": 4.421,
      "rawScore": 5.106,
-     "distAtr": 0.97,
+     "distAtr": 1.04,
      "touches": 4,
      "lastTouch": "2026-12-17T16:00:00Z",
      "ageCandles": 9,
@@ -104,9 +104,9 @@
     {
      "price": 48477.48,
      "kind": "resistance",
-     "score": 4.155,
+     "score": 4.208,
      "rawScore": 4.946,
-     "distAtr": 1.26,
+     "distAtr": 1.17,
      "touches": 4,
      "lastTouch": "2026-12-13T04:00:00Z",
      "ageCandles": 36,
@@ -117,9 +117,9 @@
     {
      "price": 43701.27,
      "kind": "support",
-     "score": 2.552,
+     "score": 2.535,
      "rawScore": 3.973,
-     "distAtr": 3.19,
+     "distAtr": 3.24,
      "touches": 2,
      "lastTouch": "2026-12-18T12:00:00Z",
      "ageCandles": 4,
@@ -137,9 +137,9 @@
       "price": 41601.66
      },
      "touches": 3,
-     "score": 3.972,
+     "score": 3.942,
      "rawScore": 5.639,
-     "distAtr": 2.53,
+     "distAtr": 2.58,
      "priceNow": 44413.61,
      "broken": false,
      "held": false
@@ -152,9 +152,9 @@
       "price": 46157.89
      },
      "touches": 3,
-     "score": 3.581,
+     "score": 3.558,
      "rawScore": 5.639,
-     "distAtr": 3.28,
+     "distAtr": 3.32,
      "priceNow": 43612.03,
      "broken": false,
      "held": false
@@ -165,15 +165,15 @@
   },
   "1d": {
    "asOf": "2026-12-19T00:00:00Z",
-   "lastClose": 47103.4,
-   "atr": 3010.66,
+   "lastClose": 47267.35,
+   "atr": 3024.75,
    "levels": [
     {
      "price": 65223.78,
      "kind": "resistance",
-     "score": 3.057,
+     "score": 3.092,
      "rawScore": 7.042,
-     "distAtr": 6.02,
+     "distAtr": 5.94,
      "touches": 12,
      "lastTouch": "2026-11-23T00:00:00Z",
      "ageCandles": 26,
@@ -184,9 +184,9 @@
     {
      "price": 57999.68,
      "kind": "resistance",
-     "score": 3.036,
+     "score": 3.066,
      "rawScore": 5.013,
-     "distAtr": 3.62,
+     "distAtr": 3.55,
      "touches": 4,
      "lastTouch": "2026-11-25T00:00:00Z",
      "ageCandles": 24,
@@ -195,11 +195,11 @@
      "extreme": false
     },
     {
-     "price": 69329.75,
+     "price": 70082.55,
      "kind": "resistance",
-     "score": 1.376,
+     "score": 1.346,
      "rawScore": 3.829,
-     "distAtr": 7.38,
+     "distAtr": 7.54,
      "touches": 3,
      "lastTouch": "2026-04-01T00:00:00Z",
      "ageCandles": 262,
@@ -210,9 +210,9 @@
     {
      "price": 40787.96,
      "kind": "support",
-     "score": 2.922,
+     "score": 2.904,
      "rawScore": 3.908,
-     "distAtr": 2.1,
+     "distAtr": 2.14,
      "touches": 1,
      "lastTouch": "2026-12-05T00:00:00Z",
      "ageCandles": 14,
@@ -230,9 +230,9 @@
       "price": 65618.51
      },
      "touches": 9,
-     "score": 6.095,
+     "score": 6.056,
      "rawScore": 7.637,
-     "distAtr": 1.63,
+     "distAtr": 1.67,
      "priceNow": 42204.4,
      "broken": false,
      "held": false
@@ -245,12 +245,12 @@
       "price": 61750.9
      },
      "touches": 10,
-     "score": 5.289,
+     "score": 5.259,
      "rawScore": 7.765,
-     "distAtr": 2.77,
+     "distAtr": 2.81,
      "priceNow": 38763.95,
      "broken": false,
-     "held": true
+     "held": false
     }
    ],
    "missingSupport": false,
