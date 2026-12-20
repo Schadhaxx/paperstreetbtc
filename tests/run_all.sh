@@ -158,6 +158,7 @@ run orphan_pulse_note python3 tests/test_pulse_note.py
 run orphan_stats python3 tests/test_stats.py
 run orphan_stats_display node tests/test_stats_display.js tests/fixtures/stats-2026-11-29.json
 run orphan_stall_alert python3 tests/test_stall_alert.py
+run freshness_watchdog python3 tests/test_freshness_watchdog.py   # Freshness watchdog (19 Dec): stale rules, capped re-dispatch, alert only if self-heal fails (offline)
 run weekend_btc_refresh python3 tests/test_weekend_btc_refresh.py   # Weekend BTC refresh (Dec 2026): Sat+Sun morning btc-daily + TA lines, zero-volume guard, stall-check no false alarm
 run orphan_validate python3 tests/test_validate.py
 TD=${TG_PATCHES:-$REPO/../fix-proposals/tiingo}; ls "$TD"/00[0-9][0-9]-*.patch >/dev/null 2>&1 && echo "TG unit ID tg-$(cat "$TD"/00[0-9][0-9]-*.patch | sha256sum | cut -c1-12)"
