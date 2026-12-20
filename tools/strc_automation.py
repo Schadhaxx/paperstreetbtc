@@ -4,10 +4,13 @@
 SEC EDGAR is source of truth. Parses ONLY STRC column via
 strc_filing_check.parse_declaration_table. Validates, diffs vs
 assets/data/strc_declared_schedule.csv, classifies revision, gates:
- green routine future month, all invariants pass -> auto-apply only in
-       --mode auto and kill switch off
- amber rate change / layout-pay pattern / missing rate/total -> prepare
-       proposed schedule, require --approve NAME to apply
+ green routine future month OR rate change, all SEC invariants pass ->
+       auto-apply only in --mode auto and kill switch off; a validated
+       rate change alerts after applying (SEC filing is source of truth,
+       no human approval needed)
+ amber ambiguous/conflicting: layout-pay pattern / missing rate/total /
+       future correction -> prepare proposed schedule, require
+       --approve NAME to apply
  red   amendment to declared/past period, conditional language,
        arithmetic/date/duplicate/conflict -> stop, alert, no write to
        canonical schedule
@@ -98,8 +101,11 @@ def gate(classification,red,amber,year,month,today=None):
         # correction to current/past period is red; future correction amber
         if dt.date(year,month,1)<=today: return 'red',reasons+[f'{classification} affects current/past period']
         return 'amber',reasons+[classification]
-    if classification=='rate_change': return 'amber',reasons+['rate change requires approval']
     if amber: return 'amber',reasons
+    if classification=='rate_change':
+        # Validated SEC rate change: auto-apply (mode auto), alert after.
+        # Approval is only for ambiguous/conflicting (amber) or red filings.
+        return 'green',reasons+['rate change validated against SEC filing; auto-apply, alert after']
     return 'green',reasons
 
 def discover(year,month,lookback=75,opener=None,today=None):
@@ -170,12 +176,16 @@ def run(repo,year,month,mode='shadow',filing_file=None,accession=None,form='8-K'
         elif g=='amber' and approve:
             apply_schedule(repo,schedule,rows,filing['accession']); applied=True; decision=f'approved_by:{approve}'
         else: decision='held_'+g+('_kill_switch' if kill and g=='green' else '')
-    entry={'ts':dt.datetime.now(dt.timezone.utc).isoformat(),'accession':filing['accession'],'form':filing['form'],'filed':filing['filed'],'source_url':filing['url'],'source_hash':sha(html),'period':f'{year}-{month:02d}','rate_percent':rate,'rows':len(rows),'total_cents':total,'classification':cls,'gate':g,'reasons':reasons,'mode':mode,'decision':decision,'applied':applied,'approver':approve}
+    entry={'ts':dt.datetime.now(dt.timezone.utc).isoformat(),'accession':filing['accession'],'form':filing['form'],'filed':filing['filed'],'source_url':filing['url'],'source_hash':sha(html),'period':f'{year}-{month:02d}','rate_percent':rate,'rows':len(rows),'total_cents':total,'classification':cls,'gate':g,'reasons':reasons,'mode':mode,'decision':decision,'applied':applied,'approver':approve,'alert_after_apply':bool(applied and cls=='rate_change')}
     append_audit(repo,entry)
     state.setdefault('processed',{})[filing['accession']]={'hash':entry['source_hash'],'period':entry['period'],'classification':cls,'gate':g,'decision':decision}
     if (applied or cls=='no_change') and rate is not None: state['last_rate_percent']=rate
     save_json(repo,STATE,state)
-    if alert and g in ('amber','red') and cls!='no_change':
+    if alert and entry['alert_after_apply']:
+        open_github_issue(f"STRC automation rate change auto-applied {year}-{month:02d} {filing['accession']}",
+            'Validated SEC rate change applied without approval; alerting after.\n'+json.dumps(entry,indent=2),
+            labels=['strc-verifier'],assignees=['Schadhaxx'])
+    elif alert and g in ('amber','red') and cls!='no_change':
         open_github_issue(f"STRC automation {g}: {cls} {year}-{month:02d} {filing['accession']}",
             json.dumps(entry,indent=2),labels=['strc-verifier'],assignees=['Schadhaxx'])
     return entry

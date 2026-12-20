@@ -28,12 +28,19 @@ check('assisted canonical unchanged',open(os.path.join(d,sa.SCHED)).read()==dec)
 e=sa.run(d,2027,1,'auto',os.path.join(ROOT,'tests/fixtures/strc-jan-8k-2026-12-15-real.htm'),accession='test-routine',today=dt.date(2026,12,19),alert=False)
 check('auto green applied',e['applied'] and '2027-01-31' in open(os.path.join(d,sa.SCHED)).read())
 sa.rollback(d,'test-routine'); check('rollback restores',open(os.path.join(d,sa.SCHED)).read()==dec)
-# rate change amber, approve applies
+# validated rate change: green, auto-applies with no approval, alerts after
 d=temp_repo(dec); json.dump({'processed':{},'last_rate_percent':10.0},open(os.path.join(d,sa.STATE),'w'))
-e=sa.run(d,2027,1,'auto',os.path.join(ROOT,'tests/fixtures/strc-jan-8k-2026-12-15-real.htm'),accession='test-rate',today=dt.date(2026,12,19),alert=False)
-check('rate change amber held',e['classification']=='rate_change' and e['gate']=='amber' and not e['applied'])
-e=sa.run(d,2027,1,'auto',os.path.join(ROOT,'tests/fixtures/strc-jan-8k-2026-12-15-real.htm'),accession='test-rate',approve='Sunil',today=dt.date(2026,12,19),alert=False)
-check('rate change approved applies',e['applied'])
+alerts=[]; orig_issue=sa.open_github_issue; sa.open_github_issue=lambda *a,**k: alerts.append((a,k))
+try:
+    e=sa.run(d,2027,1,'auto',os.path.join(ROOT,'tests/fixtures/strc-jan-8k-2026-12-15-real.htm'),accession='test-rate',today=dt.date(2026,12,19),alert=True)
+finally:
+    sa.open_github_issue=orig_issue
+check('rate change green auto-applies no approval',e['classification']=='rate_change' and e['gate']=='green' and e['applied'] and e['approver'] is None,str(e))
+check('rate change alert after apply',e['alert_after_apply'] and len(alerts)==1 and 'auto-applied' in alerts[0][0][0],str(alerts))
+check('rate change schedule written','2027-01-31' in open(os.path.join(d,sa.SCHED)).read())
+# ambiguous/conflicting rate change still needs approval; red still held
+g,r=sa.gate('rate_change',[],['filing states no monthly total'],2027,1,dt.date(2026,12,19)); check('rate change ambiguous amber',g=='amber')
+g,r=sa.gate('rate_change',['rows sum mismatch'],[],2027,1,dt.date(2026,12,19)); check('rate change conflict red',g=='red')
 # kill switch
 d=temp_repo(dec); json.dump({'processed':{},'last_rate_percent':12.0,'kill_switch':True},open(os.path.join(d,sa.STATE),'w'))
 e=sa.run(d,2027,1,'auto',os.path.join(ROOT,'tests/fixtures/strc-jan-8k-2026-12-15-real.htm'),accession='test-kill',today=dt.date(2026,12,19),alert=False)
