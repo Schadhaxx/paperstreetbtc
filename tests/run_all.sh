@@ -219,6 +219,8 @@ run ta_stage4 python3 tests/test_ta_stage4.py "http://127.0.0.1:$PORT" "$WORK/sh
 run ta_rotate python3 tests/test_rotate_hint.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA rotate hint: portrait pill bottom-left of the clock chart, tap enters fs chart + prompt, landscape hides, overlap 0
 run clock_pinch_fs python3 tests/test_clock_pinch_fs.py "http://127.0.0.1:$PORT" "$WORK/shots"  # iPad 820x1180 touch: pill-drag full-screen re-entry on pointerup (+ pointercancel grace), deliberate exits not fought; pinch-to-zoom (min 5 pts, pill re-click reset) when the panel has zoom
 run ytd_chart_scroll python3 tests/test_ytd_chart_scroll.py "http://127.0.0.1:$PORT"  # YTD chart must not trap phone/iPad scroll (Speed Option 2 rollback)
+run prefetch node tests/test_prefetch.js  # next-page prefetch guard rails (allowlist, no video page, save-data/slow gates) + asset budget pass/breach
+run asset_budget python3 tools/asset_budget.py  # image/font/page-weight budgets (Dec 19 optimisation stays won)
 runf orphan_clock_light_mode env PS_SHOTS="$WORK/shots" python3 tests/test_clock_light_mode.py  # INFRA: orphan browser suites (self-contained servers)
 runx orphan_grok_live_feel_fixes env PS_SHOTS="$WORK/shots" python3 tests/test_grok_live_feel_fixes.py
 runfx orphan_grok_missing_checks python3 tests/test_grok_missing_checks.py
