@@ -73,9 +73,19 @@ function markStale(){
   if(P.head)P.head();
 }
 setInterval(markStale,30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)markStale();});
 window.addEventListener('btcprice',function(e){live.usd=e.detail.usd;live.chg=e.detail.chg;live.at=Date.now();paint();});
+/* One shared price poll on /clock/ (19 Dec 2026): the inline Clock owns
+   the only 60s poll there (Worker -> CoinGecko -> Coinbase, a superset
+   of the fallback chain below) and publishes each price as
+   __psLastBtcPrice + a 'btcprice' event. Inline mode therefore runs NO
+   poll of its own; it seeds from __psLastBtcPrice (a fresh price, or
+   the Clock's last-good with its true timestamp, so the panel STALE
+   label applies) in case the first poll landed before this deferred
+   script loaded. Every other page is unchanged. */
+if(INLINE){var seed=window.__psLastBtcPrice;if(seed&&typeof seed.usd==='number'){live.usd=seed.usd;live.chg=typeof seed.chg==='number'?seed.chg:null;live.at=typeof seed.at==='number'?seed.at:null;paint();}}
 /* pages without the homepage price widget fetch the same feed themselves */
-if(!$('btcLive')){
+else if(!$('btcLive')){
   /* Batch B finding 3: tf now has the same 8s abort as tfw, so a hung
      CoinGecko/Coinbase fallback cannot leave the pill blank with no retry. */
   var tf=function(u){var c=window.AbortController?new AbortController():null,t=c?setTimeout(function(){c.abort();},8000):0;
@@ -133,7 +143,7 @@ function loadPanel(){
   if(P.panelP)return P.panelP;
   P.panelP=new Promise(function(ok,no){
     var s=document.createElement('script');
-    s.src=U('btcchart-panel.js?v=wr38');
+    s.src=U('btcchart-panel.js?v=wr39');
     s.onload=function(){ok();};
     s.onerror=function(){P.panelP=null;no(new Error('btc panel'));};
     document.head.appendChild(s);

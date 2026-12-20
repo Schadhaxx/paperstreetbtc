@@ -20,7 +20,7 @@ const s3 = src('assets/js/s3.js');
 chk('#10 s3 passive+rAF+cached state', s3.includes("{ passive: true }") && s3.includes('requestAnimationFrame(syncTopBtn)') && s3.includes('on === topShown'));
 const scr = src('assets/js/screener.js');
 chk('#10 screener scrolls passive+capture, tile cache invalidated', (scr.match(/passive: true, capture: true/g) || []).length === 3 && scr.includes('pillTilesCache = null; refreshPill()'));
-chk('#11 clock tick/update/rotate hidden-paused + refresh on return', clk.includes('if(!document.hidden)tick()') && clk.includes('if(!document.hidden)update()') && clk.includes('!paused&&!document.hidden'));
+chk('#11 clock tick/update/rotate hidden-paused + refresh on return', clk.includes('if(!document.hidden)tick()') && clk.includes("if(!document.hidden)update('interval')") && clk.includes('!paused&&!document.hidden'));
 chk('#11 hashrate 10min + hidden pause + copy', clk.includes('},600000)') && clk.includes('refreshes every 10 min') && !clk.includes('setInterval(fetchHash,60000)'));
 chk('hover rAF coalesce s2+compare', src('assets/js/s2.js').includes('queueHover') && src('assets/js/compare.js').includes('queueHover'));
 chk('fresh pins s1d/p21/s3b/scr22/et49', idx.includes('s1.js?v=s1d') && idx.includes('s2.js?v=p21') && idx.includes('s3.js?v=s3b') && src('screener.html').includes('screener.js?v=scr22') && cmp.includes('compare.js?v=et49'));
