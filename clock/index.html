@@ -17,17 +17,17 @@
 <link rel="preconnect" href="https://paperstreet-quotes.schadha08.workers.dev">
 <link rel="preconnect" href="https://mempool.space">
 <link rel="preload" href="../assets/fonts/outfit-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/css/nav.css?v=cr031">
-<link rel="stylesheet" href="../light.css?v=lm10">
+<link rel="stylesheet" href="../assets/css/nav.css?v=cr032">
+<link rel="stylesheet" href="../light.css?v=lm11">
 <script src="../assets/js/ps-err.js?v=err1"></script>
 <script src="../chart-theme.js?v=ct1"></script>
 <script src="../assets/js/ps-ev.js?v=ev1" defer></script>
 <script src="../assets/js/ps-prefetch.js?v=pf1" defer></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#05070f;color:#e8eef7;font-family:Inter,system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
-body:before{content:"";position:fixed;inset:0;background:radial-gradient(600px 300px at 15% -5%,rgba(34,211,238,.22),transparent 60%),radial-gradient(700px 350px at 90% 10%,rgba(249,115,22,.18),transparent 60%),radial-gradient(500px 400px at 50% 110%,rgba(34,197,94,.12),transparent 60%);pointer-events:none}
-body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;mask-image:radial-gradient(ellipse at 50% 0%,black 30%,transparent 90%)}
-.wrap{max-width:920px;margin:0 auto;padding:22px 16px 50px;position:relative}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(600px 300px at 15% -5%,rgba(34,211,238,.22),transparent 60%),radial-gradient(700px 350px at 90% 10%,rgba(249,115,22,.18),transparent 60%),radial-gradient(500px 400px at 50% 110%,rgba(34,197,94,.12),transparent 60%);pointer-events:none;z-index:0}
+body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:0}
+.wrap{z-index:1;max-width:920px;margin:0 auto;padding:22px 16px 50px;position:relative}
 /* Brand lockup, 6 Nov 2026 — matches the homepage header exactly
    (styles.css .brand/.logo/.brand-text): owl 40px, radius 8, "Paperstreet
    BTC" in Outfit 600, BTC in accent cyan #22d3ee. Outfit is self-hosted. */
@@ -216,7 +216,7 @@ html[data-theme="light"] body.ps-clock .wl-btn{color:#0e7490;border-color:#0e749
 <p class="mut2" style="font-size:12px;margin:10px 0 0" id="hashNote">Daily averages · loads when scrolled into view · refreshes every 10 min</p>
 </div>
 
-<div class="foot"><span>Price: CoinGecko (USD + CAD), Coinbase fallback (USD only) · CAD chart values converted at the live USD→CAD rate<span id="fxRate"></span> · Blocks, fees, difficulty: mempool.space (blocks/fees every 2 min, difficulty every 5 min) · <button class="refresh" id="refreshBtn" type="button">Refresh now</button></span><span id="status"></span></div>
+<div class="foot"><span>Price: live quote Worker / CoinGecko (USD + CAD), Coinbase fallback (USD only) · CAD chart values converted at the live USD→CAD rate<span id="fxRate"></span> · Blocks, fees, difficulty: mempool.space (blocks/fees every 2 min, difficulty every 5 min) · <button class="refresh" id="refreshBtn" type="button">Refresh now</button></span><span id="status"></span></div>
 <p class="note">Live data when online; if a feed fails it holds the last good value and says so — it never invents a number. Switch to CAD to see the price in Canadian dollars: the chart converts at the live USD→CAD rate, so historical CAD values use today's rate and are approximate. This page is not linked from the rest of the site. <a href="../index.html">← Back to PaperStreet</a> · Not financial advice.</p>
 
 </div>

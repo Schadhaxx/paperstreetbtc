@@ -148,6 +148,7 @@ run strc_automation python3 tests/test_strc_automation.py
 run year_rollover python3 tests/test_year_rollover.py                    # Future-proofing (§4/§10): the first 2027 session rolls the pack's tile-YTD base in the real nightly order (synthetic bars, no network)
 run clock_worker_memo node tests/test_clock_worker_memo.js                  # INFRA r1 (item 3 + fix b): /clock/ shared Worker fetch — one fetch per cycle, failures never cached
 run clock_bundle_dec19 python3 tests/test_clock_bundle_dec19.py          # Clock bundle 19 Dec: one shared poll, in-flight guard, mempool stagger, hash defer/range-wins, last-good paint
+run live_scan_fixes_dec20 python3 tests/test_live_scan_fixes_dec20.py          # 20 Dec live scan: unmasked overlays, stale cached BTC gate, -0.00%, source title
 run orphan_anomaly python3 tests/test_anomaly.py                            # INFRA: orphan suites run_all.sh used to omit (Python supercharge slices + misc)
 run orphan_backtest python3 tests/test_backtest.py
 runfx orphan_bars_float_labels python3 tests/test_bars_float_labels.py   # XFAIL: needs the author's ps-bars-float/ps-bars-before checkouts + a phone-width screener load

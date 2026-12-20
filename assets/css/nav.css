@@ -127,7 +127,7 @@
 .bc-x{width:36px;height:36px;border-radius:10px;border:1px solid var(--border,#1e293b);background:transparent;display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:1.1rem;cursor:pointer;flex:0 0 auto}
 .bc-rg{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0 8px;align-items:center}
 .bc-rg-hint{display:none}
-.bc-rg button{font:600 .74rem Inter,sans-serif;padding:5px 9px;border-radius:999px;border:1px solid var(--border,#1e293b);color:#94a3b8;background:transparent;cursor:pointer}
+.bc-rg button{font:600 .74rem Inter,sans-serif;padding:5px 9px;border-radius:999px;border:1px solid var(--border,#1e293b);color:#cbd5e1;background:rgba(15,23,42,.85);cursor:pointer}
 .bc-rg button.on{background:#22d3ee;color:#041018;border-color:#22d3ee}
 /* Year-pill More menu (review item 11): the older years live behind
    the More button. position:fixed, placed by JS from the button's
@@ -210,7 +210,7 @@ html.bc-lock{overflow:hidden}
 @media (max-width:1000px){
   .bc-rg{flex-wrap:wrap}
   .bc-rgs{display:flex;flex:1 1 100%;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 14px 0 2px;margin:0 -2px;
-    -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent)}
+    }
   .bc-rgs::-webkit-scrollbar{display:none}
   .bc-rgs button{flex:0 0 auto;scroll-snap-align:center;min-height:44px;min-width:48px;white-space:nowrap}
   .bc-rg-hint{display:block;flex:1 1 100%;text-align:right;color:#94a3b8;font:600 .7rem Inter,sans-serif;margin-top:2px}
@@ -227,7 +227,7 @@ html.bc-lock{overflow:hidden}
 #portfolio-rules .rules-benchmarks{margin-top:0}
 /* v6: BTC vs S&P legend */
 .bc-lg{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
-.bc-k{display:inline-flex;align-items:center;gap:7px;font:600 .78rem Inter,sans-serif;color:#cbd5e1;padding:0 10px;min-height:32px;border-radius:999px;border:1px solid var(--border,#1e293b);background:transparent}
+.bc-k{display:inline-flex;align-items:center;gap:7px;font:600 .78rem Inter,sans-serif;color:#cbd5e1;padding:0 10px;min-height:32px;border-radius:999px;border:1px solid var(--border,#1e293b);background:rgba(15,23,42,.85)}
 .bc-k i{display:inline-block;width:14px;height:3px;border-radius:2px}
 .bc-k-btc i{background:#22d3ee}.bc-k-spx i{background:#c4b5fd}
 .bc-k-spx{cursor:pointer}.bc-k-spx:hover{border-color:#c4b5fd}.bc-k-spx:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
