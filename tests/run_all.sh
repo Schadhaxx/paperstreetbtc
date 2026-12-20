@@ -76,6 +76,7 @@ run reviewer_repros python3 tests/repros.py --history "$WORK/history.json"   # B
 if [ -n "${PS_MUTATION:-}" ]; then run mutation python3 tests/mutate.py --history "$WORK/history.json"; else echo "skip mutation (slow; opt-in: PS_MUTATION=1 bash tests/run_all.sh)"; fi   # v9+: every constant/rule mutant must be caught
 [ -f "$PD/test_watch.py" ] && run watch_tool python3 "$PD/test_watch.py"   # watch_past_values.py offline tests (W3)
 runf opens python3 tests/test_opens.py --history "$WORK/history.json"   # CR-005: opens validation, DST, coverage, golden values, page fallback
+run instinct_wording python3 tests/test_instinct_wording.py
 run tiingo python3 tests/test_tiingo.py                                   # TG: Tiingo cross-check (mocked, no key)
 run tiingo_mutation python3 tests/mutate_tiingo.py                          # TG: mutants of the new Tiingo code only
 runf vehicle node tests/test_vehicle.js "$WORK/history.json"                 # ETF toggle: fresh / 1 stale / 2+ stale / missing / bad value
