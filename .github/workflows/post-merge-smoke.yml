@@ -1,0 +1,61 @@
+name: post-merge-smoke
+# Post-merge live page smoke check: after a human merge to main
+# deploys to Pages, verify the public pages load (status, markers,
+# console/page errors) with ?ps-self=1 so analytics stay clean.
+# Alert only: a failure fails this run and opens an issue. It never
+# reverts, merges, or deploys -- a revert needs Sunil's approval
+# (tools/prepare_revert.py). Data-only commits are ignored; pushes
+# made with GITHUB_TOKEN do not trigger workflows anyway.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'assets/data/**'
+      - 'tests/**'
+      - 'proposals/**'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: post-merge-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright + Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Live smoke (wait for Pages, retry propagation)
+        run: |
+          set -o pipefail
+          python3 tools/live_smoke.py --browser always \
+            --wait-seconds 45 --retries 2 --retry-delay 30 \
+            --json-out smoke.json --annotations | tee smoke.txt
+      - name: Upload smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: |
+            smoke.json
+            smoke.txt
+          if-no-files-found: ignore
+      - name: Open alert issue on failure (no auto-revert)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" \
+            --title "SMOKE FAIL after ${{ github.sha }}" \
+            --body-file smoke.txt
