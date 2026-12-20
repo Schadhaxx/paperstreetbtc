@@ -84,6 +84,16 @@
     return true;
   }
   var PRICES_URL = 'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/prices.json';
+  // Second origin (20 Dec 2026): if the raw.githubusercontent data
+  // branch fails, prices.json is fetched from the GitHub API contents
+  // endpoint (api.github.com, raw media type) — same data branch, a
+  // different origin, so a raw-host outage/block no longer leaves the
+  // Desk on Worker-only quotes (5 symbols have no Worker quote at
+  // all). Only on primary failure, so the API's unauthenticated rate
+  // limit is never spent in normal operation. The shipped pack files
+  // (same origin) likewise fall back to their raw main-branch copies.
+  var PRICES_MIRROR_URL = 'https://api.github.com/repos/Schadhaxx/paperstreetbtc/contents/prices.json?ref=data';
+  var PACK_MIRROR_BASE = 'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/main/';
   // CF-3 (Cloudflare Worker, Nov 2026): the Desk pills/tiles take
   // their live quotes from the Cloudflare live-quote Worker first
   // (near-1-min Finnhub quotes, cached ~55s server-side), falling
@@ -681,12 +691,25 @@
     render();
   }
 
-  function fetchPrices() {
+  function fetchPricesOnce(url, headers) {
     var c = window.AbortController ? new AbortController() : null;
     var t = c ? setTimeout(function () { c.abort(); }, 8000) : 0;
-    return fetch(PRICES_URL + '?t=' + Date.now(), { cache: 'no-store', signal: c ? c.signal : undefined })
+    var opts = { cache: 'no-store', signal: c ? c.signal : undefined };
+    if (headers) opts.headers = headers;
+    return fetch(url, opts)
       .then(function (res) { if (t) clearTimeout(t); if (!res.ok) throw new Error(res.status); return res.json(); })
-      .catch(function () { if (t) clearTimeout(t); return null; });
+      .then(function (j) {
+        if (!j || !j.stocks || typeof j.stocks !== 'object' || Array.isArray(j.stocks)) throw new Error('bad prices');
+        return j;
+      })
+      .catch(function (e) { if (t) clearTimeout(t); throw e; });
+  }
+  function fetchPrices() {
+    return fetchPricesOnce(PRICES_URL + '?t=' + Date.now())
+      .catch(function () {
+        return fetchPricesOnce(PRICES_MIRROR_URL, { 'Accept': 'application/vnd.github.raw+json' });
+      })
+      .catch(function () { return null; });
   }
 
   // CF-3: Worker fetch (same 8s abort as fetchPrices). Any failure —
@@ -728,12 +751,20 @@
   // Same 8s abort as the quote fetches, plus cache:'no-store' so a
   // stale ?v= pin can never serve a stale pack (the pin stays in the
   // URL; no-store makes freshness not depend on it).
-  function fetchPack(url) {
+  function fetchPackOnce(url) {
     var c = window.AbortController ? new AbortController() : null;
     var t = c ? setTimeout(function () { c.abort(); }, 8000) : 0;
     return fetch(url, { cache: 'no-store', signal: c ? c.signal : undefined })
       .then(function (res) { if (t) clearTimeout(t); if (!res.ok) throw new Error(res.status); return res.json(); })
       .catch(function (e) { if (t) clearTimeout(t); throw e; });
+  }
+  function fetchPack(url) {
+    return fetchPackOnce(url).catch(function (e) {
+      // Second origin: the same shipped file from the raw main branch
+      // (strip the ?v= pin — the branch copy is the file itself).
+      if (url.indexOf('assets/data/') !== 0) throw e;
+      return fetchPackOnce(PACK_MIRROR_BASE + url.split('?')[0]);
+    });
   }
   // Build the effective prices-shaped object the merge below reads:
   // Worker entries win per symbol, but only when they carry a usable

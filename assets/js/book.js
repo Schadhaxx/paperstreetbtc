@@ -5,9 +5,22 @@
    localStorage (ps-history-last-good-v1) as a fallback. A cached
    fallback is never presented as live: B.stale/B.asOf/B.asOfLabel say
    so, s6 labels it on the page, and a 'pshistorystale' event fires.
-   With no usable cache, B.ready rejects exactly as before. */
+   With no usable cache, B.ready rejects exactly as before.
+   Second origin (20 Dec 2026): if the raw.githubusercontent data-branch
+   load fails outright, the same history.json is fetched from the
+   GitHub API contents endpoint (api.github.com, raw media type) — a
+   different origin serving the same data branch, so a raw-host outage
+   or block no longer drops Home to the stale cache. The mirror copy
+   is validated exactly like the primary and adopted as
+   historySource='mirror' (fresh, not stale-labelled: it is the live
+   data branch, just another door). Only when both origins fail does
+   the last-good cache serve. A ?psdata= local override never touches
+   the mirror. vehicle-daily.json (same-origin shipped asset) likewise
+   falls back to the raw main-branch copy if the shipped file fails. */
 (function(){
-  var L=window.PSLEDGER, RAW='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/';
+  var L=window.PSLEDGER, RAW='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/',
+      MIRROR='https://api.github.com/repos/Schadhaxx/paperstreetbtc/contents/history.json?ref=data',
+      VEHICLE_MIRROR='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/main/assets/data/vehicle-daily.json';
   /* Local testing override: ?psdata=/some/local/dir/ (same-origin relative path only) */
   var q=(location.search.match(/[?&]psdata=([^&]+)/)||[])[1], DATA=RAW;
   if(q){q=decodeURIComponent(q);if(/^\/[\w\/.-]*\/$/.test(q)&&q.indexOf('..')<0)DATA=q;}
@@ -89,7 +102,11 @@
   };
   /* Browser load of the static vehicle file (main-branch asset, same origin).
      Day 3 wires this in; Day 2 tests call loadVehicleData directly. */
-  B.loadVehicle=function(){return fetch('assets/data/vehicle-daily.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){return B.loadVehicleData(j);});};
+  B.loadVehicle=function(){
+    function once(url){return fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
+    return once('assets/data/vehicle-daily.json')
+      .catch(function(){return once(VEHICLE_MIRROR);})
+      .then(function(j){return B.loadVehicleData(j);});};
   /* Last vehicle close on or before d: the weekend/holiday flat rule — an ETF
      part is flat at the Friday close through the weekend, spot keeps moving. */
   B.vehiclePriceOnOrBefore=function(v,d){var ds=B.vehicleDates[v],out=null;if(!ds)throw new Error('vehicle not loaded: '+v);
@@ -250,8 +267,25 @@
         return new Promise(function(res){setTimeout(res,delay);})
           .then(function(){return fetchHistory(attempt+1);});}
       throw e;});}
+  function fetchHistoryMirror(){
+    var c=(typeof AbortController!=='undefined')?new AbortController():null,timedOut=false;
+    var t=c?setTimeout(function(){timedOut=true;c.abort();},B.HISTORY_TIMEOUT_MS):0;
+    function done(){if(t)clearTimeout(t);}
+    return fetch(MIRROR,{cache:'no-store',signal:c?c.signal:undefined,
+        headers:{'Accept':'application/vnd.github.raw+json'}})
+      .then(function(r){if(!r.ok){var e=new Error('history mirror '+r.status);e.status=r.status;throw e;}
+        return r.json();})
+      .then(function(h){done();validateHistory(h);return h;})
+      .catch(function(e){done();
+        if(timedOut){var te=new Error('history mirror timeout after '+B.HISTORY_TIMEOUT_MS+'ms');te.timeout=true;throw te;}
+        throw e;});}
   B.ready=fetchHistory(1)
     .then(function(h){var out=adopt(h,'live',null);saveLastGood(h);return out;})
+    .catch(function(e){
+      if(DATA!==RAW)throw e;
+      return fetchHistoryMirror()
+        .then(function(h){var out=adopt(h,'mirror',null);saveLastGood(h);return out;})
+        .catch(function(){throw e;});})
     .catch(function(e){var rec=loadLastGood();
       if(rec){try{return adopt(rec.history,'cache',rec.savedAt);}catch(e2){throw e;}}
       throw e;});
