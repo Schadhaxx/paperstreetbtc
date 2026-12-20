@@ -551,14 +551,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // Chart.js linear-scale tick generation, replicated the way the Stage 2
   // BTC native line does it: step = niceNum(span/(maxTicks-1)), widened
   // once if the tick count would exceed the limit.
-  function cmpNiceNum(x) {
-    if (!(x > 0)) return 1;
-    var r = Math.round(x);
-    if (Math.abs(x - r) < x / 1e3) x = r;
-    var p = Math.pow(10, Math.floor(Math.log10(x)));
-    var s = x / p;
-    return (s <= 1 ? 1 : s <= 2 ? 2 : s <= 5 ? 5 : 10) * p;
-  }
+  var cmpNiceNum = window.PSChartMath.niceNum;
   function cmpNiceTicks(min, max, maxTicks) {
     if (!(max > min)) { max = min + 1; }
     var mt = Math.max(2, maxTicks || 6);
@@ -569,41 +562,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     for (var v = t0; v <= t1 + step * 0.01; v += step) out.push(Math.round(v * 1000) / 1000);
     return out;
   }
-  function nativeSpline(ctx, xs, ys, tension, b) {
-    // Chart.js splineCurve (Catmull-Rom), as in the Stage 2 BTC native
-    // line: control points clamped to the plot bounds.
-    var n = xs.length;
-    if (n < 1) return;
-    ctx.moveTo(xs[0], ys[0]);
-    if (n === 1) return;
-    if (!tension || n === 2) { for (var i = 1; i < n; i++) ctx.lineTo(xs[i], ys[i]); return; }
-    function spline(pX, pY, cX, cY, nX, nY, t) {
-      var d01 = Math.sqrt(Math.pow(cX - pX, 2) + Math.pow(cY - pY, 2));
-      var d12 = Math.sqrt(Math.pow(nX - cX, 2) + Math.pow(nY - cY, 2));
-      var s01 = d01 / (d01 + d12), s12 = d12 / (d01 + d12);
-      if (isNaN(s01)) s01 = 0;
-      if (isNaN(s12)) s12 = 0;
-      var fa = t * s01, fb = t * s12;
-      return { prev: { x: cX - fa * (nX - pX), y: cY - fa * (nY - pY) },
-               next: { x: cX + fb * (nX - pX), y: cY + fb * (nY - pY) } };
-    }
-    function clamp(v, lo, hi) { return Math.max(Math.min(v, hi), lo); }
-    var cp1x = [], cp1y = [], cp2x = [], cp2y = [], j;
-    for (j = 0; j < n; j++) {
-      var p = Math.max(0, j - 1), q = Math.min(n - 1, j + 1);
-      var c = spline(xs[p], ys[p], xs[j], ys[j], xs[q], ys[q], tension);
-      cp1x[j] = c.prev.x; cp1y[j] = c.prev.y; cp2x[j] = c.next.x; cp2y[j] = c.next.y;
-    }
-    if (b) {
-      for (j = 0; j < n; j++) {
-        cp1x[j] = clamp(cp1x[j], b.l, b.r); cp1y[j] = clamp(cp1y[j], b.t, b.b);
-        cp2x[j] = clamp(cp2x[j], b.l, b.r); cp2y[j] = clamp(cp2y[j], b.t, b.b);
-      }
-    }
-    for (var i = 0; i < n - 1; i++) {
-      ctx.bezierCurveTo(cp2x[i], cp2y[i], cp1x[i + 1], cp1y[i + 1], xs[i + 1], ys[i + 1]);
-    }
-  }
+  var nativeSpline = window.PSChartMath.traceLine;
   function setupCanvas(canvas, wrap) {
     // Size the backing store to the wrap (CSS pixels x devicePixelRatio,
     // capped at 2) and return a context already scaled to CSS pixels.
