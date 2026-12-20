@@ -20,7 +20,7 @@ chk('meta tiny vs daily', os.path.getsize(os.path.join(R, 'assets/data/btc-meta.
 book = src('assets/js/book.js')
 chk('book meta-first, daily fallback', "btcEndFrom('assets/data/btc-meta.json','meta')" in book
     and "btcEndFrom('assets/data/btc-daily.json','daily')" in book)
-chk('pin bk4', 'assets/js/book.js?v=bk4' in src('index.html'))
+chk('pin bk5', 'assets/js/book.js?v=bk5' in src('index.html'))
 tool = src('tools/btc_daily.py')
 chk('pipeline syncs meta same run (write + up-to-date self-heal)',
     tool.count('sync_meta(') >= 3 and "'btc-meta.json'" in tool)
@@ -36,7 +36,8 @@ const scen=JSON.parse(process.argv[3]); const calls=[];
 global.window={dispatchEvent:()=>{},PSLEDGER:{sleeves:{berkshire:{w:{},div:{}},hodlr:{w:{},div:{}},hf:{w:{},div:{}},saylor:{w:{},div:{}}},strc:[],base:'2025-12-31',start:100000}}; global.Event=class{constructor(t){this.type=t}};
 global.location={search:''};
 global.fetch=(url)=>{calls.push(url);
-  if(url.includes('history.json'))return Promise.resolve({ok:true,json:()=>Promise.resolve({closes:{'2026-12-31':{}},divs:{}})});
+  if(url.includes('history.json')){const row={BTC:1,MSTR:1,STRC:1,TSLA:1,PLTR:1,SPY:1,QQQ:1,'BRK.B':1,GLD:1};
+    return Promise.resolve({ok:true,json:()=>Promise.resolve({closes:{'2025-12-31':row,'2026-12-31':row},divs:{}})});}
   const s=url.includes('btc-meta')?scen.meta:scen.daily;
   if(s==='404')return Promise.resolve({ok:false,status:404,json:()=>Promise.resolve({})});
   if(s==='throw')return Promise.reject(new Error('net'));
