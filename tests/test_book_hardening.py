@@ -18,7 +18,7 @@ def chk(name, ok, extra=''):
 def src(p): return open(os.path.join(R, p)).read()
 
 book = src('assets/js/book.js'); s6 = src('assets/js/s6.js'); idx = src('index.html')
-chk('pin bk5', 'assets/js/book.js?v=bk5' in idx)
+chk('pin bk6 (second origin)', 'assets/js/book.js?v=bk6' in idx)
 chk('pin s6 p23 (stale label)', 'assets/js/s6.js?v=p23' in idx)
 chk('cache key + timeout + attempts constants',
     "HISTORY_CACHE_KEY:'ps-history-last-good-v1'" in book
@@ -52,10 +52,18 @@ global.window={dispatchEvent:(e)=>{events.push({type:e.type,detail:e.detail||nul
 global.Event=class{constructor(t){this.type=t}};
 global.CustomEvent=class{constructor(t,o){this.type=t;this.detail=o&&o.detail}};
 global.location={search:scen.search||''};
-let calls=0; const queue=scen.queue.slice(); let lastStep='ok';
+let calls=0, mirrorCalls=0, mirrorAccept=null; const queue=scen.queue.slice(); let lastStep='ok';
 global.fetch=(url,opts)=>{
   if(url.includes('btc-meta')||url.includes('btc-daily'))
     return Promise.resolve({ok:true,json:()=>Promise.resolve({end:'2026-12-18'})});
+  if(url.includes('api.github.com')){ mirrorCalls++;
+    mirrorAccept=(opts&&opts.headers&&opts.headers.Accept)||null;
+    const m=scen.mirror||'net';
+    if(m==='ok')return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve(HIST)});
+    if(m==='badcloses'){const h=JSON.parse(JSON.stringify(HIST)); h.closes['2026-12-18'].BTC=0;
+      return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve(h)});}
+    if(m==='404')return Promise.resolve({ok:false,status:404,json:()=>Promise.resolve({})});
+    const e=new TypeError('fetch failed'); return Promise.reject(e); }
   calls++;
   const step=queue.length?(lastStep=queue.shift()):lastStep;
   if(step==='ok')return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve(HIST)});
@@ -75,7 +83,7 @@ const B=global.window.PSBook;
 B.ready.then(()=>({ok:true})).catch(e=>({ok:false,err:String(e&&e.message||e),status:e&&e.status||null,timeout:!!(e&&e.timeout)}))
  .then(out=>{realSetTimeout(()=>{
    let saved=null; try{saved=store['ps-history-last-good-v1']?JSON.parse(store['ps-history-last-good-v1']):null;}catch(e){}
-   console.log(JSON.stringify(Object.assign(out,{calls:calls,delays:delays,
+   console.log(JSON.stringify(Object.assign(out,{calls:calls,mirrorCalls:mirrorCalls,mirrorAccept:mirrorAccept,delays:delays,
      stale:B.stale,asOf:B.asOf,label:B.asOfLabel,source:B.historySource,cachedAt:B.cachedAt,
      last:B.last,events:events.filter(e=>e.type==='pshistorystale'),
      savedHistory:!!(saved&&saved.history&&saved.history.closes&&saved.history.closes['2026-12-18']),
@@ -105,8 +113,8 @@ chk('network x3 + cache: stale fallback, label + event', x.get('ok') and x.get('
     and len(x.get('events', [])) == 1 and x['events'][0]['detail']['asOf'] == '2026-12-18', x)
 
 x = run({'queue': ['hang', 'hang', 'hang']})
-chk('timeout x3, no cache: rejects, 8s timer each attempt', x.get('ok') is False and x.get('calls') == 3
-    and x.get('timeout') is True and x.get('delays', []).count(8000) == 3, x)
+chk('timeout x3 + mirror fail, no cache: rejects, 8s timer each attempt incl mirror', x.get('ok') is False and x.get('calls') == 3
+    and x.get('mirrorCalls') == 1 and x.get('timeout') is True and x.get('delays', []).count(8000) == 4, x)
 
 x = run({'queue': ['hang', 'ok']})
 chk('timeout then ok: retries and resolves fresh', x.get('ok') and x.get('calls') == 2 and x.get('stale') is False, x)
@@ -139,5 +147,37 @@ chk('quota failure on save: silent, live still resolves', x.get('ok') and x.get(
 
 x = run({'queue': ['net'], 'cache': 'good', 'search': '?psdata=/local/data/'})
 chk('?psdata= override: cache neither read nor served', x.get('ok') is False and x.get('calls') == 3, x)
+
+# --- second origin (20 Dec 2026, bk6) ---
+x = run({'queue': ['net', 'net', 'net'], 'mirror': 'ok'})
+chk('primary down x3, mirror ok: fresh mirror adopt, cache saved, raw Accept header',
+    x.get('ok') and x.get('calls') == 3 and x.get('mirrorCalls') == 1
+    and x.get('stale') is False and x.get('source') == 'mirror'
+    and x.get('mirrorAccept') == 'application/vnd.github.raw+json'
+    and x.get('savedHistory') and not x.get('events'), x)
+
+x = run({'queue': ['404'], 'mirror': 'ok', 'cache': 'good'})
+chk('primary 404, mirror ok: mirror beats stale cache',
+    x.get('ok') and x.get('mirrorCalls') == 1 and x.get('source') == 'mirror' and x.get('stale') is False, x)
+
+x = run({'queue': ['badcloses'], 'mirror': 'ok'})
+chk('primary bad closes, mirror ok: validated mirror rescues',
+    x.get('ok') and x.get('source') == 'mirror' and x.get('stale') is False, x)
+
+x = run({'queue': ['net', 'net', 'net'], 'mirror': 'badcloses', 'cache': 'good'})
+chk('mirror bad closes rejected whole: stale cache serves',
+    x.get('ok') and x.get('mirrorCalls') == 1 and x.get('source') == 'cache' and x.get('stale') is True, x)
+
+x = run({'queue': ['net', 'net', 'net'], 'mirror': '404'})
+chk('both origins down, no cache: rejects with primary error',
+    x.get('ok') is False and x.get('mirrorCalls') == 1, x)
+
+x = run({'queue': ['net'], 'mirror': 'ok', 'search': '?psdata=/local/data/'})
+chk('?psdata= override: mirror never touched',
+    x.get('ok') is False and x.get('mirrorCalls') == 0, x)
+
+x = run({'queue': ['ok'], 'mirror': 'ok'})
+chk('primary ok: mirror never touched',
+    x.get('ok') and x.get('source') == 'live' and x.get('mirrorCalls') == 0, x)
 
 print(f'{f}/{n} FAILED' if f else f'ALL {n} PASS'); sys.exit(1 if f else 0)

@@ -23,7 +23,7 @@ chk('#10 screener scrolls passive+capture, tile cache invalidated', (scr.match(/
 chk('#11 clock tick/update/rotate hidden-paused + refresh on return', clk.includes('if(!document.hidden)tick()') && clk.includes("if(!document.hidden)update('interval')") && clk.includes('!paused&&!document.hidden'));
 chk('#11 hashrate 10min + hidden pause + copy', clk.includes('},600000)') && clk.includes('refreshes every 10 min') && !clk.includes('setInterval(fetchHash,60000)'));
 chk('hover rAF coalesce s2+compare', src('assets/js/s2.js').includes('queueHover') && src('assets/js/compare.js').includes('queueHover'));
-chk('fresh pins s1d/p22/s3b/scr22/et50', idx.includes('s1.js?v=s1d') && idx.includes('s2.js?v=p22') && idx.includes('s3.js?v=s3b') && src('screener.html').includes('screener.js?v=scr22') && cmp.includes('compare.js?v=et50'));
+chk('fresh pins s1d/p22/s3b/scr23/et50', idx.includes('s1.js?v=s1d') && idx.includes('s2.js?v=p22') && idx.includes('s3.js?v=s3b') && src('screener.html').includes('screener.js?v=scr23') && cmp.includes('compare.js?v=et50'));
 chk('indicator chart lazy via dl1, engine pin deskta15 in loader', src('screener.html').includes('desk-lazy-loader.js?v=dl1') && !src('screener.html').includes('<script src="assets/js/screener-indicator-chart.js') && src('assets/js/desk-lazy-loader.js').includes('screener-indicator-chart.js?v=deskta15'));
 console.log(f ? `${f}/${n} FAILED` : `ALL ${n} PASS`);
 process.exit(f ? 1 : 0);

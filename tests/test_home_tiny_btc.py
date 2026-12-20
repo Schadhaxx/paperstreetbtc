@@ -20,7 +20,7 @@ chk('meta tiny vs daily', os.path.getsize(os.path.join(R, 'assets/data/btc-meta.
 book = src('assets/js/book.js')
 chk('book meta-first, daily fallback', "btcEndFrom('assets/data/btc-meta.json','meta')" in book
     and "btcEndFrom('assets/data/btc-daily.json','daily')" in book)
-chk('pin bk5', 'assets/js/book.js?v=bk5' in src('index.html'))
+chk('pin bk5', 'assets/js/book.js?v=bk6' in src('index.html'))
 tool = src('tools/btc_daily.py')
 chk('pipeline syncs meta same run (write + up-to-date self-heal)',
     tool.count('sync_meta(') >= 3 and "'btc-meta.json'" in tool)
