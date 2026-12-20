@@ -42,6 +42,7 @@ const sb = { console, devicePixelRatio: 1, addEventListener(t, fn){ (winEvents[t
     fonts: { ready: { then(){ return { catch(){} }; } } } } };
 sb.window = sb;
 const c2 = vm.createContext(sb);
+vm.runInContext(fs.readFileSync(path.join(R, 'assets/js/ps-chart-math.js'), 'utf8'), c2); /* page loads shared chart math before s2.js */
 vm.runInContext(s2, c2);
 chk('s2: psdatayear handler attached at load', (winEvents.psdatayear || []).length === 1);
 chk('s2: liveYear(dataYear 2027, curYear 2026) is 2027',

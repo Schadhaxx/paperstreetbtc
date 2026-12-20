@@ -96,6 +96,7 @@ run desk_clock node tests/test_desk_clock.js                                  # 
 run screener_speed node tests/test_screener_speed.js                           # Desk TA stage 3 speed: single notifyChart delivery, search debounce, preconnects, tick-skip, script-eval fetches, hidden-tab timer
 run desk_speed_big_two node tests/test_desk_speed_big_two.js             # Desk speed big two (16 Dec 2026): weekly-file per-load cache (fetch once, failure evicted) + patch-render cards (node identity, reorder/filter)
 run desk_lazy_load python3 tests/test_desk_lazy_load.py                   # Desk lazy-load (19 Dec 2026): engine on first tap/intent/idle, placeholder+retry, latest-wins, rows replay (headless)
+run chart_math_dedupe node tests/test_chart_math_dedupe.js                   # Dedupe slice 1 (20 Dec 2026): ps-chart-math.js single trace/roundRect/niceNum/niceTicks for compare/s2/screener-chart
 run optimization_dec19 node tests/test_optimization_dec19.js                   # Safe optimization bundle 19 Dec: owl WebP, preconnect/font parity, passive/cached scroll, clock visibility+hashrate, rAF hover
 run home_tiny_btc python3 tests/test_home_tiny_btc.py                        # Home tiny BTC summary: btc-meta end == btc-daily end, meta-first + full-file fallback, pipeline/workflow wiring
 run live_smoke python3 tests/test_live_smoke.py                            # Post-merge smoke + prepared revert: ps-self, deny list, markers/console, Sunil gate, no merge command
