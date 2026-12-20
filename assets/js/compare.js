@@ -65,66 +65,10 @@ var PsShare = (function () {
 })();
 window.__psShare = PsShare;
 
-function cmpNiceNum(x){
-  var r = Math.round(x);
-  if (Math.abs(x - r) < x / 1e3) x = r;
-  var p = Math.pow(10, Math.floor(Math.log10(x)));
-  var s = x / p;
-  return (s <= 1 ? 1 : s <= 2 ? 2 : s <= 5 ? 5 : 10) * p;
-}
-function cmpNiceTicks(min, max, plotH){
-  if (!(max > min)) { max = min + 1; }
-  var mt = Math.min(11, Math.ceil((plotH || 320) / 14.4));
-  if (mt < 2) mt = 2;
-  var g = mt - 1, span = max - min, step = cmpNiceNum(span / g);
-  var k = Math.ceil(max / step) - Math.floor(min / step);
-  if (k > g) step = cmpNiceNum(k * step / g);
-  var t0 = Math.floor(min / step) * step, t1 = Math.ceil(max / step) * step, out = [];
-  for (var v = t0; v <= t1 + step * 0.01; v += step) out.push(Math.round(v * 1000) / 1000);
-  return out;
-}
-function cmpTraceLine(ctx, xs, ys, tension, bounds){
-  var n = xs.length;
-  if (n < 1) return;
-  ctx.moveTo(xs[0], ys[0]);
-  if (n === 1) return;
-  if (!tension || n === 2) { for (var i = 1; i < n; i++) ctx.lineTo(xs[i], ys[i]); return; }
-  function spline(pX, pY, cX, cY, nX, nY, t){
-    var d01 = Math.sqrt(Math.pow(cX - pX, 2) + Math.pow(cY - pY, 2));
-    var d12 = Math.sqrt(Math.pow(nX - cX, 2) + Math.pow(nY - cY, 2));
-    var s01 = d01 / (d01 + d12), s12 = d12 / (d01 + d12);
-    if (isNaN(s01)) s01 = 0;
-    if (isNaN(s12)) s12 = 0;
-    var fa = t * s01, fb = t * s12;
-    return { prev: { x: cX - fa * (nX - pX), y: cY - fa * (nY - pY) },
-             next: { x: cX + fb * (nX - pX), y: cY + fb * (nY - pY) } };
-  }
-  function clamp(v, lo, hi){ return Math.max(Math.min(v, hi), lo); }
-  var cp1x = [], cp1y = [], cp2x = [], cp2y = [], j;
-  for (j = 0; j < n; j++){
-    var p = Math.max(0, j - 1), q = Math.min(n - 1, j + 1);
-    var c = spline(xs[p], ys[p], xs[j], ys[j], xs[q], ys[q], tension);
-    cp1x[j] = c.prev.x; cp1y[j] = c.prev.y; cp2x[j] = c.next.x; cp2y[j] = c.next.y;
-  }
-  if (bounds){
-    for (j = 0; j < n; j++){
-      cp1x[j] = clamp(cp1x[j], bounds.l, bounds.r); cp1y[j] = clamp(cp1y[j], bounds.t, bounds.b);
-      cp2x[j] = clamp(cp2x[j], bounds.l, bounds.r); cp2y[j] = clamp(cp2y[j], bounds.t, bounds.b);
-    }
-  }
-  for (var i = 0; i < n - 1; i++){
-    ctx.bezierCurveTo(cp2x[i], cp2y[i], cp1x[i + 1], cp1y[i + 1], xs[i + 1], ys[i + 1]);
-  }
-}
-function cmpRoundRect(ctx, x, y, w, h, r){
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
-  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
-  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
-  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
-  ctx.closePath();
-}
+var cmpNiceNum = window.PSChartMath.niceNum;
+var cmpNiceTicks = window.PSChartMath.niceTicks;
+var cmpTraceLine = window.PSChartMath.traceLine;
+var cmpRoundRect = window.PSChartMath.roundRect;
 /* y tick label: the Chart.js callback is v=>'%'; trim trailing zeros. */
 function cmpFmtPct(v){
   if (v == null || isNaN(v)) return '—';
