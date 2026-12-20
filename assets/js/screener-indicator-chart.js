@@ -2613,7 +2613,14 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (!modal || !modal.classList.contains('open') || !state.weeks.length) return;
     deskLiveMaybeRefresh();
   });
-  document.addEventListener('DOMContentLoaded', function () {
+  // Desk lazy-load (19 Dec 2026): this engine may be injected by
+  // desk-lazy-loader.js long after DOMContentLoaded, so init runs
+  // immediately when the document is already parsed. Guarded so the
+  // canvas/modal bindings can never be wired twice.
+  var modalInitDone = false;
+  function initModalBindings() {
+    if (modalInitDone) return;
+    modalInitDone = true;
     var canvas = el('ind-canvas');
     if (canvas) {
       // Round 3 press-end dismiss (8 Nov 2026): the tap logic runs on
@@ -2776,7 +2783,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         draw();
       });
     });
-  });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initModalBindings);
+  else initModalBindings();
 
   // Exposed for the headless verification harness only.
   window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, fetchTaLinesFile: fetchTaLinesFile, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null, hover: state.hoverDrawn || null }; } } };

@@ -27,7 +27,8 @@
 <link rel="stylesheet" href="assets/css/nav.css?v=cr031">
 <!-- REMOVABLE BY DESIGN: This page is part of the additive The Desk pack.
      To shut it off and delete it, delete screener.html, assets/data/screener-pack.json,
-     assets/js/screener.js, assets/js/screener-chart.js, assets/js/screener-indicator-chart.js, assets/data/gold-weekly.json, and assets/data/wti-weekly.json.
+     assets/js/screener.js, assets/js/screener-chart.js, assets/js/desk-lazy-loader.js,
+     assets/js/screener-indicator-chart.js, assets/data/gold-weekly.json, and assets/data/wti-weekly.json.
      (The footer maple leaf no longer opens this page — Sunil killed that hidden link
      Dec 14, 2026; the leaf is just an image now. This page is reached from the
      homepage nav, "The Desk".) -->
@@ -109,6 +110,11 @@
   #ind-info-x { position:absolute; top:6px; right:10px; background:none; border:none; color:var(--mut); font-size:14px; cursor:pointer; padding:4px; }
   .ind-footrow { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
   #ind-canvas { width:100%; display:block; background:#0b1226; border-radius:14px; touch-action:pan-y; }
+  /* Desk lazy-load: while the chart engine loads, reserve the exact
+     canvas height the engine will draw (280px; 240px short landscape)
+     so the modal does not jump when the chart arrives. */
+  .ind-modal.lazy-loading #ind-canvas { height:280px; }
+  @media (orientation:landscape) and (max-height:500px){ .ind-modal.lazy-loading #ind-canvas { height:240px; } }
   #ind-cardline { display:none; margin:2px 0 8px; font-size:15px; font-weight:800; letter-spacing:-.01em; line-height:1.35; }
   #ind-pill { display:none; margin-top:12px; background:linear-gradient(180deg,#1e293b,#0f172a); border:1px solid rgba(34,211,238,.55); border-radius:999px; padding:12px 16px; font-size:14px; line-height:1.55; text-align:center; cursor:pointer; }
   #ind-status { color:var(--mut); font-size:13px; line-height:1.55; margin-top:12px; }
@@ -428,7 +434,10 @@
   </div>
 </div>
 <script src="assets/js/screener.js?v=scr22"></script>
-<script src="assets/js/screener-indicator-chart.js?v=deskta14"></script>
+<!-- Desk lazy-load (19 Dec 2026): tiny stub; the pill-chart engine
+     (screener-indicator-chart.js?v=deskta15) loads on first pill tap,
+     hover/focus/touch intent, or at idle — not on every Desk visit. -->
+<script src="assets/js/desk-lazy-loader.js?v=dl1"></script>
 <script src="assets/js/screener-chart.js?v=cmp20"></script>
 <script src="assets/js/et.js?v=et3"></script>
 <script src="assets/js/btcchart.js?v=wr39"></script>
