@@ -97,6 +97,7 @@ run screener_speed node tests/test_screener_speed.js                           #
 run desk_speed_big_two node tests/test_desk_speed_big_two.js             # Desk speed big two (16 Dec 2026): weekly-file per-load cache (fetch once, failure evicted) + patch-render cards (node identity, reorder/filter)
 run optimization_dec19 node tests/test_optimization_dec19.js                   # Safe optimization bundle 19 Dec: owl WebP, preconnect/font parity, passive/cached scroll, clock visibility+hashrate, rAF hover
 run home_tiny_btc python3 tests/test_home_tiny_btc.py                        # Home tiny BTC summary: btc-meta end == btc-daily end, meta-first + full-file fallback, pipeline/workflow wiring
+run live_smoke python3 tests/test_live_smoke.py                            # Post-merge smoke + prepared revert: ps-self, deny list, markers/console, Sunil gate, no merge command
 run book_hardening python3 tests/test_book_hardening.py                        # book.js bk5: 8s timeout, 3 attempts/backoff (network/timeout/5xx), closes validation, last-good localStorage stale fallback + label/event, no-cache rejection
 run article_index python3 tests/test_article_index.py                        # Article auto-index (19 Dec 2026): cards from assets/articles.json, embedded fallback on manifest failure, modal from generated cards (headless)
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
