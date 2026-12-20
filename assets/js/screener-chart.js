@@ -1084,7 +1084,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       cell('Best', best ? best.sym + ' ' + CmpMath.fmtPct(best.pct) : '\u2014', best ? CmpMath.sign(best.pct) : '') +
       cell('Worst', worst ? worst.sym + ' ' + CmpMath.fmtPct(worst.pct) : '\u2014', worst ? CmpMath.sign(worst.pct) : '') +
       cell('Spread', spread === null ? '\u2014' : CmpMath.fmtPct(spread).replace('%', ' pp')) +
-      cell('Up today', known ? (up + ' of ' + known) : '\u2014');
+      cell(asOf() && asOf() !== todayET() ? 'Up last session' : 'Up today', known ? (up + ' of ' + known) : '\u2014');
   }
 
   function renderNote(model) {
@@ -1108,7 +1108,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         if (!ytdYear() || ytdYear() <= 2026) line += ' SPCX is since 12 Jun 2026, not YTD.';
         line += ' Closes through ' + closesThrough() + '.';
       } else {
-        line = 'Day change vs the prior close. Closes through ' + closesThrough() + '.';
+        line = 'Session change vs the prior close. Closes through ' + closesThrough() + '.';
       }
     } else if (otherOut.length) {
       line = 'No daily history for ' + otherOut.join(', ') + ' — left off this view.'

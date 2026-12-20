@@ -479,3 +479,5 @@ html[data-theme="light"] .ps-theme-pill {
   color: #041016;
 }
 html[data-theme="light"] .ps-theme-pill:hover { background: #67e8f9; }
+.ps-theme-pill{transition:opacity .25s,transform .25s}.ps-theme-pill.ps-pill-hide{opacity:0;transform:scale(.9);pointer-events:none;visibility:hidden}
+@media (prefers-reduced-motion:reduce){.ps-theme-pill{transition:none}}

@@ -41,6 +41,22 @@
     btn.addEventListener("click", go);
     document.body.appendChild(btn);
     sizeSlot(btn);
+    /* Polish Dec20: on narrow/short viewports hide while overlapping cards (Home 390, Desk landscape) instead of covering content. Docked Desk pill (absolute) is exempt via offsetParent check on position. */
+    var guard=false;
+    function upd(){
+      var small=window.innerWidth<=760||window.innerHeight<=500;
+      var hide=false;
+      if(small&&getComputedStyle(btn).position==='fixed'){
+        var r=btn.getBoundingClientRect();
+        var els=document.querySelectorAll('.card,.cards,.pulse-card,.tile,table,.chart-card,details.more');
+        for(var i=0;i<els.length;i++){var q=els[i].getBoundingClientRect();
+          if(q.width&&q.height&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top){hide=true;break;}}
+      }
+      btn.classList.toggle('ps-pill-hide',hide);
+    }
+    function onS(){if(guard)return;guard=true;requestAnimationFrame(function(){guard=false;upd();});}
+    addEventListener('scroll',onS,{passive:true});addEventListener('resize',onS);upd();
+    if('MutationObserver'in window)new MutationObserver(onS).observe(document.body,{childList:true,subtree:true});
     window.addEventListener("resize", function () { sizeSlot(btn); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);

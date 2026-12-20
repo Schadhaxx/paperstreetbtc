@@ -25,7 +25,7 @@ loader = open(os.path.join(ROOT, 'assets/js/desk-lazy-loader.js')).read()
 engine = open(os.path.join(ROOT, 'assets/js/screener-indicator-chart.js')).read()
 ok('page loads loader dl1, not the engine', 'desk-lazy-loader.js?v=dl1' in page
    and '<script src="assets/js/screener-indicator-chart.js' not in page)
-ok('loader points at engine deskta15', 'screener-indicator-chart.js?v=deskta15' in loader)
+ok('loader points at engine deskta16', 'screener-indicator-chart.js?v=deskta16' in loader)
 ok('reserved canvas height while loading', '.ind-modal.lazy-loading #ind-canvas { height:280px; }' in page)
 ok('engine inits when injected after DOMContentLoaded',
    "document.readyState === 'loading'" in engine and 'initModalBindings' in engine)
