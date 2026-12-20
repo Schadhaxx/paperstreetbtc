@@ -41,9 +41,11 @@ chk('8: render patch-renders both grids, no whole-grid innerHTML left',
   scr.indexOf('patchCards(itbody,') !== -1 &&
   scr.indexOf('body.innerHTML = list.map') === -1 &&
   scr.indexOf('itbody.innerHTML = indRows.map') === -1);
-chk('pins: screener scr22 + indicator deskta14 (19 Dec hover-crash fix + optimization bundle)',
+chk('pins: screener scr22 + lazy loader dl1, engine deskta15 not eager (19 Dec Desk lazy-load)',
   page.indexOf('assets/js/screener.js?v=scr22') !== -1 &&
-  page.indexOf('assets/js/screener-indicator-chart.js?v=deskta14') !== -1);
+  page.indexOf('assets/js/desk-lazy-loader.js?v=dl1') !== -1 &&
+  page.indexOf('<script src="assets/js/screener-indicator-chart.js') === -1 &&
+  src('assets/js/desk-lazy-loader.js').indexOf('screener-indicator-chart.js?v=deskta15') !== -1);
 
 // --- (7) behavioural: fetchWeekly in a vm sandbox ---
 const fetchCalls = [];
