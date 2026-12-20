@@ -20,7 +20,12 @@ API failure, no token in --execute mode, or the per-workflow daily cap
 already spent. Fresh everything exits 0 quietly.
 
 Caps: at most MAX_PER_DAY (2) re-dispatches per workflow per ET day,
-at least COOLDOWN_MIN (45) minutes apart. Dispatch history lives in
+at least COOLDOWN_MIN (45) minutes apart. desk-intraday.yml is the
+exception: it can only heal inside its final window (once per ET day),
+so its cap is DESK_ROLLING_MAX (2) dispatches over the last
+DESK_ROLLING_WEEKDAYS (3) ET weekdays -- still stale after two
+final-window heals = stop and alert. Malformed state entries are
+ignored, never fatal. Dispatch history lives in
 assets/data/freshness-watchdog-state.json (the ONLY file this tool
 writes; the workflow's scope guard refuses any other change). A
 "kill_switch": true in that file disables dispatching (report only).
@@ -90,6 +95,8 @@ FETCH_START_MIN = 235    # 03:55 ET (prices.yml gate)
 FETCH_END_MIN = 1290     # 21:30 ET
 BTC_MAX_AGE_DAYS = 2
 OPENS_MAX_AGE_DAYS = 4
+DESK_ROLLING_MAX = 2       # desk-intraday.yml: max dispatches ...
+DESK_ROLLING_WEEKDAYS = 3  # ... over the last N ET weekdays (incl. today)
 
 # The only workflows this tool may ever dispatch, with their inputs.
 ALLOWLIST = {
@@ -247,44 +254,100 @@ def check_datasets(data_dir, health_path, now):
 
 
 # ------------------------------------------------------------------ state
+def _aware_ts(ts):
+    """Parsed timezone-aware timestamp, or None for anything malformed
+    (non-string, unparseable, or naive -- naive vs aware comparison
+    would raise TypeError)."""
+    if not isinstance(ts, str):
+        return None
+    try:
+        t = parse_now(ts)
+    except (ValueError, TypeError):
+        return None
+    if t.tzinfo is None or t.tzinfo.utcoffset(t) is None:
+        return None
+    return t
+
+
+def _dispatches(state):
+    """The state's dispatch map, always a dict of lists (malformed
+    entries dropped)."""
+    disp = state.get('dispatches') if isinstance(state, dict) else None
+    if not isinstance(disp, dict):
+        return {}
+    return {wf: rows for wf, rows in disp.items() if isinstance(rows, list)}
+
+
 def load_state(path):
     s = _load(path)
     if not isinstance(s, dict):
         s = {}
     s.setdefault('kill_switch', False)
-    if not isinstance(s.get('dispatches'), dict):
-        s['dispatches'] = {}
+    clean = {}
+    for wf, rows in _dispatches(s).items():
+        clean[wf] = [ts for ts in rows if _aware_ts(ts) is not None]
+    s['dispatches'] = clean
     return s
 
 
 def prune_state(state, now):
+    if not isinstance(state, dict):
+        state = {}
+    if not isinstance(state.get('dispatches'), dict):
+        state['dispatches'] = {}
     keep = now - dt.timedelta(days=7)
     for wf in list(state['dispatches']):
+        entries = state['dispatches'][wf]
+        if not isinstance(entries, list):
+            del state['dispatches'][wf]   # malformed: ignore
+            continue
         rows = []
-        for ts in state['dispatches'][wf]:
-            try:
-                if parse_now(ts) >= keep:
-                    rows.append(ts)
-            except ValueError:
-                pass
+        for ts in entries:
+            t = _aware_ts(ts)
+            if t is not None and t >= keep:
+                rows.append(ts)
         state['dispatches'][wf] = rows
     return state
 
 
+def _recent_weekdays(today, n):
+    """The last n ET weekdays counting back from `today` (today itself
+    only if it is a weekday)."""
+    out = set()
+    d = today
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.add(d)
+        d -= dt.timedelta(days=1)
+    return out
+
+
 def cap_status(state, workflow, now):
-    """('ok'|'cooldown'|'capped', detail) for dispatching `workflow`."""
+    """('ok'|'cooldown'|'capped', detail) for dispatching `workflow`.
+    Same-day cap of MAX_PER_DAY, except desk-intraday.yml which uses a
+    rolling cap of DESK_ROLLING_MAX over the last DESK_ROLLING_WEEKDAYS
+    ET weekdays (it dispatches at most once per final window)."""
     rows = []
-    for ts in state['dispatches'].get(workflow, []):
-        try:
-            rows.append(parse_now(ts))
-        except ValueError:
-            pass
+    raw = _dispatches(state).get(workflow, [])
+    for ts in raw:
+        t = _aware_ts(ts)
+        if t is not None:
+            rows.append(t)
     today_et = now.astimezone(ET).date()
-    todays = [r for r in rows if r.astimezone(ET).date() == today_et]
     if rows:
         since = (now - max(rows)).total_seconds() / 60.0
         if since < COOLDOWN_MIN:
             return 'cooldown', 'last dispatch %d min ago (cooldown %d)' % (since, COOLDOWN_MIN)
+    if workflow == 'desk-intraday.yml':
+        window = _recent_weekdays(today_et, DESK_ROLLING_WEEKDAYS)
+        recent = [r for r in rows if r.astimezone(ET).date() in window]
+        if len(recent) >= DESK_ROLLING_MAX:
+            return 'capped', ('%d dispatches in the last %d ET weekdays '
+                              '(rolling cap %d; final-window heals did not fix it)'
+                              % (len(recent), DESK_ROLLING_WEEKDAYS, DESK_ROLLING_MAX))
+        return 'ok', ('%d/%d dispatches in the last %d ET weekdays'
+                      % (len(recent), DESK_ROLLING_MAX, DESK_ROLLING_WEEKDAYS))
+    todays = [r for r in rows if r.astimezone(ET).date() == today_et]
     if len(todays) >= MAX_PER_DAY:
         return 'capped', '%d dispatches today (cap %d/day)' % (len(todays), MAX_PER_DAY)
     return 'ok', '%d/%d dispatches today' % (len(todays), MAX_PER_DAY)
