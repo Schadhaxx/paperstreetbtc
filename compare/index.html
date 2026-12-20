@@ -101,7 +101,7 @@
   <div class="container">
     <h1 style="margin-bottom:8px">Portfolio Lab</h1>
     <p class="section-lead">Sleeves against Spot BTC, Gold (GLD), MSTR, Berkshire (BRK-B), and S&amp;P 500 (SPY) and QQQ as total return (dividends reinvested). Toggle series, pick a range, hover for exact values. Below, the calculator draws your sleeve on this chart.</p>
-    <p class="note">Launched January 2026 with $100,000 (priced at the 31 Dec 2025 close). Sleeves run continuously — the year pills are windows onto that continuous series, not resets.</p>
+    <p class="note">Model money — not assets under management. Each sleeve launched January 2026 with a $100,000 model (priced at the 31 Dec 2025 close). Sleeves run continuously — the year pills are windows onto that continuous series, not resets.</p>
     <p class="note" id="pvLedgerErr" aria-live="polite"></p>
     <div class="controls is-loading"><div class="pill" id="pvSeries"></div><div class="pill" id="pvRange"></div><button type="button" class="bench-btn" id="pvRefresh">Refresh</button></div>
     <div class="chartbox"><canvas id="pvChart"></canvas></div>
@@ -140,42 +140,42 @@
         <article class="card">
           <div class="card-header"><h4>Berkshire Killer</h4></div>
           <p class="weights">40% BTC · 20% STRC · 30% TSLA · 10% PLTR</p>
-          <p>Continuous BTC stacking. STRC → BTC on issue day.</p>
+          <p>Continuous BTC stacking. STRC → BTC on pay date.</p>
         </article>
         <article class="card">
           <div class="card-header"><h4>Hodler Jam Sandwich</h4></div>
           <p class="weights">70% BTC · 10% STRC · 20% MSTR</p>
-          <p>Continuous BTC stacking. STRC → BTC on issue day.</p>
+          <p>Continuous BTC stacking. STRC → BTC on pay date.</p>
         </article>
         <article class="card">
           <div class="card-header"><h4>Hedge Fund Killer</h4></div>
           <p class="weights">55% BTC · 35% MSTR · 10% STRC</p>
-          <p>Continuous BTC and MSTR stacking. STRC → 50/50 BTC and MSTR on issue day.</p>
+          <p>Continuous BTC and MSTR stacking. STRC → 50/50 BTC and MSTR on pay date.</p>
         </article>
         <article class="card">
           <div class="card-header"><h4>Saylor Moon</h4></div>
           <p class="weights">50% MSTR · 50% STRC</p>
-          <p>Continuous MSTR stacking. STRC → MSTR on issue day.</p>
+          <p>Continuous MSTR stacking. STRC → MSTR on pay date.</p>
         </article>
     </div>
-    <p class="note wt-foot">Weights are the book. Rebalance monthly. Dividends on issue day. Spot BTC is the hurdle. Not financial advice.</p>
+    <p class="note wt-foot">Starting weights are the book. Holdings float — no rebalancing. Dividends redeployed on pay date. Spot BTC is the hurdle. Not financial advice.</p>
     <pre class="weights-pre" id="weightsText" hidden>Berkshire Killer
 40% BTC · 20% STRC · 30% TSLA · 10% PLTR
-Continuous BTC stacking. STRC → BTC on issue day.
+Continuous BTC stacking. STRC → BTC on pay date.
 
 Hodler Jam Sandwich
 70% BTC · 10% STRC · 20% MSTR
-Continuous BTC stacking. STRC → BTC on issue day.
+Continuous BTC stacking. STRC → BTC on pay date.
 
 Hedge Fund Killer
 55% BTC · 35% MSTR · 10% STRC
-Continuous BTC and MSTR stacking. STRC → 50/50 BTC and MSTR on issue day.
+Continuous BTC and MSTR stacking. STRC → 50/50 BTC and MSTR on pay date.
 
 Saylor Moon
 50% MSTR · 50% STRC
-Continuous MSTR stacking. STRC → MSTR on issue day.
+Continuous MSTR stacking. STRC → MSTR on pay date.
 
-Weights are the book. Rebalance monthly. Dividends on issue day. Spot BTC is the hurdle. Not financial advice.</pre>
+Starting weights are the book. Holdings float — no rebalancing. Dividends redeployed on pay date. Spot BTC is the hurdle. Not financial advice.</pre>
     <button class="copy-btn" id="copyWeights">Copy weights</button>
   </div>
 </section>
