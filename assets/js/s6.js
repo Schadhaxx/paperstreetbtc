@@ -62,7 +62,11 @@
     if(!anyLive()||!(cacheUpd||lastTs))return 'Last close · '+fmtD(ASOF);
     if(!stocksFresh())return 'BTC live · stocks at '+fmtD(ASOF)+' close · '+(live.BTC?'BTC updated ':'updated ')+ET.time(new Date(lastTs||cacheUpd)); /* Dwight item 11 (17 Dec 2026): name whose clock each 'updated' is — this one is the BTC tick, cacheLabel's is the stock cache */
     return 'Live market value · stocks updated '+ET.time(new Date(cacheUpd||lastTs));}
-  function asOfLabel(){var s=asOfLabelOrig();return (vehicle!=='SPOT'&&vehLoaded)?s+' · You are in '+vehicle+' mode':s;}
+  /* Last-good history fallback (book.js bk5): cached closes must never
+     read as live, so the stale as-of leads every label built from
+     asOfLabel() (pulse note, pf-note, and the YTD chart via PSLive). */
+  function staleNote(){return BK.stale?('Live history unavailable — last saved closes as of '+fmtD(BK.asOf||ASOF)+' · '):'';}
+  function asOfLabel(){var s=staleNote()+asOfLabelOrig();return (vehicle!=='SPOT'&&vehLoaded)?s+' · You are in '+vehicle+' mode':s;}
   function px(a){if(a==='BTC'&&vehicle!=='SPOT'&&vehLoaded){var vp=vehPx(mode==='me'?ME_D:todayET());if(vp!=null)return vp;}
     if(mode==='me'){var hc=BK.close(ME_D);if(hc&&hc[a])return hc[a];if(ME&&ME[a])return ME[a];}return live[a]||CLOSE[a];}
   function lbl(a){if(a==='BTC'&&vehicle!=='SPOT'&&vehLoaded){var pd=vehPriceDate(mode==='me'?ME_D:todayET());return vehicle+' · '+(mode==='me'?'close '+meLabel().replace(/, \d+$/,''):'latest close '+(pd?fmtD(pd).replace(/, \d+$/,''):''))+(pd&&pd<BK.last?' (latest available)':'');}
@@ -142,7 +146,7 @@
     patch(g,h,'.pulse-card','k',['.pulse-val','.pulse-chg']);
     var stk=Object.keys(src).some(function(k){return src[k];});
     if(mode==='me'){document.getElementById('pulseNote').textContent=asOfLabel()+' · all prices at month-end close';return;}
-    if(wk){document.getElementById('pulseNote').textContent='Weekend move · BTC only · Stocks closed at Friday, '+fmtD(ASOF)+' close · BTC live'+(cacheLabel()?' · '+cacheLabel():'');return;}
+    if(wk){document.getElementById('pulseNote').textContent=staleNote()+'Weekend move · BTC only · Stocks closed at Friday, '+fmtD(ASOF)+' close · BTC live'+(cacheLabel()?' · '+cacheLabel():'');return;}
     document.getElementById('pulseNote').textContent=asOfLabel()+' · BTC: '+(live.BTC?btcSrc+' (every 60s)'+(btcChg!==null?', move = since daily close':', move since daily close n/a'):'last close')+' · stocks: '+(stk?'cached (every 5 min), move vs prior close':'last close, move 0')+(cacheLabel()?' · '+cacheLabel():'');
   }
   /* Shared live state for the YTD chart: same compute() as tracker + pulse */
