@@ -75,6 +75,9 @@ import urllib.error
 import urllib.request
 import zoneinfo
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import desk_intraday  # desk_intraday.final_run: the ONLY time desk-intraday.yml commits stock-weekly-*.json
+
 ET = zoneinfo.ZoneInfo('America/New_York')
 UTC = dt.timezone.utc
 API = 'https://api.github.com'
@@ -342,6 +345,14 @@ def run(args, token=None, dispatch_fn=dispatch, active_fn=active_run):
     workflows = sorted({f['workflow'] for f in stale if f['workflow']})
     for wf in workflows:
         names = ', '.join(f['dataset'] for f in stale if f['workflow'] == wf)
+        # desk-intraday.yml only commits stock-weekly-*.json on its final
+        # run (4:15-4:45 PM ET, 1:15-1:30 PM ET on early closes). Outside
+        # that window a re-dispatch cannot heal anything, so wait: no
+        # dispatch, no cap/cooldown use, no alert. Reuse desk_intraday's
+        # own final_run so the two can never drift.
+        if wf == 'desk-intraday.yml' and not desk_intraday.final_run(now.astimezone(ET)):
+            actions.append('%s: waiting for final window (%s)' % (wf, names))
+            continue
         if state.get('kill_switch'):
             actions.append('%s: kill_switch on, report only (%s stale)' % (wf, names))
             continue
@@ -376,11 +387,21 @@ def run(args, token=None, dispatch_fn=dispatch, active_fn=active_run):
 
     if args.execute and not state.get('kill_switch'):
         # The ONLY write this tool makes. Atomic rename, allow_nan off.
-        tmp = args.state + '.tmp'
-        with open(tmp, 'w') as f:
-            f.write(json.dumps(state, indent=1, sort_keys=True,
-                               allow_nan=False) + '\n')
-        os.replace(tmp, args.state)
+        # Written only when the content actually changes, so a fresh run
+        # (or one that dispatched nothing) leaves the committed file
+        # byte-identical and the workflow's scope-guard step sees no diff.
+        text = json.dumps(state, indent=1, sort_keys=True,
+                          allow_nan=False) + '\n'
+        try:
+            with open(args.state) as f:
+                current = f.read()
+        except OSError:
+            current = None
+        if current != text:
+            tmp = args.state + '.tmp'
+            with open(tmp, 'w') as f:
+                f.write(text)
+            os.replace(tmp, args.state)
 
     report = {'now': now.astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'),
               'execute': bool(args.execute), 'findings': findings,

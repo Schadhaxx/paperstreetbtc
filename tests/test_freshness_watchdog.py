@@ -29,6 +29,12 @@ FRI_EVE = '2026-12-18T23:00:00Z'
 SAT = '2026-12-19T17:00:00Z'
 # Tue 2026-12-22 18:00 ET (Mon+Tue sessions should be published).
 TUE_EVE = '2026-12-22T23:00:00Z'
+# Tue 2026-12-22 16:37 ET (inside the desk-intraday final window 16:15-16:45).
+TUE_FINAL = '2026-12-22T21:37:00Z'
+# Tue 2026-12-22 08:07 ET (watchdog morning tick, outside the final window).
+TUE_AM = '2026-12-22T13:07:00Z'
+# Thu 2026-12-24 early close, 13:22 ET (inside 13:15-13:30 final window).
+EARLY_FINAL = '2026-12-24T18:22:00Z'
 
 
 def make_data(root, asof='2026-12-18', btc_end='2026-12-18',
@@ -101,8 +107,14 @@ def main():
     # 6. Execute stale with injected dispatch: prices + desk-intraday +
     #    ta-lines-refresh dispatched once each (deduped per workflow),
     #    state persisted, no failures (alert only if heal fails).
+    #    Run at TUE_FINAL: desk-intraday.yml is only dispatched inside its
+    #    final window (outside it the watchdog waits, see tests 20-23).
+    #    Data is Thu 17th: before 17:30 ET the expected session is Mon
+    #    21st, so Thu (not Fri) is what makes stock-weekly >1 session behind.
+    make_data(tmp, asof='2026-12-17', btc_end='2026-12-17',
+              opens='2026-12-17T23:00:00Z')
     calls = []
-    rep = FW.run(args_for(tmp, TUE_EVE, execute=True), token='x',
+    rep = FW.run(args_for(tmp, TUE_FINAL, execute=True), token='x',
                  dispatch_fn=lambda r, w, t: calls.append(w),
                  active_fn=lambda r, w, t: False)
     chk('execute stale: one dispatch per workflow',
@@ -116,7 +128,7 @@ def main():
     # 7. Cooldown: same stale data 10 min later -> no second dispatch,
     #    still no failure.
     calls2 = []
-    rep = FW.run(args_for(tmp, '2026-12-22T23:10:00Z', execute=True), token='x',
+    rep = FW.run(args_for(tmp, '2026-12-22T21:47:00Z', execute=True), token='x',
                  dispatch_fn=lambda r, w, t: calls2.append(w),
                  active_fn=lambda r, w, t: False)
     chk('cooldown: no re-dispatch, no failure',
@@ -129,7 +141,7 @@ def main():
             'prices.yml': ['2026-12-22T14:00:00Z', '2026-12-22T20:00:00Z'],
             'desk-intraday.yml': ['2026-12-22T14:00:00Z', '2026-12-22T20:00:00Z'],
             'ta-lines-refresh.yml': ['2026-12-22T14:00:00Z', '2026-12-22T20:00:00Z']}}, f)
-    rep = FW.run(args_for(tmp, TUE_EVE, execute=True), token='x',
+    rep = FW.run(args_for(tmp, TUE_FINAL, execute=True), token='x',
                  dispatch_fn=lambda r, w, t: calls.append(w),
                  active_fn=lambda r, w, t: False)
     chk('cap exhausted: failures raised (alert)',
@@ -140,16 +152,16 @@ def main():
     os.remove(os.path.join(tmp, 'state.json'))
     def boom(r, w, t):
         raise RuntimeError('HTTP 403')
-    rep = FW.run(args_for(tmp, TUE_EVE, execute=True), token='x',
+    rep = FW.run(args_for(tmp, TUE_FINAL, execute=True), token='x',
                  dispatch_fn=boom, active_fn=lambda r, w, t: False)
     chk('dispatch failure: failures raised',
         len(rep['failures']) == 3, str(rep['failures']))
-    rep = FW.run(args_for(tmp, TUE_EVE, execute=True), token=None)
+    rep = FW.run(args_for(tmp, TUE_FINAL, execute=True), token=None)
     chk('no token: failures raised', len(rep['failures']) == 3, str(rep['failures']))
 
     # 10. Run already in flight -> skip dispatch, no failure.
     calls3 = []
-    rep = FW.run(args_for(tmp, TUE_EVE, execute=True), token='x',
+    rep = FW.run(args_for(tmp, TUE_FINAL, execute=True), token='x',
                  dispatch_fn=lambda r, w, t: calls3.append(w),
                  active_fn=lambda r, w, t: True)
     chk('run in flight: no dispatch, no failure',
@@ -158,7 +170,7 @@ def main():
     # 11. Kill switch: report only, no dispatch, no failure, state kept.
     with open(os.path.join(tmp, 'state.json'), 'w') as f:
         json.dump({'kill_switch': True, 'dispatches': {}}, f)
-    rep = FW.run(args_for(tmp, TUE_EVE, execute=True), token='x',
+    rep = FW.run(args_for(tmp, TUE_FINAL, execute=True), token='x',
                  dispatch_fn=lambda r, w, t: calls3.append(w),
                  active_fn=lambda r, w, t: False)
     chk('kill switch: report only',
@@ -244,6 +256,118 @@ def main():
                        capture_output=True, text=True)
     chk('CLI fresh dry-run exit 0', p.returncode == 0
         and 'FRESHNESS OK' in p.stdout, p.stdout[-200:] + p.stderr[-200:])
+
+    # 20. Desk final-window gate: stale stock-weekly outside the window
+    #     (Tue 08:07 ET, Tue 18:00 ET) -> waiting, no dispatch, no cap
+    #     burn, no alert. Other owners still dispatch normally.
+    def desk_waiting(rep):
+        return any(a.startswith('desk-intraday.yml: waiting for final window')
+                   for a in rep['actions'])
+    for label, when, asof in (('Tue 08:07 ET', TUE_AM, '2026-12-17'),
+                              ('Tue 18:00 ET', TUE_EVE, '2026-12-18')):
+        make_data(tmp, asof=asof, btc_end=asof)
+        st = os.path.join(tmp, 'state.json')
+        if os.path.exists(st):
+            os.remove(st)
+        rep = FW.run(args_for(tmp, when))
+        chk('%s stale stock-weekly: flagged' % label,
+            'stock-weekly-*.json' in stale_names(rep), str(stale_names(rep)))
+        chk('%s dry-run: desk waiting, no desk would-dispatch' % label,
+            desk_waiting(rep) and not any(
+                'desk-intraday.yml: would re-dispatch' in a for a in rep['actions']),
+            str(rep['actions']))
+        calls = []
+        rep = FW.run(args_for(tmp, when, execute=True), token='x',
+                     dispatch_fn=lambda r, w, t: calls.append(w),
+                     active_fn=lambda r, w, t: False)
+        state = json.load(open(st)) if os.path.exists(st) else {'dispatches': {}}
+        chk('%s execute: no desk dispatch, no cap burn, no alert' % label,
+            'desk-intraday.yml' not in calls
+            and 'desk-intraday.yml' not in state['dispatches']
+            and desk_waiting(rep) and rep['failures'] == []
+            and not any('desk-intraday' in x for x in rep['failures']),
+            '%s %s %s' % (calls, state, rep['failures']))
+        # Even with the desk cap already exhausted, waiting never alerts.
+        with open(st, 'w') as f:
+            json.dump({'kill_switch': False, 'dispatches': {
+                'desk-intraday.yml': ['2026-12-22T14:00:00Z',
+                                      '2026-12-22T14:50:00Z']}}, f)
+        rep = FW.run(args_for(tmp, when, execute=True), token='x',
+                     dispatch_fn=lambda r, w, t: calls.append(w),
+                     active_fn=lambda r, w, t: False)
+        chk('%s desk cap spent: still waiting, no alert' % label,
+            rep['failures'] == [] and desk_waiting(rep), str(rep['failures']))
+        os.remove(st)
+
+    # 21. Tue 16:37 ET inside the final window: desk dispatches and the
+    #     dispatch is recorded (counts toward the cap).
+    make_data(tmp, asof='2026-12-17', btc_end='2026-12-17')
+    rep = FW.run(args_for(tmp, TUE_FINAL))
+    chk('Tue 16:37 ET: stock-weekly stale (Thu data)',
+        'stock-weekly-*.json' in stale_names(rep), str(stale_names(rep)))
+    calls = []
+    rep = FW.run(args_for(tmp, TUE_FINAL, execute=True), token='x',
+                 dispatch_fn=lambda r, w, t: calls.append(w),
+                 active_fn=lambda r, w, t: False)
+    state = json.load(open(os.path.join(tmp, 'state.json')))
+    chk('Tue 16:37 ET final window: desk dispatched + recorded',
+        'desk-intraday.yml' in calls
+        and len(state['dispatches'].get('desk-intraday.yml', [])) == 1
+        and rep['failures'] == [], '%s %s' % (calls, state))
+    os.remove(os.path.join(tmp, 'state.json'))
+
+    # 22. Early close Thu 24 Dec 13:22 ET: inside 13:15-13:30 final
+    #     window -> desk dispatches. 13:07 ET and 13:37 ET are outside.
+    make_data(tmp, asof='2026-12-18', btc_end='2026-12-23')
+    rep = FW.run(args_for(tmp, EARLY_FINAL))
+    chk('early close 13:22 ET: stock-weekly stale',
+        'stock-weekly-*.json' in stale_names(rep), str(stale_names(rep)))
+    calls = []
+    rep = FW.run(args_for(tmp, EARLY_FINAL, execute=True), token='x',
+                 dispatch_fn=lambda r, w, t: calls.append(w),
+                 active_fn=lambda r, w, t: False)
+    chk('early close 13:22 ET: desk dispatched',
+        'desk-intraday.yml' in calls and rep['failures'] == [], str(calls))
+    for when in ('2026-12-24T18:07:00Z', '2026-12-24T18:37:00Z'):
+        os.remove(os.path.join(tmp, 'state.json'))
+        calls = []
+        rep = FW.run(args_for(tmp, when, execute=True), token='x',
+                     dispatch_fn=lambda r, w, t: calls.append(w),
+                     active_fn=lambda r, w, t: False)
+        chk('early close %s outside final window: desk waits' % when[11:16],
+            'desk-intraday.yml' not in calls and desk_waiting(rep)
+            and rep['failures'] == [], str(rep['actions']))
+    os.remove(os.path.join(tmp, 'state.json'))
+
+    # 23. Gate reuses desk_intraday.final_run exactly (no drift).
+    import desk_intraday as DI
+    import datetime as _dt
+    mism = []
+    for day in range(21, 26):
+        for h in range(24):
+            for m in (0, 7, 15, 22, 30, 37, 45):
+                t = _dt.datetime(2026, 12, day, h, m, tzinfo=_dt.timezone.utc)
+                if DI.final_run(t.astimezone(FW.ET)) != DI.final_run(t):
+                    mism.append(t)
+    chk('gate uses desk_intraday.final_run', FW.desk_intraday.final_run is DI.final_run
+        and not mism and DI.final_run(FW.parse_now(EARLY_FINAL).astimezone(FW.ET))
+        and DI.final_run(FW.parse_now(TUE_FINAL).astimezone(FW.ET))
+        and not DI.final_run(FW.parse_now(TUE_EVE).astimezone(FW.ET)))
+
+    # 24. State file: --execute on unchanged content leaves the file
+    #     byte-identical (pretty-printed, indent=1, sorted keys).
+    make_data(tmp)
+    st = os.path.join(tmp, 'state.json')
+    pretty = json.dumps({'dispatches': {}, 'kill_switch': False},
+                        indent=1, sort_keys=True) + '\n'
+    with open(st, 'w') as f:
+        f.write(pretty)
+    before = os.stat(st).st_mtime_ns
+    FW.run(args_for(tmp, FRI_EVE, execute=True), token='x',
+           dispatch_fn=lambda r, w, t: None, active_fn=lambda r, w, t: False)
+    chk('fresh execute: state byte-identical',
+        open(st).read() == pretty and os.stat(st).st_mtime_ns == before)
+    os.remove(st)
 
     failed = [r for r in R if not r[1]]
     print('\n%d/%d passed' % (len(R) - len(failed), len(R)))

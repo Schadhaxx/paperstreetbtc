@@ -1,4 +1,4 @@
-# Freshness watchdog (19 Dec 2026, test branch — NOT live)
+# Freshness watchdog (19 Dec 2026; fixes + workflow applied by Dwight 20 Dec 2026, Sunil go)
 
 Final Wednesday job, pulled forward by Sunil 19 Dec ("one at a time":
 STRC live shadow, Desk lazy-load live, this last). **Test branch only;
@@ -19,8 +19,8 @@ and **alert only if the self-heal fails** (Sunil's rule, 19 Dec).
 | File | What |
 |---|---|
 | `tools/freshness_watchdog.py` | Checker + capped re-dispatch (dry-run default) |
-| `tests/test_freshness_watchdog.py` | 28 offline checks, injected dispatch |
-| `assets/data/freshness-watchdog-state.json` | Dispatch history + kill switch (only file the tool writes) |
+| `tests/test_freshness_watchdog.py` | 44 offline checks, injected dispatch |
+| `assets/data/freshness-watchdog-state.json` | Dispatch history + kill switch (only file the tool writes; pretty-printed, rewritten only on change) |
 | `tests/run_all.sh` | One new suite line (`freshness_watchdog`) |
 | this README | Rules, runbook, exact workflow file to hand-apply |
 
@@ -48,6 +48,13 @@ and **alert only if the self-heal fails** (Sunil's rule, 19 Dec).
 
 ## Self-heal caps + alert policy
 
+- `desk-intraday.yml` is only re-dispatched inside its final window
+  (`desk_intraday.final_run`: 4:15–4:45 PM ET, 1:15–1:30 PM ET on
+  early-close days), the only time it commits `stock-weekly-*.json`.
+  Outside it, stale stock-weekly is reported as
+  `desk-intraday.yml: waiting for final window (...)`: no dispatch, no
+  cap/cooldown use, no alert. The `'22 17,18 * * 1-5'` tick puts a
+  watchdog run inside the early-close final window (1:22 PM ET).
 - Allowlisted workflows only: `prices.yml` (inputs `force=true`, so its
   market-hours gate does not eat the heal; its final-close check still
   decides the recap), `desk-intraday.yml`, `weekend-btc-refresh.yml`,
@@ -62,10 +69,11 @@ and **alert only if the self-heal fails** (Sunil's rule, 19 Dec).
 
 ## Workflow file — hand-apply (permission limit)
 
-The GitHub App cannot push workflow files, so this branch deliberately
-does **not** contain `.github/workflows/freshness-watchdog.yml`.
-Dwight (or Sunil, web edit) adds exactly this file after merge —
-merging this proposal without it is safe (manual dry-run still works).
+The GitHub App cannot push workflow files, so the original proposal
+branch deliberately did **not** contain
+`.github/workflows/freshness-watchdog.yml`. Dwight hand-applied it on
+this branch (20 Dec 2026) with the deploy-key checkout and the
+early-close tick below, so it goes live with the merge of PR #102.
 Also confirm `tests/run_all.sh` is mode `100755` after the snapshot
 push (it drops to `100644`; same fix as PRs #92/#101).
 
@@ -78,6 +86,7 @@ name: freshness-watchdog
 on:
   schedule:
     - cron: '7,37 13-22 * * 1-5'  # weekday market/evening ET (EST+EDT)
+    - cron: '22 17,18 * * 1-5'    # 1:22 PM ET early-close desk final window (1:15-1:30 PM ET), as desk-intraday.yml
     - cron: '7 14 * * 0,6'        # weekend late morning ET
     - cron: '7 4 * * *'           # nightly catch (after ta-lines-refresh 02:45 UTC)
   workflow_dispatch:
@@ -96,6 +105,8 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}   # push state to protected main (as prices.yml)
+          persist-credentials: true
       - name: Checkout data branch (health.json only)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2, pinned
         with:
