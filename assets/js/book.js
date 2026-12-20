@@ -1,10 +1,19 @@
-/* Ledger engine: holdings/cash as of any date from PSLEDGER + the site's own daily closes (history.json). No stored NAVs or snapshots. */
+/* Ledger engine: holdings/cash as of any date from PSLEDGER + the site's own daily closes (history.json). No stored NAVs or snapshots.
+   History load hardening (19 Dec 2026): 8s AbortController timeout per
+   attempt, up to 3 attempts with backoff on network/timeout/5xx only,
+   closes validated before use, and the last validated history kept in
+   localStorage (ps-history-last-good-v1) as a fallback. A cached
+   fallback is never presented as live: B.stale/B.asOf/B.asOfLabel say
+   so, s6 labels it on the page, and a 'pshistorystale' event fires.
+   With no usable cache, B.ready rejects exactly as before. */
 (function(){
   var L=window.PSLEDGER, RAW='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/';
   /* Local testing override: ?psdata=/some/local/dir/ (same-origin relative path only) */
   var q=(location.search.match(/[?&]psdata=([^&]+)/)||[])[1], DATA=RAW;
   if(q){q=decodeURIComponent(q);if(/^\/[\w\/.-]*\/$/.test(q)&&q.indexOf('..')<0)DATA=q;}
-  var B={DATA:DATA,KEYS:['berkshire','hodlr','hf','saylor'],H:null,dates:[],last:null,ev:[]};
+  var B={DATA:DATA,KEYS:['berkshire','hodlr','hf','saylor'],H:null,dates:[],last:null,ev:[],
+    stale:false,asOf:null,asOfLabel:null,historySource:null,cachedAt:null,
+    HISTORY_CACHE_KEY:'ps-history-last-good-v1',HISTORY_TIMEOUT_MS:8000,HISTORY_ATTEMPTS:3};
   function sessOnOrAfter(d){for(var i=0;i<B.dates.length;i++)if(B.dates[i]>=d)return B.dates[i];return null;}
   /* Vehicle toggle, Day 2: one engine, parameterised by price series.
      priceAt(asset, isoDate) returns the price of that asset on that session.
@@ -163,7 +172,88 @@
     var lastInYear=inYear[inYear.length-1];
     if(outY[outY.length-1]!==lastInYear)outY.push(lastInYear);
     return outY;};
-  B.ready=fetch(DATA+'history.json?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
-    .then(function(h){B.H=h;build();return B;});
+  /* ---- history.json load: timeout + retry + validate + last-good cache ---- */
+  function requiredAssets(){var seen={},out=[];
+    B.KEYS.forEach(function(k){var s=L.sleeves[k]||{};
+      [s.w||{},s.div||{}].forEach(function(m){Object.keys(m).forEach(function(a){if(!seen[a]){seen[a]=1;out.push(a);}});});});
+    Object.keys(BM).forEach(function(k){var a=BM[k];if(!seen[a]){seen[a]=1;out.push(a);}});
+    return out;}
+  function validISODate(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return false;
+    var p=d.split('-'),x=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));
+    return x.getUTCFullYear()===+p[0]&&x.getUTCMonth()===+p[1]-1&&x.getUTCDate()===+p[2];}
+  /* A history is usable only if every session row carries a finite,
+     positive close for every asset the book prices (sleeve weights,
+     dividend buys, benchmarks) and the launch base session exists.
+     Anything else would surface as NaN NAVs, so it is rejected whole
+     rather than partially trusted. Returns the sorted session dates. */
+  function validateHistory(h){
+    function bad(why){var e=new Error('bad history: '+why);e.badHistory=true;throw e;}
+    if(!h||typeof h!=='object'||Array.isArray(h))bad('not an object');
+    var C=h.closes;
+    if(!C||typeof C!=='object'||Array.isArray(C))bad('closes missing');
+    var dates=Object.keys(C).sort();
+    if(!dates.length)bad('closes empty');
+    if(!C[L.base])bad('base session '+L.base+' missing');
+    var req=requiredAssets();
+    for(var i=0;i<dates.length;i++){var d=dates[i],row=C[d];
+      if(!validISODate(d))bad('bad session date '+d);
+      if(!row||typeof row!=='object'||Array.isArray(row))bad('bad row '+d);
+      for(var j=0;j<req.length;j++){var v=row[req[j]];
+        if(typeof v!=='number'||!isFinite(v)||!(v>0))bad(req[j]+' close on '+d+' is not a positive number');}}
+    if(h.divs!=null){if(typeof h.divs!=='object'||Array.isArray(h.divs))bad('divs not an object');
+      Object.keys(h.divs).forEach(function(sym){var m=h.divs[sym];
+        if(!m||typeof m!=='object'||Array.isArray(m))bad('divs.'+sym+' not an object');
+        Object.keys(m).forEach(function(d){var v=m[d];
+          if(!validISODate(d)||typeof v!=='number'||!isFinite(v)||v<0)bad('divs.'+sym+' on '+d);});});}
+    return dates;}
+  /* Last-good cache: live source only (a ?psdata= local override must
+     neither seed nor read the live fallback). Every access is guarded:
+     private-mode/quota failures are silent and never break the load. */
+  function cacheStore(){try{return (DATA===RAW&&window.localStorage)?window.localStorage:null;}catch(e){return null;}}
+  function saveLastGood(h){var s=cacheStore();if(!s)return;
+    try{s.setItem(B.HISTORY_CACHE_KEY,JSON.stringify({savedAt:new Date().toISOString(),history:h}));}catch(e){/* quota/private mode: silent */}}
+  function loadLastGood(){var s=cacheStore();if(!s)return null;
+    try{var raw=s.getItem(B.HISTORY_CACHE_KEY);if(!raw)return null;
+      var rec=JSON.parse(raw);
+      if(!rec||typeof rec!=='object'||!rec.history)return null;
+      validateHistory(rec.history);
+      return {history:rec.history,savedAt:(typeof rec.savedAt==='string'&&!isNaN(Date.parse(rec.savedAt)))?rec.savedAt:null};
+    }catch(e){return null;}}
+  function adopt(h,source,cachedAt){B.H=h;build();
+    B.stale=(source==='cache');B.historySource=source;B.cachedAt=cachedAt||null;B.asOf=B.last;
+    B.asOfLabel=B.stale?('Live history unavailable — showing last saved closes as of '+B.last)
+                       :('Closes as of '+B.last);
+    if(B.stale){try{window.dispatchEvent(typeof CustomEvent!=='undefined'
+      ?new CustomEvent('pshistorystale',{detail:{asOf:B.asOf,cachedAt:B.cachedAt,label:B.asOfLabel}})
+      :new Event('pshistorystale'));}catch(e){}}
+    return B;}
+  function fetchHistoryOnce(){
+    var c=(typeof AbortController!=='undefined')?new AbortController():null,timedOut=false;
+    var t=c?setTimeout(function(){timedOut=true;c.abort();},B.HISTORY_TIMEOUT_MS):0;
+    function done(){if(t)clearTimeout(t);}
+    return fetch(DATA+'history.json?t='+Date.now(),{cache:'no-store',signal:c?c.signal:undefined})
+      .then(function(r){if(!r.ok){var e=new Error('history '+r.status);e.status=r.status;e.retryable=(r.status>=500);throw e;}
+        return r.json();})
+      .then(function(h){done();validateHistory(h);return h;})
+      .catch(function(e){done();
+        if(timedOut){var te=new Error('history timeout after '+B.HISTORY_TIMEOUT_MS+'ms');te.timeout=true;te.retryable=true;throw te;}
+        /* Network failures reject as TypeError (and aborts as
+           AbortError): retryable. HTTP 4xx, JSON parse errors and
+           validation failures are not retried — the cache fallback
+           (or rejection, as before) follows immediately. */
+        if(e&&!e.status&&!e.badHistory&&(e.name==='TypeError'||e.name==='AbortError'))e.retryable=true;
+        throw e;});}
+  function fetchHistory(attempt){
+    return fetchHistoryOnce().catch(function(e){
+      if(e&&e.retryable&&attempt<B.HISTORY_ATTEMPTS){
+        var delay=(attempt===1)?500:1500;
+        return new Promise(function(res){setTimeout(res,delay);})
+          .then(function(){return fetchHistory(attempt+1);});}
+      throw e;});}
+  B.ready=fetchHistory(1)
+    .then(function(h){var out=adopt(h,'live',null);saveLastGood(h);return out;})
+    .catch(function(e){var rec=loadLastGood();
+      if(rec){try{return adopt(rec.history,'cache',rec.savedAt);}catch(e2){throw e;}}
+      throw e;});
   window.PSBook=B;
 })();
