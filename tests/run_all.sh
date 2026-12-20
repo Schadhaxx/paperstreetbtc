@@ -98,6 +98,7 @@ run desk_speed_big_two node tests/test_desk_speed_big_two.js             # Desk 
 run optimization_dec19 node tests/test_optimization_dec19.js                   # Safe optimization bundle 19 Dec: owl WebP, preconnect/font parity, passive/cached scroll, clock visibility+hashrate, rAF hover
 run home_tiny_btc python3 tests/test_home_tiny_btc.py                        # Home tiny BTC summary: btc-meta end == btc-daily end, meta-first + full-file fallback, pipeline/workflow wiring
 run book_hardening python3 tests/test_book_hardening.py                        # book.js bk5: 8s timeout, 3 attempts/backoff (network/timeout/5xx), closes validation, last-good localStorage stale fallback + label/event, no-cache rejection
+run article_index python3 tests/test_article_index.py                        # Article auto-index (19 Dec 2026): cards from assets/articles.json, embedded fallback on manifest failure, modal from generated cards (headless)
 run desk_monday_candle node tests/test_desk_monday_candle.js               # Desk chart: append the fresh desk-live candle as a new in-progress week on the first trading day (16 Nov 2026)
 run ta_lines_desk_py python3 tests/test_ta_lines_desk.py                        # skunkworks TA 2.0: tools/ta_lines_desk.py reproduces the verified gold site-file numbers for all 24 Desk assets
 run ta_backfill_weekly python3 tests/test_ta_backfill_weekly.py                     # skunkworks TA 2.0: Desk weekly files backfilled to 200+ weeks, shipped 50 untouched (SPCX/IBIT short)
@@ -220,6 +221,8 @@ run ta_stage4 python3 tests/test_ta_stage4.py "http://127.0.0.1:$PORT" "$WORK/sh
 run ta_rotate python3 tests/test_rotate_hint.py "http://127.0.0.1:$PORT" "$WORK/shots"  # TA rotate hint: portrait pill bottom-left of the clock chart, tap enters fs chart + prompt, landscape hides, overlap 0
 run clock_pinch_fs python3 tests/test_clock_pinch_fs.py "http://127.0.0.1:$PORT" "$WORK/shots"  # iPad 820x1180 touch: pill-drag full-screen re-entry on pointerup (+ pointercancel grace), deliberate exits not fought; pinch-to-zoom (min 5 pts, pill re-click reset) when the panel has zoom
 run ytd_chart_scroll python3 tests/test_ytd_chart_scroll.py "http://127.0.0.1:$PORT"  # YTD chart must not trap phone/iPad scroll (Speed Option 2 rollback)
+run prefetch node tests/test_prefetch.js  # next-page prefetch guard rails (allowlist, no video page, save-data/slow gates) + asset budget pass/breach
+run asset_budget python3 tools/asset_budget.py  # image/font/page-weight budgets (Dec 19 optimisation stays won)
 runf orphan_clock_light_mode env PS_SHOTS="$WORK/shots" python3 tests/test_clock_light_mode.py  # INFRA: orphan browser suites (self-contained servers)
 runx orphan_grok_live_feel_fixes env PS_SHOTS="$WORK/shots" python3 tests/test_grok_live_feel_fixes.py
 runfx orphan_grok_missing_checks python3 tests/test_grok_missing_checks.py
