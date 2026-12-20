@@ -19,7 +19,7 @@ def src(p): return open(os.path.join(R, p)).read()
 
 book = src('assets/js/book.js'); s6 = src('assets/js/s6.js'); idx = src('index.html')
 chk('pin bk6 (second origin)', 'assets/js/book.js?v=bk6' in idx)
-chk('pin s6 p23 (stale label)', 'assets/js/s6.js?v=p23' in idx)
+chk('pin s6 p24 (stale label)', 'assets/js/s6.js?v=p24' in idx)
 chk('cache key + timeout + attempts constants',
     "HISTORY_CACHE_KEY:'ps-history-last-good-v1'" in book
     and 'HISTORY_TIMEOUT_MS:8000' in book and 'HISTORY_ATTEMPTS:3' in book)

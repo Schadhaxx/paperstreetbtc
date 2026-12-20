@@ -97,7 +97,7 @@
         var sqStale=mktOpen()&&qt>0&&(Date.now()-qt>30*60*1000), sqAge=sqStale?Math.round((Date.now()-qt)/60000):0;
         src[T]='cached '+(q.t?hhmm(q.t):'')+(q.src?' · '+q.src:'')+(sqStale?' (stale, '+sqAge+' min ago)':'');});
       stkTime=cacheUpd?ET.time(new Date(cacheUpd)):null;
-      var b=d&&d.btc,bt=b&&b.time?Date.parse(b.time):0;if(!live.BTC&&b&&b.usd>0&&bt>0&&Date.now()-bt<10*60*1000){live.BTC=b.usd;btcChg=(typeof b.chg24h==='number')?b.chg24h:null;btcSrc='cached '+(b.src||'');btcTime=ET.time(new Date(bt));lastTs=bt;} /* stale cached BTC never paints as live */
+      var b=d&&d.btc,bt=b&&b.time?Date.parse(b.time):0;if(!live.BTC&&b&&b.usd>0&&bt>0&&Date.now()-bt<15*60*1000){live.BTC=b.usd;btcChg=(typeof b.chg24h==='number')?b.chg24h:null;btcSrc='cached '+(b.src||'');btcTime=ET.time(new Date(bt));lastTs=bt;} /* stale cached BTC (>15 min, covers raw CDN max-age=300) never paints as live */
       else if(b&&btcChg===null&&typeof b.chg24h==='number')btcChg=b.chg24h; /* fallback (e.g. Coinbase) price arrived first: use the saved 24h move for % today */
       var me=d&&d.monthEnd;if(me&&me.date&&me.px&&me.px.BTC&&me.v>=3){MONTHEND[me.date]=me.px;ME_D=me.date;ME=me.px;} /* use the saved month-end session date, not a client-computed weekday */
       render();})

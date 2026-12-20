@@ -269,6 +269,10 @@ html[data-theme="light"] .bc-rg button {
   border-color: #e2e8f0;
   background: #ffffff;
 }
+html[data-theme="light"] .bc-k {
+  border-color: #e2e8f0;
+  background: #ffffff;
+}
 html[data-theme="light"] .bc-sc button.on {
   background: rgba(14, 116, 144, 0.1) !important;
   color: #0e7490 !important;
