@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 permissions:
   actions: write   # re-dispatch owning workflows (the self-heal)
-  contents: write  # commit the state file only (scope-guarded below)
+  contents: read   # state push uses the DATA_DEPLOY_KEY checkout, not GITHUB_TOKEN
 concurrency:
   group: freshness-watchdog
   cancel-in-progress: false

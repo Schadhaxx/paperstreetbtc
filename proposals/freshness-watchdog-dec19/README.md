@@ -1,9 +1,9 @@
 # Freshness watchdog (19 Dec 2026; fixes + workflow applied by Dwight 20 Dec 2026, Sunil go)
 
 Final Wednesday job, pulled forward by Sunil 19 Dec ("one at a time":
-STRC live shadow, Desk lazy-load live, this last). **Test branch only;
-nothing here is live until Dwight pre-reviews, Sunil says go, and the
-workflow file below is hand-applied.**
+STRC live shadow, Desk lazy-load live, this last). **Live on `main`:
+merged as PR #102 on 20 Dec 2026 (merge `a2b5b9b74`, fix commit
+`ce929cc46`) after Dwight's pre-review and Sunil's go.**
 
 ## The gap
 
@@ -60,7 +60,11 @@ and **alert only if the self-heal fails** (Sunil's rule, 19 Dec).
   decides the recap), `desk-intraday.yml`, `weekend-btc-refresh.yml`,
   `ta-lines-refresh.yml`. One dispatch decision per workflow per run.
 - Cap **2 dispatches/workflow/ET day**, **45-min cooldown**, skip when a
-  run of that workflow is already queued/in progress. History in the
+  run of that workflow is already queued/in progress. Exception:
+  `desk-intraday.yml` heals at most once per final window, so its cap is
+  **2 dispatches over the last 3 ET weekdays** — still stale on a third
+  trading day after two final-window heals = alert. Malformed state
+  entries are ignored, never fatal. History in the
   state file, pruned to 7 days. `"kill_switch": true` = report only.
 - Exit 0: fresh, or stale but dispatched / in flight / cooling down /
   kill-switched (`::warning::` only). Exit 1 (`::error::`, red run =
@@ -92,7 +96,7 @@ on:
   workflow_dispatch:
 permissions:
   actions: write   # re-dispatch owning workflows (the self-heal)
-  contents: write  # commit the state file only (scope-guarded below)
+  contents: read   # state push uses the DATA_DEPLOY_KEY checkout, not GITHUB_TOKEN
 concurrency:
   group: freshness-watchdog
   cancel-in-progress: false
@@ -157,10 +161,11 @@ hand-applied file cannot spam red runs before it is proven.
 
 ## Rollout / rollback
 
-1. Dwight pre-review (this PR), Sunil go, merge.
-2. Dwight hand-applies the workflow + restores `run_all.sh` 100755.
-3. First runs are the proof: expect `FRESHNESS OK` green; a manual
-   `workflow_dispatch` right after hand-apply is the smoke test.
+1. Done: Dwight pre-review, Sunil go, merged live (PR #102, 20 Dec).
+2. Done: workflow hand-applied with the deploy-key checkout and
+   `run_all.sh` restored to 100755.
+3. First scheduled runs are the proof: expect `FRESHNESS OK` green.
+   No manual `workflow_dispatch` is needed.
 4. Rollback: set `"kill_switch": true` in the state file (report
    only, instant), or delete/disable the workflow. The tool itself is
    inert without the workflow. No site files, pins, or data values are

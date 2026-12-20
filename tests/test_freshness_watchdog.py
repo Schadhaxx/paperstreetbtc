@@ -369,6 +369,121 @@ def main():
         open(st).read() == pretty and os.stat(st).st_mtime_ns == before)
     os.remove(st)
 
+    # 25. desk-intraday rolling cap: final-window heals happen at most
+    #     once per ET day, so the cap is 2 dispatches over the last 3 ET
+    #     weekdays. (a) 1st final-window dispatch, (b) 2nd on the next
+    #     trading day, (c) still stale on the 3rd trading day -> no
+    #     dispatch + alert.
+    def desk_run(when):
+        c = []
+        rp = FW.run(args_for(tmp, when, execute=True), token='x',
+                    dispatch_fn=lambda r, w, t: c.append(w),
+                    active_fn=lambda r, w, t: False)
+        return c, rp
+    st = os.path.join(tmp, 'state.json')
+    if os.path.exists(st):
+        os.remove(st)
+    # stock-weekly stuck on Thu 17th; BTC/opens fresh so only desk matters.
+    make_data(tmp, asof='2026-12-17', btc_end='2026-12-23',
+              opens='2026-12-22T23:00:00Z')
+    with open(os.path.join(tmp, 'screener-pack.json'), 'w') as f:
+        json.dump({'asOf': '2026-12-22'}, f)
+    for nm in ('cmp-daily.json', 'ind-daily-wti.json', 'ind-daily-vix.json'):
+        with open(os.path.join(tmp, nm), 'w') as f:
+            json.dump({'asOf': '2026-12-22'}, f)
+    c, rp = desk_run(TUE_FINAL)                      # Tue 22 Dec 16:37 ET
+    chk('rolling (a) 1st final-window desk dispatch succeeds',
+        c == ['desk-intraday.yml'] and rp['failures'] == [],
+        '%s %s %s' % (c, rp['failures'], stale_names(rp)))
+    c, rp = desk_run('2026-12-23T21:37:00Z')          # Wed 23 Dec 16:37 ET
+    chk('rolling (b) 2nd desk dispatch next trading day succeeds',
+        c == ['desk-intraday.yml'] and rp['failures'] == [],
+        '%s %s %s' % (c, rp['failures'], stale_names(rp)))
+    c, rp = desk_run(EARLY_FINAL)                     # Thu 24 Dec 13:22 ET (early close)
+    state = json.load(open(st))
+    chk('rolling (c) 3rd trading day still stale: no dispatch, alert',
+        c == [] and any(x.startswith('desk-intraday.yml') and 'exhausted' in x
+                        for x in rp['failures'])
+        and len(state['dispatches'].get('desk-intraday.yml', [])) == 2,
+        '%s %s %s' % (c, rp['failures'], state))
+    # Weekend span: Fri + Mon dispatches -> Tue still stale alerts
+    # (trading-day window, not calendar days).
+    with open(st, 'w') as f:
+        json.dump({'kill_switch': False, 'dispatches': {
+            'desk-intraday.yml': ['2026-12-18T21:37:00Z',
+                                  '2026-12-21T21:37:00Z']}}, f)
+    c, rp = desk_run(TUE_FINAL)
+    chk('rolling across weekend: Fri+Mon heals, Tue still stale alerts',
+        c == [] and any('desk-intraday.yml' in x for x in rp['failures']),
+        '%s %s' % (c, rp['failures']))
+    # Old heals fall out of the window: dispatches on Mon 14 + Tue 15
+    # Dec do not block a Tue 22 Dec heal.
+    with open(st, 'w') as f:
+        json.dump({'kill_switch': False, 'dispatches': {
+            'desk-intraday.yml': ['2026-12-14T21:37:00Z',
+                                  '2026-12-15T21:37:00Z']}}, f)
+    c, rp = desk_run(TUE_FINAL)
+    chk('rolling: old desk heals outside window do not block',
+        c == ['desk-intraday.yml'] and rp['failures'] == [],
+        '%s %s' % (c, rp['failures']))
+    os.remove(st)
+    # Other workflows keep the same-day cap of 2: 2 dispatches
+    # yesterday do not cap prices.yml today.
+    now_t = FW.parse_now(TUE_FINAL)
+    cap, det = FW.cap_status({'dispatches': {'prices.yml': [
+        '2026-12-21T14:00:00Z', '2026-12-21T20:00:00Z']}}, 'prices.yml', now_t)
+    chk('prices.yml keeps same-day cap (yesterday does not count)',
+        cap == 'ok', '%s %s' % (cap, det))
+
+    # 26. Defensive state validation: malformed state never crashes.
+    make_data(tmp, asof='2026-12-17', btc_end='2026-12-17',
+              opens='2026-12-17T23:00:00Z')
+    bad_states = [
+        '[1, 2, 3]',                                            # non-dict state
+        json.dumps({'dispatches': ['x']}),                       # non-dict dispatches
+        json.dumps({'dispatches': {'desk-intraday.yml': 'nope',
+                                   'prices.yml': {'a': 1}}}),   # non-list entries
+        json.dumps({'dispatches': {'desk-intraday.yml': [
+            '2026-12-22T21:00:00', 'garbage', 5, None,
+            '2026-12-22T20:00:00Z'],
+            'prices.yml': ['2026-12-22T15:00:00']}}),           # naive/malformed ts
+        '{not json',
+    ]
+    for i, txt in enumerate(bad_states):
+        with open(st, 'w') as f:
+            f.write(txt)
+        try:
+            c, rp = desk_run(TUE_FINAL)
+            ok = True
+            det = '%s %s' % (c, rp['failures'])
+        except Exception as e:
+            ok, det = False, repr(e)
+        chk('malformed state #%d handled without crash' % (i + 1), ok, det)
+    # Direct calls on malformed structures.
+    try:
+        FW.prune_state({'dispatches': {'a': 'str', 'b': [None, 'bad',
+                                                         '2026-12-22T10:00:00']}},
+                       FW.parse_now(TUE_FINAL))
+        FW.prune_state(['x'], FW.parse_now(TUE_FINAL))
+        FW.cap_status({'dispatches': ['x']}, 'prices.yml', FW.parse_now(TUE_FINAL))
+        FW.cap_status({'dispatches': {'prices.yml': 'x'}}, 'prices.yml',
+                      FW.parse_now(TUE_FINAL))
+        FW.cap_status(None, 'desk-intraday.yml', FW.parse_now(TUE_FINAL))
+        ok = True
+        det = ''
+    except Exception as e:
+        ok, det = False, repr(e)
+    chk('prune_state/cap_status tolerate malformed input', ok, det)
+    with open(st, 'w') as f:
+        f.write(json.dumps({'dispatches': {'desk-intraday.yml': [
+            '2026-12-22T21:00:00', 7, '2026-12-22T20:00:00Z']}}))
+    loaded = FW.load_state(st)
+    chk('load_state drops naive/non-string timestamps',
+        loaded['dispatches'] == {'desk-intraday.yml': ['2026-12-22T20:00:00Z']},
+        str(loaded))
+    if os.path.exists(st):
+        os.remove(st)
+
     failed = [r for r in R if not r[1]]
     print('\n%d/%d passed' % (len(R) - len(failed), len(R)))
     return 1 if failed else 0
