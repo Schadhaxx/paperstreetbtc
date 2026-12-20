@@ -17,13 +17,19 @@
 # double fire rather than running two copies at once. The cron-job.org
 # job is set up at go-live, not by this file.
 #
-# Permissions are contents: read + issues: write ONLY. The tool reads
-# two CSVs, fetches EDGAR, prints the comparison, and calls the GitHub
-# issues API only on a problem — it runs no git commands and writes no
-# files (a test proves the no-write property). Checkout stores no
-# credentials, so this job cannot push even if it tried. No freeze guard
-# is needed: the job never pushes or deploys, so a manual run inside the
-# 8:00-9:30 PM ET freeze is harmless.
+# Stage 1 (strc_filing_check.py) still writes nothing (a test proves the
+# no-write property). Stage 2 adds tools/strc_automation.py --mode shadow
+# in its own step: shadow mode writes ONLY
+# assets/data/strc_automation_state.json and
+# assets/data/strc_audit_log.jsonl, never the STRC schedule or ledger.
+# The commit step stages only those two files, a scope guard refuses any
+# other change, and it pushes HEAD:main with rebase + retry (never
+# force). Permissions are therefore contents: write + issues: write.
+# The shadow step records its exit code instead of stopping the job, so
+# a red/failed shadow run still commits its audit record; a final step
+# then fails the job so the error is not swallowed and the alert fires.
+# The shadow files are data only (no page reads them), so a push inside
+# the 8:00-9:30 PM ET freeze changes nothing visitors see.
 #
 # NOTE: this file cannot be pushed by the GitHub App (it returns 403
 # on workflow files). If the API refuses it, add it via the GitHub
@@ -35,7 +41,7 @@ on:
     - cron: '0 13 * * *'   # Daily 13:00 UTC = 8:00 AM ET (backup; cron-job.org dispatches it)
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   issues: write
 jobs:
   filing-check:
@@ -51,13 +57,55 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2, pinned
         with:
           ref: main
-          persist-credentials: false
+          persist-credentials: true
       - name: Check STRC filing vs site schedule
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           python3 tools/strc_filing_check.py
+      # Stage 2 shadow: runs even if the stage-1 check failed, and keeps
+      # its exit code in an output so the audit commit below still runs.
+      - name: STRC automation shadow (audit + state only)
+        id: shadow
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rc=0
+          python3 tools/strc_automation.py --mode shadow || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "shadow exit code $rc"
+      - name: Commit STRC automation shadow state/audit (scoped)
+        if: always()
+        run: |
+          set -e
+          git config user.name "PaperStreet STRC automation"
+          git config user.email "cardshop@mail.grokbot.com"
+          git add -- assets/data/strc_automation_state.json assets/data/strc_audit_log.jsonl
+          # Scope guard: refuse any change outside the two shadow files.
+          if git status --porcelain | grep -vE '^(A|M| M|A |M ) assets/data/strc_(automation_state\.json|audit_log\.jsonl)$' | grep -q .; then
+            echo "UNEXPECTED change outside the two STRC shadow files — refusing"
+            git status --porcelain
+            exit 1
+          fi
+          if git diff --cached --quiet; then echo "no shadow state/audit change"; exit 0; fi
+          git commit -m "STRC automation shadow: state/audit"
+          for wait in 0 5 15 30; do
+            sleep $wait
+            if git push -q origin HEAD:main; then echo "pushed shadow state/audit"; exit 0; fi
+            echo "push rejected or failed; rebasing onto origin/main"
+            git fetch -q origin main && { git rebase -q origin/main || { git rebase --abort; echo "rebase conflict"; exit 1; }; }
+          done
+          echo "push failed after 4 tries"; exit 1
+      # Genuine shadow failures (red gate, EDGAR unreachable, missing
+      # table after the 20th, crash) still fail the job after the audit
+      # commit, so they are never silent.
+      - name: Fail if the STRC automation shadow run failed
+        if: always() && steps.shadow.outputs.rc != '0'
+        run: |
+          echo "STRC automation shadow exited ${{ steps.shadow.outputs.rc }} — failing the job (audit/state already committed above if changed)"
+          exit 1
       # Alert backup: if the tool crashed before opening its own issue,
       # open a generic deduped issue so a failed run is not invisible.
       # Skipped when a specific "STRC filing check:" issue is already

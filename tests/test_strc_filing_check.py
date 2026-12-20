@@ -338,19 +338,21 @@ def main():
             r.returncode == 0 and before == after,
             (r.returncode, [k for k in before if before.get(k) != after.get(k)]))
         # workflow permissions: exactly one permissions block, exactly
-        # contents: read + issues: write
+        # contents: write + issues: write (stage 2 shadow commits its
+        # two state/audit files)
         wf = open(WORKFLOW).read()
         blocks = re.findall(r'(?m)^permissions:\s*\n((?:^[ \t]+\S.*\n)+)',
                             wf)
         perms = []
         for block in blocks:
             perms.extend(re.findall(r'(?m)^[ \t]+(\w+):\s*(\S+)\s*$', block))
-        chk('workflow permissions are exactly contents: read + issues: '
+        chk('workflow permissions are exactly contents: write + issues: '
             'write', len(blocks) == 1
-            and sorted(perms) == [('contents', 'read'),
+            and sorted(perms) == [('contents', 'write'),
                                   ('issues', 'write')], perms)
-        chk('workflow checkout sets persist-credentials: false',
-            'persist-credentials: false' in wf, wf[:400])
+        chk('workflow checkout sets persist-credentials: true',
+            'persist-credentials: true' in wf
+            and 'persist-credentials: false' not in wf, wf[:400])
         chk('workflow never runs on push (schedule + dispatch only)',
             'on: push' not in wf and 'push:' not in wf, wf[:400])
     finally:
