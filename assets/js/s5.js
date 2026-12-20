@@ -42,7 +42,7 @@
       var c=b.usd_24h_change, el=$('btcChg');
       if(typeof c!=='number'){el.textContent='24h change n/a';el.className='btc-live-chg';}
       if(typeof c==='number'){el.textContent=(c>=0?'▲ +':'▼ ')+c.toFixed(2)+'% 24h';el.className='btc-live-chg '+(c>=0?'up':'down');}
-      $('btcTime').textContent='Updated '+ET.time();$('btcTime').title='Eastern Time ('+ET.abbr()+')';
+      var ht=$('hdrTick');if(ht)ht.title='Live BTC/USD ('+(b.src||'CoinGecko')+') \u00b7 open chart';$('btcTime').textContent='Updated '+ET.time();$('btcTime').title='Eastern Time ('+ET.abbr()+')';
       box.classList.remove('err'); window.dispatchEvent(new CustomEvent('btcprice',{detail:{usd:b.usd,chg:b.usd_24h_change,src:b.src||'CoinGecko',time:$('btcTime').textContent.replace('Updated ','')}})); schedule(60000);
     }).catch(function(){
       if(my!==seq)return; /* a newer load started; let it schedule the retry */

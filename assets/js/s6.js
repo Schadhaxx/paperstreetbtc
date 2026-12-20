@@ -86,7 +86,7 @@
     .then(function(r){clearTimeout(t);if(!r.ok)throw new Error(r.status);return r.json();})
     .then(function(d){var u=Date.parse(d&&d.updated);if(u>0)cacheUpd=u;var S=(d&&d.stocks)||{};
       ['MSTR','STRC','TSLA','PLTR','SPY','QQQ','BRK.B','GLD'].forEach(function(T){var q=S[T];if(!q||typeof q.c!=='number'||!(q.c>0))return;
-        var qt=q.t?q.t*1000:Date.now();if(qt>Date.now())qt=Date.now();if(['MSTR','STRC','TSLA','PLTR'].indexOf(T)>=0&&qt>lastTs)lastTs=qt;
+        var qt=q.t?q.t*1000:Date.now();if(qt>Date.now())qt=Date.now();/* stock quote times must not set lastTs: it labels the BTC tick */
         live[T]=q.c;prev[T]=(typeof q.pc==='number'&&q.pc>0)?q.pc:null;
         /* Slice 5: a quote is stale when its own timestamp is >30 min old
            during market hours (same 30-min rule as stocksFresh, but per
@@ -97,7 +97,7 @@
         var sqStale=mktOpen()&&qt>0&&(Date.now()-qt>30*60*1000), sqAge=sqStale?Math.round((Date.now()-qt)/60000):0;
         src[T]='cached '+(q.t?hhmm(q.t):'')+(q.src?' · '+q.src:'')+(sqStale?' (stale, '+sqAge+' min ago)':'');});
       stkTime=cacheUpd?ET.time(new Date(cacheUpd)):null;
-      var b=d&&d.btc;if(!live.BTC&&b&&b.usd>0){live.BTC=b.usd;btcChg=(typeof b.chg24h==='number')?b.chg24h:null;btcSrc='cached '+(b.src||'');btcTime=b.time?ET.time(new Date(b.time)):null;}
+      var b=d&&d.btc,bt=b&&b.time?Date.parse(b.time):0;if(!live.BTC&&b&&b.usd>0&&bt>0&&Date.now()-bt<10*60*1000){live.BTC=b.usd;btcChg=(typeof b.chg24h==='number')?b.chg24h:null;btcSrc='cached '+(b.src||'');btcTime=ET.time(new Date(bt));lastTs=bt;} /* stale cached BTC never paints as live */
       else if(b&&btcChg===null&&typeof b.chg24h==='number')btcChg=b.chg24h; /* fallback (e.g. Coinbase) price arrived first: use the saved 24h move for % today */
       var me=d&&d.monthEnd;if(me&&me.date&&me.px&&me.px.BTC&&me.v>=3){MONTHEND[me.date]=me.px;ME_D=me.date;ME=me.px;} /* use the saved month-end session date, not a client-computed weekday */
       render();})
@@ -110,7 +110,7 @@
      the ' · ' separator is each segment's ::before, and the segment that
      starts a line has its dot clipped (styles.css .pf-segs), so a
      wrapped line never ends — or starts — with a dangling '·'. */
-  function pct(x){return '<span class="'+(x>=0?'up':'down')+'">'+(x>=0?'+':'')+(x*100).toFixed(2)+'%</span>';}
+  function pct(x){if(Math.abs(x*100)<0.005)x=0;return '<span class="'+(x>=0?'up':'down')+'">'+(x>=0?'+':'')+(x*100).toFixed(2)+'%</span>';}
   /* Shared valuation: used by tracker cards AND the pulse strip */
   /* holdings + receivable actually held: at the month-end session in month-end mode, as of today (ET) in live mode */
   function held(p){var d=mode==='me'?ME_D:todayET();return (vehicle!=='SPOT'&&vehLoaded)?BK.atV(p.key,d,vehicle):BK.at(p.key,d);}
