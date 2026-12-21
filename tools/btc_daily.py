@@ -130,6 +130,11 @@ try:
                 if d_ <= last and d_ in YB:
                     PROV.discard(d_)
                     if dict(j['d']).get(d_) != YB[d_]: HEAL[d_] = YB[d_]
+            for d_ in sorted(tf):
+                if d_ <= last and d_ in Bd and H['closes'].get(d_, {}).get('BTC'):
+                    t_ = round(float(H['closes'][d_]['BTC']), 2)
+                    if Bd[d_] != t_: HEAL[d_] = t_
+                    PROV.add(d_)
             for d_ in sorted(PROV - tf):   # S2: a Tiingo-confirmed date is still provisional (waiting for Yahoo) but is confirmed, so it does not stall
                 if d_ <= last and now - (dt.datetime.fromisoformat(d_).replace(tzinfo=dt.timezone.utc) + dt.timedelta(days=1)) > dt.timedelta(hours=STALL_H): STALL.append(d_)
             HC = {d_: r_.get('BTC') for d_, r_ in H['closes'].items()}

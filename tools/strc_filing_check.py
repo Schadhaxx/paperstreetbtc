@@ -157,7 +157,7 @@ def _fetch(url, timeout=30, tries=3, opener=None):
                 return raw
         except urllib.error.HTTPError as e:
             last = e
-            if e.code in (429, 500, 502, 503, 504) and i < tries - 1:
+            if e.code in (403, 429, 500, 502, 503, 504) and i < tries - 1:
                 time.sleep(2 ** i)
                 continue
             raise EdgarUnreachable('EDGAR %s -> HTTP %s' % (url, e.code))
