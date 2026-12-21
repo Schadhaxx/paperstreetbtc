@@ -3,22 +3,22 @@
   "indicators": [
     {
       "baseClose": null,
-      "dayChange": -0.46,
-      "dayChangePct": -0.56,
+      "dayChange": -0.26,
+      "dayChangePct": -0.32,
       "name": "WTI Crude Oil",
       "prevClose": 81.51,
-      "price": 81.05,
+      "price": 81.25,
       "symbol": "WTI",
       "unit": "usd-barrel",
       "ytdPct": null
     },
     {
       "baseClose": null,
-      "dayChange": -59.5,
-      "dayChangePct": -1.59,
+      "dayChange": -56.7,
+      "dayChangePct": -1.52,
       "name": "Gold (COMEX futures)",
       "prevClose": 3734.6,
-      "price": 3675.1,
+      "price": 3677.9,
       "symbol": "GOLD",
       "unit": "usd-oz",
       "ytdPct": null
@@ -80,11 +80,11 @@
     },
     {
       "baseClose": null,
-      "dayChange": 0.39,
-      "dayChangePct": 0.37,
+      "dayChange": 0.24,
+      "dayChangePct": 0.23,
       "name": "US Dollar Index (DXY)",
       "prevClose": 106.05,
-      "price": 106.44,
+      "price": 106.29,
       "symbol": "DXY",
       "unit": "points",
       "ytdPct": null
@@ -270,6 +270,6 @@
       "ytdBasis": "ytd"
     }
   ],
-  "sources": "18 Dec 2026 closes (latest completed session; prev close 17 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes are the tile-YTD bases rolled by the nightly pack step (the prior year-end close, or the listing close for a symbol listed after it). Regenerated 18 Dec 2026 by the recap job (was 17 Dec 2026 closes).",
-  "version": 36
+  "sources": "18 Dec 2026 closes (latest completed session; prev close 17 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes are the tile-YTD bases rolled by the nightly pack step (the prior year-end close, or the listing close for a symbol listed after it). Regenerated 18 Dec 2026 by the recap job (was 18 Dec 2026 closes).",
+  "version": 37
 }
