@@ -366,6 +366,15 @@ def main():
     chk('stall check: clean recent run does not alarm',
         rc == 0, 'rc=%d %s' % (rc, out.strip()[:160]))
 
+    with tempfile.TemporaryDirectory() as tmp:
+        bd = os.path.join(tmp, 'btc-daily.json'); hp = os.path.join(tmp, 'history.json')
+        mk_btc(bd, [('2026-12-18', 45702.83), ('2026-12-19', 46000.0)], prov=['2026-12-18'])
+        mk_hist(hp, [('2026-12-18', 45696.65)], fb={'2026-12-18': 'coinbase-unchecked'},
+                tiingo={'2026-12-18': {'BTC': 45696.65}})
+        rc, rows, prov, out = run_tool(bd, hp, {'2026-12-18': 45702.83, '2026-12-19': 46000.0}, None, '2026-12-21T13:00:00')
+        chk('tiingo-confirmed existing provisional row aligns to history value',
+            rc == 0 and rows.get('2026-12-18') == 45696.65 and '2026-12-18' in prov, out.strip()[:160])
+
     bad = [x for x in R if not x[1]]
     print('\n%d checks, %d failed' % (len(R), len(bad)))
     return 1 if bad else 0
