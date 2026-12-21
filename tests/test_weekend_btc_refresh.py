@@ -374,6 +374,9 @@ def main():
         rc, rows, prov, out = run_tool(bd, hp, {'2026-12-18': 45702.83, '2026-12-19': 46000.0}, None, '2026-12-21T13:00:00')
         chk('tiingo-confirmed existing provisional row aligns to history value',
             rc == 0 and rows.get('2026-12-18') == 45696.65 and '2026-12-18' in prov, out.strip()[:160])
+        rc, rows, prov, out = run_tool(bd, hp, {'2026-12-18': 45702.83, '2026-12-19': 46000.0}, None, '2026-12-21T13:05:00')
+        chk('tiingo-confirmed second run stays at history value',
+            rc == 0 and rows.get('2026-12-18') == 45696.65 and '2026-12-18' in prov, out.strip()[:160])
 
     bad = [x for x in R if not x[1]]
     print('\n%d checks, %d failed' % (len(R), len(bad)))
