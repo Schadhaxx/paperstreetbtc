@@ -2402,15 +2402,124 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta22');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta27');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta28');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
   }catch(e){taLoaded=false;}
 }
+
+var shareLoaded=false,shareP=null,shareApplied=false;
+function loadShare(){
+  if(window.PSChartShare)return Promise.resolve(window.PSChartShare);
+  if(shareP)return shareP;
+  shareP=new Promise(function(ok,no){
+    var sc=document.createElement('script');
+    sc.src=U('ps-share-chart.js?v=sh1');
+    sc.onload=function(){ok(window.PSChartShare);};
+    sc.onerror=function(){shareP=null;no(new Error('share'));};
+    document.head.appendChild(sc);
+  });
+  return shareP;
+}
+function shareTa(){
+  try{return (window.__BTTA&&window.__BTTA.shareState)?window.__BTTA.shareState():null;}catch(e){return null;}
+}
+function shareParams(){
+  var p={};
+  if(rng!=='1D')p.r=rng;
+  if(rng==='1D'){if(CT!=='line')p.t=CT;}
+  else if(RGCT==='candles'){p.t='candles';if(RGGRAN!==defaultGran(rng))p.g=RGGRAN;}
+  if(LOG)p.log='1';
+  var cmp=[];if(SHOWSPX)cmp.push('spx');if(SHOWGLD)cmp.push('gld');if(SHOWMSTR)cmp.push('mstr');
+  if(cmp.length)p.cmp=cmp.join(',');
+  if(FLOOR_ON)p.floor='1';
+  if(MA200_ON)p.ma200='1';
+  var ta=shareTa();
+  if(ta){
+    if(ta.tl)p.tl='1';
+    if(ta.bb)p.bb='1';
+    if(ta.rsi)p.rsi='1';
+    if(ta.ma&&ta.ma.length)p.ma=ta.ma.join(',');
+  }
+  return p;
+}
+function sharePills(){
+  var out=[rng];
+  if(rng==='1D')out.push(CT==='line'?'Line':CT.toUpperCase()+' candles');
+  else out.push(RGCT==='candles'?('Candles · '+RGGRAN):'Line');
+  if(LOG)out.push('Log');
+  if(SHOWSPX)out.push('S&P 500');
+  if(SHOWGLD)out.push('Gold');
+  if(SHOWMSTR)out.push('MSTR');
+  if(FLOOR_ON)out.push('Trend support');
+  if(MA200_ON)out.push('200W MA');
+  var ta=shareTa();
+  if(ta){
+    if(ta.tl)out.push('Trendlines');
+    if(ta.bb)out.push('Bollinger');
+    (ta.ma||[]).forEach(function(k){out.push(k.replace(/^(sma|ema)/,function(m){return m.toUpperCase()+' ';}));});
+    if(ta.rsi)out.push('RSI 14');
+  }
+  return out;
+}
+function applyShareView(params){
+  var SH=window.PSChartShare;if(!SH||!params)return;
+  var r=SH.pick(params,'r',RANGES.concat(['2022','2023','2024','2025','2026']),'1D');
+  rng=r;
+  var t=SH.pick(params,'t',['line','1h','4h','candles'],'line');
+  if(rng==='1D'){CT=(t==='1h'||t==='4h')?t:'line';if(CT!=='line')last1DCT=CT;}
+  else{
+    RGCT=(t==='candles')?'candles':'line';
+    RGGRAN=SH.pick(params,'g',['4h','daily','weekly','monthly','yearly'],defaultGran(rng));
+    if(isCandleRng(rng))RGSEEN[rng]=true;
+  }
+  LOG=SH.flag(params,'log');
+  var cmp=SH.pickList(params,'cmp',['spx','gld','mstr'],[]);
+  SHOWSPX=cmp.indexOf('spx')>=0;SHOWGLD=cmp.indexOf('gld')>=0;SHOWMSTR=cmp.indexOf('mstr')>=0;
+  FLOOR_ON=SH.flag(params,'floor');
+  MA200_ON=SH.flag(params,'ma200');
+  shareApplied=true;
+  saveView();clearCandState();clearPriceLine();zoomReset();
+  var taTry=function(n){
+    if(window.__BTTA&&window.__BTTA.applyShare){
+      window.__BTTA.applyShare({
+        tl:SH.flag(params,'tl'),bb:SH.flag(params,'bb'),rsi:SH.flag(params,'rsi'),
+        ma:SH.pickList(params,'ma',['sma20','sma50','sma200','ema20','ema50','ema200'],[])
+      });
+      draw();
+    }else if(n>0){setTimeout(function(){taTry(n-1);},300);}
+  };
+  taTry(20);
+  draw();
+}
+function initShare(){
+  if(shareLoaded||!document.head)return;shareLoaded=true;
+  loadShare().then(function(SH){
+    if(!SH)return;
+    SH.attach({
+      chipParent:$('bcShareHost'),
+      sheetAfter:$('taRsi'),
+      label:'Share this BTC chart',
+      title:function(){return 'Bitcoin · BTC/'+CUR.code;},
+      price:function(){return live.usd!=null?fmt(live.usd):'';},
+      sub:function(){return rng+' · '+(typeof live.chg==='number'?((live.chg>=0?'+':'')+live.chg.toFixed(1)+'% 24h'):'');},
+      pills:sharePills,
+      canvases:function(){
+        var out=[$('bcC')];
+        var rsi=$('taRsi');
+        if(rsi&&!rsi.hidden){var rc=rsi.querySelector('canvas');if(rc)out.push(rc);}
+        return out;
+      },
+      link:function(){return SH.linkFor('btc',shareParams());}
+    });
+    var shared=SH.decode(location.hash);
+    if(shared&&shared.surface==='btc')applyShareView(shared.params);
+  }).catch(function(){shareLoaded=false;});
+}
 function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hidden=true;
   dlg=document.createElement('div');dlg.className=INLINE?'bc-w bc-inline':'bc-w';dlg.hidden=true;dlg.setAttribute('role','dialog');if(!INLINE)dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','bcTitle');
-  dlg.innerHTML='<div class="bc-grab" aria-hidden="true"></div><div class="bc-h"><div><span class="lp-lab" id="bcTitle"><span class="lp-dot" aria-hidden="true"></span>Live BTC · BTC/'+CUR.code+'</span><div class="bc-px"><span id="bcPx">—</span><span id="bcChg" class="hdr-chg"></span></div><div class="bc-rr" id="bcRr"></div></div><button type="button" class="bc-x" id="bcX" aria-label="Close BTC chart">✕</button></div>'
+  dlg.innerHTML='<div class="bc-grab" aria-hidden="true"></div><div class="bc-h"><div><span class="lp-lab" id="bcTitle"><span class="lp-dot" aria-hidden="true"></span>Live BTC · BTC/'+CUR.code+'</span><div class="bc-px"><span id="bcPx">—</span><span id="bcChg" class="hdr-chg"></span></div><div class="bc-rr" id="bcRr"></div></div><span style="display:flex;gap:8px;align-items:flex-start"><span id="bcShareHost"></span><button type="button" class="bc-x" id="bcX" aria-label="Close BTC chart">✕</button></span></div>'
    +'<div class="bc-rg" id="bcRg"><div class="bc-rgs" id="bcRgs" role="group" aria-label="Chart range">'+rangePillsHTML()+'</div><div class="bc-more-menu" id="bcMoreMenu" hidden></div><span class="bc-rg-hint" id="bcRgHint" aria-hidden="true">\u2190 Swipe for longer ranges</span><span class="bc-sc" id="bcSc" role="group" aria-label="Scale"><button type="button" data-s="lin">Linear</button><button type="button" data-s="log">Log</button></span></div>'
    +'<div class="bc-row2" id="bcRow2"><div class="bc-lg" id="bcLg"><span class="bc-k bc-k-btc"><i aria-hidden="true"></i>BTC</span><button type="button" class="bc-k bc-k-spx" id="bcSpx" aria-pressed="false"><i aria-hidden="true"></i><span id="bcSpxT">+ S&amp;P 500</span></button><button type="button" class="bc-k bc-k-spx bc-k-gld" id="bcGld" aria-pressed="false"><i aria-hidden="true"></i><span id="bcGldT">+ Gold</span></button><button type="button" class="bc-k bc-k-spx bc-k-mstr" id="bcMstr" aria-pressed="false"><i aria-hidden="true"></i><span id="bcMstrT">+ MSTR</span></button><button type="button" class="bc-k" id="bcFloor" aria-pressed="true" style="display:none"><i aria-hidden="true"></i><span id="bcFloorT">Trend support (weekly closes) ✕</span></button><button type="button" class="bc-k" id="bcMA200" aria-pressed="true" style="display:none"><i aria-hidden="true"></i><span id="bcMA200T">200W MA ✕</span></button></div><button type="button" class="ta-typ" id="taTyp" aria-haspopup="true" aria-expanded="false" aria-label="Chart type: Line"><span>Line</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ta-pill" id="taPill" aria-haspopup="dialog" aria-expanded="false" aria-label="Technical analysis"><span>TA</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="bc-ct" id="bcCt" role="group" aria-label="1D chart type" style="display:none"><span class="bc-ct-lab">Chart</span><button type="button" data-ct="line">Line</button><button type="button" data-ct="1h">1H</button><button type="button" data-ct="4h">4H</button></div>'   +'<div class="bc-ct" id="bcCg" role="group" aria-label="Range chart type" style="display:none"><span class="bc-ct-lab">Chart</span><button type="button" data-cg="line">Line</button><button type="button" data-cg="candles">Candles</button><span class="bc-ct-lab" id="bcCgGranLab" style="display:none">Size</span><button type="button" data-cggran="4h" style="display:none">4H</button><button type="button" data-cggran="daily" style="display:none">Daily</button><button type="button" data-cggran="weekly" style="display:none">Weekly</button><button type="button" data-cggran="monthly" style="display:none">Monthly</button><button type="button" data-cggran="yearly" style="display:none">Yearly</button></div>'
    +'<div class="bc-box"><canvas id="bcC" aria-label="BTC price chart" role="img"></canvas></div><div class="ta-rsi" id="taRsi" hidden><button type="button" class="ta-rsi-t" aria-expanded="true">RSI 14 <b>—</b><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><canvas></canvas></div><div class="bc-nt" id="bcNt"></div><a class="bc-cl" href="'+U('../../clock/index.html')+'">Live BTC chart →</a><a class="bc-cl" href="'+U('../../screener.html')+'">The Desk →</a>';
@@ -2524,7 +2633,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
      range row closes it (a click inside the row is handled by the
      row's own listener). */
   document.addEventListener('click',function(e){var m=$('bcMoreMenu');if(m&&!m.hidden&&!e.target.closest('#bcRg'))closeMoreMenu();});
-  loadTA();}
+  loadTA();initShare();}
 function place(){if(INLINE)return;var ph=isPhone();dlg.classList.toggle('sheet',ph);dlg.classList.toggle('pop',!ph);dlg.querySelector('.bc-grab').style.display=ph?'':'none';
   if(ph){dlg.style.top=dlg.style.left='';}else{var r=pill.getBoundingClientRect(),isLand=window.innerWidth>window.innerHeight,shortLand=isLand&&window.innerHeight<500,wide=isLand&&(window.innerWidth>=900||window.innerHeight<500),wCap=wide?900:640,w=Math.min(wCap,window.innerWidth-32);
   /* Short landscape (iPhone landscape, viewport <500px tall, 8 Nov 2026,
@@ -3687,7 +3796,7 @@ function morphToPill(el){
   if(!pr.width||!pr.height||!fr.width||!fr.height)return null;
   return {dx:pr.left-fr.left,dy:pr.top-fr.top,sx:pr.width/fr.width,sy:pr.height/fr.height};}
 function open(from){if(INLINE)return;if(!dlg)build();opener=from||pill;if(menu&&!menu.hidden){var mb=$('mnavBtn');if(mb)mb.click();}
-  restoreView();LOG=false;clearCandState();clearPriceLine();zoomReset();dim.hidden=false;dlg.hidden=false;
+  if(shareApplied){shareApplied=false;}else{restoreView();LOG=false;}clearCandState();clearPriceLine();zoomReset();dim.hidden=false;dlg.hidden=false;
   /* Follow-ups (28 Nov 2026): lock the page behind the open popup
      (html.bc-lock, next to the prd-lock rule in nav.css) so the mouse
      wheel cannot scroll it; the sheet itself still scrolls, and
@@ -3766,7 +3875,7 @@ P.panelReady=true;
 /* V2 6 Nov 2026: inline mount. On a page with a #bcInline host, build the
    chart once and show it there on page load — no pill, no dialog, no dim.
    Same data, same ranges (1D..Max), same candles, same compare toggles. */
-function mountInline(){if(!INLINE)return;restoreView();if(!dlg)build();dlg.hidden=false;
+function mountInline(){if(!INLINE)return;if(shareApplied){shareApplied=false;}else restoreView();if(!dlg)build();dlg.hidden=false;
   /* SHOULD 3, as in open(): 1D draws at once; DATA loads in the background. */
   getData().then(function(){if(dlg&&!dlg.hidden)draw();}).catch(function(){if(dlg&&!dlg.hidden)draw();});
   draw();}

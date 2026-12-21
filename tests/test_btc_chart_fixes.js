@@ -120,7 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta27 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta27/.test(panel));
+chk('TA pin ta28 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta28/.test(panel));
 
 /* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
 chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));
@@ -132,7 +132,7 @@ chk('view memory: open() restores instead of resetting to 1D Line',
   /function open\(from\)\{if\(INLINE\)return;if\(!dlg\)build\(\);opener=from\|\|pill;[\s\S]{0,200}restoreView\(\);LOG=false;/.test(panel)
   && !/rng='1D';CT='line';RGCT='line';RGGRAN=defaultGran\(rng\);LOG=false;clearCandState/.test(panel));
 chk('view memory: /clock inline mount restores too',
-  /function mountInline\(\)\{if\(!INLINE\)return;restoreView\(\);/.test(panel));
+  /function mountInline\(\)\{if\(!INLINE\)return;(if\(shareApplied\)\{shareApplied=false;\}else )?restoreView\(\);/.test(panel));
 chk('view memory: restored values are validated against known sets',
   /RANGES\.indexOf\(o\.rng\)>=0\|\|isYearRng\(o\.rng\)/.test(panel)
   && /o\.RGCT==='line'\|\|o\.RGCT==='candles'/.test(panel));

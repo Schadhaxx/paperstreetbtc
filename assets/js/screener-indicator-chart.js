@@ -2784,8 +2784,89 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       });
     });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initModalBindings);
-  else initModalBindings();
+
+  var shareInitDone = false;
+  function shareParams() {
+    var p = { sym: state.cfg ? state.cfg.symbol : '' };
+    if (rangeWeeks !== 'ytd') p.r = String(rangeWeeks);
+    if (chartType !== 'candles') p.t = chartType;
+    var enh = Object.keys(ENH).filter(function (k) { return ENH[k]; });
+    if (enh.length) p.enh = enh.join(',');
+    if (ENH.boll && bollMode === 'daily') p.boll = 'daily';
+    if (ENH.ma) {
+      if (maType !== 'sma') p.mat = maType;
+      var per = maPeriods.slice().sort(function (a, b) { return a - b; }).join(',');
+      if (per !== '20') p.map = per;
+    }
+    return p;
+  }
+  function sharePills() {
+    var out = [rangeLabel(), chartType === 'line' ? 'Line' : 'Candles'];
+    if (ENH.boll) out.push('Bollinger' + (bollMode === 'daily' ? ' daily' : ''));
+    if (ENH.ta) out.push('Trendlines');
+    if (ENH.patterns) out.push('Pattern hints');
+    if (ENH.ma) maPeriods.slice().sort(function (a, b) { return a - b; }).forEach(function (per) {
+      out.push(maType.toUpperCase() + ' ' + (per === 200 ? '200W' : per));
+    });
+    if (ENH.volume) out.push('Volume');
+    if (ENH.rsi) out.push('RSI 14');
+    return out;
+  }
+  function applyShareView(SH, params) {
+    var sym = params.sym;
+    var cfg = CONFIGS[sym] || STOCKS[sym];
+    if (!cfg) return;
+    openModal(cfg);
+    var r = SH.pick(params, 'r', ['26', '52', '104', '9999'], null);
+    rangeWeeks = r ? parseInt(r, 10) : 'ytd';
+    chartType = SH.pick(params, 't', ['line', 'candles'], 'candles');
+    var enh = SH.pickList(params, 'enh', ['boll', 'volume', 'ta', 'ma', 'patterns', 'rsi'], []);
+    Object.keys(ENH).forEach(function (k) { ENH[k] = enh.indexOf(k) >= 0; });
+    bollMode = SH.pick(params, 'boll', ['weekly', 'daily'], 'weekly');
+    maType = SH.pick(params, 'mat', ['sma', 'ema'], 'sma');
+    maPeriods = SH.pickList(params, 'map', ['20', '50', '200'], ['20']).map(function (x) { return parseInt(x, 10); });
+    document.querySelectorAll('#ind-enh button[data-enh]').forEach(function (b) {
+      var k = b.getAttribute('data-enh');
+      b.setAttribute('aria-pressed', ENH[k] ? 'true' : 'false');
+      b.classList.toggle('active', !!ENH[k]);
+    });
+    syncTypeUI(); syncRangeUI(); syncBollModeUI(); syncMAUI(); syncTitle(); syncModalLabels();
+    if (ENH.boll && bollMode === 'daily') loadDailyBoll();
+    if (ENH.ta) fetchTaLines();
+    if (state.fullWeeks && state.fullWeeks.length) { applyRange(); draw(); }
+  }
+  function initShare() {
+    if (shareInitDone || !document.head || !document.querySelector) return;
+    shareInitDone = true;
+    var start = function (SH) {
+      if (!SH) return;
+      var head = document.querySelector('.ind-head');
+      var host = document.createElement('span');
+      host.id = 'ind-share-host';
+      if (head) head.insertBefore(host, head.lastElementChild);
+      SH.attach({
+        chipParent: host,
+        sheetAfter: el('ind-canvas'),
+        label: 'Share this Desk chart',
+        title: function () { return el('ind-title') ? el('ind-title').textContent.trim() : 'The Desk'; },
+        price: function () { return el('ind-liveprice') ? el('ind-liveprice').textContent.trim() : ''; },
+        sub: function () { return state.cfg ? state.cfg.symbol + ' · The Desk' : 'The Desk'; },
+        pills: sharePills,
+        canvases: function () { return [el('ind-canvas')]; },
+        link: function () { return SH.linkFor('desk', shareParams()); }
+      });
+      var shared = SH.decode(location.hash);
+      if (shared && shared.surface === 'desk') applyShareView(SH, shared.params);
+    };
+    if (window.PSChartShare) { start(window.PSChartShare); return; }
+    var sc = document.createElement('script');
+    sc.src = 'assets/js/ps-share-chart.js?v=sh1';
+    sc.onload = function () { start(window.PSChartShare); };
+    sc.onerror = function () { shareInitDone = false; };
+    document.head.appendChild(sc);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { initModalBindings(); initShare(); });
+  else { initModalBindings(); initShare(); }
 
   // Exposed for the headless verification harness only.
   window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, fetchTaLinesFile: fetchTaLinesFile, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null, hover: state.hoverDrawn || null }; } } };
