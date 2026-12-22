@@ -42,36 +42,36 @@
    }
   ]
  },
- "generated": "2026-12-22T22:00:42Z",
+ "generated": "2026-12-22T22:30:40Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-22",
  "history_sessions": 246,
- "history_sha256": "92884c8d5e14430e8447be5425c00ed40db22473b3d9093396a063c60e738554",
+ "history_sha256": "2e9192cc6ed2f46a2ad1244c4c26bf761cec0d79cc725302d50bd5a8491294f7",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
-   "above_start": -18829.47,
-   "above_start_pct": -18.83,
-   "below_peak": 22724.41,
+   "above_start": -18400.86,
+   "above_start_pct": -18.4,
+   "below_peak": 22295.8,
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 81170.53
+   "value": 81599.14
   },
   "hf": {
-   "above_start": -45041.51,
-   "above_start_pct": -45.04,
-   "below_peak": 57396.08,
+   "above_start": -44485.09,
+   "above_start_pct": -44.49,
+   "below_peak": 56839.66,
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "value": 54958.49
+   "value": 55514.91
   },
   "hodlr": {
-   "above_start": -42803.81,
-   "above_start_pct": -42.8,
-   "below_peak": 54070.3,
+   "above_start": -42090.31,
+   "above_start_pct": -42.09,
+   "below_peak": 53356.8,
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 57196.19
+   "value": 57909.69
   },
   "saylor": {
    "above_start": -26887.36,
@@ -88,7 +88,7 @@
     "date": "2026-02-06",
     "pct": 7.23
    },
-   "drawdown_pct": -21.87,
+   "drawdown_pct": -21.46,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-16",
    "max_drawdown_pct": -28.55,
@@ -104,22 +104,22 @@
     "2026-09": 2.41,
     "2026-10": -0.19,
     "2026-11": -9.07,
-    "2026-12": -5.55
+    "2026-12": -5.05
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -5.55,
+   "mtd_pct": -5.05,
    "name": "Berkshire Killer",
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "since_launch_pct": -18.83,
-   "value": 81170.53,
-   "vol_ann_pct": 33.09,
+   "since_launch_pct": -18.4,
+   "value": 81599.14,
+   "vol_ann_pct": 33.13,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -7.63
    },
    "year_base": "2025-12-31",
-   "year_pct": -18.83
+   "year_pct": -18.4
   },
   "brk": {
    "best_day": {
@@ -164,7 +164,7 @@
     "date": "2026-02-06",
     "pct": 12.52
    },
-   "drawdown_pct": -50.56,
+   "drawdown_pct": -49.66,
    "kind": "benchmark",
    "max_drawdown_date": "2026-12-16",
    "max_drawdown_pct": -54.62,
@@ -180,22 +180,22 @@
     "2026-09": 6.37,
     "2026-10": -7.61,
     "2026-11": -22.88,
-    "2026-12": -19.5
+    "2026-12": -18.04
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -19.5,
+   "mtd_pct": -18.04,
    "name": "Spot BTC",
    "peak_date": "2026-01-14",
    "peak_value": 110.77,
-   "since_launch_pct": -45.23,
-   "value": 54.77,
-   "vol_ann_pct": 48.05,
+   "since_launch_pct": -44.24,
+   "value": 55.76,
+   "vol_ann_pct": 48.37,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -14.13
    },
    "year_base": "2025-12-31",
-   "year_pct": -45.23
+   "year_pct": -44.24
   },
   "gold": {
    "best_day": {
@@ -240,7 +240,7 @@
     "date": "2026-02-06",
     "pct": 16.17
    },
-   "drawdown_pct": -51.08,
+   "drawdown_pct": -50.59,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-16",
    "max_drawdown_pct": -55.78,
@@ -256,29 +256,29 @@
     "2026-09": 9.05,
     "2026-10": -9.39,
     "2026-11": -25.87,
-    "2026-12": -17.31
+    "2026-12": -16.48
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -17.31,
+   "mtd_pct": -16.48,
    "name": "Hedge Fund Killer",
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "since_launch_pct": -45.04,
-   "value": 54958.49,
-   "vol_ann_pct": 54.74,
+   "since_launch_pct": -44.49,
+   "value": 55514.91,
+   "vol_ann_pct": 54.86,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -14.04
    },
    "year_base": "2025-12-31",
-   "year_pct": -45.04
+   "year_pct": -44.49
   },
   "hodlr": {
    "best_day": {
     "date": "2026-02-06",
     "pct": 14.21
    },
-   "drawdown_pct": -48.6,
+   "drawdown_pct": -47.95,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-16",
    "max_drawdown_pct": -53.23,
@@ -294,22 +294,22 @@
     "2026-09": 7.74,
     "2026-10": -8.26,
     "2026-11": -23.45,
-    "2026-12": -17.01
+    "2026-12": -15.98
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -17.01,
+   "mtd_pct": -15.98,
    "name": "Hodler Jam Sandwich",
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "since_launch_pct": -42.8,
-   "value": 57196.19,
-   "vol_ann_pct": 49.44,
+   "since_launch_pct": -42.09,
+   "value": 57909.69,
+   "vol_ann_pct": 49.62,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -13.6
    },
    "year_base": "2025-12-31",
-   "year_pct": -42.8
+   "year_pct": -42.09
   },
   "mstr": {
    "best_day": {
