@@ -42,11 +42,11 @@
    }
   ]
  },
- "generated": "2026-12-22T02:00:37Z",
+ "generated": "2026-12-22T02:30:39Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-21",
  "history_sessions": 245,
- "history_sha256": "e5f4d1426c106a1b7579d6ef0c40aa99c6bccddfa9409961b9e395006aec5a74",
+ "history_sha256": "3915cb622340c8500ff7ecaa341f0c263d2298d9cb5eede413f74968533fa2fa",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
@@ -354,7 +354,7 @@
     "date": "2026-11-23",
     "pct": 7.0
    },
-   "drawdown_pct": -10.75,
+   "drawdown_pct": -10.6,
    "kind": "benchmark",
    "max_drawdown_date": "2026-11-20",
    "max_drawdown_pct": -19.9,
@@ -370,22 +370,22 @@
     "2026-09": 3.31,
     "2026-10": -6.66,
     "2026-11": -4.68,
-    "2026-12": 3.01
+    "2026-12": 3.19
    },
    "mtd_month": "2026-12",
-   "mtd_pct": 3.01,
+   "mtd_pct": 3.19,
    "name": "QQQ (total return)",
    "peak_date": "2026-10-06",
    "peak_value": 124.08,
-   "since_launch_pct": 10.74,
-   "value": 110.74,
+   "since_launch_pct": 10.93,
+   "value": 110.93,
    "vol_ann_pct": 24.71,
    "worst_day": {
     "date": "2026-11-05",
     "pct": -6.49
    },
    "year_base": "2025-12-31",
-   "year_pct": 10.74
+   "year_pct": 10.93
   },
   "saylor": {
    "best_day": {
