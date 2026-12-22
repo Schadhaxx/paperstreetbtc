@@ -261,6 +261,16 @@ def main():
         sfc._fetch('https://data.sec.gov/x',
                    opener=_GzipOpener(_payload, None)) == _payload)
 
+    class _403ThenOk:
+        def __init__(self): self.calls = 0
+        def __call__(self, req, timeout=30):
+            self.calls += 1
+            if self.calls == 1:
+                raise sfc.urllib.error.HTTPError(req.full_url, 403, 'Forbidden', {}, None)
+            return _GzipOpener(_payload, None)(req, timeout=timeout)
+    _o = _403ThenOk()
+    chk('_fetch retries a transient EDGAR 403', sfc._fetch('https://data.sec.gov/x', opener=_o) == _payload and _o.calls == 2)
+
     # (4) EDGAR down: retries, then a loud failure that opens only the
     # "EDGAR unreachable" issue, never a mismatch issue.
     class _FailingOpener:

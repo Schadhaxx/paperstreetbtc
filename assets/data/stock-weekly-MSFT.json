@@ -1,15 +1,15 @@
 {
   "source": "Yahoo MSFT unadjusted daily OHLC",
-  "asOf": "2026-12-18",
-  "asOfLabel": "18 Dec 2026",
+  "asOf": "2026-12-21",
+  "asOfLabel": "21 Dec 2026",
   "unit": "usd",
   "basis": "launch",
   "baseClose": 483.62,
   "baseSession": "2025-12-31",
   "baseLabel": "31 Dec close",
-  "lastSession": "2026-12-18",
-  "inProgress": null,
-  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. The 31 Dec 2025 close is the baseline, not a candle. Latest week is a final close through 18 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote. Backfilled 19 Nov 2026: weekly history extended back to 1 Nov 2021; the 50 weeks from 2025-12-29 are unchanged from the shipped file.",
+  "lastSession": "2026-12-21",
+  "inProgress": "in progress, through last completed session 21 Dec 2026 \u2014 week not finished",
+  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. The 31 Dec 2025 close is the baseline, not a candle. Latest week is in progress as of 21 Dec 2026, 4:20 PM ET; its close is not a final close. Dated snapshot shipped with the screener \u2014 not a live quote. Backfilled 19 Nov 2026: weekly history extended back to 1 Nov 2021; the 50 weeks from 2025-12-29 are unchanged from the shipped file.",
   "weeks": [
     {
       "monday": "2021-11-01",
@@ -2954,10 +2954,21 @@
       "label": "14 Dec 2026 \u2013 20 Dec 2026",
       "days": 5,
       "open": 441.0,
-      "high": 453.75,
+      "high": 453.76,
       "low": 418.67,
       "close": 452.15,
-      "volume": 186042559
+      "volume": 187687100
+    },
+    {
+      "monday": "2026-12-21",
+      "sunday": "2026-12-27",
+      "label": "21 Dec 2026 \u2013 27 Dec 2026",
+      "days": 1,
+      "open": 460.44,
+      "high": 465.74,
+      "low": 458.32,
+      "close": 458.76,
+      "volume": 26877872
     }
   ]
 }
