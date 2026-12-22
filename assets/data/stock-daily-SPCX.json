@@ -1,11 +1,11 @@
 {
   "source": "Yahoo SPCX unadjusted daily closes",
-  "asOf": "2026-12-18",
-  "asOfLabel": "18 Dec 2026",
+  "asOf": "2026-12-21",
+  "asOfLabel": "21 Dec 2026",
   "unit": "usd",
   "basis": "listing",
   "firstSession": "2026-06-12",
-  "note": "Daily closes since listing. YTD names start at the first session (12 Jun 2026); nothing before listing is included. Latest completed session 18 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
+  "note": "Daily closes since listing. YTD names start at the first session (12 Jun 2026); nothing before listing is included. Latest completed session 21 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
   "days": [
     {
       "date": "2026-06-12",
@@ -534,6 +534,10 @@
     {
       "date": "2026-12-18",
       "close": 154.0
+    },
+    {
+      "date": "2026-12-21",
+      "close": 151.77
     }
   ]
 }
