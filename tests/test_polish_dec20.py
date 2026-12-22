@@ -12,6 +12,7 @@ checks=[
  ("CLS reserves",".cmp-stats{min-height" in s("screener.html") and ".price{min-height:1em" in s("clock/index.html")),
  ("heat hidden",".cmp-heat[hidden]" in s("screener.html")),
  ("sunday labels","Up last session" in s("assets/js/screener-chart.js")),
+ ("sheet fit 42vh pan-y kept",".bc-w.sheet .bc-box{height:min(380px,42vh)}" in s("assets/css/nav.css") and "#bcC{touch-action:pan-y}" in s("assets/css/nav.css")),
  ("caption in run_all","test_desk_caption_intraday.js" in s("tests/run_all.sh")),
 ]
 f=0
