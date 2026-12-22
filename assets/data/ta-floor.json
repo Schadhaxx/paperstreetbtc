@@ -1,7 +1,7 @@
 {
  "symbol": "BTC",
  "asOf": "2026-12-20",
- "dataThrough": "2026-12-20",
+ "dataThrough": "2026-12-21",
  "source": "2010-08-18..2014-09-16 blockchain.info market-price (daily avg); 2014-09-17 onward Yahoo Finance BTC-USD daily close (UTC day)",
  "v": 1,
  "anchor": {
@@ -15,10 +15,10 @@
   "low": 25162.65
  },
  "slopePerWeek": 223.2231,
- "floorNow": 63110.58,
- "floorPlus52": 74718.18,
- "projIdx": 312,
- "pctAbove": -26.5,
+ "floorNow": 63333.8,
+ "floorPlus52": 74941.4,
+ "projIdx": 313,
+ "pctAbove": -29.0,
  "touches": [
   {
    "i": 90,
@@ -115,14 +115,14 @@
    "low": 58558.86
   }
  ],
- "lastClose": 46406.33,
+ "lastClose": 44984.32,
  "firstClose": 50809.52,
- "chg5y": -8.7,
+ "chg5y": -11.5,
  "ath": {
   "date": "2025-09-29",
   "price": 123513.48
  },
- "ddAth": -62.4,
+ "ddAth": -63.6,
  "broken": true,
  "breakTrigger": 61848.36,
  "breakRule": "Completed weekly close (Monday-Sunday UTC) 2% or more below the floor. An in-progress week does not count.",
@@ -132,9 +132,9 @@
  "lastCompletedClose": 46406.33,
  "floorAtLastCompleted": 63110.58,
  "pctAtLastCompleted": -26.5,
- "inProgressWeek": null,
- "inProgressClose": null,
- "inProgressPct": null,
+ "inProgressWeek": "2026-12-21",
+ "inProgressClose": 44984.32,
+ "inProgressPct": -29.0,
  "weeks": [
   [
    "2021-12-20",
@@ -1179,6 +1179,10 @@
   [
    "2026-12-14",
    46406.33
+  ],
+  [
+   "2026-12-21",
+   44984.32
   ]
  ]
 }
