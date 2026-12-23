@@ -42,6 +42,13 @@ changes portfolio math, recaps, DCA, or official-close data.
   is more than ~10 minutes old, so the pages fetch the price directly
   instead of showing a stale one.
 - `GET /health` returns `{ ok: true }` and never touches an upstream provider.
+- `GET /edgar?u=<url>` serves only Strategy's EDGAR submissions feed and
+  Strategy archive documents (CIK 1050446, `.htm`/`.html`/`.txt`), fetched
+  with the declared PaperStreet User-Agent and cached (submissions 1 h,
+  archive documents 24 h). Anything else is 400 — it is not an open proxy.
+  Own rate limit 60/min per IP. Upstream failure is 502 and never cached.
+  The STRC filing check falls back to this route when EDGAR blocks the
+  GitHub runner network (403 since Dec 20, 2026).
 - `POST /err` accepts page-error reports from `ps-err.js` on the site
   (text/plain body, JSON inside). Origin must be
   `https://paperstreetbtc.com` (or localhost); missing or disallowed

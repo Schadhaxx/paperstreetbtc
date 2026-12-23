@@ -1038,3 +1038,50 @@ test('OPTIONS preflight allows POST', async () => {
   assert.equal(res.status, 204);
   assert.ok(res.headers.get('Access-Control-Allow-Methods').includes('POST'));
 });
+
+
+test('GET /edgar serves only allowlisted Strategy EDGAR targets, cached', async () => {
+  const seen = [];
+  globalThis.fetch = async (url, opts) => {
+    seen.push({ url: String(url), ua: opts.headers['User-Agent'] });
+    return new Response('{"cik":1050446}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const target = 'https://data.sec.gov/submissions/CIK0001050446.json';
+  const path = '/edgar?u=' + encodeURIComponent(target);
+  const first = await worker.fetch(req(path), ENV);
+  assert.equal(first.status, 200);
+  assert.equal(await first.text(), '{"cik":1050446}');
+  assert.equal(first.headers.get('X-Edgar-Cache'), 'miss');
+  const second = await worker.fetch(req(path), ENV);
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get('X-Edgar-Cache'), 'hit');
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, target);
+  assert.ok(seen[0].ua.includes('cardshop@mail.grokbot.com'));
+});
+
+test('GET /edgar rejects open-proxy targets', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return new Response('x'); };
+  for (const target of [
+    'https://example.com/x',
+    'https://data.sec.gov/submissions/CIK0000000001.json',
+    'https://www.sec.gov/Archives/edgar/data/9999999/000119312526498519/x.htm',
+    'https://www.sec.gov/Archives/edgar/data/1050446/000119312526498519/x.htm?y=1',
+    'http://data.sec.gov/submissions/CIK0001050446.json',
+  ]) {
+    const res = await worker.fetch(req('/edgar?u=' + encodeURIComponent(target)), ENV);
+    assert.equal(res.status, 400, target);
+  }
+  assert.equal(calls, 0);
+});
+
+test('GET /edgar upstream failure is 502 and not cached', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return new Response('blocked', { status: 403 }); };
+  const target = 'https://www.sec.gov/Archives/edgar/data/1050446/000119312526498519/mstr-20261215.htm';
+  const path = '/edgar?u=' + encodeURIComponent(target);
+  assert.equal((await worker.fetch(req(path), ENV)).status, 502);
+  assert.equal((await worker.fetch(req(path), ENV)).status, 502);
+  assert.equal(calls, 2);
+});
