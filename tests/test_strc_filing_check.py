@@ -271,6 +271,26 @@ def main():
     _o = _403ThenOk()
     chk('_fetch retries a transient EDGAR 403', sfc._fetch('https://data.sec.gov/x', opener=_o) == _payload and _o.calls == 2)
 
+    class _403ThenWorker:
+        def __init__(self): self.urls = []
+        def __call__(self, req, timeout=30):
+            self.urls.append(req.full_url)
+            if len(self.urls) == 1:
+                raise sfc.urllib.error.HTTPError(req.full_url, 403, 'Forbidden', {}, None)
+            return _GzipOpener(_payload, None)(req, timeout=timeout)
+    _w = _403ThenWorker()
+    chk('allowlisted EDGAR 403 falls back to the Worker route',
+        sfc._fetch(sfc.SUBMISSIONS_URL, opener=_w) == _payload
+        and len(_w.urls) == 2
+        and _w.urls[1].startswith(sfc.EDGAR_WORKER_URL + '?u=')
+        and 'data.sec.gov' in sfc.urllib.parse.unquote(_w.urls[1]), _w.urls)
+    chk('EDGAR allowlist is Strategy submissions + archive docs only',
+        sfc._edgar_allowlisted(sfc.SUBMISSIONS_URL)
+        and sfc._edgar_allowlisted('https://www.sec.gov/Archives/edgar/data/1050446/000119312526498519/mstr-20261215.htm')
+        and not sfc._edgar_allowlisted('https://www.sec.gov/Archives/edgar/data/9999999/000119312526498519/x.htm')
+        and not sfc._edgar_allowlisted('https://data.sec.gov/submissions/CIK0000000001.json')
+        and not sfc._edgar_allowlisted('https://evil.example/x.htm'))
+
     # (4) EDGAR down: retries, then a loud failure that opens only the
     # "EDGAR unreachable" issue, never a mismatch issue.
     class _FailingOpener:
@@ -289,8 +309,8 @@ def main():
                                      today=D(2026, 12, 7))
         chk('EDGAR 500 raises EdgarUnreachable', False, 'no raise')
     except sfc.EdgarUnreachable:
-        chk('EDGAR 500 raises EdgarUnreachable after 3 tries',
-            failing.calls == 3, failing.calls)
+        chk('EDGAR 500 raises EdgarUnreachable after 3 direct tries + worker fallback',
+            failing.calls == 4, failing.calls)
     except Exception as e:  # noqa: BLE001 - report the wrong exception
         chk('EDGAR 500 raises EdgarUnreachable', False, repr(e))
     # the tool routes that failure to the unreachable issue only
@@ -365,6 +385,8 @@ def main():
             and 'persist-credentials: false' not in wf, wf[:400])
         chk('workflow never runs on push (schedule + dispatch only)',
             'on: push' not in wf and 'push:' not in wf, wf[:400])
+        chk('workflow alert dedupes the generic failure title too',
+            '.title == "STRC filing check failed"' in wf)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

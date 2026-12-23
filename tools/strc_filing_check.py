@@ -87,6 +87,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 try:
@@ -103,6 +104,15 @@ from strc_autoadd import (
 CIK = '1050446'
 SUBMISSIONS_URL = 'https://data.sec.gov/submissions/CIK0001050446.json'
 EDGAR_UA = 'PaperStreet paperstreetbtc.com cardshop@mail.grokbot.com'
+EDGAR_WORKER_URL = os.environ.get(
+    'EDGAR_WORKER_URL',
+    'https://paperstreet-quotes.schadha08.workers.dev/edgar')
+_EDGAR_ARCHIVE_RE = re.compile(
+    r'^https://www\.sec\.gov/Archives/edgar/data/1050446/'
+    r'\d{10,20}/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:htm|html|txt)$',
+    re.IGNORECASE)
+_EDGAR_MIN_INTERVAL = 0.15
+_last_edgar_at = 0.0
 ISSUE_LABELS = ['strc-verifier']
 ISSUE_ASSIGNEES = ['Schadhaxx']
 TITLE_MISMATCH = 'STRC filing check: EDGAR vs mirror mismatch'
@@ -127,47 +137,82 @@ class TableNotFound(FilingCheckError):
 
 # ---------------------------------------------------------------- EDGAR
 
+def _edgar_allowlisted(url):
+    return url == SUBMISSIONS_URL or bool(_EDGAR_ARCHIVE_RE.match(url or ''))
+
+
+def _pace_edgar():
+    global _last_edgar_at
+    wait = _EDGAR_MIN_INTERVAL - (time.monotonic() - _last_edgar_at)
+    if _last_edgar_at and wait > 0:
+        time.sleep(wait)
+    _last_edgar_at = time.monotonic()
+
+
+def _fetch_once(url, timeout, open_fn):
+    req = urllib.request.Request(url, headers={
+        'User-Agent': EDGAR_UA, 'Accept-Encoding': 'gzip'})
+    with open_fn(req, timeout=timeout) as resp:
+        raw = resp.read()
+        try:
+            encoding = resp.headers.get('Content-Encoding', '')
+        except AttributeError:
+            encoding = ''
+        if ((encoding or '').strip().lower() == 'gzip'
+                or raw[:2] == b'\x1f\x8b'):
+            try:
+                raw = gzip.decompress(raw)
+            except (OSError, EOFError) as e:
+                raise EdgarUnreachable(
+                    'EDGAR %s -> bad gzip body: %s' % (url, e))
+        return raw
+
+
+def _fetch_via_worker(url, timeout, open_fn):
+    worker_url = EDGAR_WORKER_URL + '?u=' + urllib.parse.quote(url, safe='')
+    return _fetch_once(worker_url, timeout, open_fn)
+
+
 def _fetch(url, timeout=30, tries=3, opener=None):
-    """GET url with the declared EDGAR User-Agent, retrying (3 tries,
-    exponential backoff) on 5xx/429/timeout. Returns bytes. Raises
-    EdgarUnreachable when every try fails."""
+    # https://www.sec.gov/os/accessing-edgar-data
     open_fn = opener or urllib.request.urlopen
     last = None
+    worker_error = None
+    worker_tried = False
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={
-                'User-Agent': EDGAR_UA, 'Accept-Encoding': 'gzip'})
-            with open_fn(req, timeout=timeout) as resp:
-                raw = resp.read()
-                # We ask for gzip, so decompress when the server obliges
-                # (checked via the header, with the gzip magic bytes as
-                # a fallback — a gzipped body fed to the JSON parser is
-                # what failed the first live run, Dec 8 2026).
-                try:
-                    encoding = resp.headers.get('Content-Encoding', '')
-                except AttributeError:
-                    encoding = ''
-                if ((encoding or '').strip().lower() == 'gzip'
-                        or raw[:2] == b'\x1f\x8b'):
-                    try:
-                        raw = gzip.decompress(raw)
-                    except (OSError, EOFError) as e:
-                        raise EdgarUnreachable(
-                            'EDGAR %s -> bad gzip body: %s' % (url, e))
-                return raw
+            _pace_edgar()
+            return _fetch_once(url, timeout, open_fn)
         except urllib.error.HTTPError as e:
             last = e
+            if e.code == 403 and _edgar_allowlisted(url) and not worker_tried:
+                worker_tried = True
+                try:
+                    return _fetch_via_worker(url, timeout, open_fn)
+                except Exception as we:
+                    worker_error = we
             if e.code in (403, 429, 500, 502, 503, 504) and i < tries - 1:
                 time.sleep(2 ** i)
                 continue
-            raise EdgarUnreachable('EDGAR %s -> HTTP %s' % (url, e.code))
+            break
+        except EdgarUnreachable:
+            raise
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             last = e
             if i < tries - 1:
                 time.sleep(2 ** i)
                 continue
-            raise EdgarUnreachable('EDGAR %s -> %s' % (url, e))
-    raise EdgarUnreachable('EDGAR %s -> %s' % (url, last))
+            break
+    if _edgar_allowlisted(url) and not worker_tried:
+        try:
+            return _fetch_via_worker(url, timeout, open_fn)
+        except Exception as we:
+            worker_error = we
+    detail = ('; worker fallback -> %s' % worker_error) if worker_error else ''
+    if isinstance(last, urllib.error.HTTPError):
+        raise EdgarUnreachable(
+            'EDGAR %s -> HTTP %s%s' % (url, last.code, detail))
+    raise EdgarUnreachable('EDGAR %s -> %s%s' % (url, last, detail))
 
 
 # ---------------------------------------------------------------- parser

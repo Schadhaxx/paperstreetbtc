@@ -116,6 +116,25 @@ const EV_MAX_BODY_BYTES = 2000;
 // Events are user actions, so 30/min per IP is generous.
 const EV_RATE_LIMIT_PER_MINUTE = 30;
 const evRateLimitStore = new Map(); // ip -> array of request timestamps (ms)
+const EDGAR_RATE_LIMIT_PER_MINUTE = 60;
+const edgarRateLimitStore = new Map();
+function isEdgarRateLimited(ip) {
+  const now = Date.now();
+  const windowStart = now - 60_000;
+  let hits = edgarRateLimitStore.get(ip);
+  if (!hits) {
+    hits = [];
+    edgarRateLimitStore.set(ip, hits);
+    if (edgarRateLimitStore.size > RATE_LIMIT_MAX_IPS) {
+      const oldest = edgarRateLimitStore.keys().next().value;
+      edgarRateLimitStore.delete(oldest);
+    }
+  }
+  while (hits.length && hits[0] < windowStart) hits.shift();
+  if (hits.length >= EDGAR_RATE_LIMIT_PER_MINUTE) return true;
+  hits.push(now);
+  return false;
+}
 
 function isEvRateLimited(ip) {
   const now = Date.now();
@@ -794,6 +813,64 @@ async function handleEvPost(request, env, cors) {
   return new Response(null, { status: 204, headers: { ...cors } });
 }
 
+
+const EDGAR_SUBMISSIONS_URL = 'https://data.sec.gov/submissions/CIK0001050446.json';
+const EDGAR_ARCHIVE_RE = /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1050446\/\d{10,20}\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:htm|html|txt)$/i;
+const EDGAR_UA = 'PaperStreet paperstreetbtc.com cardshop@mail.grokbot.com';
+
+function edgarTarget(raw) {
+  if (!raw) return null;
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port || u.search || u.hash) return null;
+  const href = u.href;
+  if (href === EDGAR_SUBMISSIONS_URL) return { href, ttl: 3600 };
+  if (EDGAR_ARCHIVE_RE.test(href)) return { href, ttl: 86400 };
+  return null;
+}
+
+async function handleEdgar(request, cors) {
+  // https://www.sec.gov/os/accessing-edgar-data
+  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+  if (isEdgarRateLimited(ip)) {
+    return jsonResponse({ error: 'rate limited' }, 429, { ...cors, 'Retry-After': '60' });
+  }
+  const target = edgarTarget(new URL(request.url).searchParams.get('u'));
+  if (!target) return jsonResponse({ error: 'target not allowed' }, 400, cors);
+  const cache = getCache();
+  const cacheKey = 'https://paperstreet-quotes.internal/v1/edgar?u=' + encodeURIComponent(target.href);
+  const hit = await cache.match(cacheKey);
+  if (hit) {
+    const headers = new Headers(hit.headers);
+    for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+    headers.set('X-Edgar-Cache', 'hit');
+    return new Response(hit.body, { status: 200, headers });
+  }
+  let upstream;
+  try {
+    upstream = await fetch(target.href, {
+      headers: { 'User-Agent': EDGAR_UA, Accept: 'application/json,text/html,text/plain' },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    return jsonResponse({ error: 'edgar unreachable' }, 502, cors);
+  }
+  if (!upstream.ok) {
+    return jsonResponse({ error: 'edgar upstream', status: upstream.status }, 502, cors);
+  }
+  const body = await upstream.arrayBuffer();
+  const contentType = upstream.headers.get('Content-Type') || (target.href.endsWith('.json') ? 'application/json' : 'text/html; charset=utf-8');
+  const stored = new Response(body, {
+    status: 200,
+    headers: { 'Content-Type': contentType, 'Cache-Control': `max-age=${target.ttl}` },
+  });
+  await cache.put(cacheKey, stored.clone());
+  const headers = new Headers(stored.headers);
+  for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+  headers.set('X-Edgar-Cache', 'miss');
+  return new Response(body, { status: 200, headers });
+}
+
 // ---------------------------------------------------------------------------
 // HTTP handler
 // ---------------------------------------------------------------------------
@@ -864,6 +941,9 @@ async function handleFetch(request, env) {
   // provider; /err is the Stage 2 page-error report (POST) and its
   // secret-protected read (GET, handled before the CORS gate above);
   // /ev is the Stage 3 counted-event POST.
+  if (url.pathname === '/edgar') {
+    return handleEdgar(request, cors);
+  }
   if (url.pathname === '/health') {
     return jsonResponse({ ok: true, asOf: new Date().toISOString() }, 200, cors);
   }
@@ -900,6 +980,7 @@ export const __test = {
     rateLimitStore.clear();
     errRateLimitStore.clear();
     evRateLimitStore.clear();
+    edgarRateLimitStore.clear();
     lastGoodBtcChg = null;
   },
   // Clear only the in-memory last-good 24h change (simulates a cold
