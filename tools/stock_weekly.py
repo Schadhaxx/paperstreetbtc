@@ -196,6 +196,18 @@ def repair_envelope(sym, day, o, h, l, c):
           f'inconsistency {v:g}, {v / c:.3%} of close, within the {REPAIR_MAX_FRAC:.0%} bound)')
     return nh, nl
 
+def resolve_null_skips(sym, null_days, bars, repair_from):
+    if not null_days:
+        return
+    valid = sorted(d for d in bars if week_monday(d) == repair_from)
+    for day in null_days:
+        if not valid or day > valid[-1]:
+            raise RuntimeError(f'{sym}: null OHLC on {day} — refusing to skip or fill')
+    for day in null_days:
+        suffix = '; weekly open shifts to the first valid bar' if day == repair_from else ''
+        print(f'FALLBACK {sym}: {day} null OHLC bar skipped; '
+              f'weekly candle aggregated from the remaining current-week bars{suffix}')
+
 def bar_from_raw(sym, day, o, h, l, c, repair=False):
     if repair:
         # Current-week desk-intraday path: round first, then check the
@@ -219,8 +231,9 @@ def bars_from_yahoo_payload(sym, payload, repair_from=None):
     """Pure parser. `payload` is the chart.result[0] object. Dates are ET.
 
     `repair_from` (a Monday date) opts the current week's bars into
-    envelope repair (see repair_envelope); bars from any other week
-    stay strict. Default None: every bar strict (full rebuilds).
+    envelope repair (see repair_envelope) and bracketed null-bar
+    skipping (see resolve_null_skips); bars from any other week stay
+    strict. Default None: every bar strict (full rebuilds).
     """
     res_meta = payload.get('meta') or {}
     cur = res_meta.get('currency')
@@ -234,15 +247,21 @@ def bars_from_yahoo_payload(sym, payload, repair_from=None):
     if 'adjclose' in (payload.get('indicators') or {}):
         pass  # present, deliberately unused
     out = {}
+    null_days = []
     for t, o, h, l, c in zip(ts, q['open'], q['high'], q['low'], q['close']):
-        if t is None or any(v is None for v in (o, h, l, c)):
-            day = dt.datetime.fromtimestamp(t, NY).date().isoformat() if t else '?'
-            raise RuntimeError(f'{sym}: null OHLC on {day} — refusing to skip or fill')
+        if t is None:
+            raise RuntimeError(f'{sym}: null OHLC on ? — refusing to skip or fill')
         day = dt.datetime.fromtimestamp(int(t), NY).date()
+        if any(v is None for v in (o, h, l, c)):
+            if repair_from is not None and week_monday(day) == repair_from:
+                null_days.append(day)
+                continue
+            raise RuntimeError(f'{sym}: null OHLC on {day} — refusing to skip or fill')
         if day in out:
             raise RuntimeError(f'{sym}: duplicate bar {day}')
         repair = repair_from is not None and week_monday(day) == repair_from
         out[day] = bar_from_raw(sym, day, float(o), float(h), float(l), float(c), repair=repair)
+    resolve_null_skips(sym, null_days, out, repair_from)
     if not out:
         raise RuntimeError(f'{sym}: Yahoo returned no daily bars')
     return out

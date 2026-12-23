@@ -17,7 +17,8 @@ abort and name the never-tried symbols), commit-only-on-change (no
 write when nothing changed, even at a later --now), and current-week
 envelope repair (a cents-level impossible daily bar repairs + logs a
 FALLBACK line; historical and grossly inconsistent bars still fail
-closed).
+closed), and bracketed current-week null bars (skipped + logged;
+historical, trailing, and no-valid-bar nulls still fail closed).
 """
 import copy, datetime as dt, io, json, os, shutil, subprocess, sys, tempfile
 import urllib.error, urllib.request
@@ -1107,6 +1108,59 @@ except RuntimeError as e:
 bars_s, vols_s = D.bars_from_fixture_rows('TSLA', WEEK_BARS, 2)
 chk('(r5) consistent bars untouched, no FALLBACK noise',
     bars_r == bars_s and vols_r == vols_s and 'FALLBACK' not in out, (bars_r, out))
+
+# --- (s) bracketed current-week null bar (23 Dec 2026) ---
+td = tempfile.mkdtemp(prefix='di-')
+try:
+    past = wk('2026-01-05', 5, 453.00, 462.50, 449.80, 460.50, 5000)
+    cur = wk('2026-01-12', 2, 453.00, 456.00, 451.00, 455.00, 2100)
+    doc = stock_doc([past, cur])
+    p = os.path.join(td, 'stock-weekly-TSLA.json')
+    open(p, 'w').write(json.dumps(doc, indent=2) + '\n')
+    null_tue = [WEEK_BARS[0], bar('2026-01-13', None, None, None, None, 1100)] + WEEK_BARS[2:]
+    fx = {'now': '2026-01-15T12:00:00-05:00', 'stocks': {'TSLA': null_tue}}
+    fxp = os.path.join(td, 'fx.json'); json.dump(fx, open(fxp, 'w'))
+    code, out, err = run_cli(['--fixture', fxp, '--out-dir', td, '--symbol', 'TSLA'])
+    chk('(s1) bracketed null Tuesday: exit 0', code == 0, f'code={code} out={out} err={err}')
+    chk('(s1) FALLBACK line names symbol and date', 'FALLBACK TSLA: 2026-01-13 null OHLC bar skipped' in out, out)
+    new = json.load(open(p)); w = new['weeks'][1]
+    chk('(s1) candle aggregates remaining bars', (w['open'], w['high'], w['low'], w['close'], w['days'], w['volume']) == (453.0, 458.0, 451.0, 457.0, 3, 3500), w)
+    chk('(s1) past week byte-identical', json.dumps(new['weeks'][0], sort_keys=True) == json.dumps(past, sort_keys=True), new['weeks'][0])
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+
+null_rows = [WEEK_BARS[0], bar('2026-01-13', None, None, None, None)] + WEEK_BARS[2:]
+bars, out = capture(lambda: SW.bars_from_yahoo_payload('TSLA', stock_payload(null_rows), repair_from=mon))
+chk('(s2) stock parser skips bracketed null + logs', set(bars) == {dt.date(2026, 1, 12), dt.date(2026, 1, 14), dt.date(2026, 1, 15)} and 'FALLBACK TSLA: 2026-01-13' in out, (bars, out))
+ind_null = ind_payload([('2026-01-12', 505.0, 508.0, 504.0, 507.0), ('2026-01-13', None, None, None, None), ('2026-01-14', 507.0, 509.0, 506.0, 508.0)])
+bars, out = capture(lambda: IW.bars_from_payload('DIA', ind_null, repair_from=mon))
+chk('(s2) indicator parser skips bracketed null + logs', set(bars) == {dt.date(2026, 1, 12), dt.date(2026, 1, 14)} and 'FALLBACK DIA: 2026-01-13' in out, (bars, out))
+partial_rows = [WEEK_BARS[0], bar('2026-01-13', 454.0, None, 452.0, 455.0)] + WEEK_BARS[2:]
+bars, out = capture(lambda: SW.bars_from_yahoo_payload('TSLA', stock_payload(partial_rows), repair_from=mon))
+chk('(s2) partial-null bar is skipped whole', dt.date(2026, 1, 13) not in bars and 'FALLBACK TSLA: 2026-01-13' in out, (bars, out))
+
+monday_null = [bar('2026-01-12', None, None, None, None)] + WEEK_BARS[1:3]
+(bars, vols), out = capture(lambda: D.bars_from_fixture_rows('TSLA', monday_null, 2, repair_from=mon))
+candle = D.candle_for_week(bars, mon, vols)
+chk('(s3) Monday null logs open shift distinctly', 'FALLBACK TSLA: 2026-01-12' in out and 'weekly open shifts to the first valid bar' in out, out)
+chk('(s3) Monday null candle opens on Tuesday', (candle['open'], candle['days']) == (454.0, 2), candle)
+
+strict_cases = [
+    ('stock historical null', lambda: SW.bars_from_yahoo_payload('TSLA', stock_payload([bar('2026-01-07', None, None, None, None)] + WEEK_BARS), repair_from=mon)),
+    ('stock trailing null', lambda: SW.bars_from_yahoo_payload('TSLA', stock_payload(WEEK_BARS[:2] + [bar('2026-01-14', None, None, None, None)]), repair_from=mon)),
+    ('stock null-only current week', lambda: SW.bars_from_yahoo_payload('TSLA', stock_payload(PREV_WEEK_BARS + [bar('2026-01-12', None, None, None, None)]), repair_from=mon)),
+    ('stock null without repair_from', lambda: SW.bars_from_yahoo_payload('TSLA', stock_payload(null_rows))),
+    ('indicator historical null', lambda: IW.bars_from_payload('DIA', ind_payload([('2026-01-07', None, None, None, None), ('2026-01-12', 505.0, 508.0, 504.0, 507.0)]), repair_from=mon)),
+    ('indicator trailing null', lambda: IW.bars_from_payload('DIA', ind_payload([('2026-01-12', 505.0, 508.0, 504.0, 507.0), ('2026-01-13', None, None, None, None)]), repair_from=mon)),
+    ('fixture trailing null', lambda: D.bars_from_fixture_rows('TSLA', WEEK_BARS[:2] + [bar('2026-01-14', None, None, None, None)], 2, repair_from=mon)),
+    ('fixture null-only current week', lambda: D.bars_from_fixture_rows('TSLA', [bar('2026-01-12', None, None, None, None)], 2, repair_from=mon)),
+]
+for name, fn in strict_cases:
+    try:
+        capture(fn)
+        chk(f'(s4) {name} still raises', False, 'no error raised')
+    except RuntimeError as e:
+        chk(f'(s4) {name} still raises', 'null OHLC' in str(e), str(e))
 
 # --- shipped-file sanity: the tool's symbol lists cover the shipped files ---
 shipped_stocks = sorted(f[13:-5] for f in os.listdir(os.path.join(R, 'assets/data'))
