@@ -38,8 +38,10 @@ never exits 0 while leaving stale data looking fresh. (The one
 exception is opt-in and not used by this tool's own runs: desk-intraday
 passes repair_from=<current Monday> to bars_from_payload so a
 current-week daily bar with a cents-level impossible envelope is
-envelope-repaired and logged instead of freezing the tile — see
-stock_weekly.repair_envelope. Historical bars stay strict.)
+envelope-repaired and logged instead of freezing the tile, and a
+bracketed current-week null bar is skipped and logged — see
+stock_weekly.repair_envelope and stock_weekly.resolve_null_skips.
+Historical bars stay strict.)
 
 usage:
   python3 tools/indicator_weekly.py [--out-dir assets/data]
@@ -142,8 +144,9 @@ def bars_from_payload(key, payload, repair_from=None):
 
     `repair_from` (a Monday date) opts the current week's bars into
     envelope repair (stock_weekly.repair_envelope, used by
-    desk-intraday); bars from any other week stay strict. Default
-    None: every bar strict (this tool's own rebuilds).
+    desk-intraday) and bracketed null-bar skipping
+    (stock_weekly.resolve_null_skips); bars from any other week stay
+    strict. Default None: every bar strict (this tool's own rebuilds).
     """
     nd = SPECS[key][1]
     try:
@@ -160,10 +163,14 @@ def bars_from_payload(key, payload, repair_from=None):
     # fail on 2027+ holidays.
     HOLIDAYS = SW.HOLIDAYS | {'2025-12-25'}
     out = {}
+    null_days = []
     for t, o, h, l, c in zip(ts, q['open'], q['high'], q['low'], q['close']):
         if t is None or any(v is None for v in (o, h, l, c)):
             day = dt.datetime.fromtimestamp(t, UTC).date() if t else None
             if day is not None and (day.weekday() >= 5 or day.isoformat() in HOLIDAYS):
+                continue
+            if day is not None and repair_from is not None and week_monday(day) == repair_from:
+                null_days.append(day)
                 continue
             raise RuntimeError(f'{key}: null OHLC on {day.isoformat() if day else "?"} — refusing to skip or fill')
         day = dt.datetime.fromtimestamp(int(t), UTC).date()
@@ -188,6 +195,7 @@ def bars_from_payload(key, payload, repair_from=None):
                 raise RuntimeError(f'{key}: OHLC inconsistent on {day}: o={o} h={h} l={l} c={c}')
         b = {'open': o, 'high': max(h, o, c), 'low': min(l, o, c), 'close': c}
         out[day] = b
+    SW.resolve_null_skips(key, null_days, out, repair_from)
     if not out:
         raise RuntimeError(f'{key}: Yahoo returned no daily bars')
     return out

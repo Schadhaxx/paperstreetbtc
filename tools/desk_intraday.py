@@ -40,7 +40,13 @@ prints and logged as a FALLBACK line, instead of freezing the pill on
 last week's candle; the inconsistency must be at most 1% of the close
 or the symbol still fails closed, and historical bars (previous-week
 finalisation, gap backfill) stay strict. See
-stock_weekly.repair_envelope. Every failure is named: the run prints a
+stock_weekly.repair_envelope. A second narrow exception: a null-OHLC
+bar inside the current week is skipped and logged as a FALLBACK line
+when a later valid bar in that week proves the week continued; the
+weekly candle aggregates the remaining bars, so the skipped day's
+open/high/low/volume are absent until Yahoo restores it. A trailing
+null, a current week with no valid bars, and historical nulls still
+fail closed. See stock_weekly.resolve_null_skips. Every failure is named: the run prints a
 ::warning:: listing the stale symbols (and a plain log line with the same
 names), so a run never passes quietly with part of the Desk stale. The
 run FAILS (exit 1) if more than 3 symbols fail, if every symbol fails,
@@ -493,17 +499,22 @@ def bars_from_fixture_rows(sym, rows, nd, repair_from=None):
     caller treats that as a per-symbol failure and keeps the last good file.
     `repair_from` (a Monday date) mirrors the Yahoo parsers: current-week
     rows with a small envelope inconsistency are repaired and logged,
+    bracketed current-week null rows are skipped and logged, and
     everything else stays strict.
     """
     out = {}
     vols = {}
+    null_days = []
     for row in rows:
         day = dt.date.fromisoformat(row['date'])
-        if day in out:
-            raise RuntimeError(f'{sym}: duplicate fixture bar {day}')
         vals = [row.get(k) for k in ('open', 'high', 'low', 'close')]
         if any(v is None for v in vals):
+            if repair_from is not None and SW.week_monday(day) == repair_from:
+                null_days.append(day)
+                continue
             raise RuntimeError(f'{sym}: null OHLC on {day} — refusing to skip or fill')
+        if day in out:
+            raise RuntimeError(f'{sym}: duplicate fixture bar {day}')
         for name, v in zip(('open', 'high', 'low', 'close'), vals):
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
                 raise RuntimeError(f'{sym}: bad {name} {v!r} on {day}')
@@ -519,6 +530,7 @@ def bars_from_fixture_rows(sym, rows, nd, repair_from=None):
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
                 raise RuntimeError(f'{sym}: bad volume {v!r} on {day}')
             vols[day] = int(v)
+    SW.resolve_null_skips(sym, null_days, out, repair_from)
     if not out:
         raise RuntimeError(f'{sym}: fixture has no daily bars')
     return out, vols
