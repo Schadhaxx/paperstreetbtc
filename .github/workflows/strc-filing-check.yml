@@ -115,7 +115,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq '.[] | select(.title | startswith("STRC filing check:")) | .number' 2>/dev/null | grep -q .; then
+          if gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq '.[] | select((.title | startswith("STRC filing check:")) or .title == "STRC filing check failed") | .number' 2>/dev/null | grep -q .; then
             echo "an open STRC filing check issue already exists — not duplicating"
             exit 0
           fi
