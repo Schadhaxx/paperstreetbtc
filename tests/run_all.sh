@@ -92,6 +92,8 @@ run desk_live python3 tests/test_desk_live.py                              # 5-m
 run ta_lines python3 tests/test_ta_lines.py                                # TA Stage 3: trendline job (tools/ta_lines.py) unit tests + replay gate (offline fixtures, no network)
 run ta_lines_fix2 python3 tests/test_ta_lines_fix2.py                      # TA Stage 3 fix 2: sloped-line validity (rule A) live cases + B/C numbers (offline fixture, no network)
 run candle_date_guardrail node tests/test_candle_date_guardrail.js             # Desk chart: live price only on the candle whose Mon-Sun range contains today (ET)
+run polish_dec20 python3 tests/test_polish_dec20.py # polish package Dec20
+run desk_caption_intraday node tests/test_desk_caption_intraday.js # polish Dec20 item 6
 run desk_clock node tests/test_desk_clock.js                                  # Desk follow-ups: CME halt/early-close, FX hours, UTC indicator weeks, et.js fail-closed
 run screener_speed node tests/test_screener_speed.js                           # Desk TA stage 3 speed: single notifyChart delivery, search debounce, preconnects, tick-skip, script-eval fetches, hidden-tab timer
 run desk_speed_big_two node tests/test_desk_speed_big_two.js             # Desk speed big two (16 Dec 2026): weekly-file per-load cache (fetch once, failure evicted) + patch-render cards (node identity, reorder/filter)

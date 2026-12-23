@@ -1234,6 +1234,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // later tag could be pushed far from its line (MSTR 390 SMA20 vs
   // trendline, TSLA 844x390 three tags touching).
   var pendingTags = null;
+  var liveObstacle = null; /* polish: LIVE label rect, tags must avoid */
   var TAG_PITCH = 18;
   function stackTagYs(wants, lo, hi, gap) {
     var idx = wants.map(function (w, i) { return i; }).sort(function (a, b) { return wants[a] - wants[b]; });
@@ -1283,7 +1284,14 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // A short plot (844x390 with Volume + RSI) may not fit every tag at
     // 18px: tighten to the 16px box height before giving up room.
     var pitch = tags.length > 1 ? Math.max(16, Math.min(TAG_PITCH, (hi - lo) / (tags.length - 1))) : TAG_PITCH;
-    var ys = stackTagYs(tags.map(function (t) { return t.want; }), lo, hi, pitch);
+    var wants = tags.map(function (t) {
+      var w = t.want;
+      if (liveObstacle && t.x < liveObstacle.right && t.x + t.w > liveObstacle.left && w > liveObstacle.top - 10 && w < liveObstacle.bottom + 10) {
+        w = (liveObstacle.bottom + 14 <= hi) ? liveObstacle.bottom + 14 : liveObstacle.top - 14;
+      }
+      return w;
+    });
+    var ys = stackTagYs(wants, lo, hi, pitch);
     tags.forEach(function (t, i) { drawRightTag(ctx, t, ys[i]); });
     return ys;
   }
@@ -1414,6 +1422,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (sub) sub.textContent = (!switched && state.resolvedSub) ? state.resolvedSub : cfg.subBlurb;
     syncModalLabels();
     m.classList.add('open');
+    var dlg=m.querySelector('.ind-dialog'); if(dlg) dlg.scrollTop=0; /* polish: never open scrolled past chart */
     m.setAttribute('aria-hidden', 'false');
     // Scroll lock (25 Nov 2026, Sunil): the modal used to leave the
     // page scrollable behind it, so swipes chained through to the page
@@ -1688,6 +1697,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var rsiH = ENH.rsi ? (shortLand ? 40 : 56) : 0;
     var enhLabelYs = [];
     pendingTags = [];
+    liveObstacle = null;
     // Right margin 24, not 8: the in-progress last candle sits at the
     // far right of the plot, and its live dashed outline extends 5px
     // past the body on each side. With an 8px margin the outline ran
@@ -1929,6 +1939,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
           ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
           ctx.fillStyle = '#22c55e';
           ctx.fillText('LIVE', cx - 8, y(w.high) - 20);
+          liveObstacle = { left: cx - 24, right: cx + 24, top: y(w.high) - 32, bottom: y(w.high) - 14 };
           ctx.restore();
         }
         if (i === state.selected) {

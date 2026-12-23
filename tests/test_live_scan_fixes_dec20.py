@@ -14,6 +14,8 @@ clock=rd('clock/index.html'); nav=rd('assets/css/nav.css'); s5=rd('assets/js/s5.
 ok('clock overlay unmasked + z-order', 'mask-image:radial-gradient(ellipse' not in clock and '.wrap{z-index:1;' in clock)
 ok('chart range scroller unmasked', 'mask-image:linear-gradient(90deg,#000' not in nav)
 ok('chart controls explicit colours', 'background:rgba(15,23,42,.85);cursor:pointer' in nav)
+ok('sheet chart fits default view', '.bc-w.sheet .bc-box{height:min(380px,42vh)}' in nav)
+ok('sheet keeps scroll safety valve', 'max-height:88vh;overflow:auto' in nav and '#bcC{touch-action:pan-y}' in nav)
 ok('stale cached BTC gated 15min', 'Date.now()-bt<15*60*1000' in s6)
 ok('stock times do not set lastTs', 'qt>lastTs' not in s6)
 ok('no -0.00%', 'Math.abs(x*100)<0.005' in s6)

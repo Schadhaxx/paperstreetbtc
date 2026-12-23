@@ -7,8 +7,8 @@
   function upd(){
     var hide=inView.xrp||!!document.querySelector('.article-modal:not([hidden])');
     if(!hide){
-      var r={left:fab.offsetLeft,right:fab.offsetLeft+fab.offsetWidth,top:fab.offsetTop+ty,bottom:fab.offsetTop+ty+fab.offsetHeight};
-      var els=document.querySelectorAll('.card,.cards,table,.pulse,.chart-wrap,canvas,.tracker,[class*="price"],footer p,footer .ca-leaf-box,footer .footer-logo,.xpill');
+      var fr=fab.getBoundingClientRect();var r={left:fr.left,right:fr.right,top:fr.top,bottom:fr.bottom}; /* polish: viewport rect, offsetTop compared wrong coords and never hid over cards */
+      var els=document.querySelectorAll('.card,.cards,.pulse-card,.pulse-grid,table,.pulse,.chart-wrap,canvas,.tracker,[class*="price"],footer p,footer .ca-leaf-box,footer .footer-logo,.xpill');
       for(var i=0;i<els.length;i++){var e=els[i];if(e===fab||fab.contains(e)||e.closest('.header,.xfab,.bc-pop,.bc-sheet'))continue;var q=e.getBoundingClientRect();
         if(q.width&&q.height&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top){hide=true;break;}}
     }
