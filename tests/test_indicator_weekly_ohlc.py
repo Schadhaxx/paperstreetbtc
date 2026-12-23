@@ -9,7 +9,8 @@ the live Yahoo path did not, so desk-intraday kept CADUSD stale.
 Also covers the opt-in current-week envelope repair (repair_from,
 Sunil 17 Dec 2026): a cents-level impossible bar in the current week
 repairs + logs; without repair_from, or in a historical week, or
-grossly inconsistent, it still raises.
+grossly inconsistent, it still raises. A bracketed current-week null
+bar is skipped + logged; trailing and historical nulls still raise.
 
 No network.
 """
@@ -90,6 +91,24 @@ try:
     chk('gross current-week inconsistency still raises', False, 'no error raised')
 except RuntimeError as e:
     chk('gross current-week inconsistency still raises', 'OHLC inconsistent' in str(e), str(e))
+
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    bars = IW.bars_from_payload('DIA', payload([
+        ('2026-12-21', 496.62, 498.0, 496.26, 497.38),
+        ('2026-12-22', None, None, None, None),
+        ('2026-12-23', 497.0, 499.0, 496.5, 498.0)]),
+        repair_from=dt.date(2026, 12, 21))
+chk('bracketed current-week null bar is skipped', set(bars) == {dt.date(2026, 12, 21), dt.date(2026, 12, 23)}, bars)
+chk('null skip logs a FALLBACK line', 'FALLBACK DIA: 2026-12-22 null OHLC bar skipped' in buf.getvalue(), buf.getvalue())
+for name, rows in [
+        ('trailing null', [('2026-12-21', 496.62, 498.0, 496.26, 497.38), ('2026-12-22', None, None, None, None)]),
+        ('historical null', [('2026-12-15', None, None, None, None), ('2026-12-21', 496.62, 498.0, 496.26, 497.38)])]:
+    try:
+        IW.bars_from_payload('DIA', payload(rows), repair_from=dt.date(2026, 12, 21))
+        chk(f'{name} still raises', False, 'no error raised')
+    except RuntimeError as e:
+        chk(f'{name} still raises', 'null OHLC' in str(e), str(e))
 
 print('INDICATOR_WEEKLY_OHLC TESTS', n, 'FAIL', f)
 sys.exit(1 if f else 0)
