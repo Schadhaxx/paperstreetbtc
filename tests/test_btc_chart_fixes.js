@@ -157,8 +157,8 @@ chk('item 9: candle header says open, line header says close, both 2 decimals',
 chk('S2-5: phone panel docks in-flow under chart, never floats over candles',
   /panelDocked/.test(ta) && /insertBefore\(p,rsiEl\.nextSibling\)/.test(ta));
 const taCssS25 = fs.readFileSync(path.join(R, 'assets/css/btcchart-ta.css'), 'utf8');
-chk('S2-5: docked panel is static full-width on phones, css pin ta23',
-  /@media \(max-width:640px\).*\{[^}]*\.bc-w \.ta-panel\{position:static;width:auto/s.test(taCssS25)
+chk('S2-5: docked panel is static pill-slot width on phones, css pin ta23',
+  /@media \(max-width:640px\).*\{[^}]*\.bc-w \.ta-panel\{position:static;width:calc\(100% - 76px\)/s.test(taCssS25)
   && /btcchart-ta\.css\?v=ta23/.test(panel));
 
 console.log('BTC CHART FIXES TESTS', n, 'FAIL', f);
