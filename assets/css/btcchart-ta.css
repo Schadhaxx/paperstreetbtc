@@ -257,3 +257,8 @@ body.ps-clock .v4-stage .bc-inline.ta-cmp-out-on .ta-rsi{grid-row:5}
   .bc-w.pop.ta-rsi-on .bc-nt{margin-top:5px;min-height:0}
   .bc-w.pop.ta-rsi-on .bc-cl{margin-top:5px}
 }
+
+@media (max-width:640px),(orientation:landscape) and (max-height:500px){
+  .bc-w .ta-panel{position:static;width:auto;margin:8px 0 0;box-shadow:none}
+  body.ps-clock .v4-stage .bc-inline .ta-panel{grid-column:1 / -1}
+}

@@ -1375,7 +1375,8 @@ function buildPanel(){
   var p=document.createElement('div');
   p.className='ta-panel';p.setAttribute('role','dialog');p.setAttribute('aria-label','Technical analysis');
   p.hidden=true;
-  floatParent().appendChild(p);
+  if(rsiEl&&rsiEl.parentNode)rsiEl.parentNode.insertBefore(p,rsiEl.nextSibling);
+  else floatParent().appendChild(p);
   panelEl=p;
   return p;
 }
@@ -1448,12 +1449,14 @@ function syncGating(){
     chips[j].title=gm?(cmp?'Not available while comparing':'Not available on this view'):'';
   }
 }
+function panelDocked(){return window.matchMedia('(max-width:640px),(orientation:landscape) and (max-height:500px)').matches;}
 function openPanel(){
   if(isPriceMode())return;
   renderPanel();
   panelEl.hidden=false;panelOpen=true;
   taBtn.classList.add('open');taBtn.setAttribute('aria-expanded','true');
-  placeFloat(taBtn,panelEl);
+  if(panelDocked()){panelEl.style.left='';panelEl.style.top='';panelEl.style.maxHeight='';panelEl.style.overflowY='';if(panelEl.scrollIntoView)panelEl.scrollIntoView({block:'nearest'});}
+  else placeFloat(taBtn,panelEl);
   var first=panelEl.querySelector('.ta-sw');
   if(first)first.focus();
 }
