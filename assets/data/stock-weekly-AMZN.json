@@ -9,7 +9,7 @@
   "baseLabel": "31 Dec close",
   "lastSession": "2026-12-23",
   "inProgress": "in progress, through last completed session 23 Dec 2026 \u2014 week not finished",
-  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. The 31 Dec 2025 close is the baseline, not a candle. Latest week is in progress as of 23 Dec 2026, 4:15 PM ET; its close is not a final close. Dated snapshot shipped with the screener \u2014 not a live quote. Backfilled 19 Nov 2026: weekly history extended back to 1 Nov 2021; the 50 weeks from 2025-12-29 are unchanged from the shipped file.",
+  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. First week is partial: 1 trading day (2 Jan 2026), week starting Mon 29 Dec 2025. The 31 Dec 2025 close is the baseline, not a candle. Latest week is in progress as of 23 Dec 2026, 4:26 PM ET; its close is not a final close. Dated snapshot shipped with the screener \u2014 not a live quote. Backfilled 19 Nov 2026: weekly history extended back to 1 Nov 2021; the 50 weeks from 2025-12-29 are unchanged from the shipped file.",
   "weeks": [
     {
       "monday": "2021-11-01",
@@ -2965,7 +2965,7 @@
       "label": "21 Dec 2026 \u2013 27 Dec 2026",
       "days": 2,
       "open": 267.86,
-      "high": 273.33,
+      "high": 273.3,
       "low": 267.03,
       "close": 273.24,
       "volume": 64326048
