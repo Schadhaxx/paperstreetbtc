@@ -118,7 +118,7 @@ def main():
             pg.click('.ta-menu [data-ta-pick="line"]'); pg.wait_for_timeout(900)
             chk('clock 390 dark: pill back to Line', pg.inner_text('#taTyp').strip().startswith('Line'))
             pg.click('#taPill'); pg.wait_for_selector('.ta-panel:not([hidden])', timeout=5000)
-            chk('clock 390 dark: TA panel opens with 4 toggles', pg.locator('.ta-panel .ta-sw').count() == 4)
+            chk('clock 390 dark: TA panel opens with 6 toggles', pg.locator('.ta-panel .ta-sw').count() == 6)
             # Gating on 1D Line: RSI is ENABLED (Job 3 ungreyed it — the
             # strip now has a scale, bands and a live value), and the
             # RSI strip stays hidden here only because RSI is off by

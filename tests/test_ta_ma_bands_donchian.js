@@ -1,0 +1,31 @@
+const fs=require('fs'),path=require('path');
+const ta=require(path.join(__dirname,'..','assets','js','btcchart-ta.js'));
+let pass=0,fail=0;
+function chk(n,c){if(c){pass++;console.log('PASS',n);}else{fail++;console.log('FAIL',n);}}
+function near(a,b){return Math.abs(a-b)<1e-9;}
+const closes=[];for(let i=1;i<=25;i++)closes.push(i*100);
+const mb=ta.maBands(closes,20,0.05);
+chk('mab null before 20',mb.up[18]===null&&mb.lo[18]===null&&mb.mid[18]===null);
+chk('mab mid20 = SMA 1050',near(mb.mid[19],1050));
+chk('mab up20 = mid*1.05',near(mb.up[19],1102.5));
+chk('mab lo20 = mid*0.95',near(mb.lo[19],997.5));
+chk('mab mid25 = SMA 1550',near(mb.mid[24],1550)&&near(mb.up[24],1627.5)&&near(mb.lo[24],1472.5));
+const highs=closes.map(c=>c+10),lows=closes.map(c=>c-10);
+const dc=ta.donchian(highs,lows,20);
+chk('dc null before 20',dc.up[18]===null&&dc.lo[18]===null);
+chk('dc up20 = max high 2010',near(dc.up[19],2010));
+chk('dc lo20 = min low 90',near(dc.lo[19],90));
+chk('dc mid20',near(dc.mid[19],1050));
+chk('dc up25/lo25 slide',near(dc.up[24],2510)&&near(dc.lo[24],590));
+const flat=ta.donchian(new Array(20).fill(100),new Array(20).fill(100),20);
+chk('dc flat',flat.up[19]===100&&flat.lo[19]===100);
+chk('tf 4H range candles',ta.tfLabel({rng:'1W',RGCT:'candles',RGGRAN:'4h'})==='4H');
+chk('tf 1D 4h',ta.tfLabel({rng:'1D',CT:'4h'})==='4H');
+chk('tf daily line',ta.tfLabel({rng:'1M',RGCT:'line'})==='Daily');
+chk('gated yearly mab+dc',ta.taGated('mab',{rng:'10Y',RGCT:'candles',RGGRAN:'yearly'})&&ta.taGated('dc',{rng:'10Y',RGCT:'candles',RGGRAN:'yearly'}));
+chk('not gated 4H',!ta.taGated('mab',{rng:'1W',RGCT:'candles',RGGRAN:'4h'})&&!ta.taGated('dc',{rng:'1W',RGCT:'candles',RGGRAN:'4h'}));
+const src=fs.readFileSync(path.join(__dirname,'..','assets','js','btcchart-ta.js'),'utf8');
+chk('rows next to Bollinger, off default',src.includes("mab:false,dc:false")&&src.indexOf("swRow('bb'")<src.indexOf("swRow('mab'")&&src.indexOf("swRow('mab'")<src.indexOf("swRow('dc'")&&src.indexOf("swRow('dc'")<src.indexOf("swRow('ma'"));
+chk('no VWAP',!/vwap/i.test(src));
+console.log(pass+' PASS, '+fail+' FAIL');
+process.exit(fail?1:0);

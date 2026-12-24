@@ -211,6 +211,7 @@ echo "server: pid $SRV on 127.0.0.1:$PORT, et.js matches staged build"
 run datatest_strict env DT_HISTORY="$WORK/history.json" DT_PRICES="$REPO/tests/fixtures/prices-2026-11-29.json" python3 "$WORK/stage/tools/datatest.py" "http://127.0.0.1:$PORT"
 run headless env PS_PRICES_FIXTURE="$REPO/tests/fixtures/prices-2026-11-29.json" PS_HISTORY_FIXTURE="$WORK/history.json" python3 tests/headless_matrix.py "http://127.0.0.1:$PORT" "$WORK/shots"
 run ta_indicators node tests/test_ta_indicators.js  # TA Stage 2: SMA/EMA/Bollinger/RSI reference values
+run ta_ma_bands_donchian node tests/test_ta_ma_bands_donchian.js
 run ta_trendlines node tests/test_ta_trendlines.js  # TA Stage 4: trendline validate/stale/map/sloped/filter/label (pure functions)
 run ta_pack_cases node tests/test_ta_pack_cases.js  # TA Stage 4: Grok Bot test pack's 16 cases + anchor-missing (17) against tlSelectLines (fixtures are repo copies of the pack's)
 run review_fixes_dec9_headless python3 tests/test_review_fixes_dec9_headless.py "http://127.0.0.1:$PORT" "$WORK/shots"   # Dec 9 review fixes: mocked 1-5 Jan 2027 (hero/S6/calculator year agree, single-point chart), no dangling card "·" at 360/390

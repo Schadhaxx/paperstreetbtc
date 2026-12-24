@@ -747,7 +747,7 @@ function drawCandles1D(candles,label,per){
      keeps the line off the plot edge — candles have no nice ticks for the
      headroom rule. The overlay extremes are taken over the visible
      window only, so the axis rescales with the zoom. */
-  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovC=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-1d',vis.map(function(k){return k.c;}),lo,hi);if(_ovC&&isFinite(_ovC.lo)&&isFinite(_ovC.hi)&&_ovC.hi>_ovC.lo){var _spC=_ovC.hi-_ovC.lo;if(_ovC.lo<lo)lo=_ovC.lo-_spC*0.02;if(_ovC.hi>hi)hi=_ovC.hi+_spC*0.02;}}}catch(e){}
+  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovC=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-1d',vis.map(function(k){return k.c;}),lo,hi,vis.map(function(k){return k.h;}),vis.map(function(k){return k.l;}));if(_ovC&&isFinite(_ovC.lo)&&isFinite(_ovC.hi)&&_ovC.hi>_ovC.lo){var _spC=_ovC.hi-_ovC.lo;if(_ovC.lo<lo)lo=_ovC.lo-_spC*0.02;if(_ovC.hi>hi)hi=_ovC.hi+_spC*0.02;}}}catch(e){}
   /* Must-fix (27 Nov 2026): a price axis never goes below $0 — the 8%
      pad (and an overlay expansion) could push lo negative on long
      ranges (10Y monthly read $-17,147). */
@@ -835,7 +835,7 @@ function drawCandles1D(candles,label,per){
      X function (off-window indices extrapolate outside the plot; the
      overlay clip hides them), while closes/times stay full so the
      indicators are computed on the whole series. */
-  TAGEOM={kind:'candles-1d',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+  TAGEOM={kind:'candles-1d',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),highs:candles.map(function(k){return k.h;}),lows:candles.map(function(k){return k.l;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
   CAND_AXIS={lo:lo,hi:hi,log:false,T:T,ih:ih,L:L,iw:iw,sx:false,liveTag:null}; /* final post-tick axis for the price line */
   taAfterDraw('candles-1d');
   drawPriceLine(ctx,CAND_AXIS); /* after TA overlays; the OHLC pill (DOM) stays on top */
@@ -1175,7 +1175,7 @@ function drawCandlesRange(){
      keeps the line off the plot edge — candles have no nice ticks for the
      headroom rule. The overlay extremes are taken over the visible
      window only, so the axis rescales with the zoom. */
-  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovR=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-range',vis.map(function(k){return k.c;}),lo,hi);if(_ovR&&isFinite(_ovR.lo)&&isFinite(_ovR.hi)&&_ovR.hi>_ovR.lo){var _spR=_ovR.hi-_ovR.lo;if(_ovR.lo<lo)lo=_ovR.lo-_spR*0.02;if(_ovR.hi>hi)hi=_ovR.hi+_spR*0.02;}}}catch(e){}
+  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovR=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-range',vis.map(function(k){return k.c;}),lo,hi,vis.map(function(k){return k.h;}),vis.map(function(k){return k.l;}));if(_ovR&&isFinite(_ovR.lo)&&isFinite(_ovR.hi)&&_ovR.hi>_ovR.lo){var _spR=_ovR.hi-_ovR.lo;if(_ovR.lo<lo)lo=_ovR.lo-_spR*0.02;if(_ovR.hi>hi)hi=_ovR.hi+_spR*0.02;}}}catch(e){}
   /* Must-fix (27 Nov 2026): a price axis never goes below $0 — the 8%
      pad (and an overlay expansion) could push lo negative on long
      ranges (10Y monthly read $-17,147). */
@@ -1358,7 +1358,7 @@ function drawCandlesRange(){
      (redrawCandles) repaint the overlays too. Pinch-to-zoom: xs spans the
      FULL candle list through the zoomed X function (off-window indices
      extrapolate outside the plot; the overlay clip hides them). */
-  TAGEOM={kind:'candles-range',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,liveTag:liveTagRect,liveWord:liveWordRect,rtTags:_rtTags.map(function(t){return t.rect;}).filter(Boolean)};
+  TAGEOM={kind:'candles-range',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),highs:candles.map(function(k){return k.h;}),lows:candles.map(function(k){return k.l;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,liveTag:liveTagRect,liveWord:liveWordRect,rtTags:_rtTags.map(function(t){return t.rect;}).filter(Boolean)};
   CAND_AXIS={lo:lo,hi:hi,log:false,T:T,ih:ih,L:L,iw:iw,sx:false,liveTag:liveTagRect}; /* final post-tick axis for the price line */
   try{window.__BTC_LIVE_TAG=liveTagRect;window.__BTC_LIVE_WORD=liveWordRect;}catch(_){} /* item 5 overlap-test hooks */
   taAfterDraw('candles-range');
@@ -2267,7 +2267,9 @@ window.__BCTA={
     return SHOWSPX||SHOWGLD||SHOWMSTR;
   },
   warmSync:taWarmSync,
-  warmFetch:taWarmFetch
+  warmFetch:taWarmFetch,
+  warmSyncHL:taWarmSyncHL,
+  warmFetchHL:taWarmFetchHL
 };
 function taAfterDraw(kind){try{var h=window.__BCTA&&window.__BCTA.afterDraw;if(typeof h==='function')h(kind);}catch(e){}}
 /* TA Stage 2 warm-up closes. Rule: draw each indicator only from its first
@@ -2406,6 +2408,39 @@ function taWarmFetch(kind,cb){
     }).catch(fail);
   }
 }
+function taWarmSyncHL(){
+  var closes=taWarmSync();
+  if(!closes.length||rng==='1D')return {h:[],l:[]};
+  if(isCandleRng(rng)&&RGCT==='candles'&&RGGRAN!=='daily'&&RGCAND&&RGCAND.length){
+    var cut=RGCAND[0].t;
+    var daily=DATA.map(function(q){return {t:Date.parse(q[0]+'T00:00:00Z'),c:q[1]};}).filter(function(q){return q.t<cut;});
+    var flat=daily.map(function(q){return {t:q.t,o:q.c,h:q.c,l:q.c,c:q.c};});
+    var agg=aggDailyCandles(flat,RGGRAN).slice(-250);
+    if(agg.length===closes.length)return {h:agg.map(function(q){return q.h;}),l:agg.map(function(q){return q.l;})};
+  }
+  return {h:closes.slice(),l:closes.slice()};
+}
+var TAW_HL={};
+function taWarmFetchHL(kind,cb){
+  var e=TAW_HL[kind];
+  if(e&&e.done){cb(e.v);return;}
+  if(e){e.cbs.push(cb);return;}
+  e=TAW_HL[kind]={cbs:[cb]};
+  var finish=function(v){TAW_HL[kind]={done:true,v:v||{h:[],l:[]}};e.cbs.forEach(function(f){try{f(TAW_HL[kind].v);}catch(_){}});};
+  if(kind==='1d-line'){
+    taWarmFetch(kind,function(c){finish({h:(c||[]).slice(),l:(c||[]).slice()});});
+    return;
+  }
+  fetchHourlyWarm().then(function(hourly){
+    var cut;
+    if(kind==='candles-1d-1h'||kind==='candles-1d-4h')cut=Date.now()-24*3600*1000;
+    else cut=(RGCAND&&RGCAND.length)?RGCAND[0].t:Date.now()-7*864e5;
+    var bars;
+    if(kind==='candles-1d-1h')bars=hourly.filter(function(b){return b.t+3600000<=cut;}).slice(-250);
+    else bars=agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).slice(-250);
+    finish({h:bars.map(function(b){return b.h;}),l:bars.map(function(b){return b.l;})});
+  }).catch(function(){finish({h:[],l:[]});});
+}
 function syncTypePill(){
   var b=$('taTyp');if(!b)return;
   var lab,dis=false;
@@ -2423,7 +2458,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta23');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta30');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta31');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
@@ -3096,7 +3131,7 @@ function draw1DNative(pts,cmp){
        overlay clip hides them), while the drawn line uses the visible
        slice only. Closes stay full so the indicators are computed on
        the whole series. */
-    TAGEOM={kind:'1d-line',xs:pts.map(function(p,i){return X(i-v0);}),yFor:Y,log:false,closes:pts.map(function(p){return p.v;}),times:pts.map(function(p){return p.t;}),n:pts.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+    TAGEOM={kind:'1d-line',xs:pts.map(function(p,i){return X(i-v0);}),yFor:Y,log:false,closes:pts.map(function(p){return p.v;}),highs:pts.map(function(p){return p.v;}),lows:pts.map(function(p){return p.v;}),times:pts.map(function(p){return p.t;}),n:pts.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
     /* Y gridlines + labels (same format as the Chart.js yTick callback). */
     ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');
     ctx.font='11px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineWidth=1;
@@ -3413,7 +3448,7 @@ function drawDailyNative(d,cmp){
     /* TA Stage 2: publish the geometry for the overlay draw. closes are the
        raw BTC closes (not the rebased compare values — TA hides on compare). */
     /* Pinch-to-zoom: xs spans the FULL day list through the zoomed X function (off-window indices extrapolate outside the plot; the overlay clip hides them) and n is the full length, so the overlay indexes line up with closes/times. The drawn line uses the visible xs above. */
-    TAGEOM={kind:'daily-line',xs:d.map(function(p,i){return X(i);}),yFor:Y,log:LOG,closes:d.map(function(p){return p[1];}),times:d.map(function(p){return Date.parse(p[0]+'T00:00:00Z');}),n:d.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,sx:sx,rtTags:[]}; /* item 5: filled after the right-edge tags draw, below */
+    TAGEOM={kind:'daily-line',xs:d.map(function(p,i){return X(i);}),yFor:Y,log:LOG,closes:d.map(function(p){return p[1];}),highs:d.map(function(p){return p[1];}),lows:d.map(function(p){return p[1];}),times:d.map(function(p){return Date.parse(p[0]+'T00:00:00Z');}),n:d.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,sx:sx,rtTags:[]}; /* item 5: filled after the right-edge tags draw, below */
     var spxYs=spxY?spxY.map(function(v){return v==null?null:Y(v);}):null;
     var gldYs=gldY?gldY.map(function(v){return v==null?null:Y(v);}):null;
     var mstrYs=mstrY?mstrY.map(function(v){return v==null?null:Y(v);}):null;
