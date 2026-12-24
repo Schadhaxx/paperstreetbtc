@@ -36,5 +36,8 @@ chk('range-4h dynamic slice panel',panel.includes("if(kind==='candles-range-4h')
 chk('hourly warm sequential retry',panel.includes('chunk(st,att+1)')&&panel.includes('500*att'));
 chk('donchian warm real OHLC',panel.includes('CBEXT&&CBEXT.length')&&panel.includes('aggDailyCandles(src.filter'));
 chk('phone panel scrolls into view',src.includes('panelEl.scrollIntoView'));
+chk('dc sublabel close on line view',src.includes("taIsLineView(viewState())?'close':'high / low'"));
+chk('clock inline max-height cleared wider',src.includes("!(dlg.classList.contains('bc-inline')&&window.innerWidth<=640)){panelEl.style.maxHeight='';panelEl.style.overflowY='';}"));
+chk('warm HL 10s failure throttle',panel.includes('tawThrottled')&&panel.includes("TAW_FAIL_AT['hl:'+kind]=Date.now()")&&panel.includes('TAW_FAIL_AT[kind]=Date.now()'));
 console.log(pass+' PASS, '+fail+' FAIL');
 process.exit(fail?1:0);

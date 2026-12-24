@@ -2334,7 +2334,8 @@ function agg4hWarm(hourly){
   });
   return out;
 }
-var TAW={},TAW_H1=null,TAW_H1_P=null,TAW_RETRIED={}; /* TAW_RETRIED: kinds that already used their one Job 2 retry. */
+var TAW={},TAW_H1=null,TAW_H1_P=null,TAW_RETRIED={},TAW_FAIL_AT={};
+function tawThrottled(k){return !!(TAW_FAIL_AT[k]&&Date.now()-TAW_FAIL_AT[k]<10000);} /* TAW_RETRIED: kinds that already used their one Job 2 retry. */
 function fetchHourlyWarm(){
   if(TAW_H1)return Promise.resolve(TAW_H1);
   if(TAW_H1_P)return TAW_H1_P;
@@ -2359,10 +2360,11 @@ function fetchHourlyWarm(){
 }
 function taWarmFetch(kind,cb){
   if(kind==='candles-range-4h'){
+    if(tawThrottled(kind)){cb([]);return;}
     fetchHourlyWarm().then(function(hourly){
       var cut=(RGCAND&&RGCAND.length)?RGCAND[0].t:Date.now()-7*864e5;
       cb(agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).map(function(b){return b.c;}).slice(-250));
-    }).catch(function(){cb([]);});
+    }).catch(function(){TAW_FAIL_AT[kind]=Date.now();cb([]);});
     return;
   }
   var e=TAW[kind];
@@ -2444,19 +2446,21 @@ function taWarmSyncHL(){
 var TAW_HL={};
 function taWarmFetchHL(kind,cb){
   if(kind==='candles-range-4h'){
+    if(tawThrottled('hl:'+kind)){cb({h:[],l:[]});return;}
     fetchHourlyWarm().then(function(hourly){
       var cut=(RGCAND&&RGCAND.length)?RGCAND[0].t:Date.now()-7*864e5;
       var bars=agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).slice(-250);
       cb({h:bars.map(function(b){return b.h;}),l:bars.map(function(b){return b.l;})});
-    }).catch(function(){cb({h:[],l:[]});});
+    }).catch(function(){TAW_FAIL_AT['hl:'+kind]=Date.now();cb({h:[],l:[]});});
     return;
   }
+  if(tawThrottled('hl:'+kind)){cb({h:[],l:[]});return;}
   var e=TAW_HL[kind];
   if(e&&e.done){cb(e.v);return;}
   if(e){e.cbs.push(cb);return;}
   e=TAW_HL[kind]={cbs:[cb]};
   var finish=function(v){
-    if(!v||!v.h||!v.h.length){delete TAW_HL[kind];e.cbs.forEach(function(f){try{f({h:[],l:[]});}catch(_){}});return;}
+    if(!v||!v.h||!v.h.length){TAW_FAIL_AT['hl:'+kind]=Date.now();delete TAW_HL[kind];e.cbs.forEach(function(f){try{f({h:[],l:[]});}catch(_){}});return;}
     TAW_HL[kind]={done:true,v:v};e.cbs.forEach(function(f){try{f(TAW_HL[kind].v);}catch(_){}});
   };
   if(kind==='1d-line'){
@@ -2495,7 +2499,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta24');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta32');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta33');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
