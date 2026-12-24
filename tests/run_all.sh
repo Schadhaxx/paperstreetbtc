@@ -114,6 +114,7 @@ run ta_rsi_js node tests/test_ta_lines_desk_rsi.js                              
 run ta_desk_draw python3 tests/test_ta_desk_draw.py                         # PR #63 review (Site Launch): headless modal drawing — sloped lines >=2 pts in canvas, ends match the fixture, SPCX note, pattern hints
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
 run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr35 loader, wr35 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
+run btc_4h_forming node tests/test_btc_4h_forming.js                     # BTC 4h forming candle + 1M 4H size (23 Dec 2026)
 run btc_chart_fixes node tests/test_btc_chart_fixes.js                     # BTC chart fixes: 1H/4H clock alignment, stale-price display, first-open gating + try again, 8s timeouts, line-view day rollover
 run btc_price_line node tests/test_btc_price_line.js
 run btc_price_line_pw python3 tests/test_btc_price_line_pw.py               # BTC price line Playwright: vertical hover, tag no-jitter, tap/clear, compare hidden, popup/clock USD+CAD, dark/light                       # BTC price line (wr33): linear/log round-trip 1e-9, $0 floor, CAD fmt, tap state, compare/OOB hide

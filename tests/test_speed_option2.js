@@ -29,7 +29,7 @@ chk('eager: no panel code (drawDaily/getData/build/CB4H/morph/mountInline)',
 chk('eager: no bare early return killing the clock (inline host path kept)',
   !/if\s*\(!pill\)\s*return;/.test(pill) && /INLINEHOST/.test(pill) &&
   /if\(!pill&&!INLINEHOST\)return;/.test(pill) && /if\(INLINE\)loadPanel/.test(pill));
-chk('eager: lazy-loads panel at wr39', /btcchart-panel\.js\?v=wr39/.test(pill));
+chk('eager: lazy-loads panel at wr40', /btcchart-panel\.js\?v=wr40/.test(pill));
 chk('eager: dedupes open while loading (pendingFrom + shared loadPanel)',
   /pendingFrom/.test(pill) && /loadPanel\(\)\.then/.test(pill) && /if\(P\.panelP\)return P\.panelP/.test(pill));
 chk('eager: accessible load error (role=alert, tabindex -1, focus, retry)',
@@ -63,7 +63,7 @@ chk('panel: live-feel survives (live last candle, countdown helper, EXPERIMENTAL
   /bucketCloseCountdown/.test(panel) && /__BTC_CAND_LIVE/.test(panel) &&
   /Tap a candle for its Open, High, Low, Close and Change/.test(panel) && /EXPERIMENTAL/.test(panel) &&
   /RGLIVE/.test(panel) && /#22c55e/.test(panel));
-chk('panel: 1W 4H candles survive (CB4H, UTC buckets, complete only, last 42)',
+chk('panel: 1W/1M 4H candles survive (CB4H, UTC buckets, forming bucket, last 42 on 1W)',
   /CB4H/.test(panel) && /agg4hFromHourly/.test(panel) && /slice\(-42\)/.test(panel) &&
   /CB4H_ERR/.test(panel));
 chk('panel: inline mount survives (bcInline, mountInline on load)',
@@ -90,10 +90,10 @@ for (const h of htmls) {
   const t = fs.readFileSync(h, 'utf8');
   if (!/btcchart\.js/.test(t)) continue;
   refs++;
-  if (!/btcchart\.js\?v=wr39/.test(t)) { bad++; console.log('FAIL stale btcchart pin', path.relative(R, h)); }
+  if (!/btcchart\.js\?v=wr40/.test(t)) { bad++; console.log('FAIL stale btcchart pin', path.relative(R, h)); }
   if (/btcchart\.js\?v=et15/.test(t)) { bad++; console.log('FAIL still et15', path.relative(R, h)); }
 }
-chk('all btcchart.html refs use ?v=wr39 (17 files)', bad === 0 && refs === 17);
+chk('all btcchart.html refs use ?v=wr40 (17 files)', bad === 0 && refs === 17);
 chk('no burned btcchart pins (et5/et6/et7/et8/et12/et13/et14/et15/et21/et22/et23) in new files',
   !/btcchart(?:-panel)?\.js\?v=et(?:5|6|7|8|12|13|14|15|21|22|23)\b/.test(pill + panel));
 

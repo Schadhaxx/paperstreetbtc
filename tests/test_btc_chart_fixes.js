@@ -101,7 +101,7 @@ function sliceFn(src, fromSig, toSig) {
 }
 const winFn = sliceFn(panel, 'function fetchDailyWindow(', 'function mergeDailyCandles(');
 chk('SHOULD 4: daily-window fetch uses tf8 (8s abort), no raw fetch', /tf8\('https:\/\/api\.exchange\.coinbase\.com\/products\/BTC-USD\/candles\?granularity=86400/.test(winFn) && !/[^t]fetch\(/.test(winFn));
-const h4Fn = sliceFn(panel, 'function load4h(){', 'function syncCg(){');
+const h4Fn = sliceFn(panel, 'function load4h(days){', 'function syncCg(){');
 chk('SHOULD 4: 4H fetch uses tf8 (8s abort), no raw fetch', /tf8\('https:\/\/api\.exchange\.coinbase\.com\/products\/BTC-USD\/candles\?granularity=3600/.test(h4Fn) && !/[^t]fetch\(/.test(h4Fn));
 chk('SHOULD 4: failure timestamps recorded', /CBEXT_ERR_AT=0/.test(panel) && /CBEXT_ERR=true;CBEXT_ERR_AT=Date\.now\(\)/.test(panel) && /CB4H_ERR_AT=0/.test(panel) && /CB4H_ERR=true;CB4H_ERR_AT=Date\.now\(\)/.test(panel));
 chk('SHOULD 4: candle fallback only inside the 5-minute window', /CBEXT_ERR&&Date\.now\(\)-CBEXT_ERR_AT<5\*60\*1000/.test(panel) && /CB4H_ERR&&Date\.now\(\)-CB4H_ERR_AT<5\*60\*1000/.test(panel));
@@ -120,7 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta27 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta27/.test(panel));
+chk('TA pin ta28 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta28/.test(panel));
 
 /* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
 chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));

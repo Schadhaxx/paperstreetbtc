@@ -53,7 +53,7 @@ chk('no times / bad anchor -> []', M.tlCandleIndices([], t0, '1h').length === 0 
 
 /* Pin: btcchart-ta.js loaded at the fresh ta27 pin. */
 var panel = fs.readFileSync(path.join(__dirname, '..', 'assets/js/btcchart-panel.js'), 'utf8');
-chk('pin: panel loads btcchart-ta.js?v=ta27', panel.indexOf('btcchart-ta.js?v=ta27') !== -1 && panel.indexOf('btcchart-ta.js?v=ta22') === -1);
+chk('pin: panel loads btcchart-ta.js?v=ta28', panel.indexOf('btcchart-ta.js?v=ta28') !== -1 && panel.indexOf('btcchart-ta.js?v=ta22') === -1);
 
 console.log('TL CANDLE INDICES GAP: ' + (fails ? 'FAIL' : 'PASS') + ' (' + (n - fails) + '/' + n + ' checks)');
 process.exit(fails ? 1 : 0);

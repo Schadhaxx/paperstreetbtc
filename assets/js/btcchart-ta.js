@@ -156,7 +156,7 @@ function tlChartTf(st){
   if(!st||typeof st.rng!=='string')return null;
   if(/^(5Y|10Y|Max)$/.test(st.rng))return null;
   if(st.rng==='1D')return st.CT==='4h'?'4h':'1h';
-  if(st.rng==='1W')return (st.RGCT==='candles'&&st.RGGRAN==='4h')?'4h':'1d';
+  if(st.rng==='1W'||st.rng==='1M')return (st.RGCT==='candles'&&st.RGGRAN==='4h')?'4h':'1d';
   return '1d';
 }
 /* ---------- Drawing fixes Stage 1 (21 Nov 2026): per-view gating ----------
@@ -1281,7 +1281,7 @@ function syncRsi(){
 function allowedSizes(rng){
   if(rng==='1D')return ['1h','4h'];
   if(rng==='1W')return ['daily','4h'];
-  if(rng==='1M')return ['weekly','daily'];
+  if(rng==='1M')return ['weekly','daily','4h'];
   if(rng==='3M'||rng==='6M'||rng==='YTD')return ['monthly','weekly','daily'];
   if(rng==='1Y')return ['monthly','weekly'];
   if(rng==='5Y')return ['yearly','monthly','weekly','daily'];
