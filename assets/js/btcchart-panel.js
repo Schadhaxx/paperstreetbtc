@@ -1472,7 +1472,6 @@ function agg4hFromHourly(hourly,limit,nowMs){
 }
 function load4h(days){
   days=days||8;
-  if(CB4H&&CB4H_DAYS>=days)return Promise.resolve(CB4H);
   if(CB4H_P){
     if(CB4H_P_DAYS>=days)return CB4H_P;
     return CB4H_P.then(function(){return load4h(days);},function(){return load4h(days);});
