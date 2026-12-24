@@ -1,7 +1,7 @@
 {
  "symbol": "BTC",
  "asOf": "2026-12-20",
- "dataThrough": "2026-12-22",
+ "dataThrough": "2026-12-23",
  "source": "2010-08-18..2014-09-16 blockchain.info market-price (daily avg); 2014-09-17 onward Yahoo Finance BTC-USD daily close (UTC day)",
  "v": 1,
  "anchor": {
@@ -18,7 +18,7 @@
  "floorNow": 63333.8,
  "floorPlus52": 74941.4,
  "projIdx": 313,
- "pctAbove": -24.2,
+ "pctAbove": -25.8,
  "touches": [
   {
    "i": 90,
@@ -115,14 +115,14 @@
    "low": 58558.86
   }
  ],
- "lastClose": 47983.52,
+ "lastClose": 46998.79,
  "firstClose": 50809.52,
- "chg5y": -5.6,
+ "chg5y": -7.5,
  "ath": {
   "date": "2025-09-29",
   "price": 123513.48
  },
- "ddAth": -61.2,
+ "ddAth": -61.9,
  "broken": true,
  "breakTrigger": 61848.36,
  "breakRule": "Completed weekly close (Monday-Sunday UTC) 2% or more below the floor. An in-progress week does not count.",
@@ -133,8 +133,8 @@
  "floorAtLastCompleted": 63110.58,
  "pctAtLastCompleted": -26.5,
  "inProgressWeek": "2026-12-21",
- "inProgressClose": 47983.52,
- "inProgressPct": -24.2,
+ "inProgressClose": 46998.79,
+ "inProgressPct": -25.8,
  "weeks": [
   [
    "2021-12-20",
@@ -1182,7 +1182,7 @@
   ],
   [
    "2026-12-21",
-   47983.52
+   46998.79
   ]
  ]
 }
