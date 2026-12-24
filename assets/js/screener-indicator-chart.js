@@ -1295,20 +1295,97 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     tags.forEach(function (t, i) { drawRightTag(ctx, t, ys[i]); });
     return ys;
   }
-  function enhHLine(ctx, yv, padL, cssW, padR, color, dash, label, labelColor, labelYs, maxY) {
-    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash(dash);
-    ctx.beginPath(); ctx.moveTo(padL, yv); ctx.lineTo(cssW - padR, yv); ctx.stroke(); ctx.setLineDash([]);
-    ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
-    var tw = ctx.measureText(label).width, bx = Math.max(padL + 4, cssW - padR - tw - 10), by = yv - 8; /* item 8: never paint the tag over the y-axis */
-    if (by < 14) by = yv + 16;
-    if (pendingTags) {
-      ctx.restore();
-      queueRightTag(ctx, { want: by, x: bx, w: tw, text: label, color: labelColor, bg: psC('#0b1226','#f1f5f9'), font: 'bold 11px -apple-system, system-ui, sans-serif', boxTop: 11, boxH: 16 });
-      return;
+  var srExpanded = false, srHover = false, srHoverSuppress = false;
+  function srShort(v, exact) {
+    if (exact && exact.charAt(0) === '$' && isFinite(v)) {
+      var a = Math.abs(v);
+      if (a >= 10000) return '$' + (v / 1000).toFixed(1) + 'k';
+      if (a >= 1000) return '$' + (v / 1000).toFixed(2).replace(/0+$/, '').replace(/\.$/, '') + 'k';
+      if (a >= 100) return '$' + Math.round(v);
     }
-    if (labelYs) { by = nudgeLabelY(by, labelYs, maxY); labelYs.push(by); }
-    ctx.fillStyle = psC('#0b1226','#f1f5f9'); ctx.fillRect(bx - 4, by - 11, tw + 8, 16);
-    ctx.fillStyle = labelColor; ctx.fillText(label, bx, by); ctx.restore();
+    return exact;
+  }
+  function drawSrLabels(ctx, items, gutterX, avail, top, bottom, ref) {
+    var expanded = srExpanded || srHover;
+    var inPlot = items.filter(function (it) { return isFinite(it.y) && it.y >= top && it.y <= bottom; });
+    var best = { support: null, resistance: null };
+    inPlot.forEach(function (it) {
+      if (!(it.kind in best)) return;
+      var b = best[it.kind];
+      if (b === null || Math.abs(it.price - ref) < Math.abs(b.price - ref)) best[it.kind] = it;
+    });
+    inPlot.forEach(function (it) { it.nearest = it === best.support || it === best.resistance; });
+    var far = inPlot.filter(function (it) { return !it.nearest; });
+    var visible = expanded ? inPlot.slice() : inPlot.filter(function (it) { return it.nearest; });
+    visible.sort(function (a, b) {
+      if (!!a.nearest !== !!b.nearest) return a.nearest ? -1 : 1;
+      return Math.abs(a.price - ref) - Math.abs(b.price - ref);
+    });
+    var chip = null;
+    if (far.length || expanded) chip = { x: gutterX + Math.max(2, avail - 32), y: top + 2, w: 30, h: 14, text: expanded ? '\u00d7' : '+' + far.length };
+    var pillW = Math.max(24, avail - 5);
+    var placed = [], drawn = [];
+    var maxDisp = Math.max(17, Math.min(34, Math.round((bottom - top) * 0.18)));
+    visible.forEach(function (it) {
+      var display = expanded ? it.exact : it.short;
+      ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
+      var lines = [display];
+      if (ctx.measureText(display).width > pillW - 8) {
+        var cut = display.lastIndexOf(' ');
+        if (cut > 0) lines = [display.slice(0, cut), display.slice(cut + 1)];
+      }
+      var h = lines.length > 1 ? 26 : 16;
+      var widest = 0;
+      lines.forEach(function (t) { widest = Math.max(widest, ctx.measureText(t).width); });
+      var fs = widest > pillW - 8 ? Math.max(8.5, 11 * (pillW - 8) / widest) : 11;
+      var x = gutterX + 2;
+      var blockers = placed.slice();
+      if (chip) blockers.push({ y: chip.y + chip.h / 2, h: chip.h });
+      if (liveObstacle && liveObstacle.right > x && liveObstacle.left < x + pillW) {
+        blockers.push({ y: (liveObstacle.top + liveObstacle.bottom) / 2, h: liveObstacle.bottom - liveObstacle.top });
+      }
+      var y0 = Math.min(Math.max(it.y, top + h / 2), bottom - h / 2), y = null;
+      for (var d = 0; d <= maxDisp && y === null; d++) {
+        var cands = d === 0 ? [y0] : [y0 + d, y0 - d];
+        for (var ci = 0; ci < cands.length; ci++) {
+          var yy = cands[ci];
+          if (yy < top + h / 2 || yy > bottom - h / 2) continue;
+          var clash = blockers.some(function (b) { return Math.abs(yy - b.y) < (h + b.h) / 2 + 1; });
+          if (!clash) { y = yy; break; }
+        }
+      }
+      if (y === null) return;
+      placed.push({ y: y, h: h });
+      ctx.save();
+      ctx.fillStyle = psC('#0b1226', '#f1f5f9');
+      ctx.fillRect(x, y - h / 2, pillW, h);
+      ctx.fillStyle = it.col;
+      ctx.font = 'bold ' + fs + 'px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      lines.forEach(function (t, j) {
+        ctx.fillText(t, x + pillW - 4, y + (lines.length > 1 ? (j === 0 ? -6 : 6) : 0));
+      });
+      ctx.restore();
+      drawn.push({ text: display, short: it.short, exact: it.exact, kind: it.kind, nearest: !!it.nearest, price: it.price, x: x, y: y - h / 2, w: pillW, h: h, idealY: it.y, gutterX: gutterX, expanded: expanded });
+    });
+    if (!expanded) far.forEach(function (it) {
+      ctx.save(); ctx.strokeStyle = it.col; ctx.lineWidth = 2; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(gutterX + 2, it.y); ctx.lineTo(gutterX + 9, it.y); ctx.stroke();
+      ctx.restore();
+    });
+    if (chip) {
+      ctx.save();
+      ctx.fillStyle = psC('#0b1226', '#f1f5f9');
+      ctx.fillRect(chip.x, chip.y, chip.w, chip.h);
+      ctx.strokeStyle = psC('rgba(148,163,184,.7)', 'rgba(100,116,139,.7)'); ctx.lineWidth = 1;
+      ctx.strokeRect(chip.x + .5, chip.y + .5, chip.w - 1, chip.h - 1);
+      ctx.fillStyle = psC('#cbd5e1', '#334155');
+      ctx.font = '10px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(chip.text, chip.x + chip.w / 2, chip.y + chip.h / 2 + .5);
+      ctx.restore();
+    }
+    return { labels: drawn, expanded: expanded, far: far.length, chip: chip, gutterX: gutterX, gutterW: avail };
   }
 
   // Reset EVERYTHING the previous symbol left on screen, before the
@@ -1415,7 +1492,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // Every open starts on the defaults (Candles + YTD) — a range
     // or type picked on one symbol does not carry over to the
     // next open.
-    rangeWeeks = 'ytd'; chartType = 'candles';
+    rangeWeeks = 'ytd'; chartType = 'candles'; srExpanded = false; srHover = false;
     syncTypeUI(); syncRangeUI();
     syncTitle();
     var sub = el('ind-sub');
@@ -1703,7 +1780,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // past the body on each side. With an 8px margin the outline ran
     // to the canvas edge and read as clipped; 24px leaves it (and the
     // LIVE tag) visibly clear of the edge.
-    var padL = 62, padR = 24, padT = 10, padB = 30;
+    var padL = 62, padR = ENH.ta ? (cssW < 340 ? 64 : 78) : 24, padT = 10, padB = 30;
     var plotW = cssW - padL - padR, plotH = cssH - padT - padB - (volH ? volH + 8 : 0) - (rsiH ? rsiH + 8 : 0);
     // Right-edge price labels (MA end tag, trendline ends, baseline)
     // clamp to the bottom of the PRICE plot, not the canvas — the
@@ -2086,13 +2163,17 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // state.taDrawn is null when Trendlines is off or there is no TA
     // entry for this symbol.
     state.taDrawn = null;
+    var srItems = [];
     if (ta) {
       var drawnSloped = [], drawnLevels = [];
       ta.levels.forEach(function (lv) {
         if (typeof lv.price !== 'number' || !isFinite(lv.price)) return;
         drawnLevels.push({ price: lv.price, type: lv.type });
         var col = lv.type === 'support' ? '#22c55e' : '#ef4444';
-        enhHLine(ctx, y(lv.price), padL, cssW, padR, col, [6, 4], fmt(lv.price), col, enhLabelYs, labelMaxY);
+        ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(padL, y(lv.price)); ctx.lineTo(cssW - padR, y(lv.price)); ctx.stroke(); ctx.restore();
+        var lvExact = (lv.type === 'support' ? 'S ' : 'R ') + fmt(lv.price);
+        srItems.push({ y: y(lv.price), price: lv.price, kind: lv.type, col: col, exact: lvExact, short: (lv.type === 'support' ? 'S ' : 'R ') + srShort(lv.price, fmt(lv.price)) });
       });
       ta.sloped.forEach(function (ln) {
         var col = ln.type === 'support' ? '#22c55e' : '#ef4444';
@@ -2117,11 +2198,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         ctx.setLineDash([]);
         var endV = taSlopedValue(ln, viewStart + n - 1);
         if (endV != null && isFinite(endV)) {
-          ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
-          var lab = fmt(endV);
-          var tw = ctx.measureText(lab).width, bx = Math.max(padL + 4, cssW - padR - tw - 10), by = y(endV) - 8; /* item 8 */
-          if (by < 14) by = y(endV) + 16;
-          queueRightTag(ctx, { want: by, x: bx, w: tw, text: lab, color: col, bg: psC('#0b1226', '#f1f5f9'), font: 'bold 11px -apple-system, system-ui, sans-serif', boxTop: 11, boxH: 16 });
+          var slExact = (ln.type === 'support' ? 'S ' : 'R ') + fmt(endV);
+          srItems.push({ y: y(endV), price: endV, kind: ln.type, col: col, exact: slExact, short: (ln.type === 'support' ? 'S ' : 'R ') + srShort(endV, fmt(endV)) });
         }
         ctx.restore();
         drawnSloped.push({ type: ln.type, points: pts, endValue: (endV != null && isFinite(endV)) ? endV : null, anchor: Array.isArray(ln.anchor) ? ln.anchor.slice() : null });
@@ -2331,6 +2409,15 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // Desk fix A: lay out and paint every queued right-edge tag (MA end
     // tags, level/sloped trendline ends, baseline) in one pass.
     enhLabelYs = flushRightTags(ctx, 14, labelMaxY);
+    if (srItems.length && state.taDrawn) {
+      var srRes = drawSrLabels(ctx, srItems, cssW - padR, padR, padT, padT + plotH, dw.length ? dw[dw.length - 1].close : NaN);
+      state.taDrawn.labels = srRes.labels;
+      state.taDrawn.srExpanded = srRes.expanded;
+      state.taDrawn.srFar = srRes.far;
+      state.taDrawn.gutterX = srRes.gutterX;
+      state.taDrawn.gutterW = srRes.gutterW;
+      state.taDrawn.srChip = srRes.chip;
+    }
     // The baseline label is drawn after the TA block, so refresh the
     // hook's label list with it included (the test asserts spacing).
     if (state.taDrawn) state.taDrawn.labelYs = enhLabelYs.slice();
@@ -2438,7 +2525,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       }
     }
     state.viewWeeks = dw; state.viewStart = viewStart;
-    canvas._plot = { padL: padL, slot: slot, n: n, padT: padT, plotH: plotH, lo: lo, hi: hi };
+    canvas._plot = { padL: padL, padR: padR, cssW: cssW, slot: slot, n: n, padT: padT, plotH: plotH, lo: lo, hi: hi };
     if (prog < 1 && !reducedM) requestAnimationFrame(function () { draw(); });
   }
 
@@ -2448,6 +2535,11 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (state.infoOpen) { hideInfo(); return; }
     var rect = canvas.getBoundingClientRect();
     var tapX = e.clientX - rect.left;
+    if (ENH.ta && canvas._plot.cssW && canvas._plot.padR > 24 && tapX > canvas._plot.cssW - canvas._plot.padR) {
+      if (!isScrub) { if (srExpanded) { srExpanded = false; srHover = false; srHoverSuppress = true; } else srExpanded = true; draw(); }
+      return;
+    }
+    if (!isScrub && srExpanded) srExpanded = false;
     var x = tapX - canvas._plot.padL;
     var idx = Math.floor(x / canvas._plot.slot);
     var vw = state.viewWeeks || state.weeks;
@@ -2668,6 +2760,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       // candle by candle. Small movements (<= SCRUB_PX) do not move the
       // selection, so a tap is not mistaken for a scrub.
       canvas.addEventListener('pointerleave', function () {
+        srHover = false; srHoverSuppress = false;
         if (state.hoverPrice != null) { state.hoverPrice = null; draw(); }
       });
       canvas.addEventListener('pointermove', function (e) {
@@ -2675,8 +2768,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         if (e.pointerType === 'mouse' && canvas._plot && canvas._plot.plotH) {
           var rectH = canvas.getBoundingClientRect();
           var hyPx = e.clientY - rectH.top;
+          var hxPx = e.clientX - rectH.left;
           var pl = canvas._plot;
-          if (hyPx >= pl.padT && hyPx <= pl.padT + pl.plotH) {
+          var inSrGutter = !!(ENH.ta && pl.cssW && pl.padR > 24 && hxPx > pl.cssW - pl.padR && hyPx >= pl.padT && hyPx <= pl.padT + pl.plotH);
+          if (!inSrGutter) srHoverSuppress = false;
+          srHover = inSrGutter && !srHoverSuppress;
+          if (!srHover && hyPx >= pl.padT && hyPx <= pl.padT + pl.plotH) {
             state.hoverPrice = pl.hi - (hyPx - pl.padT) / pl.plotH * (pl.hi - pl.lo);
           } else state.hoverPrice = null;
           draw();
@@ -2712,6 +2809,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         }
         if (k === 'ma') syncMAUI();
         if (k === 'ta' && ENH.ta) fetchTaLines(); // skipped on open while off; cached per load after first fetch
+        if (k === 'ta' && !ENH.ta) { srExpanded = false; srHover = false; }
         draw();
       });
     });

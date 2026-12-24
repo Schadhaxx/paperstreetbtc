@@ -29,6 +29,11 @@ var PL_TAP_USD=null; /* tapped price in USD, null = none */
 var PL_LAST=null; /* last drawn marker {visible,y,price,labelY,text,source} (test hook) */
 var PL_TOL=8; /* second tap within this many px of the tapped line clears it */
 var CAND_AXIS=null; /* candle axis geometry {lo,hi,log:false,T,ih,L,iw,sx:false,liveTag} */
+function tlRightPad(W){
+  try{if(window.__BTTA&&window.__BTTA.tlGutter)return window.__BTTA.tlGutter(W);}catch(e){}
+  try{var o=JSON.parse(window.localStorage.getItem('ps-ta-v1')||'null');if(o&&o.tl)return W&&W<340?64:78;}catch(e){}
+  return 12;
+}
 function plGeomOk(g){return !!g&&isFinite(g.lo)&&isFinite(g.hi)&&g.hi>g.lo&&isFinite(g.T)&&g.ih>0;}
 function plPriceAtY(g,y){
   if(!plGeomOk(g)||!isFinite(y)||y<g.T||y>g.T+g.ih)return null;
@@ -747,7 +752,7 @@ function drawCandles1D(candles,label,per){
      pad (and an overlay expansion) could push lo negative on long
      ranges (10Y monthly read $-17,147). */
   if(lo<0)lo=0;
-  var R=12,T=18,B=44,ih=H-T-B;
+  var R=tlRightPad(W),T=18,B=44,ih=H-T-B;
   /* Follow-ups (28 Nov 2026): nice y-ticks like the line views
      (nativeNiceTicks) instead of the 0/33/66/100% fractions, which
      printed odd steps ($84,033 / $73,469 / $63,216 / $52,963). Same
@@ -1185,7 +1190,7 @@ function drawCandlesRange(){
   /* Item 2: the left margin is re-measured from the nice-tick labels below
      (same rule as the daily line view), never less than 62px — see the
      re-measure after the ticks block. */
-  var R=12;
+  var R=tlRightPad(W);
   var iw=W-L-R,ih=H-T-B;
   /* Follow-ups (28 Nov 2026): nice y-ticks like the line views — see
      drawCandles1D. */
@@ -2418,7 +2423,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta23');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta29');
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta30');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
@@ -3070,7 +3075,7 @@ function draw1DNative(pts,cmp){
        Job 12 headroom rule below is narrower: it only steps the axis
        out by one nice tick when a drawn extreme sits within half a
        tick of the edge, so a 1D peak never flattens against the top. */
-    var R=12,T=18,B=44,ih=H-T-B;
+    var R=tlRightPad(W),T=18,B=44,ih=H-T-B;
     var ticks=nativeNiceTicks(lo,hi,ih);
     var _hr=nativeHeadroomTicks(ticks,lo,hi);if(_hr)ticks=_hr.ticks;
     /* Must-fix (27 Nov 2026): a price axis never goes below $0. A
@@ -3339,7 +3344,7 @@ function drawDailyNative(d,cmp){
       for(var _si=0;_si<n;_si++){if(d[_si][0]>=maLastMon){maSplit=_si;break;}}
     }
     if(!(hi>lo)){lo=(lo===Infinity?0:lo);hi=lo+1;}
-    var R=12,T=18,B=44,ih=H-T-B;
+    var R=tlRightPad(W),T=18,B=44,ih=H-T-B;
     var Y,yTicks=[];
     if(LOG){
       /* Log scale: Chart.js extends the axis to the first/last ticks of
