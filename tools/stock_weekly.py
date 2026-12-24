@@ -175,6 +175,8 @@ def envelope_violation(o, h, l, c):
     """How far the (rounded) envelope misses open/close; 0 = consistent."""
     return max(l - min(o, c), max(o, c) - h, 0.0)
 
+FALLBACKS = []
+
 def repair_envelope(sym, day, o, h, l, c):
     """Repair a rounded bar's envelope; return (high, low).
 
@@ -191,6 +193,7 @@ def repair_envelope(sym, day, o, h, l, c):
         raise RuntimeError(f'{sym}: OHLC inconsistent on {day}: o={o} h={h} l={l} c={c} '
                            f'(inconsistency {v:g} exceeds the {REPAIR_MAX_FRAC:.0%} envelope-repair bound)')
     nh, nl = max(h, o, c), min(l, o, c)
+    FALLBACKS.append(sym)
     print(f'FALLBACK {sym}: {day} daily bar envelope repaired '
           f'(Yahoo o={o} h={h} l={l} c={c} -> h={nh} l={nl}; '
           f'inconsistency {v:g}, {v / c:.3%} of close, within the {REPAIR_MAX_FRAC:.0%} bound)')
@@ -204,7 +207,8 @@ def resolve_null_skips(sym, null_days, bars, repair_from):
         if not valid or day > valid[-1]:
             raise RuntimeError(f'{sym}: null OHLC on {day} — refusing to skip or fill')
     for day in null_days:
-        suffix = '; weekly open shifts to the first valid bar' if day == repair_from else ''
+        FALLBACKS.append(sym)
+        suffix = '; weekly open shifts to the first valid bar' if day < valid[0] else ''
         print(f'FALLBACK {sym}: {day} null OHLC bar skipped; '
               f'weekly candle aggregated from the remaining current-week bars{suffix}')
 

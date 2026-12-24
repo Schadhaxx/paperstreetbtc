@@ -951,6 +951,7 @@ def load_fixture(path, now=None):
     return fx, out
 
 def main(argv):
+    SW.FALLBACKS.clear()
     out_dir, now, check_only, only, fixture, gate = 'assets/data', None, False, None, None, False
     live_json = validate_live = None
     i = 0
@@ -1116,6 +1117,9 @@ def main(argv):
         stale = ', '.join(failed_names)
         print(f'::warning::desk-intraday: {len(failed_names)} symbol(s) failed and kept their last good file (stale): {stale}')
         print(f'desk-intraday: stale symbols (kept last good file): {stale}', file=sys.stderr)
+    if SW.FALLBACKS:
+        fb_syms = ', '.join(dict.fromkeys(SW.FALLBACKS))
+        print(f'::warning::desk-intraday: {len(SW.FALLBACKS)} fallback(s) used ({fb_syms}) — see FALLBACK lines above')
     if aborted_429:
         print('desk-intraday: run aborted on consecutive Yahoo 429s — no further symbols fetched', file=sys.stderr)
         if never_tried:

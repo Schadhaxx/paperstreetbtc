@@ -1123,6 +1123,7 @@ try:
     code, out, err = run_cli(['--fixture', fxp, '--out-dir', td, '--symbol', 'TSLA'])
     chk('(s1) bracketed null Tuesday: exit 0', code == 0, f'code={code} out={out} err={err}')
     chk('(s1) FALLBACK line names symbol and date', 'FALLBACK TSLA: 2026-01-13 null OHLC bar skipped' in out, out)
+    chk('(s1) run emits one ::warning:: fallback summary line', out.count('::warning::desk-intraday:') == 1 and '1 fallback(s) used (TSLA)' in out, out)
     new = json.load(open(p)); w = new['weeks'][1]
     chk('(s1) candle aggregates remaining bars', (w['open'], w['high'], w['low'], w['close'], w['days'], w['volume']) == (453.0, 458.0, 451.0, 457.0, 3, 3500), w)
     chk('(s1) past week byte-identical', json.dumps(new['weeks'][0], sort_keys=True) == json.dumps(past, sort_keys=True), new['weeks'][0])
@@ -1144,6 +1145,12 @@ monday_null = [bar('2026-01-12', None, None, None, None)] + WEEK_BARS[1:3]
 candle = D.candle_for_week(bars, mon, vols)
 chk('(s3) Monday null logs open shift distinctly', 'FALLBACK TSLA: 2026-01-12' in out and 'weekly open shifts to the first valid bar' in out, out)
 chk('(s3) Monday null candle opens on Tuesday', (candle['open'], candle['days']) == (454.0, 2), candle)
+
+holiday_tue_null = [bar('2026-01-13', None, None, None, None), WEEK_BARS[2]]
+(bars, vols), out = capture(lambda: D.bars_from_fixture_rows('TSLA', holiday_tue_null, 2, repair_from=mon))
+candle = D.candle_for_week(bars, mon, vols)
+chk('(s3b) post-holiday Tuesday null logs open shift distinctly', 'FALLBACK TSLA: 2026-01-13' in out and 'weekly open shifts to the first valid bar' in out, out)
+chk('(s3b) post-holiday Tuesday null candle opens on Wednesday', (candle['open'], candle['days']) == (455.0, 1), candle)
 
 strict_cases = [
     ('stock historical null', lambda: SW.bars_from_yahoo_payload('TSLA', stock_payload([bar('2026-01-07', None, None, None, None)] + WEEK_BARS), repair_from=mon)),
