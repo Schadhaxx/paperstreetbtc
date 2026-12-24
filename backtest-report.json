@@ -11,24 +11,24 @@
   "berkshire": {
    "bought": [],
    "contributed": 0,
-   "final": 80987.74,
-   "gain": -19012.26,
+   "final": 80985.75,
+   "gain": -19014.25,
    "gain_pct": -19.01,
    "skipped": []
   },
   "hf": {
    "bought": [],
    "contributed": 0,
-   "final": 54362.18,
-   "gain": -45637.82,
+   "final": 54359.59,
+   "gain": -45640.41,
    "gain_pct": -45.64,
    "skipped": []
   },
   "hodlr": {
    "bought": [],
    "contributed": 0,
-   "final": 56444.55,
-   "gain": -43555.45,
+   "final": 56441.23,
+   "gain": -43558.77,
    "gain_pct": -43.56,
    "skipped": []
   },
