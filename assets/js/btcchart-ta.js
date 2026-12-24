@@ -360,6 +360,35 @@ function tlLabel(line,chartTf){
   }
   return s+fmt(p);
 }
+
+function tlShortFmt(v){
+  var n=Number(v);
+  if(!isFinite(n))return '';
+  var a=Math.abs(n);
+  if(a>=1000000)return '$'+(n/1000000).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'M';
+  if(a>=10000)return '$'+(n/1000).toFixed(1)+'k';
+  if(a>=1000)return '$'+(n/1000).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'k';
+  return tlPlainFmt(n);
+}
+function tlShortLabel(line,chartTf){
+  var s='';
+  if(line.tf&&chartTf&&line.tf!==chartTf)s=line.tf+' ';
+  if(line.kind==='resistance')s+='R ';
+  else if(line.kind==='support')s+='S ';
+  if(line.extreme)s+=(line.kind==='support'?'low ':'high ');
+  var p=line.price;
+  if(line.type==='sloped'){p=line.edgePrice;if(!isFinite(Number(p)))return '';}
+  return s+tlShortFmt(p);
+}
+function tlNearestSr(items,livePrice){
+  var best={support:-1,resistance:-1};
+  (items||[]).forEach(function(it,i){
+    if(!it||(it.kind!=='support'&&it.kind!=='resistance')||!isFinite(it.price)||!isFinite(livePrice))return;
+    var b=best[it.kind];
+    if(b<0||Math.abs(it.price-livePrice)<Math.abs(items[b].price-livePrice))best[it.kind]=i;
+  });
+  return (items||[]).map(function(it,i){return i===best.support||i===best.resistance;});
+}
 function _tlTfLines(tf,timeframe,livePrice,slopedEdge){
   /* Shared per-timeframe selection core (rules 1, 3, 4). slopedEdge(sl)
      returns {edge:number, endpoints:?} or null to omit that sloped line.
@@ -509,19 +538,20 @@ function tlPlaceLabels(items,top,bottom){
   var placed=[];
   return items.map(function(it){
     if(!it||!isFinite(it.y)||it.y<top||it.y>bottom)return null;
-    var y0=Math.min(Math.max(it.y,top+8),bottom-8);
-    var blockers=(it.blockers||[]).concat(placed.map(function(y){return {y:y,h:16};}));
+    var hh=it.h||16;
+    var y0=Math.min(Math.max(it.y,top+hh/2),bottom-hh/2);
+    var blockers=(it.blockers||[]).concat(placed);
     var clash=function(yy){
       for(var k=0;k<blockers.length;k++){
         var b=blockers[k];
-        if(isFinite(b.y)&&Math.abs(yy-b.y)<(16+(b.h||16))/2+1)return true;
+        if(isFinite(b.y)&&Math.abs(yy-b.y)<(hh+(b.h||16))/2+1)return true;
       }
       return false;
     };
     for(var d=0;d<=maxDisp;d++){
       var yd=y0+d,yu=y0-d;
-      if(yd<=bottom-8&&!clash(yd)){placed.push(yd);return yd;}
-      if(d&&yu>=top+8&&!clash(yu)){placed.push(yu);return yu;}
+      if(yd<=bottom-hh/2&&!clash(yd)){placed.push({y:yd,h:hh});return yd;}
+      if(d&&yu>=top+hh/2&&!clash(yu)){placed.push({y:yu,h:hh});return yu;}
     }
     return null;
   });
@@ -554,7 +584,7 @@ function tlCapCandleLines(drawn,livePrice){
   }
   return {drawn:kept,omitted:omitted};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={sma:taSMA,ema:taEMA,bollinger:taBB,rsi:taRSI,tlValidate:tlValidate,tlTfOk:tlTfOk,tlIsStale:tlIsStale,tlChartTf:tlChartTf,tlSlopedPriceAt:tlSlopedPriceAt,tlCandleIndices:tlCandleIndices,tlSelectLines:tlSelectLines,tlSelectLinesForChart:tlSelectLinesForChart,tlLabel:tlLabel,tlPlaceLabels:tlPlaceLabels,tlCapCandleLines:tlCapCandleLines,tlStaleAfterMs:TL_STALE_MS,tlTimeMs:tlTimeMs,taGated:taGated,taMaGated:taMaGated,taIsLineView:taIsLineView,tlExpandLoHi:tlExpandLoHi,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,allowedSizes:allowedSizes,sizeLabel:sizeLabel};return;}
+if(typeof module!=='undefined'&&module.exports){module.exports={sma:taSMA,ema:taEMA,bollinger:taBB,rsi:taRSI,tlValidate:tlValidate,tlTfOk:tlTfOk,tlIsStale:tlIsStale,tlChartTf:tlChartTf,tlSlopedPriceAt:tlSlopedPriceAt,tlCandleIndices:tlCandleIndices,tlSelectLines:tlSelectLines,tlSelectLinesForChart:tlSelectLinesForChart,tlLabel:tlLabel,tlShortFmt:tlShortFmt,tlShortLabel:tlShortLabel,tlNearestSr:tlNearestSr,tlPlaceLabels:tlPlaceLabels,tlCapCandleLines:tlCapCandleLines,tlStaleAfterMs:TL_STALE_MS,tlTimeMs:tlTimeMs,taGated:taGated,taMaGated:taMaGated,taIsLineView:taIsLineView,tlExpandLoHi:tlExpandLoHi,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,allowedSizes:allowedSizes,sizeLabel:sizeLabel};return;}
 /* ---------- Stage 2: overlay drawing (browser only) ---------- */
 function fmtP(v){try{return (window.__BTCP&&window.__BTCP.fmt)?window.__BTCP.fmt(v):('$'+Math.round(v).toLocaleString('en-US'));}catch(e){return '$'+Math.round(v);}}
 function psC2(d,l){try{return window.psC?window.psC(d,l):d;}catch(e){return d;}}
@@ -884,35 +914,121 @@ function tlDrawSloped(ctx,g,ln,tf){
   ctx.stroke();
   return g.yFor(ln.edgePrice);
 }
+var tlExpanded=false,tlHover=false,tlHoverSuppress=false;
+function tlGutter(W){
+  if(!S.tl||isCmp()||!tlChartTf(viewState()))return 12;
+  return W&&W<340?64:78;
+}
 function tlDrawLabels(ctx,g,labels,liveClose){
-  /* Right-edge labels, one per drawn line, stacked clear of each other,
-     the live price, the LIVE pill/word, the panel's right-edge tags and
-     the MA tags (Dwight items 5/6, 17 Dec 2026 — see tlPlaceLabels).
-     Skipped when the line's y is off the plot or no clear spot exists
-     within the displacement cap; the line itself still draws. Placed
-     rects publish to __TA_TL_LABELS for the overlap tests. */
   var T=g.pad.t,B=g.pad.t+g.plotH;
+  var gutterX=g.pad.l+g.plotW;
+  var avail=Math.max(0,(g.W||gutterX+(g.pad.r||12))-gutterX);
+  var expanded=tlExpanded||tlHover;
   var items=labels.filter(function(lb){return lb.y!=null&&isFinite(lb.y)&&lb.y>=T&&lb.y<=B;});
-  items.sort(function(a,b){return a.y-b.y;});
-  ctx.font='11px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
-  var placedY=tlPlaceLabels(items.map(function(lb){
-    var w=ctx.measureText(lb.text).width+12;
-    lb.w=w;lb.x=g.pad.l+g.plotW-4-w;lb.idealY=lb.y;
-    return {y:lb.y,blockers:rightEdgeBlockers(g,lb.x,lb.x+w,liveClose).concat(maTagBlockers)};
+  var far=items.filter(function(lb){return !lb.nearest;});
+  var visible=expanded?items.slice():items.filter(function(lb){return lb.nearest;});
+  visible.sort(function(a,b){
+    if(!!a.nearest!==!!b.nearest)return a.nearest?-1:1;
+    return Math.abs(a.price-liveClose)-Math.abs(b.price-liveClose);
+  });
+  var chip=null;
+  if(far.length||expanded)chip={x:gutterX+Math.max(2,avail-32),y:T+2,w:30,h:14,text:expanded?'\u00d7':'+'+far.length};
+  var pillW=Math.max(24,avail-5);
+  visible.forEach(function(lb){
+    lb.idealY=lb.y;
+    lb.display=expanded?lb.exact:lb.text;
+    lb.lines=[lb.display];
+    ctx.font='11px Inter, sans-serif';
+    if(ctx.measureText(lb.display).width>pillW-8){
+      var cut=lb.display.lastIndexOf(' $');
+      if(cut>0)lb.lines=[lb.display.slice(0,cut),lb.display.slice(cut+1)];
+    }
+    lb.h=lb.lines.length>1?26:16;
+    lb.w=pillW;lb.x=gutterX+2;
+    var widest=0;
+    lb.lines.forEach(function(t){widest=Math.max(widest,ctx.measureText(t).width);});
+    lb.fs=widest>pillW-8?Math.max(8.5,11*(pillW-8)/widest):11;
+  });
+  var placedY=tlPlaceLabels(visible.map(function(lb){
+    var blockers=rightEdgeBlockers(g,lb.x,lb.x+lb.w,liveClose);
+    if(chip)blockers.push({y:chip.y+chip.h/2,h:chip.h});
+    return {y:lb.y,h:lb.h,blockers:blockers};
   }),T,B);
   var drawn=[];
-  items.forEach(function(lb,i){
+  visible.forEach(function(lb,i){
     var y=placedY[i];
     if(y==null)return;
-    lb.y=y;
     ctx.fillStyle=psC2('rgba(2,6,23,.9)','rgba(255,255,255,.94)');
-    ctx.fillRect(lb.x,y-8,lb.w,16);
+    ctx.fillRect(lb.x,y-lb.h/2,lb.w,lb.h);
     ctx.fillStyle=lb.col;
-    ctx.fillText(lb.text,g.pad.l+g.plotW-6,y);
-    drawn.push({text:lb.text,x:lb.x,y:y-8,w:lb.w,h:16,idealY:lb.idealY});
+    ctx.font=lb.fs+'px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
+    lb.lines.forEach(function(t,j){
+      ctx.fillText(t,lb.x+lb.w-4,y+(lb.lines.length>1?(j===0?-6:6):0));
+    });
+    drawn.push({text:lb.display,short:lb.text,exact:lb.exact,kind:lb.kind,nearest:!!lb.nearest,price:lb.price,x:lb.x,y:y-lb.h/2,w:lb.w,h:lb.h,idealY:lb.idealY,gutterX:gutterX,expanded:expanded});
   });
-  try{window.__TA_TL_LABELS=drawn;}catch(e){}
+  if(!expanded)far.forEach(function(lb){
+    ctx.strokeStyle=lb.col;ctx.lineWidth=2;ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(gutterX+2,lb.y);ctx.lineTo(gutterX+9,lb.y);ctx.stroke();
+  });
+  if(chip){
+    ctx.fillStyle=psC2('rgba(2,6,23,.9)','rgba(255,255,255,.94)');
+    ctx.fillRect(chip.x,chip.y,chip.w,chip.h);
+    ctx.strokeStyle=psC2('rgba(148,163,184,.7)','rgba(100,116,139,.7)');ctx.lineWidth=1;
+    ctx.strokeRect(chip.x+.5,chip.y+.5,chip.w-1,chip.h-1);
+    ctx.fillStyle=psC2('#cbd5e1','#334155');
+    ctx.font='10px Inter, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(chip.text,chip.x+chip.w/2,chip.y+chip.h/2+.5);
+  }
+  try{window.__TA_TL_LABELS=drawn;window.__TA_TL_GUTTER={x:gutterX,w:avail,expanded:expanded,far:far.length,chip:chip};}catch(e){}
   return drawn;
+}
+function bindTlGutter(c){
+  if(!c||c._tlGutterBound)return;
+  c._tlGutterBound=true;
+  var down=null,lastAct=0;
+  function pos(e){
+    var r=c.getBoundingClientRect();
+    var cx=e.clientX!=null?e.clientX:(e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientX:null);
+    var cy=e.clientY!=null?e.clientY:(e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:null);
+    if(cx==null||cy==null)return null;
+    return {x:cx-r.left,y:cy-r.top};
+  }
+  function zone(pt){
+    if(!pt||!S.tl||isCmp())return null;
+    var g=null;try{g=API.geom?API.geom():null;}catch(e){}
+    if(!g||!g.pad)return null;
+    if(pt.y<g.pad.t||pt.y>g.pad.t+g.plotH)return null;
+    return pt.x>g.pad.l+g.plotW?'gutter':(pt.x>=g.pad.l?'plot':null);
+  }
+  function redraw(){if(API.draw)API.draw();}
+  function act(z){
+    var now=Date.now();
+    if(now-lastAct<600)return;
+    if(z==='gutter'){if(tlExpanded){tlExpanded=false;tlHover=false;tlHoverSuppress=true;}else tlExpanded=true;lastAct=now;redraw();}
+    else if(z==='plot'&&tlExpanded){tlExpanded=false;lastAct=now;redraw();}
+  }
+  c.addEventListener('pointermove',function(e){
+    if(e.pointerType!=='mouse')return;
+    var inG=zone(pos(e))==='gutter';
+    if(!inG)tlHoverSuppress=false;
+    var hov=inG&&!tlHoverSuppress;
+    if(hov!==tlHover){tlHover=hov;if(S.tl)redraw();}
+  });
+  c.addEventListener('pointerleave',function(){
+    tlHoverSuppress=false;
+    if(tlHover){tlHover=false;if(S.tl)redraw();}
+  });
+  c.addEventListener('pointerdown',function(e){down=zone(pos(e));});
+  c.addEventListener('touchstart',function(e){
+    var t=e.touches&&e.touches[0];
+    down=t?zone(pos({clientX:t.clientX,clientY:t.clientY})):null;
+  },{passive:true});
+  c.addEventListener('pointerup',function(){act(down);down=null;});
+  c.addEventListener('pointercancel',function(){act(down);down=null;});
+  c.addEventListener('touchend',function(){act(down);down=null;},{passive:true});
+  c.addEventListener('touchcancel',function(){act(down);down=null;},{passive:true});
+  c.addEventListener('click',function(e){act(zone(pos(e)));});
 }
 function tlExpandLoHi(drawn,lo,hi){
   /* Job 1 (Line-view trendlines): pure helper — the expanded y-range
@@ -1006,7 +1122,7 @@ function tlDrawLines(g){
      no lines. */
   var res={tf:null,liveClose:null,status:'off',lines:[],omitted:[],fileOk:false,stale:false,freshTfs:[],perTf:{}};
   tlLast=res;
-  if(!S.tl){tlSetStatus('off');return res;}
+  if(!S.tl){tlExpanded=false;tlHover=false;tlSetStatus('off');return res;}
   var st=null;
   try{st=API.state();}catch(e){}
   var tf=tlChartTf(st);
@@ -1032,7 +1148,7 @@ function tlDrawLines(g){
     sel.omitted=sel.omitted.concat(capped.omitted);
     res.lines=sel.drawn;res.omitted=sel.omitted;
   }
-  sel.drawn.forEach(function(ln){ln.label=tlLabel(ln,tf);});
+  sel.drawn.forEach(function(ln){ln.label=tlLabel(ln,tf);ln.shortLabel=tlShortLabel(ln,tf);});
   sel.omitted.forEach(function(ln){if(ln.type==='level'||ln.type==='sloped')ln.label=tlLabel(ln,tf);});
   res.status='live';
   tlSetStatus('live');
@@ -1049,10 +1165,13 @@ function tlDrawLines(g){
     else y=tlDrawSloped(ctx,g,ln,ln.tf);
     /* An empty label (a sloped line whose edge isn't finite) draws no
        pill — the line itself still draws. */
-    if(y!=null&&ln.label)labels.push({y:y,text:ln.label,col:tlCol(ln.kind)});
+    if(y!=null&&ln.label)labels.push({y:y,text:ln.shortLabel||ln.label,exact:ln.label,kind:ln.kind,price:ln.type==='sloped'?ln.edgePrice:ln.price,col:tlCol(ln.kind)});
   });
   ctx.restore();
   repaintLiveChip(ctx,g);
+  var _near=tlNearestSr(labels,liveClose);
+  labels.forEach(function(lb,i){lb.nearest=_near[i];});
+  bindTlGutter(c);
   res.labels=tlDrawLabels(ctx,g,labels,liveClose);
   return res;
 }
@@ -1476,6 +1595,7 @@ function setToggle(key,val){
      Turning it off is always allowed (and Clear all bypasses this). */
   if(val&&taGated(key,viewState()))return;
   S[key]=!!val;
+  if(key==='tl'&&!val){tlExpanded=false;tlHover=false;}
   /* Job 5: no auto-selected MA. Turning the group on used to pre-select
      SMA 50, so a user batch-clicking the chips then toggled SMA 50 OFF
      (it was already on) and ended with it unselected. The set is now
@@ -1731,6 +1851,6 @@ window.__TA_TL_DEBUG=function(){
   }catch(e){return null;}
 };
 
-window.__BTTA={init:init,typeLabel:typeLabel,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange};
+window.__BTTA={init:init,typeLabel:typeLabel,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,tlGutter:tlGutter};
 if(API&&API.dlg)init(API);
 })();

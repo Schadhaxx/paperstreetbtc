@@ -122,7 +122,7 @@ def scenario(b, name, viewport, theme, max_disp):
        0 < len(m['drawn']) <= 3 and not any(l['broken'] for l in m['drawn'])
        and any('broken' in o for o in m['omitted']), str(m['drawn']) + str(m['omitted']))
     ok(f'{name}: labels carry R/S prefix',
-       bool(m['labels']) and all(re.match(r'^[RS] \$', l['text']) for l in m['labels']),
+       bool(m['labels']) and all(re.match(r'^(?:\d+[hd] )?[RS] (?:low |high )?\$', l['text']) for l in m['labels']),
        str(m['labels']))
     bad = []
     rects = [('tl:' + l['text'], l) for l in m['labels']] + \

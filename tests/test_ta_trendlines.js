@@ -327,5 +327,15 @@ chk('cap: sloped lines rank by edgePrice', (function(){
   return r.drawn.length===3&&r.drawn[0].edgePrice===61500;
 })());
 
+chk('short: $41.9k style', M.tlShortFmt(41900) === '$41.9k' && M.tlShortFmt(76300) === '$76.3k');
+chk('short: label keeps kind/tf, extreme shortened', M.tlShortLabel({kind:'support',price:57655,extreme:true,tf:'1d'},'1h') === '1d S low $57.7k');
+chk('short: sloped uses edgePrice, NaN hides', M.tlShortLabel({type:'sloped',kind:'resistance',edgePrice:75860,tf:'1h'},'1h') === 'R $75.9k' && M.tlShortLabel({type:'sloped',kind:'support',edgePrice:NaN},'1h') === '');
+chk('nearest: one support + one resistance nearest live', JSON.stringify(M.tlNearestSr([
+  {kind:'support',price:70000},{kind:'support',price:76000},{kind:'resistance',price:80000},{kind:'resistance',price:90000}],78000)) === '[false,true,true,false]');
+chk('place: two-line pill height respected', (function(){
+  var p=M.tlPlaceLabels([{y:100,h:26,blockers:[]},{y:105,h:16,blockers:[]}],18,318);
+  return Math.abs(p[0]-p[1])>=22;
+})());
+
 console.log('TA TRENDLINES:', fails ? 'FAIL (' + fails + '/' + n + ')' : 'PASS (' + n + ' checks)');
 process.exit(fails ? 1 : 0);

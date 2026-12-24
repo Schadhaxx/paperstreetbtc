@@ -120,7 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta29 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta29/.test(panel));
+chk('TA pin ta30 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta30/.test(panel));
 
 /* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
 chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));
@@ -147,9 +147,12 @@ chk('item 5: panel publishes LIVE pill/word + right-edge tag rects; TA stacks cl
   && /rightEdgeBlockers/.test(ta) && /__TA_TL_LABELS/.test(ta));
 chk('item 7: candle views cap trendlines via tlCapCandleLines',
   /g\.kind\.indexOf\('candles'\)===0/.test(ta) && /tlCapCandleLines\(sel\.drawn,liveClose\)/.test(ta));
-chk('item 8: Desk tags left-clamped at padL+4 (level, sloped, MA)',
-  (ind.match(/Math\.max\(padL \+ 4,/g) || []).length >= 3,
+chk('item 8: Desk MA/baseline tags left-clamped at padL+4; S/R labels in right gutter',
+  (ind.match(/Math\.max\(padL \+ 4,/g) || []).length >= 2
+  && /padR = ENH\.ta \?/.test(ind) && /drawSrLabels/.test(ind),
   (ind.match(/Math\.max\(padL \+ 4,/g) || []).length);
+chk('trendline labels: BTC gutter + nearest-only + expand hook',
+  /tlGutter/.test(ta) && /__TA_TL_GUTTER/.test(ta) && /tlNearestSr/.test(ta) && /tlRightPad/.test(panel));
 chk('item 9: candle header says open, line header says close, both 2 decimals',
   /\(open '\+fmt\(a0\)/.test(panel) && /\(close '\+pa\+/.test(panel)
   && /item 9: 2 decimals, same as the candle header/.test(panel));
