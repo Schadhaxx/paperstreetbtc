@@ -2760,8 +2760,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       // candle by candle. Small movements (<= SCRUB_PX) do not move the
       // selection, so a tap is not mistaken for a scrub.
       canvas.addEventListener('pointerleave', function () {
-        srHover = false; srHoverSuppress = false;
-        if (state.hoverPrice != null) { state.hoverPrice = null; draw(); }
+        var hadSr = srHover; srHover = false; srHoverSuppress = false;
+        if (state.hoverPrice != null || hadSr) { state.hoverPrice = null; draw(); }
       });
       canvas.addEventListener('pointermove', function (e) {
         // Hover price line (mouse only; touch keeps tap/scrub).
