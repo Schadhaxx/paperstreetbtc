@@ -55,7 +55,7 @@ function taDonchian(highs,lows,per){
   if(!(per>=1)||n<per)return {mid:mid,up:up,lo:lo};
   for(i=per-1;i<n;i++){
     var mx=-Infinity,mn=Infinity,ok=true;
-    for(j=i-per+1;j<=i;j++){if(!isFinite(highs[j])||!isFinite(lows[j])){ok=false;break;}if(highs[j]>mx)mx=highs[j];if(lows[j]<mn)mn=lows[j];}
+    for(j=i-per+1;j<=i;j++){if(!Number.isFinite(highs[j])||!Number.isFinite(lows[j])){ok=false;break;}if(highs[j]>mx)mx=highs[j];if(lows[j]<mn)mn=lows[j];}
     if(ok){up[i]=mx;lo[i]=mn;mid[i]=(mx+mn)/2;}
   }
   return {mid:mid,up:up,lo:lo};
@@ -618,7 +618,7 @@ function warmAsync(g){
      Until it lands, [] — draw from the valid point inside the window. */
   var key=g.kind;
   if(g.kind==='candles-1d')key=API.state().CT==='4h'?'candles-1d-4h':'candles-1d-1h';
-  else if(g.kind==='candles-range')key='candles-range-4h';
+  else if(g.kind==='candles-range')key='candles-range-4h|'+(API.state().rng||'');
   /* Re-ask while the cache is empty: a failed fetch must not leave
      warmCache stuck at []. The panel-side retry (10s after a failure)
      heals its own cache, but warmAsked used to block this module from
@@ -633,7 +633,7 @@ function warmAsync(g){
   if(!warmAsked[key]||!warmCache[key]||!warmCache[key].length){
     warmAsked[key]=true;
     var async=false;
-    try{API.warmFetch(key,function(c){warmCache[key]=c||[];if(c&&c.length&&API.draw&&async)API.draw();});}catch(e){}
+    try{API.warmFetch(key.split('|')[0],function(c){warmCache[key]=c||[];if(c&&c.length&&API.draw&&async)API.draw();});}catch(e){}
     async=true;
   }
   return warmCache[key]||[];
@@ -643,7 +643,7 @@ function warmHLFor(g,warm){
   try{
     var key=null;
     if(g.kind==='candles-1d')key=API.state().CT==='4h'?'candles-1d-4h':'candles-1d-1h';
-    else if(g.kind==='candles-range'&&API.state().RGGRAN==='4h')key='candles-range-4h';
+    else if(g.kind==='candles-range'&&API.state().RGGRAN==='4h')key='candles-range-4h|'+(API.state().rng||'');
     else if(g.kind==='1d-line')key='1d-line';
     if(!key){
       if(API.warmSyncHL){var v=API.warmSyncHL();if(v&&v.h&&v.h.length===warm.length)return v;}
@@ -651,7 +651,7 @@ function warmHLFor(g,warm){
     }
     if(!warmHLCache[key]||!warmHLCache[key].h.length){
       var async=false;
-      try{API.warmFetchHL(key,function(v){warmHLCache[key]=v||{h:[],l:[]};if(v&&v.h&&v.h.length&&API.draw&&async)API.draw();});}catch(e){}
+      try{API.warmFetchHL(key.split('|')[0],function(v){warmHLCache[key]=v||{h:[],l:[]};if(v&&v.h&&v.h.length&&API.draw&&async)API.draw();});}catch(e){}
       async=true;
     }
     var c=warmHLCache[key];
@@ -1091,13 +1091,13 @@ function tlExpandLoHi(drawn,lo,hi){
      squashed into a thin band. Lines beyond the bound stay clipped —
      they belong on wider views. Returns {lo,hi} or null if no change. */
   if(!Array.isArray(drawn)||!drawn.length)return null;
-  if(!isFinite(lo)||!isFinite(hi)||!(hi>lo))return null;
+  if(!Number.isFinite(lo)||!Number.isFinite(hi)||!(hi>lo))return null;
   var mn=Infinity,mx=-Infinity;
   drawn.forEach(function(ln){
     var p=ln&&ln.type==='sloped'?ln.edgePrice:ln&&ln.price;
-    if(isFinite(p)){if(p<mn)mn=p;if(p>mx)mx=p;}
+    if(Number.isFinite(p)){if(p<mn)mn=p;if(p>mx)mx=p;}
   });
-  if(!isFinite(mn)||!isFinite(mx))return null;
+  if(!Number.isFinite(mn)||!Number.isFinite(mx))return null;
   var span=hi-lo;
   var nlo=Math.min(lo,Math.max(mn,lo-span));
   var nhi=Math.max(hi,Math.min(mx,hi+span));
@@ -1117,7 +1117,7 @@ function tlExpandRange(st,livePrice,lastMs,lo,hi,times){
   if(!tlCache.data||!tlCache.ok)return null;
   var tf=tlChartTf(st);
   if(!tf)return null;
-  if(!isFinite(livePrice)||!isFinite(lastMs))return null;
+  if(!Number.isFinite(livePrice)||!Number.isFinite(lastMs))return null;
   var sel=tlSelectLinesForChart(tlCache.data,tf,livePrice,Date.now(),(times&&times.length)?times:lastMs);
   if(!sel.drawn||!sel.drawn.length)return null;
   return tlExpandLoHi(sel.drawn,lo,hi);
@@ -1144,34 +1144,34 @@ function ovExpandRange(st,kind,closes,lo,hi,highs,lows){
   if(!S||(!S.bb&&!S.ma&&!S.mab&&!S.dc))return null;
   if(isCmp())return null;
   if(!st||!Array.isArray(closes)||!closes.length)return null;
-  if(!isFinite(lo)||!isFinite(hi)||!(hi>lo))return null;
+  if(!Number.isFinite(lo)||!Number.isFinite(hi)||!(hi>lo))return null;
   var g={kind:kind,n:closes.length,closes:closes,highs:highs,lows:lows};
   var warm=warmFor(g);
   var vals=computeVals(g,warm,warmHLFor(g,warm));
   var prices=[];
   if(S.bb&&vals.bbUp&&vals.bbLo&&!taGated('bb',st)){
-    vals.bbUp.forEach(function(v){if(isFinite(v))prices.push({price:v});});
-    vals.bbLo.forEach(function(v){if(isFinite(v))prices.push({price:v});});
+    vals.bbUp.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
+    vals.bbLo.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
   }
   if(S.mab&&vals.mabUp&&vals.mabLo&&!taGated('mab',st)){
-    vals.mabUp.forEach(function(v){if(isFinite(v))prices.push({price:v});});
-    vals.mabLo.forEach(function(v){if(isFinite(v))prices.push({price:v});});
+    vals.mabUp.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
+    vals.mabLo.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
   }
   if(S.dc&&vals.dcUp&&vals.dcLo&&!taGated('dc',st)){
-    vals.dcUp.forEach(function(v){if(isFinite(v))prices.push({price:v});});
-    vals.dcLo.forEach(function(v){if(isFinite(v))prices.push({price:v});});
+    vals.dcUp.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
+    vals.dcLo.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
   }
   if(S.ma&&vals.mas)maOn().forEach(function(k){
     if(!vals.mas[k]||taMaGated(k,st))return;
-    vals.mas[k].forEach(function(v){if(isFinite(v))prices.push({price:v});});
+    vals.mas[k].forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
   });
   if(!prices.length)return null;
   /* Unbounded (see the docstring): the values are computed from the
      data, so a band that runs far outside the price range still widens
      the axis to include it. */
   var mn=Infinity,mx=-Infinity;
-  prices.forEach(function(p){if(isFinite(p.price)){if(p.price<mn)mn=p.price;if(p.price>mx)mx=p.price;}});
-  if(!isFinite(mn)||!isFinite(mx))return null;
+  prices.forEach(function(p){if(Number.isFinite(p.price)){if(p.price<mn)mn=p.price;if(p.price>mx)mx=p.price;}});
+  if(!Number.isFinite(mn)||!Number.isFinite(mx))return null;
   var nlo=Math.min(lo,mn),nhi=Math.max(hi,mx);
   if(nlo===lo&&nhi===hi)return null;
   return {lo:nlo,hi:nhi};
@@ -1657,6 +1657,8 @@ function openPanel(){
   else{placeFloat(taBtn,panelEl);
     if(dlg.classList.contains('bc-inline')&&window.innerWidth<=640){var bx=dlg.querySelector('.bc-box'),op=panelEl.offsetParent;
       if(bx&&op){panelEl.style.left='8px';panelEl.style.top=(bx.getBoundingClientRect().bottom-op.getBoundingClientRect().top+(op.scrollTop||0)+8)+'px';}}}
+  if(panelDocked()){try{panelEl.scrollIntoView({block:'start',behavior:'smooth'});}catch(e){panelEl.scrollIntoView();}}
+  else if(dlg.classList.contains('bc-inline')&&window.innerWidth<=640){panelEl.style.maxHeight='calc(100dvh - 24px)';panelEl.style.overflowY='auto';try{panelEl.scrollIntoView({block:'nearest'});}catch(e){}}
   var first=panelEl.querySelector('.ta-sw');
   if(first&&!panelDocked())first.focus();
 }

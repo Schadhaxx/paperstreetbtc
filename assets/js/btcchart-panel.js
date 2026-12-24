@@ -2338,12 +2338,18 @@ var TAW={},TAW_H1=null,TAW_H1_P=null,TAW_RETRIED={}; /* TAW_RETRIED: kinds that 
 function fetchHourlyWarm(){
   if(TAW_H1)return Promise.resolve(TAW_H1);
   if(TAW_H1_P)return TAW_H1_P;
-  /* 50 days of 1h bars (5 x 10-day windows, 240 bars each, under the
-     300-bar limit): enough for 200+ 4h warm-up closes even for the 1W 4h
-     view, whose visible window already covers the last 7 days. */
-  var now=Date.now(),parts=[],s=now-75*864e5;
-  while(s<now){var e=Math.min(now,s+10*864e5);parts.push(tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+new Date(s).toISOString()+'&end='+new Date(e).toISOString(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}));s=e;}
-  TAW_H1_P=Promise.all(parts).then(function(chunks){
+  var now=Date.now(),starts=[],s=now-75*864e5;
+  while(s<now){starts.push(s);s+=10*864e5;}
+  var chunk=function(st,att){
+    var e=Math.min(now,st+10*864e5);
+    return tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+new Date(st).toISOString()+'&end='+new Date(e).toISOString(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).catch(function(err){
+      if(att>=3)throw err;
+      return new Promise(function(res){setTimeout(res,500*att);}).then(function(){return chunk(st,att+1);});
+    });
+  };
+  var seq=Promise.resolve([]);
+  starts.forEach(function(st){seq=seq.then(function(acc){return chunk(st,1).then(function(j){acc.push(j);return new Promise(function(res){setTimeout(function(){res(acc);},150);});});});});
+  TAW_H1_P=seq.then(function(chunks){
     var all=[];
     chunks.forEach(function(j){if(Array.isArray(j))j.forEach(function(c){all.push({t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]});});});
     all=all.filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);});
@@ -2352,6 +2358,13 @@ function fetchHourlyWarm(){
   return TAW_H1_P;
 }
 function taWarmFetch(kind,cb){
+  if(kind==='candles-range-4h'){
+    fetchHourlyWarm().then(function(hourly){
+      var cut=(RGCAND&&RGCAND.length)?RGCAND[0].t:Date.now()-7*864e5;
+      cb(agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).map(function(b){return b.c;}).slice(-250));
+    }).catch(function(){cb([]);});
+    return;
+  }
   var e=TAW[kind];
   if(e&&e.done){cb(e.closes);return;}
   if(e){e.cbs.push(cb);return;}
@@ -2411,30 +2424,54 @@ function taWarmFetch(kind,cb){
 function taWarmSyncHL(){
   var closes=taWarmSync();
   if(!closes.length||rng==='1D')return {h:[],l:[]};
-  if(isCandleRng(rng)&&RGCT==='candles'&&RGGRAN!=='daily'&&RGCAND&&RGCAND.length){
-    var cut=RGCAND[0].t;
-    var daily=DATA.map(function(q){return {t:Date.parse(q[0]+'T00:00:00Z'),c:q[1]};}).filter(function(q){return q.t<cut;});
-    var flat=daily.map(function(q){return {t:q.t,o:q.c,h:q.c,l:q.c,c:q.c};});
-    var agg=aggDailyCandles(flat,RGGRAN).slice(-250);
-    if(agg.length===closes.length)return {h:agg.map(function(q){return q.h;}),l:agg.map(function(q){return q.l;})};
+  var src=(CBEXT&&CBEXT.length)?CBEXT:CBDAILY;
+  if(!src||!src.length)return {h:closes.slice(),l:closes.slice()};
+  var cut,gran='daily';
+  if(isCandleRng(rng)&&RGCT==='candles'){
+    if(RGGRAN==='4h'||!RGCAND||!RGCAND.length)return {h:closes.slice(),l:closes.slice()};
+    cut=RGCAND[0].t;gran=RGGRAN;
+  }else{
+    var s=series();if(!s.length)return {h:closes.slice(),l:closes.slice()};
+    cut=Date.parse(s[0][0]+'T00:00:00Z');
   }
-  return {h:closes.slice(),l:closes.slice()};
+  var bars=aggDailyCandles(src.filter(function(q){return q.t<cut;}),gran).slice(-250);
+  if(bars.length<19)return {h:closes.slice(),l:closes.slice()};
+  var h=bars.map(function(q){return q.h;}),l=bars.map(function(q){return q.l;});
+  if(h.length>closes.length){h=h.slice(-closes.length);l=l.slice(-closes.length);}
+  while(h.length<closes.length){h.unshift(closes[closes.length-h.length-1]);l.unshift(closes[closes.length-l.length-1]);}
+  return {h:h,l:l};
 }
 var TAW_HL={};
 function taWarmFetchHL(kind,cb){
+  if(kind==='candles-range-4h'){
+    fetchHourlyWarm().then(function(hourly){
+      var cut=(RGCAND&&RGCAND.length)?RGCAND[0].t:Date.now()-7*864e5;
+      var bars=agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).slice(-250);
+      cb({h:bars.map(function(b){return b.h;}),l:bars.map(function(b){return b.l;})});
+    }).catch(function(){cb({h:[],l:[]});});
+    return;
+  }
   var e=TAW_HL[kind];
   if(e&&e.done){cb(e.v);return;}
   if(e){e.cbs.push(cb);return;}
   e=TAW_HL[kind]={cbs:[cb]};
-  var finish=function(v){TAW_HL[kind]={done:true,v:v||{h:[],l:[]}};e.cbs.forEach(function(f){try{f(TAW_HL[kind].v);}catch(_){}});};
+  var finish=function(v){
+    if(!v||!v.h||!v.h.length){delete TAW_HL[kind];e.cbs.forEach(function(f){try{f({h:[],l:[]});}catch(_){}});return;}
+    TAW_HL[kind]={done:true,v:v};e.cbs.forEach(function(f){try{f(TAW_HL[kind].v);}catch(_){}});
+  };
   if(kind==='1d-line'){
-    taWarmFetch(kind,function(c){finish({h:(c||[]).slice(),l:(c||[]).slice()});});
+    var now=Date.now(),s=new Date(now-96*3600*1000).toISOString(),en=new Date(now-24*3600*1000).toISOString();
+    tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=900&start='+s+'&end='+en,{cache:'no-store'})
+      .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(function(j){
+        if(!Array.isArray(j))throw new Error('bad candles');
+        var pts=j.map(function(c){return {t:c[0]*1000,h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.h)&&isFinite(p.l);}).sort(function(a,b){return a.t-b.t;});
+        finish({h:pts.map(function(p){return p.h;}),l:pts.map(function(p){return p.l;})});
+      }).catch(function(){finish({h:[],l:[]});});
     return;
   }
   fetchHourlyWarm().then(function(hourly){
-    var cut;
-    if(kind==='candles-1d-1h'||kind==='candles-1d-4h')cut=Date.now()-24*3600*1000;
-    else cut=(RGCAND&&RGCAND.length)?RGCAND[0].t:Date.now()-7*864e5;
+    var cut=Date.now()-24*3600*1000;
     var bars;
     if(kind==='candles-1d-1h')bars=hourly.filter(function(b){return b.t+3600000<=cut;}).slice(-250);
     else bars=agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).slice(-250);
@@ -2457,8 +2494,8 @@ var taLoaded=false;
 function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
-    var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta23');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta31');
+    var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta24');document.head.appendChild(l);
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta32');
     s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);

@@ -27,5 +27,14 @@ chk('not gated 4H',!ta.taGated('mab',{rng:'1W',RGCT:'candles',RGGRAN:'4h'})&&!ta
 const src=fs.readFileSync(path.join(__dirname,'..','assets','js','btcchart-ta.js'),'utf8');
 chk('rows next to Bollinger, off default',src.includes("mab:false,dc:false")&&src.indexOf("swRow('bb'")<src.indexOf("swRow('mab'")&&src.indexOf("swRow('mab'")<src.indexOf("swRow('dc'")&&src.indexOf("swRow('dc'")<src.indexOf("swRow('ma'"));
 chk('no VWAP',!/vwap/i.test(src));
+
+chk('dc null high invalid',ta.donchian([null].concat(new Array(19).fill(100)),new Array(20).fill(90),20).up[19]===null);
+const panel=fs.readFileSync(path.join(__dirname,'..','assets','js','btcchart-panel.js'),'utf8');
+chk('ovExpandRange Number.isFinite',src.includes('Number.isFinite(v)')&&!/vals\.(bbUp|mabUp|dcUp)[^\n]*isFinite\(v\)/.test(src.replace(/Number\.isFinite/g,'')));
+chk('range-4h warm keyed by rng',src.includes("candles-range-4h|'+(API.state().rng"));
+chk('range-4h dynamic slice panel',panel.includes("if(kind==='candles-range-4h')")&&panel.includes('RGCAND[0].t'));
+chk('hourly warm sequential retry',panel.includes('chunk(st,att+1)')&&panel.includes('500*att'));
+chk('donchian warm real OHLC',panel.includes('CBEXT&&CBEXT.length')&&panel.includes('aggDailyCandles(src.filter'));
+chk('phone panel scrolls into view',src.includes('panelEl.scrollIntoView'));
 console.log(pass+' PASS, '+fail+' FAIL');
 process.exit(fail?1:0);
