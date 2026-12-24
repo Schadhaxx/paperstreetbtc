@@ -153,6 +153,8 @@ chk('item 8: Desk MA/baseline tags left-clamped at padL+4; S/R labels in right g
   (ind.match(/Math\.max\(padL \+ 4,/g) || []).length);
 chk('trendline labels: BTC gutter + nearest-only + expand hook',
   /tlGutter/.test(ta) && /__TA_TL_GUTTER/.test(ta) && /tlNearestSr/.test(ta) && /tlRightPad/.test(panel));
+chk('Desk gutter: pointerleave redraws when hover-expanded S/R labels were open',
+  /var hadSr = srHover; srHover = false; srHoverSuppress = false;\s*if \(state\.hoverPrice != null \|\| hadSr\) \{ state\.hoverPrice = null; draw\(\); \}/.test(ind));
 chk('item 9: candle header says open, line header says close, both 2 decimals',
   /\(open '\+fmt\(a0\)/.test(panel) && /\(close '\+pa\+/.test(panel)
   && /item 9: 2 decimals, same as the candle header/.test(panel));
