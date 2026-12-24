@@ -120,7 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta30 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta30/.test(panel));
+chk('TA pin ta31 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta31/.test(panel));
 
 /* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
 chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));
