@@ -88,5 +88,68 @@ chk('1M 4h window is 31 days, 1W keeps last 42',
   /cut4=Date\.now\(\)-31\*864e5/.test(panel) && /cand4=cand4\.slice\(-42\)/.test(panel));
 chk('warm-up hourly fetch widened to 75 days for 1M 4h TA', /s=now-75\*864e5/.test(panel));
 
-console.log('BTC 4H FORMING TESTS', n, 'FAIL', f);
-process.exit(f ? 1 : 0);
+
+/* Stale-cache refresh (PR #125 must-fix, 23 Dec 2026): the real load4h runs in a
+   vm with a fake Coinbase, and drawRange's 4h refresh branch drives it. */
+const vm = require('vm');
+const load4hSrc = extractFn(panel, 'function load4h(days){');
+const rs = panel.indexOf("  if(RGGRAN==='4h'&&(rng==='1W'||rng==='1M')){");
+const re = panel.indexOf('    var cand4=CB4H.slice();', rs);
+const refreshSrc = rs >= 0 && re > rs ? panel.slice(rs, re) : '';
+chk('drawRange 4h refresh branch found', refreshSrc.length > 0);
+
+async function run4h(agedMs, endedBucket) {
+  let fetches = 0, draws = 0;
+  const realNow = Date.now;
+  const ctx = {
+    Promise, Error, Array, Math, Date, isFinite,
+    $: () => ({ textContent: '' }), dlg: { hidden: false }, rng: '1W', RGCT: 'candles', RGGRAN: '4h',
+    CB4H_ERR: false, CB4H_ERR_AT: 0,
+    clearCandState() {}, fallback() {},
+    mergeDailyCandles: (chunks) => chunks[0].slice().sort((a, b) => a.t - b.t),
+    agg4hFromHourly: (hourly) => {
+      const out = [];
+      for (let i = 0; i + 4 <= hourly.length; i += 4)
+        out.push({ t: hourly[i].t, end: hourly[i].t + 14400000, o: hourly[i].o, h: hourly[i].h, l: hourly[i].l, c: hourly[i + 3].c });
+      if (!endedBucket && out.length) out[out.length - 1].end = Date.now() + 3600000;
+      if (endedBucket) out.forEach(b => { b.end = Math.min(b.end, Date.now() - 1000); });
+      return out;
+    },
+    tf8: (u) => {
+      fetches++;
+      const end = Math.floor(new URL(u).searchParams.get('end') ? new Date(new URL(u).searchParams.get('end')).getTime() / 1000 : 0);
+      const start = Math.floor(new Date(new URL(u).searchParams.get('start')).getTime() / 1000);
+      const rows = [];
+      for (let t = Math.ceil(start / 3600) * 3600; t < end; t += 3600) rows.push([t, 1, 2, 1, 1.5, 1]);
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(rows) });
+    },
+  };
+  vm.createContext(ctx);
+  vm.runInContext('var CB4H=null,CB4H_AT=0,CB4H_DAYS=0,CB4H_P=null,CB4H_P_DAYS=0;\n' + load4hSrc +
+    '\nfunction draw(){if(++draws>50)return;drawRange();}\nvar draws=0;\nfunction drawRange(){' + refreshSrc + '\n  }\n}\nthis.api={load4h,draw,get draws(){return draws;},get CB4H_AT(){return CB4H_AT;}};', ctx);
+  await ctx.api.load4h(8);
+  const first = fetches;
+  const loadedAt = ctx.api.CB4H_AT;
+  Date.now = () => realNow() + agedMs;
+  try {
+    ctx.api.draw();
+    for (let i = 0; i < 200; i++) await Promise.resolve();
+    await new Promise(r => setImmediate(r));
+    for (let i = 0; i < 200; i++) await Promise.resolve();
+  } finally { Date.now = realNow; }
+  return { first, refetch: fetches - first, draws: ctx.api.draws, refreshed: ctx.api.CB4H_AT > loadedAt };
+}
+
+(async () => {
+  const fresh = await run4h(60000, false);
+  chk('fresh 4h cache (<5 min): draw does not refetch', fresh.refetch === 0, fresh);
+  const aged = await run4h(6 * 60000, false);
+  chk('4h cache older than 5 min: load4h refetches', aged.refetch > 0 && aged.refreshed, aged);
+  chk('4h cache older than 5 min: no redraw loop', aged.draws <= 3, aged);
+  const closed = await run4h(2 * 60000, true);
+  chk('last 4h bucket closed and cache older than 90s: load4h refetches', closed.refetch > 0 && closed.refreshed, closed);
+  chk('last 4h bucket closed: no redraw loop', closed.draws <= 3, closed);
+
+  console.log('BTC 4H FORMING TESTS', n, 'FAIL', f);
+  process.exit(f ? 1 : 0);
+})();
