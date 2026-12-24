@@ -80,11 +80,11 @@
     },
     {
       "baseClose": null,
-      "dayChange": -0.13,
-      "dayChangePct": -0.12,
+      "dayChange": -0.05,
+      "dayChangePct": -0.05,
       "name": "US Dollar Index (DXY)",
-      "prevClose": 106.29,
-      "price": 106.16,
+      "prevClose": 106.16,
+      "price": 106.11,
       "symbol": "DXY",
       "unit": "points",
       "ytdPct": null
@@ -139,11 +139,11 @@
     },
     {
       "baseClose": 285.41,
-      "dayChange": -26.09,
+      "dayChange": -26.08,
       "dayChangePct": -3.26,
       "name": "Micron Technology",
       "prevClose": 800.0,
-      "price": 773.91,
+      "price": 773.92,
       "symbol": "MU",
       "ytdPct": 171.16,
       "ytdBasis": "ytd"
@@ -270,6 +270,6 @@
       "ytdBasis": "ytd"
     }
   ],
-  "sources": "22 Dec 2026 closes (latest completed session; prev close 21 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes are the tile-YTD bases rolled by the nightly pack step (the prior year-end close, or the listing close for a symbol listed after it). Regenerated 22 Dec 2026 by the recap job (was 21 Dec 2026 closes).",
-  "version": 39
+  "sources": "22 Dec 2026 closes (latest completed session; prev close 21 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes are the tile-YTD bases rolled by the nightly pack step (the prior year-end close, or the listing close for a symbol listed after it). Regenerated 22 Dec 2026 by the recap job (was 22 Dec 2026 closes).",
+  "version": 40
 }
