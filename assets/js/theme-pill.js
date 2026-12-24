@@ -48,7 +48,7 @@
       var hide=false;
       if(small&&getComputedStyle(btn).position==='fixed'){
         var r=btn.getBoundingClientRect();
-        var els=document.querySelectorAll('.card,.cards,.pulse-card,.tile,table,.chart-card,details.more');
+        var els=document.querySelectorAll('.card,.cards,.pulse-card,.tile,table,.chart-card,details.more,.ta-panel');
         for(var i=0;i<els.length;i++){var q=els[i].getBoundingClientRect();
           if(q.width&&q.height&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top){hide=true;break;}}
       }
