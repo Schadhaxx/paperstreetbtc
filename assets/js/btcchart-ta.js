@@ -1643,7 +1643,7 @@ function syncTfSubs(){
   var ms=m&&m.closest('.ta-it')?m.closest('.ta-it').querySelector('small'):null;
   var ds=d&&d.closest('.ta-it')?d.closest('.ta-it').querySelector('small'):null;
   if(ms)ms.textContent='20 \u00b7 SMA \u00b15%'+(tf?' \u00b7 '+tf:'');
-  if(ds)ds.textContent='20 \u00b7 high / low'+(tf?' \u00b7 '+tf:'');
+  if(ds)ds.textContent='20 \u00b7 '+(taIsLineView(viewState())?'close':'high / low')+(tf?' \u00b7 '+tf:'');
 }
 function panelDocked(){return dlg&&!dlg.classList.contains('bc-inline')&&window.matchMedia('(max-width:640px),(orientation:landscape) and (max-height:500px)').matches;}
 function openPanel(){
@@ -1654,7 +1654,7 @@ function openPanel(){
   panelEl.hidden=false;panelOpen=true;
   taBtn.classList.add('open');taBtn.setAttribute('aria-expanded','true');
   if(panelDocked()){panelEl.style.left='';panelEl.style.top='';panelEl.style.maxHeight='';panelEl.style.overflowY='';}
-  else{placeFloat(taBtn,panelEl);
+  else{if(!(dlg.classList.contains('bc-inline')&&window.innerWidth<=640)){panelEl.style.maxHeight='';panelEl.style.overflowY='';}placeFloat(taBtn,panelEl);
     if(dlg.classList.contains('bc-inline')&&window.innerWidth<=640){var bx=dlg.querySelector('.bc-box'),op=panelEl.offsetParent;
       if(bx&&op){panelEl.style.left='8px';panelEl.style.top=(bx.getBoundingClientRect().bottom-op.getBoundingClientRect().top+(op.scrollTop||0)+8)+'px';}}}
   if(panelDocked()){try{panelEl.scrollIntoView({block:'start',behavior:'smooth'});}catch(e){panelEl.scrollIntoView();}}
