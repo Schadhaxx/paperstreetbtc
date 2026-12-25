@@ -42,11 +42,11 @@
    }
   ]
  },
- "generated": "2026-12-25T00:20:31Z",
+ "generated": "2026-12-25T00:30:41Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-24",
  "history_sessions": 248,
- "history_sha256": "d62a9cf612e0f49230ed39fe1876b7fbbacd507affa2fb5ac235cc8323e35dfe",
+ "history_sha256": "4a3adbf7bfb22786e87b2504403aaa93ab9f122a33e2752cbc6b6e5b4327785d",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
