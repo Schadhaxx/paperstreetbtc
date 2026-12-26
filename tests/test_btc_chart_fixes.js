@@ -120,7 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta34 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta34/.test(panel));
+chk('TA pin ta35 (TA chips+hover, no squeeze, 26 Dec 2026)', /btcchart-ta\.js\?v=ta35/.test(panel));
 /* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
 chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));
 chk('view memory: saveView persists rng/CT/RGCT/RGGRAN/last1DCT',
@@ -146,11 +146,11 @@ chk('item 5: panel publishes LIVE pill/word + right-edge tag rects; TA stacks cl
   && /rightEdgeBlockers/.test(ta) && /__TA_TL_LABELS/.test(ta));
 chk('item 7: candle views cap trendlines via tlCapCandleLines',
   /g\.kind\.indexOf\('candles'\)===0/.test(ta) && /tlCapCandleLines\(sel\.drawn,liveClose\)/.test(ta));
-chk('item 8: Desk MA/baseline tags left-clamped at padL+4; S/R labels in right gutter',
+chk('item 8: Desk MA/baseline tags left-clamped at padL+4; S/R chips below, no gutter squeeze',
   (ind.match(/Math\.max\(padL \+ 4,/g) || []).length >= 2
-  && /padR = ENH\.ta \?/.test(ind) && /drawSrLabels/.test(ind),
+  && /padR = 24/.test(ind) && /drawSrLabels/.test(ind) && /srSyncChips/.test(ind),
   (ind.match(/Math\.max\(padL \+ 4,/g) || []).length);
-chk('trendline labels: BTC gutter + nearest-only + expand hook',
+chk('trendline labels: BTC chips below + nearest-only + hover expand, no gutter',
   /tlGutter/.test(ta) && /__TA_TL_GUTTER/.test(ta) && /tlNearestSr/.test(ta) && /tlRightPad/.test(panel));
 chk('Desk gutter: pointerleave redraws when hover-expanded S/R labels were open',
   /var hadSr = srHover; srHover = false; srHoverSuppress = false;\s*if \(state\.hoverPrice != null \|\| hadSr\) \{ state\.hoverPrice = null; draw\(\); \}/.test(ind));
