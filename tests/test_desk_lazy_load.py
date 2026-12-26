@@ -23,9 +23,9 @@ def ok(name, cond, detail=''):
 page = open(os.path.join(ROOT, 'screener.html')).read()
 loader = open(os.path.join(ROOT, 'assets/js/desk-lazy-loader.js')).read()
 engine = open(os.path.join(ROOT, 'assets/js/screener-indicator-chart.js')).read()
-ok('page loads loader dl7, not the engine', 'desk-lazy-loader.js?v=dl7' in page
+ok('page loads loader dl7, not the engine', 'desk-lazy-loader.js?v=dl8' in page
    and '<script src="assets/js/screener-indicator-chart.js' not in page)
-ok('loader points at engine deskta21', 'screener-indicator-chart.js?v=deskta21' in loader)
+ok('loader points at engine deskta21', 'screener-indicator-chart.js?v=deskta22' in loader)
 ok('reserved canvas height while loading', '.ind-modal.lazy-loading #ind-canvas { height:280px; }' in page)
 ok('engine inits when injected after DOMContentLoaded',
    "document.readyState === 'loading'" in engine and 'initModalBindings' in engine)

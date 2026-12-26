@@ -1191,7 +1191,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     } else {
       var heat2 = document.getElementById('cmp-heat');
       if (heat2) heat2.hidden = true;
-      if (canvasLabel) canvasLabel.setAttribute('aria-label', 'Rebased performance comparison, ' + asOfLabel());
+      if (canvasLabel) canvasLabel.setAttribute('aria-label', 'Rebased performance comparison, ' + closesThrough());
       if (dailyError || !daily) {
         destroyChart();
         var wrap = document.getElementById('cmp-canvas-wrap');
@@ -1432,5 +1432,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       var sym = card.getAttribute('data-symbol');
       if (sym) setHighlight(sym, false);
     });
+    window.__psCmpReady = true;
+    document.dispatchEvent(new Event('ps-cmp-ready'));
   });
 })();

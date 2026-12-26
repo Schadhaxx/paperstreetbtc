@@ -81,7 +81,7 @@
       '.ps-share-row{display:flex;justify-content:flex-end;margin:0 0 6px}' +
       '#ind-share-host{margin-left:auto}' +
       '.ps-share-sheet{margin-top:10px;border:1px dashed #22d3ee;border-radius:12px;padding:11px;text-align:left}' +
-      '.ps-share-sheet img{width:100%;height:auto;display:block;border-radius:8px}' +
+      '.ps-share-sheet img{width:auto;max-width:100%;height:auto;max-height:min(34vh,300px);display:block;margin:0 auto;border-radius:8px}' +
       '.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}' +
       '.ps-share-btn{border-radius:9px;padding:9px 12px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid #334155;background:transparent;color:inherit}' +
       '.ps-share-btn.primary{background:#22d3ee;border-color:#22d3ee;color:#06202b}' +
@@ -228,7 +228,13 @@
       var open = sheet.hidden;
       sheet.hidden = !open;
       chip.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) { say(''); try { refresh(); } catch (e) { say('Could not build the image.'); } }
+      if (open) {
+        say('');
+        try { refresh(); } catch (e) { say('Could not build the image.'); }
+        var reveal = function () { if (!sheet.hidden) sheet.scrollIntoView({ block: 'end', inline: 'nearest' }); };
+        if (img.complete) reveal();
+        else img.addEventListener('load', reveal, { once: true });
+      }
     });
     sheet.addEventListener('click', function (e) {
       var btn = e.target.closest && e.target.closest('[data-act]');
@@ -300,9 +306,10 @@
     });
   }
 
-  function restoreGroups(groups, done) {
+  function restoreGroups(groups, done, stale) {
     var tries = 0;
     var attempt = function () {
+      if (stale && stale()) return;
       tries++;
       var allMatch = true;
       groups.forEach(function (g) {
@@ -328,11 +335,39 @@
     return el ? el.textContent.trim() : '';
   }
   var autoDone = false;
+  var shared = null;
+  var cmpGen = 0;
+  function restoreCmp(cmp) {
+    var gen = ++cmpGen;
+    var stale = function () { return gen !== cmpGen; };
+    var started = false;
+    var run = function () {
+      if (started || stale() || !shared || shared.surface !== 'cmp') return;
+      started = true;
+      var p = shared.params;
+      var groups = [
+        { sel: '#cmp-ranges button', attr: 'data-cmp-range', wanted: [pick(p, 'r', ['1M', '3M', '6M', 'ytd'], 'ytd')] },
+        { sel: '#cmp-bench button', attr: 'data-cmp-bench', wanted: pickList(p, 'bench', ['BTC', 'SPY', 'QQQ'], []) }
+      ];
+      if (p.sym) groups.push({ sel: '#cmp-symbols button', attr: 'data-cmp-symbol',
+        wanted: pickList(p, 'sym', Array.prototype.map.call(document.querySelectorAll('#cmp-symbols button'), function (b) { return b.getAttribute('data-cmp-symbol'); }), ['IBIT', 'MSTR']) });
+      restoreGroups(groups, function () {
+        var view = pick(p, 'view', ['lines', 'bars', 'heat'], 'lines');
+        var tab = document.querySelector('[data-cmp-view="' + view + '"]');
+        if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
+        cmp.scrollIntoView({ block: 'center' });
+      }, stale);
+    };
+    if (window.__psCmpReady) { run(); return; }
+    document.addEventListener('ps-cmp-ready', run, { once: true });
+    setTimeout(run, 400);
+  }
   function auto() {
     if (autoDone) return;
     autoDone = true;
-    var shared = decode(location.hash);
+    shared = decode(location.hash);
     var jobs = [];
+    var restores = [];
     var cmp = document.getElementById('screener-chart');
     if (cmp) {
       var cmpView = function () {
@@ -367,21 +402,9 @@
             return linkFor('cmp', p);
           }
         });
-        if (shared && shared.surface === 'cmp') {
-          var p = shared.params;
-          var groups = [
-            { sel: '#cmp-ranges button', attr: 'data-cmp-range', wanted: [pick(p, 'r', ['1M', '3M', '6M', 'ytd'], 'ytd')] },
-            { sel: '#cmp-bench button', attr: 'data-cmp-bench', wanted: pickList(p, 'bench', ['BTC', 'SPY', 'QQQ'], []) }
-          ];
-          if (p.sym) groups.push({ sel: '#cmp-symbols button', attr: 'data-cmp-symbol',
-            wanted: pickList(p, 'sym', Array.prototype.map.call(document.querySelectorAll('#cmp-symbols button'), function (b) { return b.getAttribute('data-cmp-symbol'); }), ['IBIT', 'MSTR']) });
-          restoreGroups(groups, function () {
-            var view = pick(p, 'view', ['lines', 'bars', 'heat'], 'lines');
-            var tab = document.querySelector('[data-cmp-view="' + view + '"]');
-            if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
-            cmp.scrollIntoView({ block: 'center' });
-          });
-        }
+      });
+      restores.push(function () {
+        if (shared && shared.surface === 'cmp') restoreCmp(cmp);
       });
     }
     var lab = document.getElementById('pvChart');
@@ -411,6 +434,8 @@
             return linkFor('lab', p);
           }
         });
+      });
+      restores.push(function () {
         if (shared && shared.surface === 'lab') {
           var p = shared.params, groups = [];
           if (p.ser) groups.push({ sel: '#pvSeries button', attr: 'data-k',
@@ -436,6 +461,8 @@
             return linkFor('labcand', k ? { k: k } : {});
           }
         });
+      });
+      restores.push(function () {
         if (shared && shared.surface === 'labcand' && shared.params.k) {
           restoreGroups([{ sel: '#pvCandS button', attr: 'data-k', wanted: [shared.params.k] }],
             function () { labCand.scrollIntoView({ block: 'center' }); });
@@ -475,6 +502,8 @@
             return linkFor('ytd', p);
           }
         });
+      });
+      restores.push(function () {
         if (shared && shared.surface === 'ytd') {
           var p = shared.params;
           restoreGroups([
@@ -504,6 +533,8 @@
           canvases: function () { return [hash]; },
           link: function () { return linkFor('hash', {}); }
         });
+      });
+      restores.push(function () {
         if (shared && shared.surface === 'hash') hash.scrollIntoView({ block: 'center' });
       });
     }
@@ -523,10 +554,19 @@
           canvases: function () { return [recap]; },
           link: function () { return linkFor('recap', {}); }
         });
+      });
+      restores.push(function () {
         if (shared && shared.surface === 'recap') recap.scrollIntoView({ block: 'center' });
       });
     }
     jobs.forEach(function (job) { try { job(); } catch (e) {} });
+    restores.forEach(function (restore) { try { restore(); } catch (e) {} });
+    window.addEventListener('hashchange', function () {
+      var next = decode(location.hash);
+      if (!next) return;
+      shared = next;
+      restores.forEach(function (restore) { try { restore(); } catch (e) {} });
+    });
   }
   var api = {
     encode: encode, decode: decode, pick: pick, pickList: pickList, flag: flag,

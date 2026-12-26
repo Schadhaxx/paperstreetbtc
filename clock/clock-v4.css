@@ -707,6 +707,7 @@ html.v4-fs-chart body.ps-clock .v4-px-pill::before{
 @media (prefers-reduced-motion:reduce){
   html.v4-fs-chart body.ps-clock .v4-px-pill::before{animation:none}
 }
+html.v4-fs-chart body.ps-clock:has(.ps-share-sheet:not([hidden])) .v4-px-pill{visibility:hidden}
 html.v4-fs-chart body.ps-clock .v4-px-pill.dragging{cursor:grabbing;box-shadow:0 40px 120px rgba(0,0,0,.55),0 0 88px rgba(34,211,238,.25)}
 html.v4-fs-chart body.ps-clock .v4-px-pill:focus-visible{outline:4px solid #22d3ee;outline-offset:4px}
 body.ps-clock .v4-px-pill .v4-px-sym{color:#22d3ee}
