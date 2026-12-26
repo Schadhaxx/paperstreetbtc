@@ -43,9 +43,9 @@ chk('8: render patch-renders both grids, no whole-grid innerHTML left',
   scr.indexOf('itbody.innerHTML = indRows.map') === -1);
 chk('pins: screener scr22 + lazy loader dl7, engine deskta21 not eager (19 Dec Desk lazy-load)',
   page.indexOf('assets/js/screener.js?v=scr23') !== -1 &&
-  page.indexOf('assets/js/desk-lazy-loader.js?v=dl10') !== -1 &&
+  page.indexOf('assets/js/desk-lazy-loader.js?v=dl11') !== -1 &&
   page.indexOf('<script src="assets/js/screener-indicator-chart.js') === -1 &&
-  src('assets/js/desk-lazy-loader.js').indexOf('screener-indicator-chart.js?v=deskta24') !== -1);
+  src('assets/js/desk-lazy-loader.js').indexOf('screener-indicator-chart.js?v=deskta25') !== -1);
 // --- (7) behavioural: fetchWeekly in a vm sandbox ---
 const fetchCalls = [];
 let failNext = false, emptyNext = false;

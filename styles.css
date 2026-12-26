@@ -342,7 +342,7 @@ nav a:hover { color: var(--text); }
 }
 .hero-sub {
   font-size: 1.2rem;
-  color: #cbd5e1; /* polish contrast on cyan hero */
+  color: #cbd5e1;
   max-width: 560px;
   margin: 0 auto 36px;
 }

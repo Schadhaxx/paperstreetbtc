@@ -641,6 +641,7 @@ function warmAsync(g){
 var warmHLCache={};
 function warmHLFor(g,warm){
   try{
+    if(taIsLineView(API.state()))return {h:warm.slice(),l:warm.slice()};
     var key=null;
     if(g.kind==='candles-1d')key=API.state().CT==='4h'?'candles-1d-4h':'candles-1d-1h';
     else if(g.kind==='candles-range'&&API.state().RGGRAN==='4h')key='candles-range-4h|'+(API.state().rng||'');
@@ -1664,6 +1665,7 @@ function openPanel(){
   var first=panelEl.querySelector('.ta-sw');
   if(first&&!panelDocked())first.focus();
 }
+window.addEventListener('resize',function(){if(panelOpen&&panelEl&&window.innerWidth>640){panelEl.style.maxHeight='';panelEl.style.overflowY='';}});
 function closePanel(focusPill){
   if(!panelOpen)return;
   panelOpen=false;

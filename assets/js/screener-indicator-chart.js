@@ -1234,7 +1234,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // later tag could be pushed far from its line (MSTR 390 SMA20 vs
   // trendline, TSLA 844x390 three tags touching).
   var pendingTags = null;
-  var liveObstacle = null; /* polish: LIVE label rect, tags must avoid */
+  var liveObstacle = null;
   var TAG_PITCH = 18;
   function stackTagYs(wants, lo, hi, gap) {
     var idx = wants.map(function (w, i) { return i; }).sort(function (a, b) { return wants[a] - wants[b]; });
@@ -1492,7 +1492,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (sub) sub.textContent = (!switched && state.resolvedSub) ? state.resolvedSub : cfg.subBlurb;
     syncModalLabels();
     m.classList.add('open');
-    var dlg=m.querySelector('.ind-dialog'); if(dlg) dlg.scrollTop=0; /* polish: never open scrolled past chart */
+    var dlg=m.querySelector('.ind-dialog'); if(dlg) dlg.scrollTop=0;
     m.setAttribute('aria-hidden', 'false');
     // Scroll lock (25 Nov 2026, Sunil): the modal used to leave the
     // page scrollable behind it, so swipes chained through to the page
