@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+import functools, http.server, socketserver, threading, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
+
+class Q(socketserver.TCPServer):
+    allow_reuse_address = True
+
+srv = Q(("127.0.0.1", 0), H)
+port = srv.server_address[1]
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+fails = 0
+n = 0
+
+def chk(name, ok, info=""):
+    global fails, n
+    n += 1
+    if not ok:
+        fails += 1
+        print("FAIL", name, info)
+    else:
+        print("PASS", name)
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": 1280, "height": 900})
+    pg.goto(f"http://127.0.0.1:{port}/screener.html", wait_until="load")
+    pg.wait_for_selector('.ps-share-chip[aria-label="Share the Desk comparison chart"]', timeout=15000)
+    state = pg.evaluate("""() => ({
+      rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
+      rangeFalse: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'false').map(b => b.dataset.cmpRange),
+      symsOn: [...document.querySelectorAll('#cmp-symbols button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpSymbol),
+      benchOn: [...document.querySelectorAll('#cmp-bench button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpBench)
+    })""")
+    pg.click('.ps-share-chip[aria-label="Share the Desk comparison chart"]')
+    pg.wait_for_timeout(500)
+    link = pg.evaluate("""() => {
+      const chip = document.querySelector('.ps-share-chip[aria-label="Share the Desk comparison chart"]');
+      const sheets = [...document.querySelectorAll('.ps-share-sheet')];
+      const open = sheets.find(s => !s.hidden);
+      return open ? open.querySelector('.ps-share-link').textContent : '';
+    }""")
+    chk('default comparison range is ytd', state['rangeOn'] == ['ytd'], state)
+    chk('aria-pressed=false ranges exist', len(state['rangeFalse']) >= 1, state)
+    chk('comparison link omits inactive ranges', 'r=1M' not in link and 'r=3M' not in link and 'r=6M' not in link, link)
+    chk('comparison link does not serialize every symbol', 'TSLA' not in link and 'NVDA' not in link, link)
+    chk('comparison link does not serialize inactive benches', 'bench=' not in link, link)
+    pg.goto("about:blank")
+    pg.goto(f"http://127.0.0.1:{port}/screener.html#share=cmp&r=1M&sym=TSLA", wait_until="load")
+    pg.wait_for_timeout(8000)
+    restored = pg.evaluate("""() => ({
+      rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
+      symsOn: [...document.querySelectorAll('#cmp-symbols button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpSymbol)
+    })""")
+    chk('shared comparison link restores 1M', restored['rangeOn'] == ['1M'], restored)
+    chk('shared comparison link restores TSLA only', restored['symsOn'] == ['TSLA'], restored)
+    b.close()
+srv.shutdown()
+print(('FAIL' if fails else 'PASS') + f' share_chart_cmp {n-fails}/{n}')
+sys.exit(1 if fails else 0)
