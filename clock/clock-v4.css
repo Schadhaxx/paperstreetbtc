@@ -840,3 +840,9 @@ body.ps-clock .v4-rotate-prompt{display:none}
 html[data-theme="light"] body.ps-clock .v4-rotate-hint{background:rgba(255,255,255,.92);color:#0f172a;border-color:#e2e8f0}
 html[data-theme="light"] body.ps-clock .v4-rotate-hint:hover{color:#0e7490;border-color:#22d3ee}
 html[data-theme="light"].v4-fs-chart body.ps-clock .v4-rotate-prompt.show{background:rgba(255,255,255,.95);color:#0f172a;border-color:#e2e8f0;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+
+body.ps-clock .v4-stage #bcShareHost{display:inline-flex;align-items:center;margin-left:6px;flex:none;}
+html.v4-fs-chart body.ps-clock .ps-share-sheet{position:relative;z-index:8;max-width:760px;margin-left:auto;margin-right:auto;}
+html.v4-fs-chart body.ps-clock .ps-share-sheet img{width:auto;max-width:100%;max-height:min(46vh,420px);margin:0 auto;object-fit:contain;}
+body.ps-clock .v4-stage .bc-inline .ps-share-sheet{grid-column:1 / -1;grid-row:6;align-self:start;}
+body.ps-clock .v4-stage .bc-inline .bc-rg{min-height:32px;}

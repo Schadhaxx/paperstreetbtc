@@ -2511,7 +2511,7 @@ function loadShare(){
   if(shareP)return shareP;
   shareP=new Promise(function(ok,no){
     var sc=document.createElement('script');
-    sc.src=U('ps-share-chart.js?v=sh1');
+    sc.src=U('ps-share-chart.js?v=sh2');
     sc.onload=function(){ok(window.PSChartShare);};
     sc.onerror=function(){shareP=null;no(new Error('share'));};
     document.head.appendChild(sc);
@@ -2597,6 +2597,7 @@ function initShare(){
   if(shareLoaded||!document.head)return;shareLoaded=true;
   loadShare().then(function(SH){
     if(!SH)return;
+    if(INLINE){var shareHost=$('bcShareHost'),shareRow=$('bcRow2');if(shareHost&&shareRow)shareRow.appendChild(shareHost);}
     SH.attach({
       chipParent:$('bcShareHost'),
       sheetAfter:$('taRsi'),
@@ -2724,7 +2725,7 @@ function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hi
       RGGRAN=defaultGran(rng);
     }
   }else if(b.dataset.s){LOG=b.dataset.s==='log';clearPriceLine();}saveView();draw();});
-  document.addEventListener('keydown',function(e){if(INLINE||dlg.hidden)return;if(e.key==='Escape'){var m=$('bcMoreMenu');if(m&&!m.hidden){e.preventDefault();closeMoreMenu();return;}e.preventDefault();close();}
+  document.addEventListener('keydown',function(e){if(INLINE||dlg.hidden)return;if(e.key==='Escape'){var m=$('bcMoreMenu');if(m&&!m.hidden){e.preventDefault();closeMoreMenu();return;}var sh=dlg.querySelector('.ps-share-sheet');if(sh&&!sh.hidden){e.preventDefault();sh.hidden=true;var sc=dlg.querySelector('.ps-share-chip');if(sc)sc.setAttribute('aria-expanded','false');return;}e.preventDefault();close();}
     if(e.key==='Tab'){var f=[].slice.call(dlg.querySelectorAll('button,a[href]'));var a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}}});
   var y0=null;dlg.addEventListener('touchstart',function(e){y0=(dlg.classList.contains('sheet')&&dlg.scrollTop<=0&&!e.target.closest('canvas'))?e.touches[0].clientY:null;},{passive:true});
   dlg.addEventListener('touchend',function(e){if(y0!=null&&e.changedTouches[0].clientY-y0>80)close();y0=null;},{passive:true});

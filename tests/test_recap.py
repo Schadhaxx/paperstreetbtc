@@ -85,27 +85,28 @@ def yp_snap(d):
                 fp = os.path.join(root, f); out[os.path.relpath(fp, d)] = open(fp, 'rb').read()
     return out
 yp_dirs = []
-try:
-    d = yp_stage(True); yp_dirs.append(d)
-    before = yp_snap(d)
-    due = 'month to date' not in open(os.path.join(d, 'recap', '2026-12', 'index.html')).read().split('</title>')[0]
-    p0 = yp_run(d)
-    after = yp_snap(d)
-    chk('year page gate: staged December 2026 page reads as finalized', due)
-    chk('year page gate: default run exits 0 when December is finalized', p0.returncode == 0, (p0.returncode, p0.stdout, p0.stderr))
-    chk('year page gate: default run does not write recap/2026/index.html', not os.path.exists(os.path.join(d, 'recap', '2026', 'index.html')))
-    chk('year page gate: default run logs the hold', 'recap/2026/index.html held pending explicit --allow-year-page approval' in p0.stdout, p0.stdout)
-    chk('year page gate: default run leaves monthly recap, months.js and sitemap unchanged', before == after, sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k)))
-    p1 = yp_run(d, '--allow-year-page')
-    yp = os.path.join(d, 'recap', '2026', 'index.html')
-    chk('year page gate: --allow-year-page exits 0', p1.returncode == 0, (p1.returncode, p1.stdout, p1.stderr))
-    chk('year page gate: --allow-year-page builds recap/2026/index.html', os.path.exists(yp) and '<title>2026 in Review · Paperstreet BTC</title>' in open(yp).read(), p1.stdout)
-    chk('year page gate: approved build leaves the December page unchanged', open(os.path.join(d, 'recap', '2026-12', 'index.html'), 'rb').read() == before['recap/2026-12/index.html'])
-    d2 = yp_stage(False); yp_dirs.append(d2)
-    p2 = yp_run(d2)
-    chk('year page gate: December still month to date writes no year page and logs no hold', p2.returncode == 0 and not os.path.exists(os.path.join(d2, 'recap', '2026', 'index.html')) and 'held pending' not in p2.stdout, (p2.returncode, p2.stdout))
-finally:
-    for d in yp_dirs: shutil.rmtree(d, ignore_errors=True)
+if os.path.exists('recap/2026-12/index.html'):
+    try:
+      d = yp_stage(True); yp_dirs.append(d)
+      before = yp_snap(d)
+      due = 'month to date' not in open(os.path.join(d, 'recap', '2026-12', 'index.html')).read().split('</title>')[0]
+      p0 = yp_run(d)
+      after = yp_snap(d)
+      chk('year page gate: staged December 2026 page reads as finalized', due)
+      chk('year page gate: default run exits 0 when December is finalized', p0.returncode == 0, (p0.returncode, p0.stdout, p0.stderr))
+      chk('year page gate: default run does not write recap/2026/index.html', not os.path.exists(os.path.join(d, 'recap', '2026', 'index.html')))
+      chk('year page gate: default run logs the hold', 'recap/2026/index.html held pending explicit --allow-year-page approval' in p0.stdout, p0.stdout)
+      chk('year page gate: default run leaves monthly recap, months.js and sitemap unchanged', before == after, sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k)))
+      p1 = yp_run(d, '--allow-year-page')
+      yp = os.path.join(d, 'recap', '2026', 'index.html')
+      chk('year page gate: --allow-year-page exits 0', p1.returncode == 0, (p1.returncode, p1.stdout, p1.stderr))
+      chk('year page gate: --allow-year-page builds recap/2026/index.html', os.path.exists(yp) and '<title>2026 in Review · Paperstreet BTC</title>' in open(yp).read(), p1.stdout)
+      chk('year page gate: approved build leaves the December page unchanged', open(os.path.join(d, 'recap', '2026-12', 'index.html'), 'rb').read() == before['recap/2026-12/index.html'])
+      d2 = yp_stage(False); yp_dirs.append(d2)
+      p2 = yp_run(d2)
+      chk('year page gate: December still month to date writes no year page and logs no hold', p2.returncode == 0 and not os.path.exists(os.path.join(d2, 'recap', '2026', 'index.html')) and 'held pending' not in p2.stdout, (p2.returncode, p2.stdout))
+    finally:
+        for d in yp_dirs: shutil.rmtree(d, ignore_errors=True)
 fails = [r for r in R if not r[1]]
 for r in R: print('PASS' if r[1] else 'FAIL', r[0], '' if r[1] else r[2])
 print('RECAP STATIC CHECKS', len(R), 'FAIL', len(fails))

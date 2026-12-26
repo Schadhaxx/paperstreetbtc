@@ -288,7 +288,7 @@
   }
   function pressed(sel, attr) {
     return Array.prototype.slice.call(document.querySelectorAll(sel))
-      .filter(function (b) { return b.hasAttribute('aria-pressed') || b.classList.contains('is-on') || b.classList.contains('on') || b.classList.contains('active'); })
+      .filter(function (b) { return b.getAttribute('aria-pressed') === 'true' || b.classList.contains('is-on') || b.classList.contains('on') || b.classList.contains('active'); })
       .map(function (b) { return b.getAttribute(attr); })
       .filter(Boolean);
   }
@@ -309,7 +309,7 @@
         var btns = Array.prototype.slice.call(document.querySelectorAll(g.sel));
         if (!btns.length) { allMatch = false; return; }
         var synced = btns.some(function (b) {
-          return b.hasAttribute('aria-pressed') || b.classList.contains('is-on') ||
+          return b.getAttribute('aria-pressed') === 'true' || b.classList.contains('is-on') ||
             b.classList.contains('on') || b.classList.contains('active');
         });
         if (!synced) { allMatch = false; return; }
