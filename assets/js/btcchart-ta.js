@@ -970,11 +970,24 @@ function tlDrawSloped(ctx,g,ln,tf){
 }
 var tlExpanded=false,tlHover=false,tlHoverSuppress=false;
 function tlGutter(W){return 12;}
-var tlChipsAll=false,tlChipsCache='';
+var tlChipsAll=false,tlChipsCache='',tlChipsSig=null,tlChipsRedraw=false;
+function tlChipsLayout(sig){
+  if(sig===tlChipsSig)return;
+  tlChipsSig=sig;
+  if(tlChipsRedraw||!API.draw)return;
+  tlChipsRedraw=true;
+  requestAnimationFrame(function(){tlChipsRedraw=false;if(API.draw)API.draw();});
+}
 function tlSyncChips(items,far){
   var box=el('bc-box')||document.querySelector('.bc-box');
   var host=el('taTlChips');
-  if(!items.length){if(host)host.hidden=true;tlChipsCache='';try{window.__TA_TL_CHIPS=[];}catch(e){}return;}
+  if(!items.length){
+    if(host){host.hidden=true;host.style.display='none';host.innerHTML='';}
+    tlChipsCache='';tlChipsAll=false;
+    try{window.__TA_TL_CHIPS=[];}catch(e){}
+    tlChipsLayout('');
+    return;
+  }
   if(!host){
     if(!box||!box.parentNode)return;
     host=document.createElement('div');host.id='taTlChips';
@@ -985,13 +998,14 @@ function tlSyncChips(items,far){
   var html=show.map(function(lb){
     return '<span style="border:1px solid '+lb.col+';color:'+lb.col+';border-radius:999px;padding:2px 8px">'+lb.exact+'</span>';
   }).join('');
-  if(far.length)html+='<button type="button" id="taTlMore" style="border:1px solid rgba(148,163,184,.7);background:none;color:inherit;border-radius:999px;padding:2px 8px;font:inherit;cursor:pointer">'+(tlChipsAll?'\u00d7':'+'+far.length+' lines')+'</button>';
-  host.hidden=false;
+  if(far.length)html+='<button type="button" id="taTlMore" aria-expanded="'+tlChipsAll+'" aria-label="'+(tlChipsAll?'Show fewer trendline levels':'Show all trendline levels')+'" style="border:1px solid rgba(148,163,184,.7);background:none;color:inherit;border-radius:999px;padding:2px 8px;font:inherit;cursor:pointer">'+(tlChipsAll?'\u00d7':'+'+far.length+' lines')+'</button>';
+  host.hidden=false;host.style.display='flex';
   if(html!==tlChipsCache){
     tlChipsCache=html;host.innerHTML=html;
     var b=el('taTlMore');
     if(b)b.addEventListener('click',function(){tlChipsAll=!tlChipsAll;tlChipsCache='';tlSyncChips(items,far);});
   }
+  tlChipsLayout(html);
   try{window.__TA_TL_CHIPS=show.map(function(lb){return {text:lb.exact,kind:lb.kind,nearest:!!lb.nearest,price:lb.price};});}catch(e){}
 }
 function tlDrawLabels(ctx,g,labels,liveClose){
@@ -1181,7 +1195,7 @@ function tlDrawLines(g){
   tlFetch();
   var liveClose=g.closes[g.n-1];
   res.liveClose=liveClose;
-  if(!tlCache.data||!tlCache.ok){res.status='updating';tlSetStatus('updating');return res;}
+  if(!tlCache.data||!tlCache.ok){res.status='updating';tlSyncChips([],[]);tlSetStatus('updating');return res;}
   res.fileOk=true;
   var lastMs=(g.times&&g.times.length)?g.times[g.n-1]:NaN;
   var sel=tlSelectLinesForChart(tlCache.data,tf,liveClose,Date.now(),(g.times&&g.times.length)?g.times:lastMs);
@@ -1190,7 +1204,7 @@ function tlDrawLines(g){
   /* Stale if any same-or-higher timeframe is stale (the chart is not
      showing its full set); missing/bad timeframes do not set this. */
   res.stale=['1h','4h','1d'].some(function(t2){return TL_RANK[t2]>=TL_RANK[tf]&&sel.perTf[t2]==='stale';});
-  if(!sel.freshTfs.length){res.status='updating';tlSetStatus('updating');return res;}
+  if(!sel.freshTfs.length){res.status='updating';tlSyncChips([],[]);tlSetStatus('updating');return res;}
   /* Item 7: candle views cap to the 3 nearest non-broken lines. */
   if(g.kind&&g.kind.indexOf('candles')===0){
     var capped=tlCapCandleLines(sel.drawn,liveClose);
@@ -1202,7 +1216,7 @@ function tlDrawLines(g){
   sel.omitted.forEach(function(ln){if(ln.type==='level'||ln.type==='sloped')ln.label=tlLabel(ln,tf);});
   res.status='live';
   tlSetStatus('live');
-  var c=el('bcC');if(!c)return res;
+  var c=el('bcC');if(!c){tlSyncChips([],[]);return res;}
   var ctx=c.getContext('2d');if(!ctx)return res;
   /* Clip to the plot so a line outside the visible price range never
      paints over the axis labels or the x labels. */
@@ -1840,11 +1854,11 @@ function init(api){
   api.afterDraw=function(kind){
     if(menuOpen)closeMenu(false);
     syncRsi();syncCmpNote();syncTlStatus();syncGating();syncPill();syncCmpNoteOut();
-    if(!nOn())return;
-    if(isCmp())return;
+    if(!nOn()){tlSyncChips([],[]);return;}
+    if(isCmp()){tlSyncChips([],[]);return;}
     var g=null;
     try{g=API.geom?API.geom():null;}catch(e){}
-    if(!g||!g.xs||!g.closes||g.n<2)return;
+    if(!g||!g.xs||!g.closes||g.n<2){tlSyncChips([],[]);return;}
     var t0=0;
     try{t0=window.performance?performance.now():0;}catch(e){}
     try{
@@ -1852,7 +1866,7 @@ function init(api){
       var vals=computeVals(g,warm,warmHLFor(g,warm));
       drawOverlays(g,vals);
       if(S.rsi&&!taGated('rsi',viewState()))drawRsiStrip(g,vals);
-      if(S.tl)tlDrawLines(g);
+      if(S.tl)tlDrawLines(g);else tlSyncChips([],[]);
       /* Optional (Dwight PR #85 review, 17 Dec 2026): repaint the live
          price chip LAST, after the MA tags and the trendline labels, so
          no right-edge tag can cover it. */
