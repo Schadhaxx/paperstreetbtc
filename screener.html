@@ -9,6 +9,7 @@
      the live-quote Worker — so the TLS + TCP handshake overlaps the
      page parse instead of queueing behind the first fetch. -->
 <link rel="preconnect" href="https://raw.githubusercontent.com">
+<link rel="preload" href="assets/fonts/outfit-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://paperstreet-quotes.schadha08.workers.dev">
 <title>The Desk — Paperstreet BTC</title>
 <meta name="description" content="The Desk — live prices and charts for Bitcoin, market indicators, and the PaperStreet names. Not financial advice.">
@@ -24,7 +25,7 @@
 <meta name="twitter:image" content="https://paperstreetbtc.com/assets/og-card.png">
 <meta name="twitter:image:alt" content="Paperstreet BTC owl logo">
 <link rel="canonical" href="https://paperstreetbtc.com/screener.html">
-<link rel="stylesheet" href="assets/css/nav.css?v=cr032">
+<link rel="stylesheet" href="assets/css/nav.css?v=cr033">
 <!-- REMOVABLE BY DESIGN: This page is part of the additive The Desk pack.
      To shut it off and delete it, delete screener.html, assets/data/screener-pack.json,
      assets/js/screener.js, assets/js/screener-chart.js, assets/js/desk-lazy-loader.js,
@@ -164,7 +165,7 @@
      TSLA chip, IBIT row, captions, footer). On the Desk it docks in the
      empty top-right corner of the page header instead of floating over
      the cards, so it never covers content. */
-  @media (max-width:760px){
+  @media (max-width:760px), (orientation:landscape) and (max-height:500px){
     .ps-theme-pill { position:absolute !important; top:calc(40px + env(safe-area-inset-top, 0px)) !important; right:calc(16px + env(safe-area-inset-right, 0px)) !important; left:auto !important; bottom:auto !important; }
   }
   .tile .k { font-size:11px; letter-spacing:.14em; color:var(--mut); font-weight:800; text-transform:uppercase; }
@@ -303,8 +304,17 @@
   .brand-row img{width:40px;height:40px;border-radius:8px;object-fit:cover}
   .brand-name{font-family:Outfit,Inter,sans-serif;font-weight:600;font-size:1.15rem;letter-spacing:-.02em}
   .brand-btc{color:#22d3ee}
+  /* Polish Dec20 CLS + optional: reserve stats/note/count, hidden really hides, sticky dialog controls short landscape */
+  .cmp-stats{min-height:62px}.cmp-note{min-height:20px}.count,.status-line{min-height:20px}.pills{min-height:38px}
+  .cmp-heat[hidden],.cmp-tip[hidden],.cmp-fail[hidden],#cmp-metric[hidden]{display:none!important}
+  @media (orientation:landscape) and (max-height:500px){
+    .ind-modal{align-items:center;padding:8px}
+    .ind-dialog{max-height:calc(100dvh - 16px)}
+    #ind-enh{position:sticky;bottom:-10px;background:#101a2e;padding:8px 0;z-index:4}
+    html[data-theme="light"] #ind-enh{background:#fff}
+  }
 </style>
-<link rel="stylesheet" href="light.css?v=lm11">
+<link rel="stylesheet" href="light.css?v=lm12">
 <script src="assets/js/ps-err.js?v=err1"></script>
 <script src="chart-theme.js?v=ct1"></script>
 <script src="assets/js/ps-ev.js?v=ev1" defer></script>
@@ -435,14 +445,13 @@
 </div>
 <script src="assets/js/screener.js?v=scr23"></script>
 <!-- Desk lazy-load (19 Dec 2026): tiny stub; the pill-chart engine
-     (assets/js/screener-indicator-chart.js?v=deskta16) loads on first pill tap,
+     (assets/js/screener-indicator-chart.js?v=deskta19) loads on first pill tap,
      hover/focus/touch intent, or at idle — not on every Desk visit. -->
-<script src="assets/js/desk-lazy-loader.js?v=dl2"></script>
-<script src="assets/js/ps-chart-math.js?v=cm1"></script><script src="assets/js/screener-chart.js?v=cmp21"></script>
+<script src="assets/js/desk-lazy-loader.js?v=dl5"></script>
+<script src="assets/js/ps-chart-math.js?v=cm1"></script><script src="assets/js/screener-chart.js?v=cmp22"></script>
 <script src="assets/js/et.js?v=et3"></script>
-<script src="assets/js/btcchart.js?v=wr40"></script>
-<script src="assets/js/theme-pill.js?v=lm3" defer></script>
-
+<script src="assets/js/btcchart.js?v=wr47"></script>
+<script src="assets/js/theme-pill.js?v=lm5" defer></script>
 <a class="clock-float" href="clock/index.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.4 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Live BTC Chart</a>
 <script>/* Keep screen on (Screen Wake Lock API), 15 Nov 2026. Desk page.
    Same implementation as the clock page (clock/index.html): hidden where

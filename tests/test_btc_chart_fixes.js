@@ -101,7 +101,7 @@ function sliceFn(src, fromSig, toSig) {
 }
 const winFn = sliceFn(panel, 'function fetchDailyWindow(', 'function mergeDailyCandles(');
 chk('SHOULD 4: daily-window fetch uses tf8 (8s abort), no raw fetch', /tf8\('https:\/\/api\.exchange\.coinbase\.com\/products\/BTC-USD\/candles\?granularity=86400/.test(winFn) && !/[^t]fetch\(/.test(winFn));
-const h4Fn = sliceFn(panel, 'function load4h(){', 'function syncCg(){');
+const h4Fn = sliceFn(panel, 'function load4h(days){', 'function syncCg(){');
 chk('SHOULD 4: 4H fetch uses tf8 (8s abort), no raw fetch', /tf8\('https:\/\/api\.exchange\.coinbase\.com\/products\/BTC-USD\/candles\?granularity=3600/.test(h4Fn) && !/[^t]fetch\(/.test(h4Fn));
 chk('SHOULD 4: failure timestamps recorded', /CBEXT_ERR_AT=0/.test(panel) && /CBEXT_ERR=true;CBEXT_ERR_AT=Date\.now\(\)/.test(panel) && /CB4H_ERR_AT=0/.test(panel) && /CB4H_ERR=true;CB4H_ERR_AT=Date\.now\(\)/.test(panel));
 chk('SHOULD 4: candle fallback only inside the 5-minute window', /CBEXT_ERR&&Date\.now\(\)-CBEXT_ERR_AT<5\*60\*1000/.test(panel) && /CB4H_ERR&&Date\.now\(\)-CB4H_ERR_AT<5\*60\*1000/.test(panel));
@@ -120,8 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta28 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta28/.test(panel));
-
+chk('TA pin ta34 (Dwight tlCandleIndices fix kept + Desk review, 17 Dec 2026)', /btcchart-ta\.js\?v=ta34/.test(panel));
 /* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
 chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));
 chk('view memory: saveView persists rng/CT/RGCT/RGGRAN/last1DCT',
@@ -147,12 +146,24 @@ chk('item 5: panel publishes LIVE pill/word + right-edge tag rects; TA stacks cl
   && /rightEdgeBlockers/.test(ta) && /__TA_TL_LABELS/.test(ta));
 chk('item 7: candle views cap trendlines via tlCapCandleLines',
   /g\.kind\.indexOf\('candles'\)===0/.test(ta) && /tlCapCandleLines\(sel\.drawn,liveClose\)/.test(ta));
-chk('item 8: Desk tags left-clamped at padL+4 (level, sloped, MA)',
-  (ind.match(/Math\.max\(padL \+ 4,/g) || []).length >= 3,
+chk('item 8: Desk MA/baseline tags left-clamped at padL+4; S/R labels in right gutter',
+  (ind.match(/Math\.max\(padL \+ 4,/g) || []).length >= 2
+  && /padR = ENH\.ta \?/.test(ind) && /drawSrLabels/.test(ind),
   (ind.match(/Math\.max\(padL \+ 4,/g) || []).length);
+chk('trendline labels: BTC gutter + nearest-only + expand hook',
+  /tlGutter/.test(ta) && /__TA_TL_GUTTER/.test(ta) && /tlNearestSr/.test(ta) && /tlRightPad/.test(panel));
+chk('Desk gutter: pointerleave redraws when hover-expanded S/R labels were open',
+  /var hadSr = srHover; srHover = false; srHoverSuppress = false;\s*if \(state\.hoverPrice != null \|\| hadSr\) \{ state\.hoverPrice = null; draw\(\); \}/.test(ind));
 chk('item 9: candle header says open, line header says close, both 2 decimals',
   /\(open '\+fmt\(a0\)/.test(panel) && /\(close '\+pa\+/.test(panel)
   && /item 9: 2 decimals, same as the candle header/.test(panel));
+
+chk('S2-5: phone panel docks in-flow under chart, never floats over candles',
+  /panelDocked/.test(ta) && /insertBefore\(p,rsiEl\.nextSibling\)/.test(ta));
+const taCssS25 = fs.readFileSync(path.join(R, 'assets/css/btcchart-ta.css'), 'utf8');
+chk('S2-5: docked panel is static pill-slot width on phones, css pin ta24',
+  /@media \(max-width:640px\).*\{[^}]*\.bc-w \.ta-panel\{position:static;width:calc\(100% - 76px\)/s.test(taCssS25)
+  && /btcchart-ta\.css\?v=ta24/.test(panel));
 
 console.log('BTC CHART FIXES TESTS', n, 'FAIL', f);
 process.exit(f ? 1 : 0);

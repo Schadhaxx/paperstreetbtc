@@ -44,6 +44,28 @@ function taBB(closes,per,mult){
   }
   return {mid:mid,up:up,lo:lo};
 }
+function taMABands(closes,per,pct){
+  var n=closes.length,mid=taSMA(closes,per),up=new Array(n),lo=new Array(n),i;
+  for(i=0;i<n;i++){up[i]=null;lo[i]=null;if(mid[i]!=null){up[i]=mid[i]*(1+pct);lo[i]=mid[i]*(1-pct);}}
+  return {mid:mid,up:up,lo:lo};
+}
+function taDonchian(highs,lows,per){
+  var n=Math.min(highs.length,lows.length),up=new Array(n),lo=new Array(n),mid=new Array(n),i,j;
+  for(i=0;i<n;i++){up[i]=null;lo[i]=null;mid[i]=null;}
+  if(!(per>=1)||n<per)return {mid:mid,up:up,lo:lo};
+  for(i=per-1;i<n;i++){
+    var mx=-Infinity,mn=Infinity,ok=true;
+    for(j=i-per+1;j<=i;j++){if(!Number.isFinite(highs[j])||!Number.isFinite(lows[j])){ok=false;break;}if(highs[j]>mx)mx=highs[j];if(lows[j]<mn)mn=lows[j];}
+    if(ok){up[i]=mx;lo[i]=mn;mid[i]=(mx+mn)/2;}
+  }
+  return {mid:mid,up:up,lo:lo};
+}
+function taTfLabel(st){
+  if(!st||typeof st.rng!=='string')return '';
+  if(st.rng==='1D')return st.CT==='4h'?'4H':(st.CT==='1h'?'1H':'15m');
+  if(st.RGCT==='candles')return st.RGGRAN==='4h'?'4H':(st.RGGRAN==='weekly'?'Weekly':(st.RGGRAN==='monthly'?'Monthly':(st.RGGRAN==='yearly'?'Yearly':'Daily')));
+  return 'Daily';
+}
 function taRSI(closes,per){
   var n=closes.length,out=new Array(n),i,ag=0,al=0,dd,g,l;
   for(i=0;i<n;i++)out[i]=null;
@@ -156,7 +178,7 @@ function tlChartTf(st){
   if(!st||typeof st.rng!=='string')return null;
   if(/^(5Y|10Y|Max)$/.test(st.rng))return null;
   if(st.rng==='1D')return st.CT==='4h'?'4h':'1h';
-  if(st.rng==='1W')return (st.RGCT==='candles'&&st.RGGRAN==='4h')?'4h':'1d';
+  if(st.rng==='1W'||st.rng==='1M')return (st.RGCT==='candles'&&st.RGGRAN==='4h')?'4h':'1d';
   return '1d';
 }
 /* ---------- Drawing fixes Stage 1 (21 Nov 2026): per-view gating ----------
@@ -222,7 +244,7 @@ function taGated(key,st){
      from history before the visible window on every range). */
   if(!st||typeof st.rng!=='string')return false;
   if(key==='tl')return false; /* Job 1 (21 Nov 2026): trendlines are no longer gated on Line 1D/1W — the Line y-range now expands to include the drawn lines (tlExpandRange), so they draw there. */
-  if(key==='bb'){
+  if(key==='bb'||key==='mab'||key==='dc'){
     /* Job 9 (22 Nov 2026): Bollinger is gated on yearly-granularity
        candle views — a 20-period band needs 20 yearly closes and only
        17 exist (2010–2026), so it can never compute there. */
@@ -359,6 +381,35 @@ function tlLabel(line,chartTf){
     if(!isFinite(Number(p)))return '';
   }
   return s+fmt(p);
+}
+
+function tlShortFmt(v){
+  var n=Number(v);
+  if(!isFinite(n))return '';
+  var a=Math.abs(n);
+  if(a>=1000000)return '$'+(n/1000000).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'M';
+  if(a>=10000)return '$'+(n/1000).toFixed(1)+'k';
+  if(a>=1000)return '$'+(n/1000).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'k';
+  return tlPlainFmt(n);
+}
+function tlShortLabel(line,chartTf){
+  var s='';
+  if(line.tf&&chartTf&&line.tf!==chartTf)s=line.tf+' ';
+  if(line.kind==='resistance')s+='R ';
+  else if(line.kind==='support')s+='S ';
+  if(line.extreme)s+=(line.kind==='support'?'low ':'high ');
+  var p=line.price;
+  if(line.type==='sloped'){p=line.edgePrice;if(!isFinite(Number(p)))return '';}
+  return s+tlShortFmt(p);
+}
+function tlNearestSr(items,livePrice){
+  var best={support:-1,resistance:-1};
+  (items||[]).forEach(function(it,i){
+    if(!it||(it.kind!=='support'&&it.kind!=='resistance')||!isFinite(it.price)||!isFinite(livePrice))return;
+    var b=best[it.kind];
+    if(b<0||Math.abs(it.price-livePrice)<Math.abs(items[b].price-livePrice))best[it.kind]=i;
+  });
+  return (items||[]).map(function(it,i){return i===best.support||i===best.resistance;});
 }
 function _tlTfLines(tf,timeframe,livePrice,slopedEdge){
   /* Shared per-timeframe selection core (rules 1, 3, 4). slopedEdge(sl)
@@ -509,19 +560,20 @@ function tlPlaceLabels(items,top,bottom){
   var placed=[];
   return items.map(function(it){
     if(!it||!isFinite(it.y)||it.y<top||it.y>bottom)return null;
-    var y0=Math.min(Math.max(it.y,top+8),bottom-8);
-    var blockers=(it.blockers||[]).concat(placed.map(function(y){return {y:y,h:16};}));
+    var hh=it.h||16;
+    var y0=Math.min(Math.max(it.y,top+hh/2),bottom-hh/2);
+    var blockers=(it.blockers||[]).concat(placed);
     var clash=function(yy){
       for(var k=0;k<blockers.length;k++){
         var b=blockers[k];
-        if(isFinite(b.y)&&Math.abs(yy-b.y)<(16+(b.h||16))/2+1)return true;
+        if(isFinite(b.y)&&Math.abs(yy-b.y)<(hh+(b.h||16))/2+1)return true;
       }
       return false;
     };
     for(var d=0;d<=maxDisp;d++){
       var yd=y0+d,yu=y0-d;
-      if(yd<=bottom-8&&!clash(yd)){placed.push(yd);return yd;}
-      if(d&&yu>=top+8&&!clash(yu)){placed.push(yu);return yu;}
+      if(yd<=bottom-hh/2&&!clash(yd)){placed.push({y:yd,h:hh});return yd;}
+      if(d&&yu>=top+hh/2&&!clash(yu)){placed.push({y:yu,h:hh});return yu;}
     }
     return null;
   });
@@ -554,7 +606,7 @@ function tlCapCandleLines(drawn,livePrice){
   }
   return {drawn:kept,omitted:omitted};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={sma:taSMA,ema:taEMA,bollinger:taBB,rsi:taRSI,tlValidate:tlValidate,tlTfOk:tlTfOk,tlIsStale:tlIsStale,tlChartTf:tlChartTf,tlSlopedPriceAt:tlSlopedPriceAt,tlCandleIndices:tlCandleIndices,tlSelectLines:tlSelectLines,tlSelectLinesForChart:tlSelectLinesForChart,tlLabel:tlLabel,tlPlaceLabels:tlPlaceLabels,tlCapCandleLines:tlCapCandleLines,tlStaleAfterMs:TL_STALE_MS,tlTimeMs:tlTimeMs,taGated:taGated,taMaGated:taMaGated,taIsLineView:taIsLineView,tlExpandLoHi:tlExpandLoHi,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,allowedSizes:allowedSizes,sizeLabel:sizeLabel};return;}
+if(typeof module!=='undefined'&&module.exports){module.exports={sma:taSMA,ema:taEMA,bollinger:taBB,maBands:taMABands,donchian:taDonchian,tfLabel:taTfLabel,rsi:taRSI,tlValidate:tlValidate,tlTfOk:tlTfOk,tlIsStale:tlIsStale,tlChartTf:tlChartTf,tlSlopedPriceAt:tlSlopedPriceAt,tlCandleIndices:tlCandleIndices,tlSelectLines:tlSelectLines,tlSelectLinesForChart:tlSelectLinesForChart,tlLabel:tlLabel,tlShortFmt:tlShortFmt,tlShortLabel:tlShortLabel,tlNearestSr:tlNearestSr,tlPlaceLabels:tlPlaceLabels,tlCapCandleLines:tlCapCandleLines,tlStaleAfterMs:TL_STALE_MS,tlTimeMs:tlTimeMs,taGated:taGated,taMaGated:taMaGated,taIsLineView:taIsLineView,tlExpandLoHi:tlExpandLoHi,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,allowedSizes:allowedSizes,sizeLabel:sizeLabel};return;}
 /* ---------- Stage 2: overlay drawing (browser only) ---------- */
 function fmtP(v){try{return (window.__BTCP&&window.__BTCP.fmt)?window.__BTCP.fmt(v):('$'+Math.round(v).toLocaleString('en-US'));}catch(e){return '$'+Math.round(v);}}
 function psC2(d,l){try{return window.psC?window.psC(d,l):d;}catch(e){return d;}}
@@ -566,7 +618,7 @@ function warmAsync(g){
      Until it lands, [] — draw from the valid point inside the window. */
   var key=g.kind;
   if(g.kind==='candles-1d')key=API.state().CT==='4h'?'candles-1d-4h':'candles-1d-1h';
-  else if(g.kind==='candles-range')key='candles-range-4h';
+  else if(g.kind==='candles-range')key='candles-range-4h|'+(API.state().rng||'');
   /* Re-ask while the cache is empty: a failed fetch must not leave
      warmCache stuck at []. The panel-side retry (10s after a failure)
      heals its own cache, but warmAsked used to block this module from
@@ -581,10 +633,30 @@ function warmAsync(g){
   if(!warmAsked[key]||!warmCache[key]||!warmCache[key].length){
     warmAsked[key]=true;
     var async=false;
-    try{API.warmFetch(key,function(c){warmCache[key]=c||[];if(c&&c.length&&API.draw&&async)API.draw();});}catch(e){}
+    try{API.warmFetch(key.split('|')[0],function(c){warmCache[key]=c||[];if(c&&c.length&&API.draw&&async)API.draw();});}catch(e){}
     async=true;
   }
   return warmCache[key]||[];
+}
+var warmHLCache={};
+function warmHLFor(g,warm){
+  try{
+    var key=null;
+    if(g.kind==='candles-1d')key=API.state().CT==='4h'?'candles-1d-4h':'candles-1d-1h';
+    else if(g.kind==='candles-range'&&API.state().RGGRAN==='4h')key='candles-range-4h|'+(API.state().rng||'');
+    else if(g.kind==='1d-line')key='1d-line';
+    if(!key){
+      if(API.warmSyncHL){var v=API.warmSyncHL();if(v&&v.h&&v.h.length===warm.length)return v;}
+      return {h:warm.slice(),l:warm.slice()};
+    }
+    if(!warmHLCache[key]||!warmHLCache[key].h.length){
+      var async=false;
+      try{API.warmFetchHL(key.split('|')[0],function(v){warmHLCache[key]=v||{h:[],l:[]};if(v&&v.h&&v.h.length&&API.draw&&async)API.draw();});}catch(e){}
+      async=true;
+    }
+    var c=warmHLCache[key];
+    return (c&&c.h&&c.h.length===warm.length)?c:{h:warm.slice(),l:warm.slice()};
+  }catch(e){return {h:warm.slice(),l:warm.slice()};}
 }
 function warmFor(g){
   try{
@@ -618,17 +690,19 @@ function preWarm(){
   }catch(e){}
 }
 var valsCache={key:null,vals:null};
-function computeVals(g,warm){
+function computeVals(g,warm,hl){
   /* Indicators over warm-up + visible closes, sliced to the visible window.
      Cache keyed by kind, length, first/last close (live ticks change the
      last close), warm-up length and settings — so the tooltip hook (called
      mid-draw) and afterDraw share one computation per draw. */
   var mas=maOn();
-  var key=[g.kind,g.n,warm.length,g.closes[0],g.closes[g.n-1],mas.join(','),S.ma,S.bb,S.rsi].join('|');
+  var key=[g.kind,g.n,warm.length,g.closes[0],g.closes[g.n-1],mas.join(','),S.ma,S.bb,S.mab,S.dc,S.rsi,hl?hl.h.length:0,g.highs?g.highs[g.n-1]:'',g.lows?g.lows[g.n-1]:''].join('|');
   if(valsCache.key===key&&valsCache.vals)return valsCache.vals;
   var full=warm.concat(g.closes),w=warm.length,vals={n:g.n,w:w};
   if(S.ma&&mas.length){vals.mas={};mas.forEach(function(k){var per=parseInt(k.slice(3),10);vals.mas[k]=(k.indexOf('ema')===0?taEMA(full,per):taSMA(full,per)).slice(w);});}
   if(S.bb){var b=taBB(full,20,2);vals.bbMid=b.mid.slice(w);vals.bbUp=b.up.slice(w);vals.bbLo=b.lo.slice(w);}
+  if(S.mab){var mb=taMABands(full,20,0.05);vals.mabMid=mb.mid.slice(w);vals.mabUp=mb.up.slice(w);vals.mabLo=mb.lo.slice(w);}
+  if(S.dc){var wh=hl&&hl.h?hl.h:warm,wl=hl&&hl.l?hl.l:warm;var fh=wh.concat(g.highs||g.closes),fl=wl.concat(g.lows||g.closes);var dc=taDonchian(fh,fl,20);vals.dcMid=dc.mid.slice(w);vals.dcUp=dc.up.slice(w);vals.dcLo=dc.lo.slice(w);}
   if(S.rsi)vals.rsi=taRSI(full,14).slice(w);
   valsCache={key:key,vals:vals};
   return vals;
@@ -697,6 +771,16 @@ function drawOverlays(g,vals){
     traceLine(ctx,vals.bbUp,g.xs,g.yFor,psC2('#a78bfa','#7c3aed'),1.25);
     traceLine(ctx,vals.bbLo,g.xs,g.yFor,psC2('#a78bfa','#7c3aed'),1.25);
     traceLine(ctx,vals.bbMid,g.xs,g.yFor,psC2('#a78bfa','#7c3aed'),1,[4,3]);
+  }
+  if(S.mab&&vals.mabUp&&!taGated('mab',st)){
+    traceLine(ctx,vals.mabUp,g.xs,g.yFor,psC2('#2dd4bf','#0d9488'),1.25);
+    traceLine(ctx,vals.mabLo,g.xs,g.yFor,psC2('#2dd4bf','#0d9488'),1.25);
+    traceLine(ctx,vals.mabMid,g.xs,g.yFor,psC2('#2dd4bf','#0d9488'),1,[4,3]);
+  }
+  if(S.dc&&vals.dcUp&&!taGated('dc',st)){
+    traceLine(ctx,vals.dcUp,g.xs,g.yFor,psC2('#facc15','#ca8a04'),1.25);
+    traceLine(ctx,vals.dcLo,g.xs,g.yFor,psC2('#facc15','#ca8a04'),1.25);
+    traceLine(ctx,vals.dcMid,g.xs,g.yFor,psC2('#facc15','#ca8a04'),1,[2,3]);
   }
   if(S.ma&&vals.mas)maOn().forEach(function(k){if(vals.mas[k]&&!taMaGated(k,st))traceLine(ctx,vals.mas[k],g.xs,g.yFor,maCol(k),2);});
   ctx.restore();
@@ -884,35 +968,121 @@ function tlDrawSloped(ctx,g,ln,tf){
   ctx.stroke();
   return g.yFor(ln.edgePrice);
 }
+var tlExpanded=false,tlHover=false,tlHoverSuppress=false;
+function tlGutter(W){
+  if(!S.tl||isCmp()||!tlChartTf(viewState()))return 12;
+  return W&&W<340?64:78;
+}
 function tlDrawLabels(ctx,g,labels,liveClose){
-  /* Right-edge labels, one per drawn line, stacked clear of each other,
-     the live price, the LIVE pill/word, the panel's right-edge tags and
-     the MA tags (Dwight items 5/6, 17 Dec 2026 — see tlPlaceLabels).
-     Skipped when the line's y is off the plot or no clear spot exists
-     within the displacement cap; the line itself still draws. Placed
-     rects publish to __TA_TL_LABELS for the overlap tests. */
   var T=g.pad.t,B=g.pad.t+g.plotH;
+  var gutterX=g.pad.l+g.plotW;
+  var avail=Math.max(0,(g.W||gutterX+(g.pad.r||12))-gutterX);
+  var expanded=tlExpanded||tlHover;
   var items=labels.filter(function(lb){return lb.y!=null&&isFinite(lb.y)&&lb.y>=T&&lb.y<=B;});
-  items.sort(function(a,b){return a.y-b.y;});
-  ctx.font='11px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
-  var placedY=tlPlaceLabels(items.map(function(lb){
-    var w=ctx.measureText(lb.text).width+12;
-    lb.w=w;lb.x=g.pad.l+g.plotW-4-w;lb.idealY=lb.y;
-    return {y:lb.y,blockers:rightEdgeBlockers(g,lb.x,lb.x+w,liveClose).concat(maTagBlockers)};
+  var far=items.filter(function(lb){return !lb.nearest;});
+  var visible=expanded?items.slice():items.filter(function(lb){return lb.nearest;});
+  visible.sort(function(a,b){
+    if(!!a.nearest!==!!b.nearest)return a.nearest?-1:1;
+    return Math.abs(a.price-liveClose)-Math.abs(b.price-liveClose);
+  });
+  var chip=null;
+  if(far.length||expanded)chip={x:gutterX+Math.max(2,avail-32),y:T+2,w:30,h:14,text:expanded?'\u00d7':'+'+far.length};
+  var pillW=Math.max(24,avail-5);
+  visible.forEach(function(lb){
+    lb.idealY=lb.y;
+    lb.display=expanded?lb.exact:lb.text;
+    lb.lines=[lb.display];
+    ctx.font='11px Inter, sans-serif';
+    if(ctx.measureText(lb.display).width>pillW-8){
+      var cut=lb.display.lastIndexOf(' $');
+      if(cut>0)lb.lines=[lb.display.slice(0,cut),lb.display.slice(cut+1)];
+    }
+    lb.h=lb.lines.length>1?26:16;
+    lb.w=pillW;lb.x=gutterX+2;
+    var widest=0;
+    lb.lines.forEach(function(t){widest=Math.max(widest,ctx.measureText(t).width);});
+    lb.fs=widest>pillW-8?Math.max(8.5,11*(pillW-8)/widest):11;
+  });
+  var placedY=tlPlaceLabels(visible.map(function(lb){
+    var blockers=rightEdgeBlockers(g,lb.x,lb.x+lb.w,liveClose);
+    if(chip)blockers.push({y:chip.y+chip.h/2,h:chip.h});
+    return {y:lb.y,h:lb.h,blockers:blockers};
   }),T,B);
   var drawn=[];
-  items.forEach(function(lb,i){
+  visible.forEach(function(lb,i){
     var y=placedY[i];
     if(y==null)return;
-    lb.y=y;
     ctx.fillStyle=psC2('rgba(2,6,23,.9)','rgba(255,255,255,.94)');
-    ctx.fillRect(lb.x,y-8,lb.w,16);
+    ctx.fillRect(lb.x,y-lb.h/2,lb.w,lb.h);
     ctx.fillStyle=lb.col;
-    ctx.fillText(lb.text,g.pad.l+g.plotW-6,y);
-    drawn.push({text:lb.text,x:lb.x,y:y-8,w:lb.w,h:16,idealY:lb.idealY});
+    ctx.font=lb.fs+'px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
+    lb.lines.forEach(function(t,j){
+      ctx.fillText(t,lb.x+lb.w-4,y+(lb.lines.length>1?(j===0?-6:6):0));
+    });
+    drawn.push({text:lb.display,short:lb.text,exact:lb.exact,kind:lb.kind,nearest:!!lb.nearest,price:lb.price,x:lb.x,y:y-lb.h/2,w:lb.w,h:lb.h,idealY:lb.idealY,gutterX:gutterX,expanded:expanded});
   });
-  try{window.__TA_TL_LABELS=drawn;}catch(e){}
+  if(!expanded)far.forEach(function(lb){
+    ctx.strokeStyle=lb.col;ctx.lineWidth=2;ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(gutterX+2,lb.y);ctx.lineTo(gutterX+9,lb.y);ctx.stroke();
+  });
+  if(chip){
+    ctx.fillStyle=psC2('rgba(2,6,23,.9)','rgba(255,255,255,.94)');
+    ctx.fillRect(chip.x,chip.y,chip.w,chip.h);
+    ctx.strokeStyle=psC2('rgba(148,163,184,.7)','rgba(100,116,139,.7)');ctx.lineWidth=1;
+    ctx.strokeRect(chip.x+.5,chip.y+.5,chip.w-1,chip.h-1);
+    ctx.fillStyle=psC2('#cbd5e1','#334155');
+    ctx.font='10px Inter, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(chip.text,chip.x+chip.w/2,chip.y+chip.h/2+.5);
+  }
+  try{window.__TA_TL_LABELS=drawn;window.__TA_TL_GUTTER={x:gutterX,w:avail,expanded:expanded,far:far.length,chip:chip};}catch(e){}
   return drawn;
+}
+function bindTlGutter(c){
+  if(!c||c._tlGutterBound)return;
+  c._tlGutterBound=true;
+  var down=null,lastAct=0;
+  function pos(e){
+    var r=c.getBoundingClientRect();
+    var cx=e.clientX!=null?e.clientX:(e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientX:null);
+    var cy=e.clientY!=null?e.clientY:(e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:null);
+    if(cx==null||cy==null)return null;
+    return {x:cx-r.left,y:cy-r.top};
+  }
+  function zone(pt){
+    if(!pt||!S.tl||isCmp())return null;
+    var g=null;try{g=API.geom?API.geom():null;}catch(e){}
+    if(!g||!g.pad)return null;
+    if(pt.y<g.pad.t||pt.y>g.pad.t+g.plotH)return null;
+    return pt.x>g.pad.l+g.plotW?'gutter':(pt.x>=g.pad.l?'plot':null);
+  }
+  function redraw(){if(API.draw)API.draw();}
+  function act(z){
+    var now=Date.now();
+    if(now-lastAct<600)return;
+    if(z==='gutter'){if(tlExpanded){tlExpanded=false;tlHover=false;tlHoverSuppress=true;}else tlExpanded=true;lastAct=now;redraw();}
+    else if(z==='plot'&&tlExpanded){tlExpanded=false;lastAct=now;redraw();}
+  }
+  c.addEventListener('pointermove',function(e){
+    if(e.pointerType!=='mouse')return;
+    var inG=zone(pos(e))==='gutter';
+    if(!inG)tlHoverSuppress=false;
+    var hov=inG&&!tlHoverSuppress;
+    if(hov!==tlHover){tlHover=hov;if(S.tl)redraw();}
+  });
+  c.addEventListener('pointerleave',function(){
+    tlHoverSuppress=false;
+    if(tlHover){tlHover=false;if(S.tl)redraw();}
+  });
+  c.addEventListener('pointerdown',function(e){down=zone(pos(e));});
+  c.addEventListener('touchstart',function(e){
+    var t=e.touches&&e.touches[0];
+    down=t?zone(pos({clientX:t.clientX,clientY:t.clientY})):null;
+  },{passive:true});
+  c.addEventListener('pointerup',function(){act(down);down=null;});
+  c.addEventListener('pointercancel',function(){act(down);down=null;});
+  c.addEventListener('touchend',function(){act(down);down=null;},{passive:true});
+  c.addEventListener('touchcancel',function(){act(down);down=null;},{passive:true});
+  c.addEventListener('click',function(e){act(zone(pos(e)));});
 }
 function tlExpandLoHi(drawn,lo,hi){
   /* Job 1 (Line-view trendlines): pure helper — the expanded y-range
@@ -921,13 +1091,13 @@ function tlExpandLoHi(drawn,lo,hi){
      squashed into a thin band. Lines beyond the bound stay clipped —
      they belong on wider views. Returns {lo,hi} or null if no change. */
   if(!Array.isArray(drawn)||!drawn.length)return null;
-  if(!isFinite(lo)||!isFinite(hi)||!(hi>lo))return null;
+  if(!Number.isFinite(lo)||!Number.isFinite(hi)||!(hi>lo))return null;
   var mn=Infinity,mx=-Infinity;
   drawn.forEach(function(ln){
     var p=ln&&ln.type==='sloped'?ln.edgePrice:ln&&ln.price;
-    if(isFinite(p)){if(p<mn)mn=p;if(p>mx)mx=p;}
+    if(Number.isFinite(p)){if(p<mn)mn=p;if(p>mx)mx=p;}
   });
-  if(!isFinite(mn)||!isFinite(mx))return null;
+  if(!Number.isFinite(mn)||!Number.isFinite(mx))return null;
   var span=hi-lo;
   var nlo=Math.min(lo,Math.max(mn,lo-span));
   var nhi=Math.max(hi,Math.min(mx,hi+span));
@@ -947,12 +1117,12 @@ function tlExpandRange(st,livePrice,lastMs,lo,hi,times){
   if(!tlCache.data||!tlCache.ok)return null;
   var tf=tlChartTf(st);
   if(!tf)return null;
-  if(!isFinite(livePrice)||!isFinite(lastMs))return null;
+  if(!Number.isFinite(livePrice)||!Number.isFinite(lastMs))return null;
   var sel=tlSelectLinesForChart(tlCache.data,tf,livePrice,Date.now(),(times&&times.length)?times:lastMs);
   if(!sel.drawn||!sel.drawn.length)return null;
   return tlExpandLoHi(sel.drawn,lo,hi);
 }
-function ovExpandRange(st,kind,closes,lo,hi){
+function ovExpandRange(st,kind,closes,lo,hi,highs,lows){
   /* Job 12 (22 Nov 2026): the range the chart should use when an
      overlay is on — the Bollinger band and MA line extremes over the
      visible window. The panel calls this before computing its
@@ -971,29 +1141,37 @@ function ovExpandRange(st,kind,closes,lo,hi){
      $51,822 while the band reached $51,406). Overlays are computed
      from the data, so they cannot run away the way a hand-placed
      trendline can — those keep the one-span bound. */
-  if(!S||(!S.bb&&!S.ma))return null;
+  if(!S||(!S.bb&&!S.ma&&!S.mab&&!S.dc))return null;
   if(isCmp())return null;
   if(!st||!Array.isArray(closes)||!closes.length)return null;
-  if(!isFinite(lo)||!isFinite(hi)||!(hi>lo))return null;
-  var g={kind:kind,n:closes.length,closes:closes};
+  if(!Number.isFinite(lo)||!Number.isFinite(hi)||!(hi>lo))return null;
+  var g={kind:kind,n:closes.length,closes:closes,highs:highs,lows:lows};
   var warm=warmFor(g);
-  var vals=computeVals(g,warm);
+  var vals=computeVals(g,warm,warmHLFor(g,warm));
   var prices=[];
   if(S.bb&&vals.bbUp&&vals.bbLo&&!taGated('bb',st)){
-    vals.bbUp.forEach(function(v){if(isFinite(v))prices.push({price:v});});
-    vals.bbLo.forEach(function(v){if(isFinite(v))prices.push({price:v});});
+    vals.bbUp.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
+    vals.bbLo.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
+  }
+  if(S.mab&&vals.mabUp&&vals.mabLo&&!taGated('mab',st)){
+    vals.mabUp.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
+    vals.mabLo.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
+  }
+  if(S.dc&&vals.dcUp&&vals.dcLo&&!taGated('dc',st)){
+    vals.dcUp.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
+    vals.dcLo.forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
   }
   if(S.ma&&vals.mas)maOn().forEach(function(k){
     if(!vals.mas[k]||taMaGated(k,st))return;
-    vals.mas[k].forEach(function(v){if(isFinite(v))prices.push({price:v});});
+    vals.mas[k].forEach(function(v){if(Number.isFinite(v))prices.push({price:v});});
   });
   if(!prices.length)return null;
   /* Unbounded (see the docstring): the values are computed from the
      data, so a band that runs far outside the price range still widens
      the axis to include it. */
   var mn=Infinity,mx=-Infinity;
-  prices.forEach(function(p){if(isFinite(p.price)){if(p.price<mn)mn=p.price;if(p.price>mx)mx=p.price;}});
-  if(!isFinite(mn)||!isFinite(mx))return null;
+  prices.forEach(function(p){if(Number.isFinite(p.price)){if(p.price<mn)mn=p.price;if(p.price>mx)mx=p.price;}});
+  if(!Number.isFinite(mn)||!Number.isFinite(mx))return null;
   var nlo=Math.min(lo,mn),nhi=Math.max(hi,mx);
   if(nlo===lo&&nhi===hi)return null;
   return {lo:nlo,hi:nhi};
@@ -1006,7 +1184,7 @@ function tlDrawLines(g){
      no lines. */
   var res={tf:null,liveClose:null,status:'off',lines:[],omitted:[],fileOk:false,stale:false,freshTfs:[],perTf:{}};
   tlLast=res;
-  if(!S.tl){tlSetStatus('off');return res;}
+  if(!S.tl){tlExpanded=false;tlHover=false;tlSetStatus('off');return res;}
   var st=null;
   try{st=API.state();}catch(e){}
   var tf=tlChartTf(st);
@@ -1032,7 +1210,7 @@ function tlDrawLines(g){
     sel.omitted=sel.omitted.concat(capped.omitted);
     res.lines=sel.drawn;res.omitted=sel.omitted;
   }
-  sel.drawn.forEach(function(ln){ln.label=tlLabel(ln,tf);});
+  sel.drawn.forEach(function(ln){ln.label=tlLabel(ln,tf);ln.shortLabel=tlShortLabel(ln,tf);});
   sel.omitted.forEach(function(ln){if(ln.type==='level'||ln.type==='sloped')ln.label=tlLabel(ln,tf);});
   res.status='live';
   tlSetStatus('live');
@@ -1049,10 +1227,13 @@ function tlDrawLines(g){
     else y=tlDrawSloped(ctx,g,ln,ln.tf);
     /* An empty label (a sloped line whose edge isn't finite) draws no
        pill — the line itself still draws. */
-    if(y!=null&&ln.label)labels.push({y:y,text:ln.label,col:tlCol(ln.kind)});
+    if(y!=null&&ln.label)labels.push({y:y,text:ln.shortLabel||ln.label,exact:ln.label,kind:ln.kind,price:ln.type==='sloped'?ln.edgePrice:ln.price,col:tlCol(ln.kind)});
   });
   ctx.restore();
   repaintLiveChip(ctx,g);
+  var _near=tlNearestSr(labels,liveClose);
+  labels.forEach(function(lb,i){lb.nearest=_near[i];});
+  bindTlGutter(c);
   res.labels=tlDrawLabels(ctx,g,labels,liveClose);
   return res;
 }
@@ -1124,13 +1305,15 @@ function taTipLines(kind,i){
     var g=API.geom?API.geom():null;
     if(!g||g.kind!==kind||!g.closes||i==null||i<0||i>=g.n)return null;
     var warm=warmFor(g);
-    var vals=computeVals(g,warm);
+    var vals=computeVals(g,warm,warmHLFor(g,warm));
     var out=[];
     var st=viewState();
     /* Stage 1 gating: the tooltip lists only the overlays actually drawn
        on this view — a gated overlay's values are computed but not shown. */
     if(S.ma&&vals.mas)maOn().forEach(function(k){if(vals.mas[k]&&vals.mas[k][i]!=null&&!taMaGated(k,st))out.push({t:MA_LBL[k]+' '+fmtP(vals.mas[k][i]),c:maCol(k)});});
     if(S.bb&&!taGated('bb',st)&&vals.bbUp&&vals.bbUp[i]!=null&&vals.bbLo[i]!=null)out.push({t:'BB 20 '+fmtP(vals.bbLo[i])+'\u2013'+fmtP(vals.bbUp[i]),c:psC2('#a78bfa','#7c3aed')});
+    if(S.mab&&!taGated('mab',st)&&vals.mabUp&&vals.mabUp[i]!=null&&vals.mabLo[i]!=null)out.push({t:'MA Bands 20 ('+taTfLabel(st)+') '+fmtP(vals.mabLo[i])+'\u2013'+fmtP(vals.mabUp[i]),c:psC2('#2dd4bf','#0d9488')});
+    if(S.dc&&!taGated('dc',st)&&vals.dcUp&&vals.dcUp[i]!=null&&vals.dcLo[i]!=null)out.push({t:'Donchian 20 ('+taTfLabel(st)+') '+fmtP(vals.dcLo[i])+'\u2013'+fmtP(vals.dcUp[i]),c:psC2('#facc15','#ca8a04')});
     if(S.rsi&&!taGated('rsi',st)&&vals.rsi&&vals.rsi[i]!=null)out.push({t:'RSI '+vals.rsi[i].toFixed(1),c:psC2('#a78bfa','#7c3aed')});
     return out.length?out:null;
   }catch(e){return null;}
@@ -1139,7 +1322,7 @@ if(window.__BTTA)return;
 var API=window.__BCTA;
 if(!API)return;
 var LSKEY='ps-ta-v1';
-var DEF={tl:false,bb:false,ma:false,maSet:{},rsi:false,rsiCol:false,last1DSize:'1h'};
+var DEF={tl:false,bb:false,mab:false,dc:false,ma:false,maSet:{},rsi:false,rsiCol:false,last1DSize:'1h'};
 var S={};
 function loadS(){try{var raw=window.localStorage.getItem(LSKEY);if(raw){var o=JSON.parse(raw);for(var k in DEF)S[k]=(k in o)?o[k]:DEF[k];
   if(!S.maSet||typeof S.maSet!=='object')S.maSet={};
@@ -1151,7 +1334,7 @@ function loadS(){try{var raw=window.localStorage.getItem(LSKEY);if(raw){var o=JS
 function saveS(){try{window.localStorage.setItem(LSKEY,JSON.stringify(S));}catch(e){}}
 loadS();
 var CHEV='<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-var COL={tl:'#22c55e',bb:'#a78bfa',ma:'#f472b6',rsi:'#a78bfa'};
+var COL={tl:'#22c55e',bb:'#a78bfa',mab:'#2dd4bf',dc:'#facc15',ma:'#f472b6',rsi:'#a78bfa'};
 /* ---------- Stage 3 fix (item 6): stacking moving averages ----------
    SMA/EMA 20, 50 and 200 can be on at the same time, each with its own
    distinct colour (dark / light via psC2). The enabled set is S.maSet
@@ -1179,7 +1362,7 @@ function stageEl(){try{var st=API.stage();if(st)return st;}catch(e){}return dlg;
    in the dialog in the popover, so it renders inside the Fullscreen-API
    element in both full-screen modes. Never body. */
 function floatParent(){return API.inline()?stageEl():dlg;}
-function nOn(){return (S.tl?1:0)+(S.bb?1:0)+maCount()+(S.rsi?1:0);}
+function nOn(){return (S.tl?1:0)+(S.bb?1:0)+(S.mab?1:0)+(S.dc?1:0)+maCount()+(S.rsi?1:0);}
 /* Job 6: the overlays actually DRAWING on this view — what the badge
    shows. nOn() counts toggles; a comparison hides the plot overlays,
    a gated MA on 1W does not draw, and trendlines with no lines on this
@@ -1198,6 +1381,8 @@ function nPlotDrawing(){
   var st=viewState(),n=0;
   if(S.tl&&tlStatus==='live'&&tlLast&&tlLast.lines&&tlLast.lines.length)n++;
   if(S.bb&&!taGated('bb',st))n++;
+  if(S.mab&&!taGated('mab',st))n++;
+  if(S.dc&&!taGated('dc',st))n++;
   if(S.ma)maOn().forEach(function(k){if(!taMaGated(k,st))n++;});
   return n;
 }
@@ -1281,7 +1466,7 @@ function syncRsi(){
 function allowedSizes(rng){
   if(rng==='1D')return ['1h','4h'];
   if(rng==='1W')return ['daily','4h'];
-  if(rng==='1M')return ['weekly','daily'];
+  if(rng==='1M')return ['weekly','daily','4h'];
   if(rng==='3M'||rng==='6M'||rng==='YTD')return ['monthly','weekly','daily'];
   if(rng==='1Y')return ['monthly','weekly'];
   if(rng==='5Y')return ['yearly','monthly','weekly','daily'];
@@ -1375,7 +1560,8 @@ function buildPanel(){
   var p=document.createElement('div');
   p.className='ta-panel';p.setAttribute('role','dialog');p.setAttribute('aria-label','Technical analysis');
   p.hidden=true;
-  floatParent().appendChild(p);
+  if(rsiEl&&rsiEl.parentNode)rsiEl.parentNode.insertBefore(p,rsiEl.nextSibling);
+  else floatParent().appendChild(p);
   panelEl=p;
   return p;
 }
@@ -1389,6 +1575,8 @@ function renderPanel(){
     +swRow('tl','Smart Trendlines','auto support / resistance',COL.tl)
     +'<div class="ta-tl-status" hidden></div>'
     +swRow('bb','Bollinger Bands','20 \u00b7 2\u03c3',COL.bb)
+    +swRow('mab','MA Bands','20 \u00b7 SMA \u00b15%',COL.mab)
+    +swRow('dc','Donchian Channel','20 \u00b7 high / low',COL.dc)
     +swRow('ma','Moving averages','stack as many as you like',COL.ma)
     +'<div class="ta-ma'+(S.ma?'':' off')+'">'+chips+'</div>'
     +swRow('rsi','RSI','14 \u00b7 strip under chart',COL.rsi);
@@ -1411,7 +1599,7 @@ function syncPanel(){
      toggle (turning the group back on restores it); Clear all empties it. */
   for(var j=0;j<chips.length;j++){var k=chips[j].getAttribute('data-ta-ma');var on=!!(S.ma&&S.maSet&&S.maSet[k]);chips[j].classList.toggle('on',on);chips[j].setAttribute('aria-pressed',on?'true':'false');}
   syncTlStatus();
-  syncGating();
+  syncGating();syncTfSubs();
 }
 /* ---------- Drawing fixes Stage 1: per-view toggle gating ----------
    A gated toggle renders disabled (greyed out, still visible) with its
@@ -1448,14 +1636,31 @@ function syncGating(){
     chips[j].title=gm?(cmp?'Not available while comparing':'Not available on this view'):'';
   }
 }
+function syncTfSubs(){
+  if(!panelEl)return;
+  var tf=taTfLabel(viewState());
+  var m=panelEl.querySelector('[data-ta-key="mab"]'),d=panelEl.querySelector('[data-ta-key="dc"]');
+  var ms=m&&m.closest('.ta-it')?m.closest('.ta-it').querySelector('small'):null;
+  var ds=d&&d.closest('.ta-it')?d.closest('.ta-it').querySelector('small'):null;
+  if(ms)ms.textContent='20 \u00b7 SMA \u00b15%'+(tf?' \u00b7 '+tf:'');
+  if(ds)ds.textContent='20 \u00b7 '+(taIsLineView(viewState())?'close':'high / low')+(tf?' \u00b7 '+tf:'');
+}
+function panelDocked(){return dlg&&!dlg.classList.contains('bc-inline')&&window.matchMedia('(max-width:640px),(orientation:landscape) and (max-height:500px)').matches;}
 function openPanel(){
   if(isPriceMode())return;
   renderPanel();
+  if(panelDocked()){if(rsiEl&&rsiEl.parentNode&&panelEl.parentNode!==rsiEl.parentNode)rsiEl.parentNode.insertBefore(panelEl,rsiEl.nextSibling);}
+  else if(panelEl.parentNode!==floatParent())floatParent().appendChild(panelEl);
   panelEl.hidden=false;panelOpen=true;
   taBtn.classList.add('open');taBtn.setAttribute('aria-expanded','true');
-  placeFloat(taBtn,panelEl);
+  if(panelDocked()){panelEl.style.left='';panelEl.style.top='';panelEl.style.maxHeight='';panelEl.style.overflowY='';}
+  else{if(!(dlg.classList.contains('bc-inline')&&window.innerWidth<=640)){panelEl.style.maxHeight='';panelEl.style.overflowY='';}placeFloat(taBtn,panelEl);
+    if(dlg.classList.contains('bc-inline')&&window.innerWidth<=640){var bx=dlg.querySelector('.bc-box'),op=panelEl.offsetParent;
+      if(bx&&op){panelEl.style.left='8px';panelEl.style.top=(bx.getBoundingClientRect().bottom-op.getBoundingClientRect().top+(op.scrollTop||0)+8)+'px';}}}
+  if(panelDocked()){try{panelEl.scrollIntoView({block:'start',behavior:'smooth'});}catch(e){panelEl.scrollIntoView();}}
+  else if(dlg.classList.contains('bc-inline')&&window.innerWidth<=640){panelEl.style.maxHeight='calc(100dvh - 24px)';panelEl.style.overflowY='auto';try{panelEl.scrollIntoView({block:'nearest'});}catch(e){}}
   var first=panelEl.querySelector('.ta-sw');
-  if(first)first.focus();
+  if(first&&!panelDocked())first.focus();
 }
 function closePanel(focusPill){
   if(!panelOpen)return;
@@ -1469,6 +1674,7 @@ function setToggle(key,val){
      Turning it off is always allowed (and Clear all bypasses this). */
   if(val&&taGated(key,viewState()))return;
   S[key]=!!val;
+  if(key==='tl'&&!val){tlExpanded=false;tlHover=false;}
   /* Job 5: no auto-selected MA. Turning the group on used to pre-select
      SMA 50, so a user batch-clicking the chips then toggled SMA 50 OFF
      (it was already on) and ended with it unselected. The set is now
@@ -1626,7 +1832,7 @@ function init(api){
       /* Job 5: Clear all empties the MA set too. Before, it left maSet
          populated, so the chips still showed on after everything was
          turned off. */
-      S.tl=false;S.bb=false;S.ma=false;S.rsi=false;S.maSet={};saveS();syncPanel();syncPill();syncRsi();
+      S.tl=false;S.bb=false;S.mab=false;S.dc=false;S.ma=false;S.rsi=false;S.maSet={};saveS();syncPanel();syncPill();syncRsi();
       if(API.draw)API.draw();
       return;
     }
@@ -1655,7 +1861,7 @@ function init(api){
     try{t0=window.performance?performance.now():0;}catch(e){}
     try{
       var warm=warmFor(g);
-      var vals=computeVals(g,warm);
+      var vals=computeVals(g,warm,warmHLFor(g,warm));
       drawOverlays(g,vals);
       if(S.rsi&&!taGated('rsi',viewState()))drawRsiStrip(g,vals);
       if(S.tl)tlDrawLines(g);
@@ -1685,7 +1891,7 @@ function init(api){
       var g=API.geom?API.geom():null;
       if(!g)return null;
       var warm=warmFor(g);
-      var vals=computeVals(g,warm);
+      var vals=computeVals(g,warm,warmHLFor(g,warm));
       var first=function(a){if(!a)return null;for(var i=0;i<a.length;i++)if(a[i]!=null)return i;return null;};
       var last=function(a){if(!a)return null;for(var i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null;};
       var mas=maOn();
@@ -1697,9 +1903,9 @@ function init(api){
         firstMa=isFinite(mx)?mx:null;lastMa=lastMas[mas[0]];
       }
       return {kind:g.kind,n:g.n,warm:warm.length,closes:g.closes,warmCloses:warm,
-        firstValid:{ma:firstMa,bb:vals.bbUp?first(vals.bbUp):null,rsi:vals.rsi?first(vals.rsi):null},
+        firstValid:{ma:firstMa,bb:vals.bbUp?first(vals.bbUp):null,mab:vals.mabUp?first(vals.mabUp):null,dc:vals.dcUp?first(vals.dcUp):null,rsi:vals.rsi?first(vals.rsi):null},
         firstValidMas:firstMas,
-        last:{ma:lastMa,mas:lastMas,bbUp:vals.bbUp?last(vals.bbUp):null,bbLo:vals.bbLo?last(vals.bbLo):null,bbMid:vals.bbMid?last(vals.bbMid):null,rsi:vals.rsi?last(vals.rsi):null},
+        last:{ma:lastMa,mas:lastMas,bbUp:vals.bbUp?last(vals.bbUp):null,bbLo:vals.bbLo?last(vals.bbLo):null,bbMid:vals.bbMid?last(vals.bbMid):null,mabUp:vals.mabUp?last(vals.mabUp):null,mabLo:vals.mabLo?last(vals.mabLo):null,mabMid:vals.mabMid?last(vals.mabMid):null,dcUp:vals.dcUp?last(vals.dcUp):null,dcLo:vals.dcLo?last(vals.dcLo):null,dcMid:vals.dcMid?last(vals.dcMid):null,rsi:vals.rsi?last(vals.rsi):null},
         perf:window.__TA_PERF||null};
     }catch(e){return null;}
   };
@@ -1724,15 +1930,14 @@ window.__TA_TL_DEBUG=function(){
   }catch(e){return null;}
 };
 
-window.__BTTA={init:init,typeLabel:typeLabel,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,
-shareState:function(){return {tl:!!S.tl,bb:!!S.bb,rsi:!!S.rsi,ma:maOn()};},
+window.__BTTA={init:init,typeLabel:typeLabel,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,tlGutter:tlGutter,
+shareState:function(){return {tl:!!S.tl,bb:!!S.bb,mab:!!S.mab,dc:!!S.dc,rsi:!!S.rsi,ma:maOn()};},
 applyShare:function(v){
-  S.tl=!!v.tl;S.bb=!!v.bb;S.rsi=!!v.rsi;
+  S.tl=!!v.tl;S.bb=!!v.bb;S.mab=!!v.mab;S.dc=!!v.dc;S.rsi=!!v.rsi;
   S.maSet={};(v.ma||[]).forEach(function(k){if(MA_KEYS.indexOf(k)>=0)S.maSet[k]=true;});
   S.ma=Object.keys(S.maSet).length>0;
   saveS();
   try{syncPill();syncRsi();}catch(e){}
   try{if(panelEl&&panelEl.parentNode)panelEl.remove();panelEl=null;panelOpen=false;}catch(e){}
-}};
-if(API&&API.dlg)init(API);
+}};if(API&&API.dlg)init(API);
 })();

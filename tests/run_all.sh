@@ -92,6 +92,8 @@ run desk_live python3 tests/test_desk_live.py                              # 5-m
 run ta_lines python3 tests/test_ta_lines.py                                # TA Stage 3: trendline job (tools/ta_lines.py) unit tests + replay gate (offline fixtures, no network)
 run ta_lines_fix2 python3 tests/test_ta_lines_fix2.py                      # TA Stage 3 fix 2: sloped-line validity (rule A) live cases + B/C numbers (offline fixture, no network)
 run candle_date_guardrail node tests/test_candle_date_guardrail.js             # Desk chart: live price only on the candle whose Mon-Sun range contains today (ET)
+run polish_dec20 python3 tests/test_polish_dec20.py # polish package Dec20
+run desk_caption_intraday node tests/test_desk_caption_intraday.js # polish Dec20 item 6
 run desk_clock node tests/test_desk_clock.js                                  # Desk follow-ups: CME halt/early-close, FX hours, UTC indicator weeks, et.js fail-closed
 run screener_speed node tests/test_screener_speed.js                           # Desk TA stage 3 speed: single notifyChart delivery, search debounce, preconnects, tick-skip, script-eval fetches, hidden-tab timer
 run desk_speed_big_two node tests/test_desk_speed_big_two.js             # Desk speed big two (16 Dec 2026): weekly-file per-load cache (fetch once, failure evicted) + patch-render cards (node identity, reorder/filter)
@@ -112,6 +114,7 @@ run ta_rsi_js node tests/test_ta_lines_desk_rsi.js                              
 run ta_desk_draw python3 tests/test_ta_desk_draw.py                         # PR #63 review (Site Launch): headless modal drawing — sloped lines >=2 pts in canvas, ends match the fixture, SPCX note, pattern hints
 run money_format node tests/test_money_format.js                             # -$153.50 money formatters, including the stock card line
 run speed_lazy_panel node tests/test_speed_option2.js                        # lazy BTC panel split (wr35 loader, wr35 panel): eager pill + lazy panel, live-feel/4H/FLIP/CAD/inline
+run btc_4h_forming node tests/test_btc_4h_forming.js                     # BTC 4h forming candle + 1M 4H size (23 Dec 2026)
 run btc_chart_fixes node tests/test_btc_chart_fixes.js                     # BTC chart fixes: 1H/4H clock alignment, stale-price display, first-open gating + try again, 8s timeouts, line-view day rollover
 run btc_price_line node tests/test_btc_price_line.js
 run btc_price_line_pw python3 tests/test_btc_price_line_pw.py               # BTC price line Playwright: vertical hover, tag no-jitter, tap/clear, compare hidden, popup/clock USD+CAD, dark/light                       # BTC price line (wr33): linear/log round-trip 1e-9, $0 floor, CAD fmt, tap state, compare/OOB hide
@@ -209,6 +212,7 @@ echo "server: pid $SRV on 127.0.0.1:$PORT, et.js matches staged build"
 run datatest_strict env DT_HISTORY="$WORK/history.json" DT_PRICES="$REPO/tests/fixtures/prices-2026-11-29.json" python3 "$WORK/stage/tools/datatest.py" "http://127.0.0.1:$PORT"
 run headless env PS_PRICES_FIXTURE="$REPO/tests/fixtures/prices-2026-11-29.json" PS_HISTORY_FIXTURE="$WORK/history.json" python3 tests/headless_matrix.py "http://127.0.0.1:$PORT" "$WORK/shots"
 run ta_indicators node tests/test_ta_indicators.js  # TA Stage 2: SMA/EMA/Bollinger/RSI reference values
+run ta_ma_bands_donchian node tests/test_ta_ma_bands_donchian.js
 run ta_trendlines node tests/test_ta_trendlines.js  # TA Stage 4: trendline validate/stale/map/sloped/filter/label (pure functions)
 run ta_pack_cases node tests/test_ta_pack_cases.js  # TA Stage 4: Grok Bot test pack's 16 cases + anchor-missing (17) against tlSelectLines (fixtures are repo copies of the pack's)
 run review_fixes_dec9_headless python3 tests/test_review_fixes_dec9_headless.py "http://127.0.0.1:$PORT" "$WORK/shots"   # Dec 9 review fixes: mocked 1-5 Jan 2027 (hero/S6/calculator year agree, single-point chart), no dangling card "·" at 360/390

@@ -29,6 +29,11 @@ var PL_TAP_USD=null; /* tapped price in USD, null = none */
 var PL_LAST=null; /* last drawn marker {visible,y,price,labelY,text,source} (test hook) */
 var PL_TOL=8; /* second tap within this many px of the tapped line clears it */
 var CAND_AXIS=null; /* candle axis geometry {lo,hi,log:false,T,ih,L,iw,sx:false,liveTag} */
+function tlRightPad(W){
+  try{if(window.__BTTA&&window.__BTTA.tlGutter)return window.__BTTA.tlGutter(W);}catch(e){}
+  try{var o=JSON.parse(window.localStorage.getItem('ps-ta-v1')||'null');if(o&&o.tl)return W&&W<340?64:78;}catch(e){}
+  return 12;
+}
 function plGeomOk(g){return !!g&&isFinite(g.lo)&&isFinite(g.hi)&&g.hi>g.lo&&isFinite(g.T)&&g.ih>0;}
 function plPriceAtY(g,y){
   if(!plGeomOk(g)||!isFinite(y)||y<g.T||y>g.T+g.ih)return null;
@@ -448,7 +453,7 @@ function defaultGran(r){return (r==='1W')?'4h':(r==='1Y')?'weekly':'daily';}
    Max since Job 9 (finest-first defaults) — the old 'weekly' there
    landed a candle viewer on weekly while the range default is Daily.
    1Y offers no Daily (monthly|weekly), so its finest stays Weekly. */
-function finestGran(r){return r==='1W'?'4h':(r==='1Y'?'weekly':'daily');}
+function finestGran(r){return (r==='1W'||r==='1M')?'4h':(r==='1Y'?'weekly':'daily');}
 var RGCT='line',RGGRAN=defaultGran('1M'),RGSEEN={};
 /* Candle ranges, Day 2: 3M/6M/YTD/1Y join 1W/1M. Granularity choices:
    1W daily|4h (default 4h); 1M weekly|daily (default daily); 3M/6M/YTD/1Y monthly|weekly
@@ -742,12 +747,12 @@ function drawCandles1D(candles,label,per){
      keeps the line off the plot edge — candles have no nice ticks for the
      headroom rule. The overlay extremes are taken over the visible
      window only, so the axis rescales with the zoom. */
-  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovC=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-1d',vis.map(function(k){return k.c;}),lo,hi);if(_ovC&&isFinite(_ovC.lo)&&isFinite(_ovC.hi)&&_ovC.hi>_ovC.lo){var _spC=_ovC.hi-_ovC.lo;if(_ovC.lo<lo)lo=_ovC.lo-_spC*0.02;if(_ovC.hi>hi)hi=_ovC.hi+_spC*0.02;}}}catch(e){}
+  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovC=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-1d',vis.map(function(k){return k.c;}),lo,hi,vis.map(function(k){return k.h;}),vis.map(function(k){return k.l;}));if(_ovC&&isFinite(_ovC.lo)&&isFinite(_ovC.hi)&&_ovC.hi>_ovC.lo){var _spC=_ovC.hi-_ovC.lo;if(_ovC.lo<lo)lo=_ovC.lo-_spC*0.02;if(_ovC.hi>hi)hi=_ovC.hi+_spC*0.02;}}}catch(e){}
   /* Must-fix (27 Nov 2026): a price axis never goes below $0 — the 8%
      pad (and an overlay expansion) could push lo negative on long
      ranges (10Y monthly read $-17,147). */
   if(lo<0)lo=0;
-  var R=12,T=18,B=44,ih=H-T-B;
+  var R=tlRightPad(W),T=18,B=44,ih=H-T-B;
   /* Follow-ups (28 Nov 2026): nice y-ticks like the line views
      (nativeNiceTicks) instead of the 0/33/66/100% fractions, which
      printed odd steps ($84,033 / $73,469 / $63,216 / $52,963). Same
@@ -830,7 +835,7 @@ function drawCandles1D(candles,label,per){
      X function (off-window indices extrapolate outside the plot; the
      overlay clip hides them), while closes/times stay full so the
      indicators are computed on the whole series. */
-  TAGEOM={kind:'candles-1d',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+  TAGEOM={kind:'candles-1d',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),highs:candles.map(function(k){return k.h;}),lows:candles.map(function(k){return k.l;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
   CAND_AXIS={lo:lo,hi:hi,log:false,T:T,ih:ih,L:L,iw:iw,sx:false,liveTag:null}; /* final post-tick axis for the price line */
   taAfterDraw('candles-1d');
   drawPriceLine(ctx,CAND_AXIS); /* after TA overlays; the OHLC pill (DOM) stays on top */
@@ -1110,6 +1115,9 @@ function drawCandleWick(ctx,x,wickTop,wickBot,col){
    yearly -> 1 Jan). */
 function bucketCloseCountdown(gran){
   var now=new Date(), target;
+  if(gran==='4h'){
+    target=new Date(Math.floor(Date.now()/14400000)*14400000+14400000);
+  }else
   if(gran==='weekly'){
     var d=(8-now.getUTCDay())%7;
     target=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+d,0,0,0));
@@ -1167,7 +1175,7 @@ function drawCandlesRange(){
      keeps the line off the plot edge — candles have no nice ticks for the
      headroom rule. The overlay extremes are taken over the visible
      window only, so the axis rescales with the zoom. */
-  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovR=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-range',vis.map(function(k){return k.c;}),lo,hi);if(_ovR&&isFinite(_ovR.lo)&&isFinite(_ovR.hi)&&_ovR.hi>_ovR.lo){var _spR=_ovR.hi-_ovR.lo;if(_ovR.lo<lo)lo=_ovR.lo-_spR*0.02;if(_ovR.hi>hi)hi=_ovR.hi+_spR*0.02;}}}catch(e){}
+  try{if(window.__BTTA&&window.__BTTA.ovExpandRange){var _ovR=window.__BTTA.ovExpandRange(window.__BCTA.state(),'candles-range',vis.map(function(k){return k.c;}),lo,hi,vis.map(function(k){return k.h;}),vis.map(function(k){return k.l;}));if(_ovR&&isFinite(_ovR.lo)&&isFinite(_ovR.hi)&&_ovR.hi>_ovR.lo){var _spR=_ovR.hi-_ovR.lo;if(_ovR.lo<lo)lo=_ovR.lo-_spR*0.02;if(_ovR.hi>hi)hi=_ovR.hi+_spR*0.02;}}}catch(e){}
   /* Must-fix (27 Nov 2026): a price axis never goes below $0 — the 8%
      pad (and an overlay expansion) could push lo negative on long
      ranges (10Y monthly read $-17,147). */
@@ -1182,7 +1190,7 @@ function drawCandlesRange(){
   /* Item 2: the left margin is re-measured from the nice-tick labels below
      (same rule as the daily line view), never less than 62px — see the
      re-measure after the ticks block. */
-  var R=12;
+  var R=tlRightPad(W);
   var iw=W-L-R,ih=H-T-B;
   /* Follow-ups (28 Nov 2026): nice y-ticks like the line views — see
      drawCandles1D. */
@@ -1350,7 +1358,7 @@ function drawCandlesRange(){
      (redrawCandles) repaint the overlays too. Pinch-to-zoom: xs spans the
      FULL candle list through the zoomed X function (off-window indices
      extrapolate outside the plot; the overlay clip hides them). */
-  TAGEOM={kind:'candles-range',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,liveTag:liveTagRect,liveWord:liveWordRect,rtTags:_rtTags.map(function(t){return t.rect;}).filter(Boolean)};
+  TAGEOM={kind:'candles-range',xs:candles.map(function(k,i){return X(i);}),yFor:Y,log:false,closes:candles.map(function(k){return k.c;}),highs:candles.map(function(k){return k.h;}),lows:candles.map(function(k){return k.l;}),times:candles.map(function(k){return k.t;}),n:candles.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,liveTag:liveTagRect,liveWord:liveWordRect,rtTags:_rtTags.map(function(t){return t.rect;}).filter(Boolean)};
   CAND_AXIS={lo:lo,hi:hi,log:false,T:T,ih:ih,L:L,iw:iw,sx:false,liveTag:liveTagRect}; /* final post-tick axis for the price line */
   try{window.__BTC_LIVE_TAG=liveTagRect;window.__BTC_LIVE_WORD=liveWordRect;}catch(_){} /* item 5 overlap-test hooks */
   taAfterDraw('candles-range');
@@ -1437,7 +1445,7 @@ function rollRefetch(){
     if(CBDAILY)CBDAILY=mergeDailyCandles([CBDAILY,fresh]);
     if(CBEXT)CBEXT=mergeDailyCandles([CBEXT,fresh]);
     cur=(isExtRange(rng))?CBEXT:CBDAILY;
-    if(dlg&&!dlg.hidden&&isCandleRng(rng)&&RGCT==='candles'&&!(rng==='1W'&&RGGRAN==='4h')&&cur&&cur.length&&cur[cur.length-1].t>before)draw();
+    if(dlg&&!dlg.hidden&&isCandleRng(rng)&&RGCT==='candles'&&RGGRAN!=='4h'&&cur&&cur.length&&cur[cur.length-1].t>before)draw();
   }).catch(function(){ROLL_P=false;});
 }
 /* 4-hour candles for 1W (4 Nov 2026): Coinbase does NOT offer a 4h
@@ -1450,56 +1458,54 @@ function rollRefetch(){
    (CB4H_ERR_AT), not the session — a single failure no longer turns
    candles off for the visit, and re-picking Candles retries at once
    (see the bcCg handler). */
-var CB4H=null,CB4H_AT=0,CB4H_ERR=false,CB4H_ERR_AT=0,CB4H_P=null;
-function agg4hFromHourly(hourly){
-  var buckets={},order=[];
+var CB4H=null,CB4H_AT=0,CB4H_DAYS=0,CB4H_ERR=false,CB4H_ERR_AT=0,CB4H_P=null,CB4H_P_DAYS=0;
+function agg4hFromHourly(hourly,limit,nowMs){
+  var buckets={},order=[],now=(typeof nowMs==='number')?nowMs:Date.now();
   hourly.forEach(function(b){
     var key=Math.floor(b.t/14400000)*14400000;
     if(!buckets[key]){buckets[key]=[];order.push(key);}
     buckets[key].push(b);
   });
+  order.sort(function(a,b){return a-b;});
   var out=[];
-  order.sort(function(a,b){return a-b;}).forEach(function(key){
-    var seg=buckets[key];
-    if(seg.length<4)return;
+  order.forEach(function(key,i){
+    var seg=buckets[key].slice().sort(function(a,b){return a.t-b.t;});
+    if(seg.length<4&&!(i===order.length-1&&key+14400000>now))return;
     out.push({t:key,end:key+14400000,o:seg[0].o,h:Math.max.apply(null,seg.map(function(x){return x.h;})),l:Math.min.apply(null,seg.map(function(x){return x.l;})),c:seg[seg.length-1].c});
   });
-  return out.slice(-42);
+  return out.slice(-(limit||42));
 }
-function load4h(){
-  /* 19 Dec 2026: in-flight guard, mirroring loadExtendedDaily's CBEXT_P.
-     Without it every live-tick redraw while the first fetch was still
-     loading fired another identical Coinbase hourly request; the burst
-     could rate-limit (429) the very fetch the view was waiting on, and
-     the sticky-error path then reverted 1W 4H to Line. One shared
-     promise per load; cleared on settle so a later stale-cache refresh
-     or an explicit re-pick can fetch again. */
-  if(CB4H_P)return CB4H_P;
+function load4h(days){
+  days=days||8;
+  if(CB4H_P){
+    if(CB4H_P_DAYS>=days)return CB4H_P;
+    return CB4H_P.then(function(){return load4h(days);},function(){return load4h(days);});
+  }
   var attempt=function(){
-    var now=Date.now(),start=new Date(now-8*864e5).toISOString(),end=new Date(now).toISOString();
-    /* SHOULD 4: tf8 8s abort — a hung 1h fetch used to hang the 4H view with no timeout (raw fetch). */
-    return tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+start+'&end='+end,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
-      if(!Array.isArray(j))throw new Error('bad candles');
-      var hourly=j.map(function(c){return {t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);}).sort(function(a,b){return a.t-b.t;});
-      var bars=agg4hFromHourly(hourly);
+    var now=Date.now(),parts=[],s0=now-days*864e5;
+    while(s0<now){var e=Math.min(now,s0+10*864e5);parts.push(tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+new Date(s0).toISOString()+'&end='+new Date(e).toISOString(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}));s0=e;}
+    return Promise.all(parts).then(function(chunks){
+      var all=[];
+      chunks.forEach(function(j){if(!Array.isArray(j))throw new Error('bad candles');j.forEach(function(c){all.push({t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]});});});
+      var hourly=mergeDailyCandles([all.filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);})]);
+      var bars=agg4hFromHourly(hourly,days*6+6);
       if(bars.length<2)throw new Error('too few candles');
       return bars;
     });
   };
+  CB4H_P_DAYS=days;
   CB4H_P=attempt().catch(function(){
-    /* One bounded retry after a short pause: a transient 429/network
-       blip on the first attempt should not cost the whole 4H view. */
     return new Promise(function(res){setTimeout(res,1500);}).then(attempt);
   }).then(function(bars){
-    CB4H=bars;CB4H_AT=Date.now();CB4H_P=null;return bars;
-  },function(e){CB4H_P=null;CB4H_ERR=true;CB4H_ERR_AT=Date.now();throw e;});
+    CB4H=bars;CB4H_AT=Date.now();CB4H_DAYS=days;CB4H_P=null;CB4H_P_DAYS=0;return bars;
+  },function(e){CB4H_P=null;CB4H_P_DAYS=0;CB4H_ERR=true;CB4H_ERR_AT=Date.now();throw e;});
   return CB4H_P;
 }
 function syncCg(){
   var cg=$('bcCg');if(!cg)return;
   var candlesOn=isCandleRng(rng)&&RGCT==='candles';
   [].forEach.call(cg.querySelectorAll('[data-cg]'),function(b){b.classList.toggle('on',b.dataset.cg===RGCT);b.setAttribute('aria-pressed',b.dataset.cg===RGCT);});
-  var granAllowed=rng==='1M'?['weekly','daily']:(rng==='3M'||rng==='6M'||rng==='YTD'||isYearRng(rng))?['monthly','weekly','daily']:(rng==='1Y')?['monthly','weekly']:(rng==='1W'?['daily','4h']:(rng==='5Y'?['yearly','monthly','weekly','daily']:(rng==='10Y'?['yearly','monthly','daily']:(rng==='Max'?['yearly','monthly','weekly','daily']:[]))));
+  var granAllowed=rng==='1M'?['weekly','daily','4h']:(rng==='3M'||rng==='6M'||rng==='YTD'||isYearRng(rng))?['monthly','weekly','daily']:(rng==='1Y')?['monthly','weekly']:(rng==='1W'?['daily','4h']:(rng==='5Y'?['yearly','monthly','weekly','daily']:(rng==='10Y'?['yearly','monthly','daily']:(rng==='Max'?['yearly','monthly','weekly','daily']:[]))));
   var gl=$('bcCgGranLab');if(gl)gl.style.display=candlesOn&&granAllowed.length?'':'none';
   [].forEach.call(cg.querySelectorAll('[data-cggran]'),function(b){var show=candlesOn&&granAllowed.indexOf(b.dataset.cggran)>=0;b.style.display=show?'':'none';b.classList.toggle('on',b.dataset.cggran===RGGRAN);b.setAttribute('aria-pressed',b.dataset.cggran===RGGRAN);});
 }
@@ -1599,7 +1605,7 @@ function drawRange(){
      was before. After that first draw RGSEEN[rng] is set, so a
      user-picked valid size is preserved across Line<->Candles switches;
      range-tab clicks reset to the default independently. */
-  var allowed=rng==='1M'?['weekly','daily']:(rng==='3M'||rng==='6M'||rng==='YTD'||isYearRng(rng))?['monthly','weekly','daily']:(rng==='1Y')?['monthly','weekly']:(rng==='1W'?['daily','4h']:(rng==='5Y'?['yearly','monthly','weekly','daily']:(rng==='10Y'?['yearly','monthly','daily']:(rng==='Max'?['yearly','monthly','weekly','daily']:[]))));
+  var allowed=rng==='1M'?['weekly','daily','4h']:(rng==='3M'||rng==='6M'||rng==='YTD'||isYearRng(rng))?['monthly','weekly','daily']:(rng==='1Y')?['monthly','weekly']:(rng==='1W'?['daily','4h']:(rng==='5Y'?['yearly','monthly','weekly','daily']:(rng==='10Y'?['yearly','monthly','daily']:(rng==='Max'?['yearly','monthly','weekly','daily']:[]))));
   if(!RGSEEN[rng]){RGGRAN=defaultGran(rng);RGSEEN[rng]=true;}
   if(allowed.length&&allowed.indexOf(RGGRAN)<0)RGGRAN=defaultGran(rng);
   syncCg();
@@ -1613,23 +1619,33 @@ function drawRange(){
     vanished on the next live tick, and bcNt sits below the fold in the
     popover, so the reset looked silent. */
     FALLBACK_NOTE=msg;FALLBACK_RNG=rng;RGCT='line';drawDaily();syncCg();};
-  if(rng==='1W'&&RGGRAN==='4h'){
-    if(!CB4H||Date.now()-CB4H_AT>5*60*1000){
+  if(RGGRAN==='4h'&&(rng==='1W'||rng==='1M')){
+    var need4=rng==='1M'?32:8;
+    var last4=CB4H&&CB4H.length?CB4H[CB4H.length-1]:null;
+    if(!CB4H||CB4H_DAYS<need4||Date.now()-CB4H_AT>5*60*1000||(last4&&last4.end<=Date.now()&&Date.now()-CB4H_AT>90*1000)){
       /* SHOULD 4: the 5-minute failure stickiness has expired (or the
          viewer re-picked Candles, which clears the flags) — retry the
          fetch instead of falling back for the rest of the visit. */
       if(CB4H_ERR&&Date.now()-CB4H_ERR_AT<5*60*1000){RGGRAN='daily';clearCandState();fallback('Coinbase 4-hour candles unavailable — showing daily closes. Re-pick Candles to retry.');return;}
       CB4H_ERR=false;
       $('bcRr').textContent='Loading 4-hour candles…';$('bcNt').textContent='';
-      load4h().then(function(){if(dlg&&!dlg.hidden&&rng==='1W'&&RGCT==='candles')draw();}).catch(function(){if(dlg&&!dlg.hidden&&rng==='1W'&&RGCT==='candles'&&RGGRAN==='4h')draw();});
+      load4h(need4).then(function(){if(dlg&&!dlg.hidden&&(rng==='1W'||rng==='1M')&&RGCT==='candles')draw();}).catch(function(){if(dlg&&!dlg.hidden&&(rng==='1W'||rng==='1M')&&RGCT==='candles'&&RGGRAN==='4h')draw();});
       return;
     }
     var cand4=CB4H.slice();
+    if(rng==='1M'){var cut4=Date.now()-31*864e5;cand4=cand4.filter(function(k){return k.t>=cut4;});}
+    else cand4=cand4.slice(-42);
     if(cand4.length<2){RGGRAN='daily';clearCandState();fallback('Not enough 4-hour candles — showing daily closes. Re-pick Candles to retry.');return;}
-    RGCAND=cand4;RGLBL='1W · 4-hour candles';
-    var a04=cand4[0].o,b04=cand4[cand4.length-1].c,pc04=(b04/a04-1)*100;
-    $('bcRr').textContent='1W: BTC '+((pc04>=0?'+':'')+pc04.toFixed(2)+'%')+' · '+cand4.length+' 4-hour candles, from '+new Date(cand4[0].t).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'})+' (open '+fmt(a04)+')';
-    $('bcNt').textContent='Coinbase 4-hour candles (UTC). Tap a candle for its High, Low and Change.';
+    var disp4=cand4.slice(),live4=false,lb4=disp4[disp4.length-1];
+    if(live.usd!=null&&!LiveFresh.isStale(live.at,Date.now())&&lb4.t<=Date.now()&&Date.now()<lb4.end){
+      disp4[disp4.length-1]={t:lb4.t,end:lb4.end,o:lb4.o,h:Math.max(lb4.h,live.usd),l:Math.min(lb4.l,live.usd),c:live.usd};
+      live4=true;
+    }
+    RGLIVE=live4;
+    RGCAND=disp4;RGLBL=rng+' · 4-hour candles';
+    var a04=disp4[0].o,b04=disp4[disp4.length-1].c,pc04=(b04/a04-1)*100;
+    $('bcRr').textContent=rng+': BTC '+((pc04>=0?'+':'')+pc04.toFixed(2)+'%')+' · '+disp4.length+' 4-hour candles, from '+new Date(disp4[0].t).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'})+' (open '+fmt(a04)+')'+cadTag();
+    $('bcNt').textContent='Coinbase 4-hour candles (UTC). Green = close above open, Red = below. Tap a candle for its Open, High, Low, Close and Change. '+(live4?'Last candle is live — its close is the live price; this bucket closes in '+bucketCloseCountdown('4h')+'.':'Last candle is the latest complete 4-hour bucket.')+' S&P 500, Gold and MSTR toggles are off for candle view only.';
     clearLineChart();
     CANDSEL=-1;CANDHOV=-1;drawCandlesRange();return;
   }
@@ -1789,10 +1805,15 @@ function draw1D(){
   var pts=INTRA.pts.slice(),hasLive=live.usd!=null;
   if(CT!=='line'){
     var per=CT==='1h'?4:16, cand=aggCandles(pts,per);
+    var live1d=false,lb1=cand[cand.length-1];
+    if(lb1&&live.usd!=null&&!LiveFresh.isStale(live.at,Date.now())&&lb1.t<=Date.now()&&Date.now()<lb1.t+per*900000){
+      cand[cand.length-1]={t:lb1.t,o:lb1.o,h:Math.max(lb1.h,live.usd),l:Math.min(lb1.l,live.usd),c:live.usd};
+      live1d=true;
+    }
     if(cand.length>=2 && cand[0].o!=null){
       var a0=cand[0].o, b0=cand[cand.length-1].c, pc0=(b0/a0-1)*100;
       $('bcRr').textContent='1D: BTC '+((pc0>=0?'+':'')+pc0.toFixed(2)+'%')+' · last 24 hours, '+CT+' candles, from '+etTime(cand[0].t)+' ET (open '+fmt(a0)+')'+cadTag();
-      $('bcNt').textContent='Coinbase '+CT+' candles, last 24 hours (ET). Green = close above open, Red = below. Tap a candle for its Open, High, Low, Close and Change. S&P 500, Gold and MSTR toggles are off for 1D candles.';
+      $('bcNt').textContent='Coinbase '+CT+' candles, last 24 hours (ET). Green = close above open, Red = below. Tap a candle for its Open, High, Low, Close and Change. '+(live1d?'Last candle is live — its close is the live price. ':'')+'S&P 500, Gold and MSTR toggles are off for 1D candles.';
       clearLineChart();
       CANDSEL=-1;CANDHOV=-1;drawCandles1D(cand, CT==='1h'?'1-hour candles':'4-hour candles', per);
       return;
@@ -2246,7 +2267,9 @@ window.__BCTA={
     return SHOWSPX||SHOWGLD||SHOWMSTR;
   },
   warmSync:taWarmSync,
-  warmFetch:taWarmFetch
+  warmFetch:taWarmFetch,
+  warmSyncHL:taWarmSyncHL,
+  warmFetchHL:taWarmFetchHL
 };
 function taAfterDraw(kind){try{var h=window.__BCTA&&window.__BCTA.afterDraw;if(typeof h==='function')h(kind);}catch(e){}}
 /* TA Stage 2 warm-up closes. Rule: draw each indicator only from its first
@@ -2311,16 +2334,23 @@ function agg4hWarm(hourly){
   });
   return out;
 }
-var TAW={},TAW_H1=null,TAW_H1_P=null,TAW_RETRIED={}; /* TAW_RETRIED: kinds that already used their one Job 2 retry. */
+var TAW={},TAW_H1=null,TAW_H1_P=null,TAW_RETRIED={},TAW_FAIL_AT={};
+function tawThrottled(k){return !!(TAW_FAIL_AT[k]&&Date.now()-TAW_FAIL_AT[k]<10000);} /* TAW_RETRIED: kinds that already used their one Job 2 retry. */
 function fetchHourlyWarm(){
   if(TAW_H1)return Promise.resolve(TAW_H1);
   if(TAW_H1_P)return TAW_H1_P;
-  /* 50 days of 1h bars (5 x 10-day windows, 240 bars each, under the
-     300-bar limit): enough for 200+ 4h warm-up closes even for the 1W 4h
-     view, whose visible window already covers the last 7 days. */
-  var now=Date.now(),parts=[],s=now-50*864e5;
-  while(s<now){var e=Math.min(now,s+10*864e5);parts.push(tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+new Date(s).toISOString()+'&end='+new Date(e).toISOString(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}));s=e;}
-  TAW_H1_P=Promise.all(parts).then(function(chunks){
+  var now=Date.now(),starts=[],s=now-75*864e5;
+  while(s<now){starts.push(s);s+=10*864e5;}
+  var chunk=function(st,att){
+    var e=Math.min(now,st+10*864e5);
+    return tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start='+new Date(st).toISOString()+'&end='+new Date(e).toISOString(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).catch(function(err){
+      if(att>=3)throw err;
+      return new Promise(function(res){setTimeout(res,500*att);}).then(function(){return chunk(st,att+1);});
+    });
+  };
+  var seq=Promise.resolve([]);
+  starts.forEach(function(st){seq=seq.then(function(acc){return chunk(st,1).then(function(j){acc.push(j);return new Promise(function(res){setTimeout(function(){res(acc);},150);});});});});
+  TAW_H1_P=seq.then(function(chunks){
     var all=[];
     chunks.forEach(function(j){if(Array.isArray(j))j.forEach(function(c){all.push({t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]});});});
     all=all.filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);});
@@ -2329,6 +2359,14 @@ function fetchHourlyWarm(){
   return TAW_H1_P;
 }
 function taWarmFetch(kind,cb){
+  if(kind==='candles-range-4h'){
+    if(tawThrottled(kind)){cb([]);return;}
+    fetchHourlyWarm().then(function(hourly){
+      var cut=(RGCAND&&RGCAND.length)?RGCAND[0].t:Date.now()-7*864e5;
+      cb(agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).map(function(b){return b.c;}).slice(-250));
+    }).catch(function(){TAW_FAIL_AT[kind]=Date.now();cb([]);});
+    return;
+  }
   var e=TAW[kind];
   if(e&&e.done){cb(e.closes);return;}
   if(e){e.cbs.push(cb);return;}
@@ -2385,6 +2423,65 @@ function taWarmFetch(kind,cb){
     }).catch(fail);
   }
 }
+function taWarmSyncHL(){
+  var closes=taWarmSync();
+  if(!closes.length||rng==='1D')return {h:[],l:[]};
+  var src=(CBEXT&&CBEXT.length)?CBEXT:CBDAILY;
+  if(!src||!src.length)return {h:closes.slice(),l:closes.slice()};
+  var cut,gran='daily';
+  if(isCandleRng(rng)&&RGCT==='candles'){
+    if(RGGRAN==='4h'||!RGCAND||!RGCAND.length)return {h:closes.slice(),l:closes.slice()};
+    cut=RGCAND[0].t;gran=RGGRAN;
+  }else{
+    var s=series();if(!s.length)return {h:closes.slice(),l:closes.slice()};
+    cut=Date.parse(s[0][0]+'T00:00:00Z');
+  }
+  var bars=aggDailyCandles(src.filter(function(q){return q.t<cut;}),gran).slice(-250);
+  if(bars.length<19)return {h:closes.slice(),l:closes.slice()};
+  var h=bars.map(function(q){return q.h;}),l=bars.map(function(q){return q.l;});
+  if(h.length>closes.length){h=h.slice(-closes.length);l=l.slice(-closes.length);}
+  while(h.length<closes.length){h.unshift(closes[closes.length-h.length-1]);l.unshift(closes[closes.length-l.length-1]);}
+  return {h:h,l:l};
+}
+var TAW_HL={};
+function taWarmFetchHL(kind,cb){
+  if(kind==='candles-range-4h'){
+    if(tawThrottled('hl:'+kind)){cb({h:[],l:[]});return;}
+    fetchHourlyWarm().then(function(hourly){
+      var cut=(RGCAND&&RGCAND.length)?RGCAND[0].t:Date.now()-7*864e5;
+      var bars=agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).slice(-250);
+      cb({h:bars.map(function(b){return b.h;}),l:bars.map(function(b){return b.l;})});
+    }).catch(function(){TAW_FAIL_AT['hl:'+kind]=Date.now();cb({h:[],l:[]});});
+    return;
+  }
+  if(tawThrottled('hl:'+kind)){cb({h:[],l:[]});return;}
+  var e=TAW_HL[kind];
+  if(e&&e.done){cb(e.v);return;}
+  if(e){e.cbs.push(cb);return;}
+  e=TAW_HL[kind]={cbs:[cb]};
+  var finish=function(v){
+    if(!v||!v.h||!v.h.length){TAW_FAIL_AT['hl:'+kind]=Date.now();delete TAW_HL[kind];e.cbs.forEach(function(f){try{f({h:[],l:[]});}catch(_){}});return;}
+    TAW_HL[kind]={done:true,v:v};e.cbs.forEach(function(f){try{f(TAW_HL[kind].v);}catch(_){}});
+  };
+  if(kind==='1d-line'){
+    var now=Date.now(),s=new Date(now-96*3600*1000).toISOString(),en=new Date(now-24*3600*1000).toISOString();
+    tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=900&start='+s+'&end='+en,{cache:'no-store'})
+      .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(function(j){
+        if(!Array.isArray(j))throw new Error('bad candles');
+        var pts=j.map(function(c){return {t:c[0]*1000,h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.h)&&isFinite(p.l);}).sort(function(a,b){return a.t-b.t;});
+        finish({h:pts.map(function(p){return p.h;}),l:pts.map(function(p){return p.l;})});
+      }).catch(function(){finish({h:[],l:[]});});
+    return;
+  }
+  fetchHourlyWarm().then(function(hourly){
+    var cut=Date.now()-24*3600*1000;
+    var bars;
+    if(kind==='candles-1d-1h')bars=hourly.filter(function(b){return b.t+3600000<=cut;}).slice(-250);
+    else bars=agg4hWarm(hourly).filter(function(b){return b.end<=cut;}).slice(-250);
+    finish({h:bars.map(function(b){return b.h;}),l:bars.map(function(b){return b.l;})});
+  }).catch(function(){finish({h:[],l:[]});});
+}
 function syncTypePill(){
   var b=$('taTyp');if(!b)return;
   var lab,dis=false;
@@ -2401,9 +2498,8 @@ var taLoaded=false;
 function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
-    var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta22');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta28');
-    s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
+    var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta24');document.head.appendChild(l);
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta34');    s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
   }catch(e){taLoaded=false;}
@@ -2439,6 +2535,8 @@ function shareParams(){
   if(ta){
     if(ta.tl)p.tl='1';
     if(ta.bb)p.bb='1';
+    if(ta.mab)p.mab='1';
+    if(ta.dc)p.dc='1';
     if(ta.rsi)p.rsi='1';
     if(ta.ma&&ta.ma.length)p.ma=ta.ma.join(',');
   }
@@ -2458,6 +2556,8 @@ function sharePills(){
   if(ta){
     if(ta.tl)out.push('Trendlines');
     if(ta.bb)out.push('Bollinger');
+    if(ta.mab)out.push('MA Bands');
+    if(ta.dc)out.push('Donchian');
     (ta.ma||[]).forEach(function(k){out.push(k.replace(/^(sma|ema)/,function(m){return m.toUpperCase()+' ';}));});
     if(ta.rsi)out.push('RSI 14');
   }
@@ -2484,7 +2584,7 @@ function applyShareView(params){
   var taTry=function(n){
     if(window.__BTTA&&window.__BTTA.applyShare){
       window.__BTTA.applyShare({
-        tl:SH.flag(params,'tl'),bb:SH.flag(params,'bb'),rsi:SH.flag(params,'rsi'),
+        tl:SH.flag(params,'tl'),bb:SH.flag(params,'bb'),mab:SH.flag(params,'mab'),dc:SH.flag(params,'dc'),rsi:SH.flag(params,'rsi'),
         ma:SH.pickList(params,'ma',['sma20','sma50','sma200','ema20','ema50','ema200'],[])
       });
       draw();
@@ -3163,7 +3263,7 @@ function draw1DNative(pts,cmp){
        Job 12 headroom rule below is narrower: it only steps the axis
        out by one nice tick when a drawn extreme sits within half a
        tick of the edge, so a 1D peak never flattens against the top. */
-    var R=12,T=18,B=44,ih=H-T-B;
+    var R=tlRightPad(W),T=18,B=44,ih=H-T-B;
     var ticks=nativeNiceTicks(lo,hi,ih);
     var _hr=nativeHeadroomTicks(ticks,lo,hi);if(_hr)ticks=_hr.ticks;
     /* Must-fix (27 Nov 2026): a price axis never goes below $0. A
@@ -3184,7 +3284,7 @@ function draw1DNative(pts,cmp){
        overlay clip hides them), while the drawn line uses the visible
        slice only. Closes stay full so the indicators are computed on
        the whole series. */
-    TAGEOM={kind:'1d-line',xs:pts.map(function(p,i){return X(i-v0);}),yFor:Y,log:false,closes:pts.map(function(p){return p.v;}),times:pts.map(function(p){return p.t;}),n:pts.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
+    TAGEOM={kind:'1d-line',xs:pts.map(function(p,i){return X(i-v0);}),yFor:Y,log:false,closes:pts.map(function(p){return p.v;}),highs:pts.map(function(p){return p.v;}),lows:pts.map(function(p){return p.v;}),times:pts.map(function(p){return p.t;}),n:pts.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
     /* Y gridlines + labels (same format as the Chart.js yTick callback). */
     ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');
     ctx.font='11px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineWidth=1;
@@ -3432,7 +3532,7 @@ function drawDailyNative(d,cmp){
       for(var _si=0;_si<n;_si++){if(d[_si][0]>=maLastMon){maSplit=_si;break;}}
     }
     if(!(hi>lo)){lo=(lo===Infinity?0:lo);hi=lo+1;}
-    var R=12,T=18,B=44,ih=H-T-B;
+    var R=tlRightPad(W),T=18,B=44,ih=H-T-B;
     var Y,yTicks=[];
     if(LOG){
       /* Log scale: Chart.js extends the axis to the first/last ticks of
@@ -3501,7 +3601,7 @@ function drawDailyNative(d,cmp){
     /* TA Stage 2: publish the geometry for the overlay draw. closes are the
        raw BTC closes (not the rebased compare values — TA hides on compare). */
     /* Pinch-to-zoom: xs spans the FULL day list through the zoomed X function (off-window indices extrapolate outside the plot; the overlay clip hides them) and n is the full length, so the overlay indexes line up with closes/times. The drawn line uses the visible xs above. */
-    TAGEOM={kind:'daily-line',xs:d.map(function(p,i){return X(i);}),yFor:Y,log:LOG,closes:d.map(function(p){return p[1];}),times:d.map(function(p){return Date.parse(p[0]+'T00:00:00Z');}),n:d.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,sx:sx,rtTags:[]}; /* item 5: filled after the right-edge tags draw, below */
+    TAGEOM={kind:'daily-line',xs:d.map(function(p,i){return X(i);}),yFor:Y,log:LOG,closes:d.map(function(p){return p[1];}),highs:d.map(function(p){return p[1];}),lows:d.map(function(p){return p[1];}),times:d.map(function(p){return Date.parse(p[0]+'T00:00:00Z');}),n:d.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih,sx:sx,rtTags:[]}; /* item 5: filled after the right-edge tags draw, below */
     var spxYs=spxY?spxY.map(function(v){return v==null?null:Y(v);}):null;
     var gldYs=gldY?gldY.map(function(v){return v==null?null:Y(v);}):null;
     var mstrYs=mstrY?mstrY.map(function(v){return v==null?null:Y(v);}):null;
