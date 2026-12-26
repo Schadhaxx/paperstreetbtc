@@ -2969,7 +2969,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     };
     if (window.PSChartShare) { start(window.PSChartShare); return; }
     var sc = document.createElement('script');
-    sc.src = 'assets/js/ps-share-chart.js?v=sh2';
+    sc.src = 'assets/js/ps-share-chart.js?v=sh3';
     sc.onload = function () { start(window.PSChartShare); };
     sc.onerror = function () { shareInitDone = false; };
     document.head.appendChild(sc);

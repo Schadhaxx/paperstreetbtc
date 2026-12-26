@@ -309,7 +309,7 @@
         var btns = Array.prototype.slice.call(document.querySelectorAll(g.sel));
         if (!btns.length) { allMatch = false; return; }
         var synced = btns.some(function (b) {
-          return b.getAttribute('aria-pressed') === 'true' || b.classList.contains('is-on') ||
+          return b.hasAttribute('aria-pressed') || b.classList.contains('is-on') ||
             b.classList.contains('on') || b.classList.contains('active');
         });
         if (!synced) { allMatch = false; return; }
