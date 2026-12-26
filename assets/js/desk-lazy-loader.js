@@ -17,8 +17,7 @@
    later tap goes straight to the engine's own handlers. */
 (function () {
   'use strict';
-  var ENGINE_SRC = 'assets/js/screener-indicator-chart.js?v=deskta18';
-  var INDICATORS = { GOLD: 1, WTI: 1, US10Y: 1, VIX: 1, DIA: 1, QQQ: 1, USDCAD: 1, DXY: 1 };
+  var ENGINE_SRC = 'assets/js/screener-indicator-chart.js?v=deskta19';  var INDICATORS = { GOLD: 1, WTI: 1, US10Y: 1, VIX: 1, DIA: 1, QQQ: 1, USDCAD: 1, DXY: 1 };
   var STOCKS = { TSLA: 1, PLTR: 1, MSTR: 1, IBIT: 1, MU: 1, META: 1, SPCX: 1, 'BRK.B': 1, AAPL: 1, AMZN: 1, MSFT: 1, NFLX: 1, SPOT: 1, XYZ: 1, GOOGL: 1, NVDA: 1 };
 
   var loaded = false;
@@ -193,6 +192,9 @@
   function scheduleIdle() {
     if (window.requestIdleCallback) window.requestIdleCallback(idlePrefetch, { timeout: 3000 });
     else setTimeout(idlePrefetch, 1500);
+  }
+  if (/^#share=desk(&|$)/.test(location.hash)) {
+    loadEngine().then(replayRows, function () {});
   }
   if (document.readyState === 'complete') scheduleIdle();
   else window.addEventListener('load', scheduleIdle);
