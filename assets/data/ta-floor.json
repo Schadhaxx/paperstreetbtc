@@ -115,9 +115,9 @@
    "low": 58558.86
   }
  ],
- "lastClose": 49873.28,
+ "lastClose": 49856.13,
  "firstClose": 50809.52,
- "chg5y": -1.8,
+ "chg5y": -1.9,
  "ath": {
   "date": "2025-09-29",
   "price": 123513.48
@@ -133,7 +133,7 @@
  "floorAtLastCompleted": 63110.58,
  "pctAtLastCompleted": -26.5,
  "inProgressWeek": "2026-12-21",
- "inProgressClose": 49873.28,
+ "inProgressClose": 49856.13,
  "inProgressPct": -21.3,
  "weeks": [
   [
@@ -1182,7 +1182,7 @@
   ],
   [
    "2026-12-21",
-   49873.28
+   49856.13
   ]
  ]
 }
