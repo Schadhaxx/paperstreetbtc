@@ -304,7 +304,6 @@
   .brand-row img{width:40px;height:40px;border-radius:8px;object-fit:cover}
   .brand-name{font-family:Outfit,Inter,sans-serif;font-weight:600;font-size:1.15rem;letter-spacing:-.02em}
   .brand-btc{color:#22d3ee}
-  /* Polish Dec20 CLS + optional: reserve stats/note/count, hidden really hides, sticky dialog controls short landscape */
   .cmp-stats{min-height:62px}.cmp-note{min-height:20px}.count,.status-line{min-height:20px}.pills{min-height:38px}
   .cmp-heat[hidden],.cmp-tip[hidden],.cmp-fail[hidden],#cmp-metric[hidden]{display:none!important}
   @media (orientation:landscape) and (max-height:500px){
@@ -445,13 +444,13 @@
 </div>
 <script src="assets/js/screener.js?v=scr23"></script>
 <!-- Desk lazy-load (19 Dec 2026): tiny stub; the pill-chart engine
-     (assets/js/screener-indicator-chart.js?v=deskta24) loads on first pill tap,
+     (assets/js/screener-indicator-chart.js?v=deskta25) loads on first pill tap,
      hover/focus/touch intent, or at idle — not on every Desk visit. -->
-<script src="assets/js/desk-lazy-loader.js?v=dl10"></script>
+<script src="assets/js/desk-lazy-loader.js?v=dl11"></script>
 <script src="assets/js/ps-chart-math.js?v=cm1"></script><script src="assets/js/screener-chart.js?v=cmp23"></script>
 <script src="assets/js/et.js?v=et3"></script>
-<script src="assets/js/btcchart.js?v=wr52"></script>
-<script src="assets/js/theme-pill.js?v=lm5" defer></script>
+<script src="assets/js/btcchart.js?v=wr53"></script>
+<script src="assets/js/theme-pill.js?v=lm6" defer></script>
 <a class="clock-float" href="clock/index.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.4 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Live BTC Chart</a>
 <script>/* Keep screen on (Screen Wake Lock API), 15 Nov 2026. Desk page.
    Same implementation as the clock page (clock/index.html): hidden where

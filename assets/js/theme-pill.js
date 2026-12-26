@@ -41,7 +41,6 @@
     btn.addEventListener("click", go);
     document.body.appendChild(btn);
     sizeSlot(btn);
-    /* Polish Dec20: on narrow/short viewports hide while overlapping cards (Home 390, Desk landscape) instead of covering content. Docked Desk pill (absolute) is exempt via offsetParent check on position. */
     var guard=false;
     function upd(){
       var small=window.innerWidth<=760||window.innerHeight<=500;

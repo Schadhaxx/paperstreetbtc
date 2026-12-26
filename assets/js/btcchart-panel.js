@@ -2331,7 +2331,7 @@ function agg4hWarm(hourly){
   return out;
 }
 var TAW={},TAW_H1=null,TAW_H1_P=null,TAW_RETRIED={},TAW_FAIL_AT={};
-function tawThrottled(k){return !!(TAW_FAIL_AT[k]&&Date.now()-TAW_FAIL_AT[k]<10000);} /* TAW_RETRIED: kinds that already used their one Job 2 retry. */
+function tawThrottled(k){return !!(TAW_FAIL_AT[k]&&Date.now()-TAW_FAIL_AT[k]<10000);}
 function fetchHourlyWarm(){
   if(TAW_H1)return Promise.resolve(TAW_H1);
   if(TAW_H1_P)return TAW_H1_P;
@@ -2495,7 +2495,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta24');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta36');    s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta37');    s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
   }catch(e){taLoaded=false;}
