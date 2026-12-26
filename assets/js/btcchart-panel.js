@@ -29,11 +29,7 @@ var PL_TAP_USD=null; /* tapped price in USD, null = none */
 var PL_LAST=null; /* last drawn marker {visible,y,price,labelY,text,source} (test hook) */
 var PL_TOL=8; /* second tap within this many px of the tapped line clears it */
 var CAND_AXIS=null; /* candle axis geometry {lo,hi,log:false,T,ih,L,iw,sx:false,liveTag} */
-function tlRightPad(W){
-  try{if(window.__BTTA&&window.__BTTA.tlGutter)return window.__BTTA.tlGutter(W);}catch(e){}
-  try{var o=JSON.parse(window.localStorage.getItem('ps-ta-v1')||'null');if(o&&o.tl)return W&&W<340?64:78;}catch(e){}
-  return 12;
-}
+function tlRightPad(W){return 12;}
 function plGeomOk(g){return !!g&&isFinite(g.lo)&&isFinite(g.hi)&&g.hi>g.lo&&isFinite(g.T)&&g.ih>0;}
 function plPriceAtY(g,y){
   if(!plGeomOk(g)||!isFinite(y)||y<g.T||y>g.T+g.ih)return null;
@@ -2499,7 +2495,7 @@ function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
     var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta24');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta34');    s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta35');    s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
   }catch(e){taLoaded=false;}

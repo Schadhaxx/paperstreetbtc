@@ -1305,6 +1305,29 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     }
     return exact;
   }
+  var srChipsAll = false, srChipsCache = '';
+  function srSyncChips(items, far) {
+    var canvas = el('ind-canvas');
+    var host = el('ind-sr-chips');
+    if (!items.length) { if (host) host.hidden = true; srChipsCache = ''; return; }
+    if (!host) {
+      if (!canvas || !canvas.parentNode) return;
+      host = document.createElement('div'); host.id = 'ind-sr-chips';
+      host.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:6px 2px 0;font:11px -apple-system,system-ui,sans-serif';
+      canvas.parentNode.insertBefore(host, canvas.nextSibling);
+    }
+    var show = srChipsAll ? items : items.filter(function (it) { return it.nearest; });
+    var html = show.map(function (it) {
+      return '<span style="border:1px solid ' + it.col + ';color:' + it.col + ';border-radius:999px;padding:2px 8px">' + it.exact + '</span>';
+    }).join('');
+    if (far.length) html += '<button type="button" id="ind-sr-more" style="border:1px solid rgba(148,163,184,.7);background:none;color:inherit;border-radius:999px;padding:2px 8px;font:inherit;cursor:pointer">' + (srChipsAll ? '\u00d7' : '+' + far.length + ' lines') + '</button>';
+    host.hidden = false;
+    if (html !== srChipsCache) {
+      srChipsCache = html; host.innerHTML = html;
+      var b = el('ind-sr-more');
+      if (b) b.addEventListener('click', function () { srChipsAll = !srChipsAll; srChipsCache = ''; srSyncChips(items, far); });
+    }
+  }
   function drawSrLabels(ctx, items, gutterX, avail, top, bottom, ref) {
     var expanded = srExpanded || srHover;
     var inPlot = items.filter(function (it) { return isFinite(it.y) && it.y >= top && it.y <= bottom; });
@@ -1316,76 +1339,41 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     });
     inPlot.forEach(function (it) { it.nearest = it === best.support || it === best.resistance; });
     var far = inPlot.filter(function (it) { return !it.nearest; });
-    var visible = expanded ? inPlot.slice() : inPlot.filter(function (it) { return it.nearest; });
-    visible.sort(function (a, b) {
-      if (!!a.nearest !== !!b.nearest) return a.nearest ? -1 : 1;
-      return Math.abs(a.price - ref) - Math.abs(b.price - ref);
-    });
-    var chip = null;
-    if (far.length || expanded) chip = { x: gutterX + Math.max(2, avail - 32), y: top + 2, w: 30, h: 14, text: expanded ? '\u00d7' : '+' + far.length };
-    var pillW = Math.max(24, avail - 5);
-    var placed = [], drawn = [];
-    var maxDisp = Math.max(17, Math.min(34, Math.round((bottom - top) * 0.18)));
-    visible.forEach(function (it) {
-      var display = expanded ? it.exact : it.short;
-      ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
-      var lines = [display];
-      if (ctx.measureText(display).width > pillW - 8) {
-        var cut = display.lastIndexOf(' ');
-        if (cut > 0) lines = [display.slice(0, cut), display.slice(cut + 1)];
-      }
-      var h = lines.length > 1 ? 26 : 16;
-      var widest = 0;
-      lines.forEach(function (t) { widest = Math.max(widest, ctx.measureText(t).width); });
-      var fs = widest > pillW - 8 ? Math.max(8.5, 11 * (pillW - 8) / widest) : 11;
-      var x = gutterX + 2;
-      var blockers = placed.slice();
-      if (chip) blockers.push({ y: chip.y + chip.h / 2, h: chip.h });
-      if (liveObstacle && liveObstacle.right > x && liveObstacle.left < x + pillW) {
-        blockers.push({ y: (liveObstacle.top + liveObstacle.bottom) / 2, h: liveObstacle.bottom - liveObstacle.top });
-      }
-      var y0 = Math.min(Math.max(it.y, top + h / 2), bottom - h / 2), y = null;
-      for (var d = 0; d <= maxDisp && y === null; d++) {
-        var cands = d === 0 ? [y0] : [y0 + d, y0 - d];
-        for (var ci = 0; ci < cands.length; ci++) {
-          var yy = cands[ci];
-          if (yy < top + h / 2 || yy > bottom - h / 2) continue;
-          var clash = blockers.some(function (b) { return Math.abs(yy - b.y) < (h + b.h) / 2 + 1; });
-          if (!clash) { y = yy; break; }
-        }
-      }
-      if (y === null) return;
-      placed.push({ y: y, h: h });
-      ctx.save();
-      ctx.fillStyle = psC('#0b1226', '#f1f5f9');
-      ctx.fillRect(x, y - h / 2, pillW, h);
-      ctx.fillStyle = it.col;
-      ctx.font = 'bold ' + fs + 'px -apple-system, system-ui, sans-serif';
-      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      lines.forEach(function (t, j) {
-        ctx.fillText(t, x + pillW - 4, y + (lines.length > 1 ? (j === 0 ? -6 : 6) : 0));
-      });
-      ctx.restore();
-      drawn.push({ text: display, short: it.short, exact: it.exact, kind: it.kind, nearest: !!it.nearest, price: it.price, x: x, y: y - h / 2, w: pillW, h: h, idealY: it.y, gutterX: gutterX, expanded: expanded });
-    });
-    if (!expanded) far.forEach(function (it) {
+    srSyncChips(inPlot, far);
+    inPlot.forEach(function (it) {
       ctx.save(); ctx.strokeStyle = it.col; ctx.lineWidth = 2; ctx.setLineDash([]);
-      ctx.beginPath(); ctx.moveTo(gutterX + 2, it.y); ctx.lineTo(gutterX + 9, it.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gutterX - 8, it.y); ctx.lineTo(gutterX - 1, it.y); ctx.stroke();
       ctx.restore();
     });
-    if (chip) {
-      ctx.save();
-      ctx.fillStyle = psC('#0b1226', '#f1f5f9');
-      ctx.fillRect(chip.x, chip.y, chip.w, chip.h);
-      ctx.strokeStyle = psC('rgba(148,163,184,.7)', 'rgba(100,116,139,.7)'); ctx.lineWidth = 1;
-      ctx.strokeRect(chip.x + .5, chip.y + .5, chip.w - 1, chip.h - 1);
-      ctx.fillStyle = psC('#cbd5e1', '#334155');
-      ctx.font = '10px -apple-system, system-ui, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(chip.text, chip.x + chip.w / 2, chip.y + chip.h / 2 + .5);
-      ctx.restore();
+    var drawn = [], placed = [];
+    if (expanded) {
+      var vis = inPlot.slice().sort(function (a, b) { return Math.abs(a.price - ref) - Math.abs(b.price - ref); });
+      vis.forEach(function (it) {
+        ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
+        var w = ctx.measureText(it.exact).width + 12, h = 16, x = gutterX - 4 - w;
+        var blockers = placed.slice();
+        if (liveObstacle && liveObstacle.right > x && liveObstacle.left < x + w)
+          blockers.push({ y: (liveObstacle.top + liveObstacle.bottom) / 2, h: liveObstacle.bottom - liveObstacle.top });
+        var y0 = Math.min(Math.max(it.y, top + h / 2), bottom - h / 2), y = null;
+        for (var d = 0; d <= 34 && y === null; d++) {
+          var cands = d === 0 ? [y0] : [y0 + d, y0 - d];
+          for (var ci = 0; ci < cands.length; ci++) {
+            var yy = cands[ci];
+            if (yy < top + h / 2 || yy > bottom - h / 2) continue;
+            if (!blockers.some(function (b) { return Math.abs(yy - b.y) < (h + b.h) / 2 + 1; })) { y = yy; break; }
+          }
+        }
+        if (y === null) return;
+        placed.push({ y: y, h: h });
+        ctx.save();
+        ctx.fillStyle = psC('#0b1226', '#f1f5f9'); ctx.fillRect(x, y - h / 2, w, h);
+        ctx.fillStyle = it.col; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(it.exact, x + w - 6, y);
+        ctx.restore();
+        drawn.push({ text: it.exact, short: it.short, exact: it.exact, kind: it.kind, nearest: !!it.nearest, price: it.price, x: x, y: y - h / 2, w: w, h: h, idealY: it.y, gutterX: gutterX, expanded: true });
+      });
     }
-    return { labels: drawn, expanded: expanded, far: far.length, chip: chip, gutterX: gutterX, gutterW: avail };
+    return { labels: drawn, expanded: expanded, far: far.length, chip: null, gutterX: gutterX, gutterW: avail };
   }
 
   // Reset EVERYTHING the previous symbol left on screen, before the
@@ -1780,7 +1768,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // past the body on each side. With an 8px margin the outline ran
     // to the canvas edge and read as clipped; 24px leaves it (and the
     // LIVE tag) visibly clear of the edge.
-    var padL = 62, padR = ENH.ta ? (cssW < 340 ? 64 : 78) : 24, padT = 10, padB = 30;
+    var padL = 62, padR = 24, padT = 10, padB = 30;
     var plotW = cssW - padL - padR, plotH = cssH - padT - padB - (volH ? volH + 8 : 0) - (rsiH ? rsiH + 8 : 0);
     // Right-edge price labels (MA end tag, trendline ends, baseline)
     // clamp to the bottom of the PRICE plot, not the canvas — the
@@ -2417,7 +2405,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       state.taDrawn.gutterX = srRes.gutterX;
       state.taDrawn.gutterW = srRes.gutterW;
       state.taDrawn.srChip = srRes.chip;
-    }
+    } else srSyncChips([], []);
     // The baseline label is drawn after the TA block, so refresh the
     // hook's label list with it included (the test asserts spacing).
     if (state.taDrawn) state.taDrawn.labelYs = enhLabelYs.slice();
@@ -2535,7 +2523,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (state.infoOpen) { hideInfo(); return; }
     var rect = canvas.getBoundingClientRect();
     var tapX = e.clientX - rect.left;
-    if (ENH.ta && canvas._plot.cssW && canvas._plot.padR > 24 && tapX > canvas._plot.cssW - canvas._plot.padR) {
+    if (ENH.ta && canvas._plot.cssW && tapX > canvas._plot.cssW - canvas._plot.padR - 90) {
       if (!isScrub) { if (srExpanded) { srExpanded = false; srHover = false; srHoverSuppress = true; } else srExpanded = true; draw(); }
       return;
     }
@@ -2770,7 +2758,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
           var hyPx = e.clientY - rectH.top;
           var hxPx = e.clientX - rectH.left;
           var pl = canvas._plot;
-          var inSrGutter = !!(ENH.ta && pl.cssW && pl.padR > 24 && hxPx > pl.cssW - pl.padR && hyPx >= pl.padT && hyPx <= pl.padT + pl.plotH);
+          var inSrGutter = !!(ENH.ta && pl.cssW && hxPx > pl.cssW - pl.padR - 90 && hyPx >= pl.padT && hyPx <= pl.padT + pl.plotH);
           if (!inSrGutter) srHoverSuppress = false;
           srHover = inSrGutter && !srHoverSuppress;
           if (!srHover && hyPx >= pl.padT && hyPx <= pl.padT + pl.plotH) {
