@@ -1309,19 +1309,23 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   function srSyncChips(items, far) {
     var canvas = el('ind-canvas');
     var host = el('ind-sr-chips');
-    if (!items.length) { if (host) host.hidden = true; srChipsCache = ''; return; }
+    if (!items.length) {
+      if (host) { host.hidden = true; host.style.display = 'none'; host.innerHTML = ''; }
+      srChipsCache = ''; srChipsAll = false; return;
+    }
     if (!host) {
       if (!canvas || !canvas.parentNode) return;
       host = document.createElement('div'); host.id = 'ind-sr-chips';
       host.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:6px 2px 0;font:11px -apple-system,system-ui,sans-serif';
       canvas.parentNode.insertBefore(host, canvas.nextSibling);
     }
-    var show = srChipsAll ? items : items.filter(function (it) { return it.nearest; });
+    var show = (srChipsAll ? items.slice() : items.filter(function (it) { return it.nearest; }))
+      .sort(function (a, b) { return b.price - a.price; });
     var html = show.map(function (it) {
       return '<span style="border:1px solid ' + it.col + ';color:' + it.col + ';border-radius:999px;padding:2px 8px">' + it.exact + '</span>';
     }).join('');
-    if (far.length) html += '<button type="button" id="ind-sr-more" style="border:1px solid rgba(148,163,184,.7);background:none;color:inherit;border-radius:999px;padding:2px 8px;font:inherit;cursor:pointer">' + (srChipsAll ? '\u00d7' : '+' + far.length + ' lines') + '</button>';
-    host.hidden = false;
+    if (far.length) html += '<button type="button" id="ind-sr-more" aria-expanded="' + srChipsAll + '" aria-label="' + (srChipsAll ? 'Show fewer trendline levels' : 'Show all trendline levels') + '" style="border:1px solid rgba(148,163,184,.7);background:none;color:inherit;border-radius:999px;padding:2px 8px;font:inherit;cursor:pointer">' + (srChipsAll ? '\u00d7' : '+' + far.length + ' lines') + '</button>';
+    host.hidden = false; host.style.display = 'flex';
     if (html !== srChipsCache) {
       srChipsCache = html; host.innerHTML = html;
       var b = el('ind-sr-more');
@@ -1397,6 +1401,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (cardLine) { cardLine.style.display = 'none'; cardLine.textContent = ''; }
     var liveEl = el('ind-liveprice');
     if (liveEl) liveEl.style.display = 'none';
+    srSyncChips([], []);
   }
 
   function showInfo(text) {

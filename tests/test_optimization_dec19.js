@@ -24,5 +24,5 @@ chk('#11 clock tick/update/rotate hidden-paused + refresh on return', clk.includ
 chk('#11 hashrate 10min + hidden pause + copy', clk.includes('},600000)') && clk.includes('refreshes every 10 min') && !clk.includes('setInterval(fetchHash,60000)'));
 chk('hover rAF coalesce s2+compare', src('assets/js/s2.js').includes('queueHover') && src('assets/js/compare.js').includes('queueHover'));
 chk('fresh pins s1d/p22/s3b/scr23/et50', idx.includes('s1.js?v=s1d') && idx.includes('s2.js?v=p22') && idx.includes('s3.js?v=s3b') && src('screener.html').includes('screener.js?v=scr23') && cmp.includes('compare.js?v=et50'));
-chk('indicator chart lazy via dl7, engine pin deskta21 in loader', src('screener.html').includes('desk-lazy-loader.js?v=dl9') && !src('screener.html').includes('<script src="assets/js/screener-indicator-chart.js') && src('assets/js/desk-lazy-loader.js').includes('screener-indicator-chart.js?v=deskta23'));console.log(f ? `${f}/${n} FAILED` : `ALL ${n} PASS`);
+chk('indicator chart lazy via dl7, engine pin deskta21 in loader', src('screener.html').includes('desk-lazy-loader.js?v=dl10') && !src('screener.html').includes('<script src="assets/js/screener-indicator-chart.js') && src('assets/js/desk-lazy-loader.js').includes('screener-indicator-chart.js?v=deskta24'));console.log(f ? `${f}/${n} FAILED` : `ALL ${n} PASS`);
 process.exit(f ? 1 : 0);

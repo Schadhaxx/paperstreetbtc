@@ -120,7 +120,7 @@ chk('panel: refresh is throttled (10 min) and keeps old DATA on failure', /DATA_
 
 /* --- scope guardrails --- */
 chk('no STRF/STRK/STRD in the changed JS', !/\bSTR[FKD]\b/.test(pill + panel));
-chk('TA pin ta35 (TA chips+hover, no squeeze, 26 Dec 2026)', /btcchart-ta\.js\?v=ta35/.test(panel));
+chk('TA pin ta36 (TA chips+hover, no squeeze, 26 Dec 2026)', /btcchart-ta\.js\?v=ta36/.test(panel));
 /* --- S2-7 (16 Dec 2026): remember range + chart type across refresh --- */
 chk('view memory: panel owns ps-btc-view-v1', /VIEW_LSKEY='ps-btc-view-v1'/.test(panel));
 chk('view memory: saveView persists rng/CT/RGCT/RGGRAN/last1DCT',
