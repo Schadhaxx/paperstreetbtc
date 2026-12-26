@@ -138,6 +138,7 @@ run cmp_intraday_js node tests/test_cmp_intraday.js                          # J
 run cmp_intraday_py python3 tests/test_cmp_intraday.py                       # Job 10: tools/cmp_intraday.py — ET gate, expected session, Yahoo payload filter, document build + validator, CLI (offline fixtures, no network)
 runf cmp_js node tests/test_cmp.js                                            # comparison chart: rebase math, ranges, SPCX rule, shipped closes
 run ps_ev node tests/test_ps_ev.js                                             # Stage 3: event analytics client (ps-ev.js) — hooks, ?src=, opt-out, dedupe
+run share_chart node tests/test_share_chart.js
 run cmp_share node tests/test_cmp_share.js                                  # shareable calculator links (enhancements 4): hash encode/decode
 run review_fixes_dec9 node tests/test_review_fixes_dec9.js                  # Dec 9 review fixes: s2 hero dataYear + single point, panel YTD data-year window, 1 Jan calculator, shared grace constant
 run pins python3 tests/test_pins.py                                         # INFRA: version pins — one value per file, loader/panel pairs match, files exist (no live pin values changed)

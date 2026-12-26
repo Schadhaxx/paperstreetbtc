@@ -143,8 +143,7 @@ function loadPanel(){
   if(P.panelP)return P.panelP;
   P.panelP=new Promise(function(ok,no){
     var s=document.createElement('script');
-    s.src=U('btcchart-panel.js?v=wr46');
-    s.onload=function(){ok();};
+    s.src=U('btcchart-panel.js?v=wr47');    s.onload=function(){ok();};
     s.onerror=function(){P.panelP=null;no(new Error('btc panel'));};
     document.head.appendChild(s);
   });
@@ -170,6 +169,7 @@ var bc=document.getElementById('btcLive');if(bc){var bo=function(e){e.preventDef
 /* /clock/ has no pill, only #bcInline: load the panel on page load so the
    inline chart mounts there. The panel itself calls mountInline(). */
 if(INLINE)loadPanel().catch(function(){showErr();});
+else if(/^#share=btc(&|$)/.test(location.hash)){doOpen(pill);}
 
 })();
 /* re-land on #section after async content shifts layout (e.g. /#benchmarks, /#rules from other pages) */

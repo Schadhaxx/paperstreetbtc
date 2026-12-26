@@ -1930,6 +1930,14 @@ window.__TA_TL_DEBUG=function(){
   }catch(e){return null;}
 };
 
-window.__BTTA={init:init,typeLabel:typeLabel,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,tlGutter:tlGutter};
-if(API&&API.dlg)init(API);
+window.__BTTA={init:init,typeLabel:typeLabel,tlExpandRange:tlExpandRange,ovExpandRange:ovExpandRange,tlGutter:tlGutter,
+shareState:function(){return {tl:!!S.tl,bb:!!S.bb,mab:!!S.mab,dc:!!S.dc,rsi:!!S.rsi,ma:maOn()};},
+applyShare:function(v){
+  S.tl=!!v.tl;S.bb=!!v.bb;S.mab=!!v.mab;S.dc=!!v.dc;S.rsi=!!v.rsi;
+  S.maSet={};(v.ma||[]).forEach(function(k){if(MA_KEYS.indexOf(k)>=0)S.maSet[k]=true;});
+  S.ma=Object.keys(S.maSet).length>0;
+  saveS();
+  try{syncPill();syncRsi();}catch(e){}
+  try{if(panelEl&&panelEl.parentNode)panelEl.remove();panelEl=null;panelOpen=false;}catch(e){}
+}};if(API&&API.dlg)init(API);
 })();
