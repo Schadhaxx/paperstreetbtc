@@ -81,6 +81,53 @@ with sync_playwright() as p:
     chk('default #share=cmp keeps ytd', default_shared['rangeOn'] == ['ytd'], default_shared)
     chk('default #share=cmp keeps MSTR and IBIT', default_shared['symsOn'] == ['IBIT', 'MSTR'], default_shared)
     chk('default #share=cmp keeps no benchmark', default_shared['benchOn'] == [], default_shared)
+
+    pg.evaluate("() => localStorage.clear()")
+    pg.goto("about:blank")
+    pg.goto(f"http://127.0.0.1:{port}/screener.html#share=cmp&r=3M&sym=TSLA,NVDA&bench=SPY", wait_until="load")
+    pg.wait_for_function("""() => {
+      const on = (sel, attr) => [...document.querySelectorAll(sel)].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute(attr)).sort().join(',');
+      return on('#cmp-ranges button', 'data-cmp-range') === '3M'
+        && on('#cmp-symbols button', 'data-cmp-symbol') === 'NVDA,TSLA'
+        && on('#cmp-bench button', 'data-cmp-bench') === 'SPY';
+    }""", timeout=15000)
+    pg.evaluate("() => { window.__psSamePage = 1; }")
+    chips_before = pg.evaluate("() => document.querySelectorAll('.ps-share-chip').length")
+    pg.evaluate("() => { location.hash = '#share=cmp&r=1M&sym=MSTR&bench=BTC'; }")
+    try:
+        pg.wait_for_function("""() => {
+          const on = (sel, attr) => [...document.querySelectorAll(sel)].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute(attr)).sort().join(',');
+          return on('#cmp-ranges button', 'data-cmp-range') === '1M'
+            && on('#cmp-symbols button', 'data-cmp-symbol') === 'MSTR'
+            && on('#cmp-bench button', 'data-cmp-bench') === 'BTC';
+        }""", timeout=8000)
+        hash_ok = True
+    except Exception:
+        hash_ok = False
+    hashed = pg.evaluate("""() => ({
+      samePage: window.__psSamePage === 1,
+      chips: document.querySelectorAll('.ps-share-chip').length,
+      rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
+      symsOn: [...document.querySelectorAll('#cmp-symbols button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpSymbol),
+      benchOn: [...document.querySelectorAll('#cmp-bench button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpBench)
+    })""")
+    chk('same-page hashchange keeps the document', hashed['samePage'], hashed)
+    chk('same-page hashchange restores 1M', hash_ok and hashed['rangeOn'] == ['1M'], hashed)
+    chk('same-page hashchange restores MSTR only', hashed['symsOn'] == ['MSTR'], hashed)
+    chk('same-page hashchange restores bench BTC', hashed['benchOn'] == ['BTC'], hashed)
+    chk('same-page hashchange does not duplicate share chips', hashed['chips'] == chips_before, {'before': chips_before, 'after': hashed['chips']})
+
+    labels = pg.evaluate("""() => ({
+      aria: document.getElementById('screener-chart').getAttribute('aria-label') || '',
+      note: (document.getElementById('cmp-note') || {}).textContent || '',
+      summary: (document.getElementById('cmp-summary') || {}).textContent || ''
+    })""")
+    through = ''
+    marker = 'closes through '
+    src = labels['note'] if marker in labels['note'] else labels['summary']
+    if marker in src:
+        through = src.split(marker, 1)[1].rstrip('.')
+    chk('comparison canvas aria-label uses closes through', bool(through) and labels['aria'] == 'Rebased performance comparison, ' + through, labels)
     b.close()
 srv.shutdown()
 print(('FAIL' if fails else 'PASS') + f' share_chart_cmp {n-fails}/{n}')

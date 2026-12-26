@@ -2966,10 +2966,14 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       });
       var shared = SH.decode(location.hash);
       if (shared && shared.surface === 'desk') applyShareView(SH, shared.params);
+      window.addEventListener('hashchange', function () {
+        var next = SH.decode(location.hash);
+        if (next && next.surface === 'desk') applyShareView(SH, next.params);
+      });
     };
     if (window.PSChartShare) { start(window.PSChartShare); return; }
     var sc = document.createElement('script');
-    sc.src = 'assets/js/ps-share-chart.js?v=sh3';
+    sc.src = 'assets/js/ps-share-chart.js?v=sh4';
     sc.onload = function () { start(window.PSChartShare); };
     sc.onerror = function () { shareInitDone = false; };
     document.head.appendChild(sc);
