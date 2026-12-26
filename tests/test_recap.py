@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static recap checks (no browser). Each recap is validated against the 'through' date the page itself states.
 usage: python3 tests/test_recap.py [--history PATH_OR_URL] [--repo DIR]   exit 0 = all pass"""
-import argparse, json, os, re, sys, calendar, datetime as dt
+import argparse, json, os, re, sys, calendar, datetime as dt, shutil, subprocess, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 from recap_lib import SL, ledger, strc_from_ledger, expected_months, page_dates, pc, fetch_json
 ap = argparse.ArgumentParser(); ap.add_argument('--history', default='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json'); ap.add_argument('--repo', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -62,6 +62,50 @@ for m in months:
         chk(f'{m} index card {n} year %', mm and abs(float(mm.group(2)) - pc(VAL[k][YB], VAL[k][ME])) <= 0.006)
     chk(f'{m} note states the year base (Dec 31, {y - 1})', f'YTD = Dec 31, {y - 1} → ' in s)
     chk(f'{m} no NaN/undefined', 'NaN' not in s and 'NaN' not in e)
+yp_hist = a.history if a.history.startswith('http') else os.path.abspath(a.history)
+yp_root = os.path.abspath('.')
+def yp_stage(final):
+    d = tempfile.mkdtemp(prefix='year-page-gate-')
+    shutil.copytree(yp_root, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.git'))
+    dec = os.path.join(d, 'recap', '2026-12', 'index.html')
+    if final:
+        t = open(dec).read()
+        head, sep, tail = t.partition('</title>')
+        open(dec, 'w').write(head.replace('month to date, ', '') + sep + tail)
+    return d
+def yp_run(d, *extra):
+    return subprocess.run([sys.executable, os.path.join(yp_root, 'tools', 'recap_gen.py'), '--history', yp_hist, '--repo', d, *extra], capture_output=True, text=True)
+def yp_snap(d):
+    out = {}
+    for base in ('recap', 'sitemap.xml'):
+        pth = os.path.join(d, base)
+        if os.path.isfile(pth): out[base] = open(pth, 'rb').read(); continue
+        for root, _, files in os.walk(pth):
+            for f in files:
+                fp = os.path.join(root, f); out[os.path.relpath(fp, d)] = open(fp, 'rb').read()
+    return out
+yp_dirs = []
+try:
+    d = yp_stage(True); yp_dirs.append(d)
+    before = yp_snap(d)
+    due = 'month to date' not in open(os.path.join(d, 'recap', '2026-12', 'index.html')).read().split('</title>')[0]
+    p0 = yp_run(d)
+    after = yp_snap(d)
+    chk('year page gate: staged December 2026 page reads as finalized', due)
+    chk('year page gate: default run exits 0 when December is finalized', p0.returncode == 0, (p0.returncode, p0.stdout, p0.stderr))
+    chk('year page gate: default run does not write recap/2026/index.html', not os.path.exists(os.path.join(d, 'recap', '2026', 'index.html')))
+    chk('year page gate: default run logs the hold', 'recap/2026/index.html held pending explicit --allow-year-page approval' in p0.stdout, p0.stdout)
+    chk('year page gate: default run leaves monthly recap, months.js and sitemap unchanged', before == after, sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k)))
+    p1 = yp_run(d, '--allow-year-page')
+    yp = os.path.join(d, 'recap', '2026', 'index.html')
+    chk('year page gate: --allow-year-page exits 0', p1.returncode == 0, (p1.returncode, p1.stdout, p1.stderr))
+    chk('year page gate: --allow-year-page builds recap/2026/index.html', os.path.exists(yp) and '<title>2026 in Review · Paperstreet BTC</title>' in open(yp).read(), p1.stdout)
+    chk('year page gate: approved build leaves the December page unchanged', open(os.path.join(d, 'recap', '2026-12', 'index.html'), 'rb').read() == before['recap/2026-12/index.html'])
+    d2 = yp_stage(False); yp_dirs.append(d2)
+    p2 = yp_run(d2)
+    chk('year page gate: December still month to date writes no year page and logs no hold', p2.returncode == 0 and not os.path.exists(os.path.join(d2, 'recap', '2026', 'index.html')) and 'held pending' not in p2.stdout, (p2.returncode, p2.stdout))
+finally:
+    for d in yp_dirs: shutil.rmtree(d, ignore_errors=True)
 fails = [r for r in R if not r[1]]
 for r in R: print('PASS' if r[1] else 'FAIL', r[0], '' if r[1] else r[2])
 print('RECAP STATIC CHECKS', len(R), 'FAIL', len(fails))

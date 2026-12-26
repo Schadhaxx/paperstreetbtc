@@ -14,7 +14,7 @@ provisional in the recap note / btc-daily.json so it is never presented as Yahoo
 - Idempotent: if nothing changes, nothing is written. Writes go to *.tmp, are validated, then moved into place.
 - Exit 0 = ok (changed or not), exit 1 = validation failed (nothing written).
 
-usage: recap_gen.py [--history PATH_OR_URL] [--repo DIR] [--dry-run]
+usage: recap_gen.py [--history PATH_OR_URL] [--repo DIR] [--dry-run] [--allow-year-page]
 """
 import argparse, calendar, datetime as dt, glob, html as _html, json, os, re, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -256,7 +256,7 @@ def build_year_page(year, history_url):
     return list(writes)
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--history', default=URL); ap.add_argument('--repo', default='.'); ap.add_argument('--dry-run', action='store_true')
+    ap = argparse.ArgumentParser(); ap.add_argument('--history', default=URL); ap.add_argument('--repo', default='.'); ap.add_argument('--dry-run', action='store_true'); ap.add_argument('--allow-year-page', action='store_true')
     a = ap.parse_args(); os.chdir(a.repo)
     H = load(a.history)
     # Heal pass: a finalized month is rebuilt (same code, history cut at its own
@@ -283,7 +283,10 @@ def build(a, H, heal=False):
     if not a.dry_run:
         for yr in (y - 1, y):
             if year_page_due(yr):
-                build_year_page(yr, a.history)
+                if a.allow_year_page:
+                    build_year_page(yr, a.history)
+                else:
+                    print(f'recap/{yr}/index.html held pending explicit --allow-year-page approval')
     if os.path.exists(pfile):
         cur = open(pfile).read()
         if 'month to date' not in cur.split('</title>')[0] and not heal:
