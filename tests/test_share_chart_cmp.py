@@ -57,6 +57,30 @@ with sync_playwright() as p:
     })""")
     chk('shared comparison link restores 1M', restored['rangeOn'] == ['1M'], restored)
     chk('shared comparison link restores TSLA only', restored['symsOn'] == ['TSLA'], restored)
+
+    pg.goto("about:blank")
+    pg.goto(f"http://127.0.0.1:{port}/screener.html#share=cmp&r=3M&sym=TSLA,NVDA&bench=SPY", wait_until="load")
+    pg.wait_for_timeout(8000)
+    bench = pg.evaluate("""() => ({
+      rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
+      symsOn: [...document.querySelectorAll('#cmp-symbols button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpSymbol).sort(),
+      benchOn: [...document.querySelectorAll('#cmp-bench button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpBench)
+    })""")
+    chk('shared comparison link restores 3M', bench['rangeOn'] == ['3M'], bench)
+    chk('shared comparison link restores TSLA and NVDA', bench['symsOn'] == ['NVDA', 'TSLA'], bench)
+    chk('shared comparison link restores bench SPY', bench['benchOn'] == ['SPY'], bench)
+    pg.evaluate("() => localStorage.clear()")
+    pg.goto("about:blank")
+    pg.goto(f"http://127.0.0.1:{port}/screener.html#share=cmp", wait_until="load")
+    pg.wait_for_timeout(4000)
+    default_shared = pg.evaluate("""() => ({
+      rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
+      symsOn: [...document.querySelectorAll('#cmp-symbols button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpSymbol).sort(),
+      benchOn: [...document.querySelectorAll('#cmp-bench button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpBench)
+    })""")
+    chk('default #share=cmp keeps ytd', default_shared['rangeOn'] == ['ytd'], default_shared)
+    chk('default #share=cmp keeps MSTR and IBIT', default_shared['symsOn'] == ['IBIT', 'MSTR'], default_shared)
+    chk('default #share=cmp keeps no benchmark', default_shared['benchOn'] == [], default_shared)
     b.close()
 srv.shutdown()
 print(('FAIL' if fails else 'PASS') + f' share_chart_cmp {n-fails}/{n}')
