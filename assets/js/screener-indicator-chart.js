@@ -205,7 +205,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     return (v > 0 ? '+' : '') + v.toFixed(2) + '%';
   }
 
-  var state = { cfg: null, weeks: [], fullWeeks: [], weekOffset: 0, loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, savedScrollY: 0, scrollLocked: false, taData: null, taToken: 0, taLoadedSymbol: '', taNoEntry: false, taUnavail: false, maPrefix: [] };
+  var state = { cfg: null, weeks: [], fullWeeks: [], weekOffset: 0, loading: false, selected: -1, footerText: '', infoOpen: false, infoText: '', loadedSymbol: '', loadToken: 0, rows: [], indRows: [], base: null, baseSession: null, progressNote: null, resolvedSub: '', livePrice: null, liveOn: false, livePrev: null, tilePrice: null, drawStart: 0, pulseTimer: null, dailyDays: null, dailyBoll: null, dailyError: null, dailyLoading: false, loadedDailySymbol: '', deskLive: null, deskLiveToken: 0, deskLiveTimer: null, deskLiveAt: 0, dataThrough: null, savedScrollY: 0, scrollLocked: false, taData: null, taToken: 0, taLoadedSymbol: '', taNoEntry: false, taUnavail: false, maPrefix: [] };
 
 
   // --- Experimental live feel: pure helpers (also exposed for harness) ---
@@ -873,9 +873,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // Chart type and range: the modal opens on Candles + YTD
   // (Sunil, 15 Dec 2026; YTD replaced the 1Y default). Type is
   // 'candles' or 'line' (line draws weekly closes); rangeWeeks is
-  // 'ytd' (the weeks whose Sunday falls in the calendar year of
-  // the last week's Sunday — derived from the data, never the
-  // wall clock) or the number of trailing weeks shown — 26 (6M),
+  // 'ytd' (the weeks of the calendar year of the last week's
+  // last session — derived from the data, never the wall clock) or the number of trailing weeks shown — 26 (6M),
   // 52 (1Y), 104 (2Y) or 9999 (All: every week in the shipped
   // file, capped per asset). Every open resets both to the
   // defaults (see openModal).
@@ -892,25 +891,42 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (rangeWeeks === 9999) return 'All';
     return '1Y';
   }
-  // Calendar year of a week's Sunday (Date or YYYY-MM-DD string),
-  // or null when it cannot be read.
-  function sundayYear(w) {
-    var d = w && w.sunday;
-    if (d instanceof Date) return isNaN(d.getTime()) ? null : d.getUTCFullYear();
-    if (typeof d === 'string' && /^\d{4}-/.test(d)) return +d.slice(0, 4);
+  var MONTHS3 = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function fileSessionISO(data) {
+    if (!data) return null;
+    var ls = isoDay(data.lastSession);
+    if (ls) return ls;
+    var a = isoDay(data.asOf);
+    if (a) return a;
+    if (typeof data.asOf === 'string') {
+      var m = /^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})/.exec(data.asOf);
+      var mo = m && MONTHS3[m[2].toLowerCase()];
+      if (mo) return m[3] + '-' + (mo < 10 ? '0' : '') + mo + '-' + (m[1].length < 2 ? '0' : '') + m[1];
+    }
     return null;
+  }
+  function weekYear(w, through) {
+    var m = isoDay(w && w.monday), s = isoDay(w && w.sunday);
+    if (!m || !s || m > s) return null;
+    var end = s;
+    if (through && through >= m && through < s) end = through;
+    var t = Date.parse(end + 'T00:00:00Z');
+    var lo = Date.parse(m + 'T00:00:00Z');
+    for (; t >= lo; t -= 86400000) {
+      var d = new Date(t), dow = d.getUTCDay();
+      if (dow === 0 || dow === 6) continue;
+      if (d.getUTCMonth() === 0 && d.getUTCDate() === 1) continue;
+      return d.getUTCFullYear();
+    }
+    return +m.slice(0, 4);
   }
   function sliceRange(weeks, n) {
     if (!weeks.length) return weeks;
     if (n === 'ytd') {
-      // Weeks whose Sunday falls in the last week's Sunday year.
-      // Early January that can be 1-2 weeks — draw() handles a
-      // very short window. An unreadable Sunday year fails open
-      // to the whole file rather than an empty chart.
-      var y = sundayYear(weeks[weeks.length - 1]);
+      var y = weekYear(weeks[weeks.length - 1], state.dataThrough);
       if (y == null) return weeks.slice();
       var i = weeks.length - 1;
-      while (i > 0 && sundayYear(weeks[i - 1]) === y) i--;
+      while (i > 0 && weekYear(weeks[i - 1]) === y) i--;
       return weeks.slice(i);
     }
     if (n >= weeks.length) return weeks.slice();
@@ -946,10 +962,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   function modalYear() {
     if (!state.weeks.length) return null;
     var last = state.weeks[state.weeks.length - 1];
-    var d = last && last.sunday;
-    if (d instanceof Date) return d.getUTCFullYear();
-    if (typeof d === 'string') return +d.slice(0, 4);
-    return null;
+    return weekYear(last, state.dataThrough);
   }
   function rangeTitleWord() {
     // Every range names itself: 52 weeks is not the calendar year,
@@ -1677,8 +1690,9 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         // every range change, so a new week cannot shift the lines.
         var fullWeeks = weeksFromStatic(data);
         state.fullWeeks = fullWeeks;
-        applyRange();
         state.baseSession = data.baseSession || null;
+        state.dataThrough = fileSessionISO(data);
+        applyRange();
         state.loadedSymbol = cfg.symbol;
         syncTitle(); /* the year is known only once the file lands */
         syncRangeUI(); /* the file length is known now — disable ranges longer than it */
@@ -2985,5 +2999,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   else { initModalBindings(); initShare(); }
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, fetchTaLinesFile: fetchTaLinesFile, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, classifySide: taClassifySide, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null, hover: state.hoverDrawn || null }; } } };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, fetchTaLinesFile: fetchTaLinesFile, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, weekYear: weekYear, fileSessionISO: fileSessionISO, sliceRange: sliceRange, modalYear: modalYear, setYtdState: function (weeks, through) { state.fullWeeks = weeks || []; state.dataThrough = through || null; applyRange(); return state.weeks; }, _ta: { valueAt: taSlopedValue, classifySide: taClassifySide, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null, hover: state.hoverDrawn || null }; } } };
 })();
