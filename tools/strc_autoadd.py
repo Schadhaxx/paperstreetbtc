@@ -567,10 +567,10 @@ def open_github_issue(title, body, opener=None, labels=None, assignees=None):
     """
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         return False, 'alert disabled (not in the workflow context)'
-    token = os.environ.get('GITHUB_TOKEN') or ''
+    token = os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN') or ''
     repo = os.environ.get('GITHUB_REPOSITORY') or ''
     if not token or not repo:
-        return False, 'alert disabled (no GITHUB_TOKEN/GITHUB_REPOSITORY)'
+        return False, 'alert disabled (no GH_TOKEN/GITHUB_TOKEN/GITHUB_REPOSITORY)'
     try:
         open_issues = _gh_api('GET', '/repos/%s/issues?state=open&per_page=100'
                               % repo, token, opener=opener)
