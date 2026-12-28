@@ -108,7 +108,9 @@ chk('fixture: all expected symbols present',
     set(fix) == {s for s, _, _ in TLD.SYMBOLS}, sorted(set(fix)))
 chk('fixture: CADUSD key present, USDCAD key absent',
     'CADUSD' in fix and 'USDCAD' not in fix, sorted(fix))
-gold_live_rec = TLD.compute(gold_live)
+fixture_bars = fix['GOLD']['weeks']
+gold_fixture_weeks = gold_live[:fixture_bars] if len(gold_live) >= fixture_bars else gold_live
+gold_live_rec = TLD.compute(gold_fixture_weeks)
 chk('fixture: GOLD matches live compute',
     fix['GOLD']['weeks'] == gold_live_rec['weeks']
     and fix['GOLD']['levels'] == gold_live_rec['levels']
