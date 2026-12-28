@@ -23,7 +23,7 @@
       VEHICLE_MIRROR='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/main/assets/data/vehicle-daily.json';
   /* Local testing override: ?psdata=/some/local/dir/ (same-origin relative path only) */
   var q=(location.search.match(/[?&]psdata=([^&]+)/)||[])[1], DATA=RAW;
-  if(q){q=decodeURIComponent(q);if(/^\/[\w\/.-]*\/$/.test(q)&&q.indexOf('..')<0)DATA=q;}
+  if(q){try{q=decodeURIComponent(q);}catch(e){q='';}if(/^\/(?!\/)[\w\/.-]*\/$/.test(q)&&q.indexOf('..')<0)DATA=q;}
   var B={DATA:DATA,KEYS:['berkshire','hodlr','hf','saylor'],H:null,dates:[],last:null,ev:[],
     stale:false,asOf:null,asOfLabel:null,historySource:null,cachedAt:null,
     HISTORY_CACHE_KEY:'ps-history-last-good-v1',HISTORY_TIMEOUT_MS:8000,HISTORY_ATTEMPTS:3};
