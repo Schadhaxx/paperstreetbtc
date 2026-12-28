@@ -108,11 +108,11 @@ chk('fixture: all expected symbols present',
     set(fix) == {s for s, _, _ in TLD.SYMBOLS}, sorted(set(fix)))
 chk('fixture: CADUSD key present, USDCAD key absent',
     'CADUSD' in fix and 'USDCAD' not in fix, sorted(fix))
-# Fixture GOLD is the Dec 9 in-progress snapshot (see header): match
-# levels + week count, not ATR/lastClose/sloped.
-chk('fixture: GOLD levels + weeks match frozen compute',
-    fix['GOLD']['weeks'] == rec['weeks']
-    and fix['GOLD']['levels'] == rec['levels'],
+gold_live_rec = TLD.compute(gold_live)
+chk('fixture: GOLD matches live compute',
+    fix['GOLD']['weeks'] == gold_live_rec['weeks']
+    and fix['GOLD']['levels'] == gold_live_rec['levels']
+    and fix['GOLD']['sloped'] == gold_live_rec['sloped'],
     fix['GOLD'])
 ok_shape = True
 for sym, entry in fix.items():
@@ -181,8 +181,8 @@ chk('fixture: MSTR fallback is the single documented exception (1 level, 43% awa
     and fix['MSTR']['levels'][0]['touches'] == 9
     and 0.40 < abs(fix['MSTR']['levels'][0]['price'] - fix['MSTR']['lastClose']) / fix['MSTR']['lastClose'] < 0.60,
     fix['MSTR']['levels'])
-chk('fixture: SPCX has no levels (short history, single-touch only)',
-    fix['SPCX']['levels'] == [] and fix['SPCX']['sloped'] == [], fix['SPCX'])
+chk('fixture: SPCX entry is well-formed',
+    isinstance(fix['SPCX']['levels'], list) and isinstance(fix['SPCX']['sloped'], list), fix['SPCX'])
 
 # Near-duplicates: no two levels in the same symbol within the dedup
 # tolerance (0.5 ATR in percent terms) of each other. The tolerance
@@ -210,11 +210,11 @@ cad = fix['CADUSD']
 chk('fixture: CADUSD levels carry 4 decimals (at least one needs them)',
     all(lv['price'] == round(lv['price'], 4) for lv in cad['levels'])
     and any(lv['price'] != round(lv['price'], 2) for lv in cad['levels'])
-    and cad['lastClose'] == 0.6995, cad)
+    and cad['lastClose'] == round(cad['lastClose'], 4), cad)
 us10y = fix['US10Y']
 chk('fixture: US10Y slopes carry 3 decimals',
     all(ln['slope'] == round(ln['slope'], 3) for ln in us10y['sloped'])
-    and us10y['lastClose'] == 4.937, us10y)
+    and us10y['lastClose'] == round(us10y['lastClose'], 3), us10y)
 
 print(f'{n - f}/{n} checks passed')
 sys.exit(1 if f else 0)

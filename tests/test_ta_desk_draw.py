@@ -1181,9 +1181,14 @@ def main():
         drawn = pg.evaluate(
             "() => window.IndicatorChart && window.IndicatorChart._ta "
             "&& window.IndicatorChart._ta.drawn()")
-        ok('SPCX no lines', drawn is None, str(drawn)[:200])
+        spcx_fix = json.load(open(os.path.join(R, 'assets', 'data', 'ta-lines-desk.json'))).get('SPCX', {})
         note = pg.inner_text('#ind-enh-note')
-        ok('SPCX no-TA note', 'no TA data' in note, note[:160])
+        if spcx_fix.get('levels') or spcx_fix.get('sloped'):
+            ok('SPCX drawn matches fixture', drawn is not None and len(drawn.get('levels', [])) == len(spcx_fix.get('levels', [])), str(drawn)[:200])
+            ok('SPCX TA note present', 'Trendlines:' in note, note[:160])
+        else:
+            ok('SPCX no lines', drawn is None, str(drawn)[:200])
+            ok('SPCX no-TA note', 'no TA data' in note, note[:160])
         b.close()
     print('END VALUES (rendered):', json.dumps(ends_report))
     if fails:

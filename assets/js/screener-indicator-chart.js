@@ -524,6 +524,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   }
   // Value of a sloped trendline at shipped week index idx: the anchor
   // price plus slope per week. Pure maths, exposed for the harness.
+  function taClassifySide(price, ref, fallback) {
+    if (typeof price === 'number' && isFinite(price) && typeof ref === 'number' && isFinite(ref)) {
+      return price < ref ? 'support' : 'resistance';
+    }
+    return fallback;
+  }
   function taSlopedValue(line, idx) {
     if (!line || !Array.isArray(line.anchor) || typeof line.anchor[1] !== 'number' ||
         typeof line.slope !== 'number' || typeof idx !== 'number' || !isFinite(idx)) return null;
@@ -1582,6 +1588,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     stopDeskLiveTimer();
     m.classList.remove('open');
     m.setAttribute('aria-hidden', 'true');
+    var sh = m.querySelector('.ps-share-sheet');
+    if (sh) sh.hidden = true;
+    var sc = m.querySelector('.ps-share-chip');
+    if (sc) sc.setAttribute('aria-expanded', 'false');
     // Unlock and restore the exact pre-modal position (see openModal).
     // Only when this module locked it: a close with no lock (e.g. an
     // Escape keypress with the modal already closed) must not scroll.
@@ -2157,27 +2167,28 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     // entry for this symbol.
     state.taDrawn = null;
     var srItems = [];
+    var ref = viewWeeks.length ? viewWeeks[viewWeeks.length - 1].close : NaN;
     if (ta) {
       var drawnSloped = [], drawnLevels = [];
       ta.levels.forEach(function (lv) {
         if (typeof lv.price !== 'number' || !isFinite(lv.price)) return;
-        drawnLevels.push({ price: lv.price, type: lv.type });
-        var col = lv.type === 'support' ? '#22c55e' : '#ef4444';
+        var lvType = taClassifySide(lv.price, ref, lv.type);
+        drawnLevels.push({ price: lv.price, type: lvType });
+        var col = lvType === 'support' ? '#22c55e' : '#ef4444';
         ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
         ctx.beginPath(); ctx.moveTo(padL, y(lv.price)); ctx.lineTo(cssW - padR, y(lv.price)); ctx.stroke(); ctx.restore();
-        var lvExact = (lv.type === 'support' ? 'S ' : 'R ') + fmt(lv.price);
-        srItems.push({ y: y(lv.price), price: lv.price, kind: lv.type, col: col, exact: lvExact, short: (lv.type === 'support' ? 'S ' : 'R ') + srShort(lv.price, fmt(lv.price)) });
+        var lvExact = (lvType === 'support' ? 'S ' : 'R ') + fmt(lv.price);
+        srItems.push({ y: y(lv.price), price: lv.price, kind: lvType, col: col, exact: lvExact, short: (lvType === 'support' ? 'S ' : 'R ') + srShort(lv.price, fmt(lv.price)) });
       });
       ta.sloped.forEach(function (ln) {
-        var col = ln.type === 'support' ? '#22c55e' : '#ef4444';
+        var endV = taSlopedValue(ln, viewStart + n - 1);
+        var lnType = taClassifySide(endV, ref, ln.type);
+        var col = lnType === 'support' ? '#22c55e' : '#ef4444';
         ctx.save();
         ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
         ctx.beginPath();
         var started = false;
         var pts = [];
-        // The line starts at its anchor — before that it never existed
-        // (see the y-range note above). Starting at i = 0 would draw a
-        // 200+ week backward extrapolation on a backfilled file.
         var i0 = 0;
         if (Array.isArray(ln.anchor) && typeof ln.anchor[0] === 'number') i0 = Math.max(0, ln.anchor[0] - viewStart);
         for (var i = i0; i < n; i++) {
@@ -2189,13 +2200,12 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         }
         ctx.stroke();
         ctx.setLineDash([]);
-        var endV = taSlopedValue(ln, viewStart + n - 1);
         if (endV != null && isFinite(endV)) {
-          var slExact = (ln.type === 'support' ? 'S ' : 'R ') + fmt(endV);
-          srItems.push({ y: y(endV), price: endV, kind: ln.type, col: col, exact: slExact, short: (ln.type === 'support' ? 'S ' : 'R ') + srShort(endV, fmt(endV)) });
+          var slExact = (lnType === 'support' ? 'S ' : 'R ') + fmt(endV);
+          srItems.push({ y: y(endV), price: endV, kind: lnType, col: col, exact: slExact, short: (lnType === 'support' ? 'S ' : 'R ') + srShort(endV, fmt(endV)) });
         }
         ctx.restore();
-        drawnSloped.push({ type: ln.type, points: pts, endValue: (endV != null && isFinite(endV)) ? endV : null, anchor: Array.isArray(ln.anchor) ? ln.anchor.slice() : null });
+        drawnSloped.push({ type: lnType, points: pts, endValue: (endV != null && isFinite(endV)) ? endV : null, anchor: Array.isArray(ln.anchor) ? ln.anchor.slice() : null });
       });
       state.taDrawn = { symbol: state.cfg ? state.cfg.symbol : '', cssW: cssW, cssH: cssH, weeks: state.weeks.length, drawnWeeks: n, sloped: drawnSloped, levels: drawnLevels, labelYs: enhLabelYs.slice() };
     }
@@ -2975,5 +2985,5 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   else { initModalBindings(); initShare(); }
 
   // Exposed for the headless verification harness only.
-  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, fetchTaLinesFile: fetchTaLinesFile, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null, hover: state.hoverDrawn || null }; } } };
+  window.IndicatorChart = { CONFIGS: CONFIGS, STOCKS: STOCKS, fetchWeekly: fetchWeekly, fetchTaLinesFile: fetchTaLinesFile, applyLiveWeek: applyLiveWeek, weekCoversToday: weekCoversToday, liveWeekFor: liveWeekFor, deskLiveWeekFor: deskLiveWeekFor, deskLiveNewWeek: deskLiveNewWeek, deskLiveFresh: deskLiveFresh, deskLiveEntryFor: deskLiveEntryFor, etTodayISO: etTodayISO, utcTodayISO: utcTodayISO, nextWeekClose: nextWeekClose, countdownText: countdownText, nyOffsetHours: nyOffsetHours, enhBoll: enhBoll, enhBollDaily: enhBollDaily, enhMA: enhMA, enhRSI: enhRSI, enhPattern: enhPattern, fmtVol: fmtVol, _ta: { valueAt: taSlopedValue, classifySide: taClassifySide, drawn: function () { return state.taDrawn || null; } }, _view: { view: function () { return { range: rangeWeeks, type: chartType, weeks: state.weeks.length, fullWeeks: (state.fullWeeks || []).length, weekOffset: state.weekOffset, loadedSymbol: state.loadedSymbol, linePoints: state.lineDrawn ? state.lineDrawn.points : null, bollLen: state.bollDrawn ? state.bollDrawn.len : null, bollFirst: state.bollDrawn ? state.bollDrawn.first : null, rsiLen: state.rsiDrawn ? state.rsiDrawn.len : null, rsiFirst: state.rsiDrawn ? state.rsiDrawn.first : null, rsiLast: state.rsiDrawn ? state.rsiDrawn.last : null, rsiTop: state.rsiDrawn ? state.rsiDrawn.top : null, rsiH: state.rsiDrawn ? state.rsiDrawn.h : null, maLen: state.maDrawn ? state.maDrawn.len : null, maFirst: state.maDrawn ? state.maDrawn.first : null, maLast: state.maDrawn ? state.maDrawn.last : null, maPeriod: state.maDrawn ? state.maDrawn.period : null, maType: state.maDrawn ? state.maDrawn.type : null, maPeriods: maPeriods.slice().sort(function (a, b) { return a - b; }), maLasts: state.maDrawn ? state.maDrawn.lasts : null, selIdx: state.selected, selRsi: (state.selected >= 0 && state.rsiValues && state.selected < state.rsiValues.length) ? state.rsiValues[state.selected] : null, axisLabels: state.axisLabels || null, hover: state.hoverDrawn || null }; } } };
 })();

@@ -110,9 +110,24 @@
      mirror of "Switch to chart". */
   var toPrice = stage.querySelector('.v4-fs-toprice');
   if (toPrice) toPrice.addEventListener('click', function (e) { e.stopPropagation(); enter('price', this); });
+  function closeShareSheet() {
+    var sheet = stage.querySelector('.ps-share-sheet:not([hidden])');
+    if (!sheet) return false;
+    sheet.hidden = true;
+    var chip = stage.querySelector('.ps-share-chip');
+    if (chip) chip.setAttribute('aria-expanded', 'false');
+    return true;
+  }
   document.addEventListener('keydown', function (e) {
-    if ((e.key === 'Escape' || e.key === 'Esc') && mode) exit();
-  });
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      if (closeShareSheet()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (mode) exit();
+    }
+  }, true);
   /* Video fix (15 Nov 2026) + iPad pill-drag fix (2 Dec 2026): iPad Safari
      can leave native full screen in the middle of a pill drag (it claims the
      touch as its own swipe-down gesture). That exit is not the user's
