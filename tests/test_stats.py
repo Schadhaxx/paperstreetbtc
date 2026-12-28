@@ -155,6 +155,19 @@ def synthetic():
     check("calendar: month total is flagged declared",
           cal["month_totals"]["2026-01"].get("declared") is True,
           cal["month_totals"]["2026-01"])
+    sched_extra = [
+        {"record": "2026-01-02", "ex": "2026-01-02", "pay": "2026-01-05", "dps": 1.0},
+        {"record": "2026-01-07", "ex": "2026-01-07", "pay": "2026-01-08", "dps": 2.0},
+        {"record": "2026-01-08", "ex": "2026-01-08", "pay": "2026-01-09", "dps": 1.5},
+    ]
+    cal_s = S.build_calendar(dates, sleeves, evs, sev, schedule=sched_extra)
+    check("calendar with schedule: 2 upcoming (ledger + schedule)",
+          len(cal_s["upcoming"]) == 2 and cal_s["upcoming"][1]["pay"] == "2026-01-09",
+          cal_s["upcoming"])
+    check("calendar with schedule: full declared month total $4.50/share",
+          cal_s["month_totals"]["2026-01"]["per_share"] == 4.5
+          and cal_s["month_totals"]["2026-01"]["declared"] is True,
+          cal_s["month_totals"])
     # badges: no round crossing at BTC ~100, no sleeve high (not at peak)
     badges = S.build_badges(dates, HIST["closes"], navs)
     check("badges: none on synthetic", badges == [], badges)
