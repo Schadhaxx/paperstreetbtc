@@ -44,11 +44,12 @@ jobs:
           SRC="${RUNNER_TEMP:-/tmp}/src"
           mkdir -p "$SRC/tools"
           git -C work fetch -q --depth 1 origin main
-          for f in validate.py tiingo_unstall.py stats.py anomaly.py live_fallback.py stall_alert.py backtest.py; do
+          for f in validate.py tiingo_unstall.py stats.py anomaly.py live_fallback.py stall_alert.py backtest.py stock_weekly.py; do
             git -C work show FETCH_HEAD:tools/"$f" > "$SRC/tools/$f"
           done
           git -C work show FETCH_HEAD:assets/js/ledger.js > "$SRC/ledger.js"
           git -C work show FETCH_HEAD:assets/data/opens.json > "$SRC/opens.json"
+          git -C work show FETCH_HEAD:assets/data/strc_declared_schedule.csv > "$SRC/strc_declared_schedule.csv"
           echo "SRC=$SRC" >> "$GITHUB_ENV"
       - name: Stage isolated candidate from published HEAD
         if: success() && steps.gate.outputs.run == '1'
@@ -80,16 +81,10 @@ jobs:
               continue
             fi
             conflicts=$(git diff --name-only --diff-filter=U || true)
-            echo "$conflicts" | grep -E '^(history|prices|health)\.json$' >/dev/null 2>&1 && {
-              echo "::error::rebase conflict on validated snapshot file(s); refusing unvalidated merge"
+            if [ -n "$conflicts" ]; then
+              echo "::error::rebase conflict on: $conflicts"
               git rebase --abort || true
               exit 1
-            }
-            echo "$conflicts" | while IFS= read -r f; do
-              [ -n "$f" ] && git add -- "$f"
-            done
-            if GIT_EDITOR=true git rebase --continue; then
-              continue
             fi
             git rebase --abort || true
             echo "rebase failed"
@@ -768,6 +763,7 @@ jobs:
           python3 "$SRC/tools/stats.py" \
             --history work/history.json \
             --ledger "$SRC/ledger.js" \
+            --schedule "$SRC/strc_declared_schedule.csv" \
             --out-stats work/stats.json \
             --out-csv work/history.csv \
             || echo "::warning::stats failed; snapshot will still publish without stats.json/history.csv"
@@ -871,6 +867,8 @@ jobs:
       - name: STRC dividend auto-add (validated; a missing declared row fails the recap)
         id: strc_autoadd
         timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Appends each newly declared daily STRC record from the declared
           # schedule (assets/data/strc_declared_schedule.csv, Nov 16 8-K)

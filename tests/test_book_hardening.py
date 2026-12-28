@@ -18,7 +18,7 @@ def chk(name, ok, extra=''):
 def src(p): return open(os.path.join(R, p)).read()
 
 book = src('assets/js/book.js'); s6 = src('assets/js/s6.js'); idx = src('index.html')
-chk('pin bk6 (second origin)', 'assets/js/book.js?v=bk6' in idx)
+chk('pin bk6 (second origin)', 'assets/js/book.js?v=bk7' in idx)
 chk('pin s6 p24 (stale label)', 'assets/js/s6.js?v=p24' in idx)
 chk('cache key + timeout + attempts constants',
     "HISTORY_CACHE_KEY:'ps-history-last-good-v1'" in book
@@ -175,6 +175,18 @@ chk('both origins down, no cache: rejects with primary error',
 x = run({'queue': ['net'], 'mirror': 'ok', 'search': '?psdata=/local/data/'})
 chk('?psdata= override: mirror never touched',
     x.get('ok') is False and x.get('mirrorCalls') == 0, x)
+
+x = run({'queue': ['net', 'net', 'net'], 'mirror': 'ok', 'search': '?psdata=//attacker.tld/fake/'})
+chk('?psdata= protocol-relative URL rejected (falls back to RAW + mirror)',
+    x.get('ok') and x.get('mirrorCalls') == 1 and x.get('source') == 'mirror', x)
+
+x = run({'queue': ['net', 'net', 'net'], 'mirror': 'ok', 'search': '?psdata=/%5Cattacker.tld/fake/'})
+chk('?psdata= backslash URL rejected (falls back to RAW + mirror)',
+    x.get('ok') and x.get('mirrorCalls') == 1 and x.get('source') == 'mirror', x)
+
+x = run({'queue': ['ok'], 'mirror': 'ok', 'search': '?psdata=%E0%A4%A'})
+chk('?psdata= malformed percent-encoding does not throw URIError',
+    x.get('ok') and x.get('source') == 'live', x)
 
 x = run({'queue': ['ok'], 'mirror': 'ok'})
 chk('primary ok: mirror never touched',

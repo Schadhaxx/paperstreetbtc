@@ -241,6 +241,13 @@ def test_cli_end_to_end():
         check("cli malformed exit 1", r2.returncode == 1)
 
 
+def test_holidays_2027():
+    hol = anomaly.load_holidays()
+    check("2027-01-01 in load_holidays()", "2027-01-01" in hol, sorted(hol)[-5:])
+    sess = anomaly.expected_sessions("2026-12-31", "2027-01-04", hol)
+    check("2027-01-01 excluded from expected_sessions", sess == ["2026-12-31", "2027-01-04"], sess)
+
+
 if __name__ == "__main__":
     test_clean()
     test_split()
@@ -253,6 +260,7 @@ if __name__ == "__main__":
     test_dividend_duplicate_ex()
     test_stale_symbol()
     test_stale_quote_market_hours()
+    test_holidays_2027()
     test_cli_end_to_end()
     print("anomaly: %d passed, %d failed" % (PASS, FAIL))
     sys.exit(1 if FAIL else 0)

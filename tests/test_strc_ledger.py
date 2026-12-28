@@ -679,7 +679,7 @@ def main():
         return opener
 
     _saved_env = {k: os.environ.get(k) for k in
-                  ('GITHUB_ACTIONS', 'GITHUB_TOKEN', 'GITHUB_REPOSITORY')}
+                  ('GITHUB_ACTIONS', 'GH_TOKEN', 'GITHUB_TOKEN', 'GITHUB_REPOSITORY')}
     try:
         # (12a) outside the workflow context: disabled, no network.
         for k in _saved_env:
@@ -715,6 +715,18 @@ def main():
             _json.loads(calls[1][2])['title'] == 'STRC auto-add HOLD: test' and
             'opened issue #123' in note,
             (created, note, calls))
+        # (12c2) GH_TOKEN fallback when GITHUB_TOKEN is unset; token never logged.
+        os.environ.pop('GITHUB_TOKEN', None)
+        os.environ['GH_TOKEN'] = 'gh-secret-token-xyz'
+        calls = []
+        created, note = strc_autoadd.open_github_issue(
+            'STRC auto-add HOLD: test', 'body',
+            opener=_fake_opener(calls, []))
+        chk('alert uses GH_TOKEN when GITHUB_TOKEN is unset and never leaks token',
+            created is True and len(calls) == 2 and 'gh-secret-token-xyz' not in note,
+            (created, note, calls))
+        os.environ.pop('GH_TOKEN', None)
+        os.environ['GITHUB_TOKEN'] = 'fake'
         # (12d) any alert failure is non-fatal.
         calls = []
         created, note = strc_autoadd.open_github_issue(

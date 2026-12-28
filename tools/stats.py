@@ -63,6 +63,7 @@ import csv
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -337,7 +338,20 @@ def series_stats(dates, series, base, start_value):
     }
 
 
-def build_calendar(dates, sleeves, evs, sleeve_events):
+def parse_schedule_csv(path):
+    rows = []
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            rec = (row.get("record") or "").strip()
+            rate = (row.get("rate") or "").strip()
+            pay = (row.get("pay") or "").strip()
+            if rec and rate and pay:
+                rows.append({"record": rec, "ex": rec, "pay": pay,
+                             "dps": float(rate)})
+    return rows
+
+
+def build_calendar(dates, sleeves, evs, sleeve_events, schedule=None):
     """Upcoming STRC dividend calendar (STRC only).
 
     Upcoming = pay session after the last close, or pay date after the
@@ -355,33 +369,51 @@ def build_calendar(dates, sleeves, evs, sleeve_events):
     declared: true (the declared monthly aggregate stands).
     """
     last = dates[-1]
-    upcoming = []
+    latest_shares = {
+        key: (sleeve_events[key][-1]["strc_shares"] if sleeve_events.get(key) else 0.0)
+        for key in sleeves
+    }
+    cal_evs = []
+    seen_records = set()
     for i, e in enumerate(evs):
+        seen_records.add(e["record"])
+        cal_evs.append({
+            "record": e["record"], "ex": e["ex"], "pay": e["pay"],
+            "pay_td": e["pay_td"], "dps": e["dps"],
+            "cash": {key: sleeve_events[key][i]["cash"] for key in sleeves},
+        })
+    for s in (schedule or []):
+        if s["record"] in seen_records:
+            continue
+        seen_records.add(s["record"])
+        cal_evs.append({
+            "record": s["record"], "ex": s["ex"], "pay": s["pay"],
+            "pay_td": sess_on_or_after(dates, s["pay"]), "dps": s["dps"],
+            "cash": {key: latest_shares[key] * s["dps"] for key in sleeves},
+        })
+    cal_evs.sort(key=lambda e: (e["pay_td"] or "9999-99-99", e["pay"], e["record"]))
+    upcoming = []
+    for e in cal_evs:
         if e["pay_td"] and e["pay_td"] <= last:
-            continue  # already paid
-        cash = {}
-        for key in sleeves:
-            cash[key] = round(sleeve_events[key][i]["cash"], 2)
+            continue
         upcoming.append({
             "record": e["record"], "ex": e["ex"], "pay": e["pay"],
             "pay_session": e["pay_td"],
             "per_share": e["dps"],
             "per_share_modelled": True,
-            "cash": cash,
+            "cash": {key: round(e["cash"][key], 2) for key in sleeves},
         })
-    # month totals: full month (all ledger events with a record in that
-    # month), for months that still have an upcoming event.
     upcoming_months = {u["record"][:7] for u in upcoming}
     months = {}
-    for i, e in enumerate(evs):
-        if e["record"][:7] not in upcoming_months:
-            continue
+    for e in cal_evs:
         mo = e["record"][:7]
+        if mo not in upcoming_months:
+            continue
         m = months.setdefault(mo, {"per_share": 0.0, "cash": {},
                                    "declared": True})
         m["per_share"] += e["dps"]
         for key in sleeves:
-            c = sleeve_events[key][i]["cash"]
+            c = e["cash"][key]
             m["cash"][key] = round(m["cash"].get(key, 0.0) + c, 2)
     for m in months.values():
         m["per_share"] = round(m["per_share"], 4)
@@ -432,6 +464,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--history", required=True)
     ap.add_argument("--ledger", required=True)
+    ap.add_argument("--schedule", default=None)
     ap.add_argument("--out-stats", required=True)
     ap.add_argument("--out-csv", required=True)
     ap.add_argument("--now", default=None)
@@ -494,7 +527,21 @@ def main(argv=None):
             "peak_date": st["peak_date"],
         }
 
-    calendar = build_calendar(dates, sleeves, evs, sleeve_events)
+    schedule = None
+    sched_path = args.schedule
+    if not sched_path:
+        candidate = os.path.join(
+            os.path.dirname(os.path.abspath(args.ledger)),
+            "..", "data", "strc_declared_schedule.csv")
+        if os.path.isfile(candidate):
+            sched_path = candidate
+    if sched_path:
+        try:
+            schedule = parse_schedule_csv(sched_path)
+        except (OSError, ValueError) as e:
+            print("stats: warning: cannot read schedule CSV (%s); using ledger only" % e, file=sys.stderr)
+            schedule = None
+    calendar = build_calendar(dates, sleeves, evs, sleeve_events, schedule=schedule)
     badges = build_badges(dates, closes, navs)
 
     now = args.now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
