@@ -950,13 +950,161 @@ def load_fixture(path, now=None):
         _add('indicator', key, rows, IW.SPECS[key][1])
     return fx, out
 
+def write_reconciled_doc(path, raw, doc):
+    original = raw.decode('utf-8')
+    old = json.loads(original)
+    if original != json.dumps(old, indent=2) + '\n':
+        raise RuntimeError('weekly file serialization is not canonical; refusing to rewrite frozen history')
+    SW.write_doc(path, doc)
+
+
+def settled_stock_bars(sym, payload, first, cutoff):
+    if not isinstance(payload, dict):
+        raise RuntimeError(f'{sym}: invalid Yahoo payload')
+    cur = (payload.get('meta') or {}).get('currency')
+    if cur not in (None, 'USD'):
+        raise RuntimeError(f'{sym}: currency {cur!r} is not USD')
+    q = payload['indicators']['quote'][0]
+    ts = payload['timestamp']
+    fields = ('open', 'high', 'low', 'close')
+    if any(len(q[k]) != len(ts) for k in fields):
+        raise RuntimeError(f'{sym}: Yahoo OHLC lengths differ')
+    bars, vols = {}, {}
+    volumes = q.get('volume')
+    for i, t in enumerate(ts):
+        if t is None or isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t):
+            raise RuntimeError(f'{sym}: invalid Yahoo timestamp {t!r}')
+        day = dt.datetime.fromtimestamp(t, NY).date()
+        if day < first or day > cutoff:
+            continue
+        vals = [q[k][i] for k in fields]
+        if not SW.is_session_day(day):
+            if all(v is None for v in vals):
+                continue
+            raise RuntimeError(f'{sym}: bar on non-session day {day}')
+        if day in bars:
+            raise RuntimeError(f'{sym}: duplicate bar {day}')
+        bars[day] = SW.bar_from_raw(sym, day, *vals)
+        if isinstance(volumes, list) and len(volumes) == len(ts):
+            v = volumes[i]
+            if not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v >= 0:
+                vols[day] = int(v)
+    expected = SW.expected_sessions(first, cutoff)
+    missing = [d.isoformat() for d in expected if d not in bars]
+    if missing:
+        raise RuntimeError(f'{sym}: missing settled sessions {missing}')
+    return bars, vols
+
+
+def reconcile_stock(sym, out_dir, now=None, check_only=False):
+    now_et = SW.parse_now(now)
+    cutoff = SW.cutoff_date(now_et)
+    target_mon = SW.week_monday(cutoff)
+    path = os.path.join(out_dir, STOCK_FILES[sym])
+    with open(path, 'rb') as f:
+        raw = f.read()
+    old = json.loads(raw)
+    weeks = old.get('weeks')
+    if not isinstance(weeks, list) or not weeks:
+        raise RuntimeError(f'{sym}: shipped file has no weeks')
+    last = weeks[-1]
+    last_mon = dt.date.fromisoformat(last['monday'])
+    if last_mon.weekday() != 0:
+        raise RuntimeError(f'{sym}: latest week {last_mon} is not a Monday')
+    stored = old.get('lastSession') or old.get('asOf')
+    if last_mon > target_mon or (stored and dt.date.fromisoformat(stored) > cutoff):
+        print(f'{sym}: weekly file is ahead of settled session {cutoff} — file unchanged')
+        return False
+    if last_mon not in (target_mon, target_mon - dt.timedelta(days=7)):
+        raise RuntimeError(f'{sym}: latest week {last_mon} is too far behind {target_mon}')
+
+    first = max(last_mon, dt.date.fromisoformat(SW.SPECS[sym]['first_session']))
+    payload = fetch_yahoo_payload(yahoo_symbol(sym), last_mon)
+    bars, vols = settled_stock_bars(sym, payload, first, cutoff)
+    tail = []
+    mondays = [last_mon] if last_mon == target_mon else [last_mon, target_mon]
+    for mon in mondays:
+        old_volume = last.get('volume') if mon == last_mon else None
+        candle = candle_for_week(bars, mon, vols, old_volume)
+        bad = validate_candle(candle)
+        if bad:
+            raise RuntimeError(f'{sym}: invalid candle for {mon}: ' + '; '.join(bad))
+        if mon == last_mon and candle['days'] < last['days']:
+            raise RuntimeError(f'{sym}: settled week {mon} has fewer days than shipped')
+        tail.append(candle)
+
+    doc = dict(old)
+    doc['weeks'] = weeks[:-1] + tail
+    doc['asOf'] = cutoff.isoformat()
+    doc['asOfLabel'] = SW.dlabel(cutoff)
+    doc['lastSession'] = cutoff.isoformat()
+    if SW.remaining_in_week(cutoff, now_et):
+        doc['inProgress'] = f'in progress, through last completed session {SW.dlabel(cutoff)} — week not finished'
+        note_tail = f'Latest week is in progress as of {SW.dlabel(cutoff)}.'
+    else:
+        doc['inProgress'] = None
+        note_tail = f'Latest week is a final close through {SW.dlabel(cutoff)}.'
+    old_note = old.get('note', '')
+    if _STOCK_TAIL.search(old_note):
+        doc['note'] = _STOCK_TAIL.sub(lambda _: ' ' + note_tail, old_note, count=1)
+    else:
+        doc['note'] = (old_note + ' ' + note_tail).strip()
+    if doc == old:
+        print(f'{sym}: reconciled week unchanged')
+        return False
+    if not check_only:
+        write_reconciled_doc(path, raw, doc)
+    print(f'{sym}: reconciled through {cutoff} -> {path}')
+    return True
+
+
+def reconcile_latest_week(out_dir, now=None, only=None, check_only=False):
+    if only and only not in STOCK_SYMS:
+        print(f'unknown stock symbol {only}', file=sys.stderr)
+        return 2
+    if not tz_healthy():
+        print('::warning::stock-weekly reconciliation skipped: America/New_York time zone unavailable')
+        return 1
+    try:
+        now_et = SW.parse_now(now)
+    except Exception as e:
+        print(f'stock-weekly reconciliation: invalid time ({e})', file=sys.stderr)
+        return 1
+    targets = [only] if only else STOCK_SYMS
+    failed = []
+    consecutive_429 = 0
+    started = time.monotonic()
+    for idx, sym in enumerate(targets):
+        if consecutive_429 >= 2 or time.monotonic() - started > 90:
+            failed.extend(targets[idx:])
+            break
+        try:
+            reconcile_stock(sym, out_dir, now_et, check_only)
+            consecutive_429 = 0
+        except YahooRateLimited as e:
+            consecutive_429 += 1
+            failed.append(sym)
+            print(f'{sym}: FAILED reconciliation: {e} — file unchanged', file=sys.stderr)
+        except Exception as e:
+            consecutive_429 = 0
+            failed.append(sym)
+            print(f'{sym}: FAILED reconciliation: {e} — file unchanged', file=sys.stderr)
+    if failed:
+        print(f'::warning::stock-weekly reconciliation failed; last good files kept: {", ".join(failed)}')
+        return 1
+    return 0
+
+
 def main(argv):
     SW.FALLBACKS.clear()
     out_dir, now, check_only, only, fixture, gate = 'assets/data', None, False, None, None, False
     live_json = validate_live = None
+    reconcile = False
     i = 0
     while i < len(argv):
         a = argv[i]
+        if a == '--reconcile-latest-week':
+            reconcile = True; i += 1; continue
         if a == '--out-dir':
             out_dir = argv[i + 1]; i += 2
         elif a == '--now':
@@ -975,6 +1123,11 @@ def main(argv):
             validate_live = argv[i + 1]; i += 2
         else:
             print(f'unknown arg {a}', file=sys.stderr); return 2
+    if reconcile:
+        if gate or fixture or live_json or validate_live:
+            print('--reconcile-latest-week cannot be combined with --gate, --fixture, --live-json or --validate-live', file=sys.stderr)
+            return 2
+        return reconcile_latest_week(out_dir, now, only, check_only)
     if gate:
         try:
             inside, reason = in_window(SW.parse_now(now))

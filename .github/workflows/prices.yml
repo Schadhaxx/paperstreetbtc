@@ -643,7 +643,7 @@ jobs:
           curl -fsS --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/${{ github.repository }}/main/recap/months.js?t=$(date +%s)" -o /tmp/months.js || echo "" > /tmp/months.js
           curl -fsS --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/${{ github.repository }}/main/assets/data/btc-daily.json?t=$(date +%s)" | python3 -c "import json,sys;print(json.load(sys.stdin)['end'])" > /tmp/bd_end || echo "" > /tmp/bd_end
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, re, datetime as dt, os, urllib.request, zoneinfo
+          import json, re, datetime as dt, os, urllib.request, urllib.error, zoneinfo
           def lastf(p):
               try:
                   h = json.load(open(p)); pv = set(h.get('btc_provisional') or [])
@@ -719,7 +719,18 @@ jobs:
           now_et = now.astimezone(zoneinfo.ZoneInfo('America/New_York'))
           sd_lag = lagged(sd_asofs, sd_miss, new)
           ind_lag = (now_et.hour >= 18) and lagged(ind_asofs, ind_miss, new)
-          flag = '1' if (new and (new > old or lag)) or bd_lag or sd_lag or ind_lag else '0'
+          cmp_lag = False
+          try:
+              req = urllib.request.Request(f'https://raw.githubusercontent.com/{repo}/main/assets/data/cmp-daily.json?t={ts}',
+                                           headers={'User-Agent': 'paperstreetbtc-finalc'})
+              with urllib.request.urlopen(req, timeout=8) as fh:
+                  cmp_asof = (json.load(fh) or {}).get('asOf') or ''
+              cmp_lag = bool(new and cmp_asof < new)
+          except urllib.error.HTTPError as e:
+              cmp_lag = e.code == 404
+          except Exception:
+              cmp_lag = False
+          flag = '1' if (new and (new > old or lag)) or bd_lag or sd_lag or ind_lag or cmp_lag else '0'
           print('final_close=' + flag)
           import sys; print(f'newest final close: before {old or "-"}, now {new or "-"}; recap lagging: {lag}; btc-daily end {bd_end} lagging: {bd_lag}; stock-daily lagging: {sd_lag}; ind-daily lagging: {ind_lag}; final_close={flag}', file=sys.stderr)
           PY
@@ -830,6 +841,9 @@ jobs:
           git fetch -q --depth 1 origin data && git show FETCH_HEAD:history.json > /tmp/history.json
           python3 tools/btc_daily.py assets/data/btc-daily.json /tmp/history.json --check-only
 
+      - name: cmp-daily weekend staleness check (read-only)
+        if: always()
+        run: python3 tools/screener_alert.py --cmp weekend --data-dir assets/data
   recap:
     # Keeps main's recap (current month page + index card) and assets/data/btc-daily.json current from FINAL closes.
     # Separate job: it can never block or fail the price update above.
@@ -925,6 +939,13 @@ jobs:
           cp assets/data/vehicle-daily.json /tmp/vehicle.json
           python3 tools/vehicle_daily.py /tmp/vehicle.json --history /tmp/history.json && python3 tools/vehicle_daily.py /tmp/vehicle.json --history /tmp/history.json --check-only || { echo "::warning::vehicle update skipped; the toggle labels its as-of date and falls back to Spot once 2+ sessions behind"; exit 0; }
           if ! cmp -s /tmp/vehicle.json assets/data/vehicle-daily.json; then cp /tmp/vehicle.json assets/data/vehicle-daily.json.tmp && mv assets/data/vehicle-daily.json.tmp assets/data/vehicle-daily.json; echo "changed=1" >> $GITHUB_OUTPUT; fi
+      - name: Reconcile latest stock week (validated; never blocks the recap or prices)
+        id: reconcile_weekly
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          python3 tools/desk_intraday.py --reconcile-latest-week --out-dir assets/data || echo "::warning::stock-weekly reconciliation incomplete; screener-daily and cmp-daily validate the remaining files"
+          if ! git diff --quiet -- 'assets/data/stock-weekly-*.json'; then echo "changed=1" >> "$GITHUB_OUTPUT"; else echo "changed=0" >> "$GITHUB_OUTPUT"; fi
       - name: Screener daily closes (validated; never blocks the recap or prices)
         id: screener_daily
         continue-on-error: true
@@ -1015,10 +1036,12 @@ jobs:
           set -e
           if [ "$gen_rc" -ne 0 ] || [ "$chk_rc" -ne 0 ]; then
             echo "::warning::cmp-daily update skipped; the comparison chart keeps yesterday's file"
+            echo "failed=1" >> $GITHUB_OUTPUT
             echo "changed=0" >> $GITHUB_OUTPUT
             exit 0
           fi
           if ! cmp -s /tmp/cmp-daily.json assets/data/cmp-daily.json; then cp /tmp/cmp-daily.json assets/data/cmp-daily.json.tmp && mv assets/data/cmp-daily.json.tmp assets/data/cmp-daily.json; echo "updated cmp-daily.json"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
+          echo "failed=0" >> $GITHUB_OUTPUT
       - name: Screener pack refresh (validated; never blocks the recap or prices)
         id: screener_pack
         continue-on-error: true
@@ -1050,13 +1073,14 @@ jobs:
           if ! cmp -s /tmp/screener-pack.json assets/data/screener-pack.json; then cp /tmp/screener-pack.json assets/data/screener-pack.json.tmp && mv assets/data/screener-pack.json.tmp assets/data/screener-pack.json; echo "updated screener-pack.json"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
       - name: Commit and push (fast-forward only, retries)
         id: push
-        if: steps.gen.outputs.changed == '1' || steps.opens.outputs.changed == '1' || steps.vehicle.outputs.changed == '1' || steps.screener_daily.outputs.changed == '1' || steps.cmp_daily.outputs.changed == '1' || steps.screener_pack.outputs.changed == '1' || steps.strc_autoadd.outputs.changed == '1'
+        if: steps.gen.outputs.changed == '1' || steps.opens.outputs.changed == '1' || steps.vehicle.outputs.changed == '1' || steps.screener_daily.outputs.changed == '1' || steps.cmp_daily.outputs.changed == '1' || steps.screener_pack.outputs.changed == '1' || steps.strc_autoadd.outputs.changed == '1' || steps.reconcile_weekly.outputs.changed == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- recap/ sitemap.xml assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv assets/data/btc-daily.json assets/data/btc-meta.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
+          git add -- recap/ sitemap.xml assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv assets/data/btc-daily.json assets/data/btc-meta.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/stock-weekly-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
           msg=""; [ "${{ steps.gen.outputs.changed }}" = 1 ] && msg="recap/btc-daily"; [ "${{ steps.opens.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }opens"
           [ "${{ steps.vehicle.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }vehicle"
+          [ "${{ steps.reconcile_weekly.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }stock-weekly"
           [ "${{ steps.screener_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }screener-daily"
           [ "${{ steps.cmp_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }cmp-daily"
           [ "${{ steps.screener_pack.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }screener-pack"
@@ -1105,6 +1129,21 @@ jobs:
             --failed "${{ steps.screener_daily.outputs.failed }}" \
             --stale "${{ steps.screener_daily.outputs.stale }}" \
             --log /tmp/screener-daily.log --data-dir assets/data
+      - name: cmp-daily repeated failure (run turns red AFTER the recap was published)
+        if: always() && steps.cmp_daily.outcome != 'skipped'
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CMP_FAILED: ${{ steps.cmp_daily.outputs.failed }}
+          CMP_CHANGED: ${{ steps.cmp_daily.outputs.changed }}
+          PUSH_OUTCOME: ${{ steps.push.outcome }}
+        run: |
+          status=failed
+          if [ "$CMP_FAILED" = 0 ]; then
+            status=ok
+            if [ "$CMP_CHANGED" = 1 ] && [ "$PUSH_OUTCOME" != success ]; then status=failed; fi
+          fi
+          python3 tools/screener_alert.py --cmp "$status" --data-dir assets/data
       - name: Summary
         if: always()
         run: |

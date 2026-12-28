@@ -1178,5 +1178,442 @@ shipped_ind = sorted(f[:-12] for f in os.listdir(os.path.join(R, 'assets/data'))
 chk('shipped indicator files match the 8 intraday indicators',
     shipped_ind == sorted(IW.FILES[k].replace('-weekly.json', '') for k in D.INDICATOR_KEYS), shipped_ind)
 
+
+import contextlib as _rc_contextlib
+import unittest as _rc_unittest
+from unittest import mock as _rc_mock
+import screener_daily as _rc_sd
+import cmp_daily as _rc_cd
+
+
+class TestReconcileLatestWeek(_rc_unittest.TestCase):
+    VALUES = {
+        'BRK.B': (587.84, 587.46),
+        'SPOT': (621.60, 621.51),
+        'XYZ': (74.35, 74.23),
+    }
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+        self.now = '2027-01-01T08:00:00-05:00'
+        self.setup_week('2026-12-31')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def path(self, sym):
+        return os.path.join(self.dir, f'stock-weekly-{sym}.json')
+
+    def read(self, sym):
+        with open(self.path(sym), 'rb') as fh:
+            return fh.read()
+
+    def save(self, name, obj):
+        path = os.path.join(self.dir, name)
+        with open(path, 'w') as fh:
+            json.dump(obj, fh)
+        return path
+
+    def setup_week(self, end):
+        end_day = dt.date.fromisoformat(end)
+        self.closes = {}
+        self.payloads = {}
+        for sym in D.STOCK_SYMS:
+            settled = self.VALUES.get(sym, (100.0, 100.0))[0]
+            stale = self.VALUES.get(sym, (100.0, 100.0))[1]
+            days = SW.expected_sessions(dt.date(2025, 12, 31), end_day)
+            closes = {d: settled for d in days}
+            self.closes[sym] = closes
+            bars = {d: {'open': c, 'high': c + 1, 'low': c - 1, 'close': c}
+                    for d, c in closes.items() if d >= dt.date(2026, 1, 2)}
+            mondays = sorted({SW.week_monday(d) for d in bars})
+            weeks = [D.candle_for_week(bars, m, {d: 100 for d in bars}) for m in mondays]
+            weeks[-1]['close'] = stale
+            weeks[-1]['low'] = min(weeks[-1]['low'], stale)
+            doc = stock_doc(weeks, asof=end, last=end, prog=True)
+            doc['source'] = f'Yahoo {sym} unadjusted daily OHLC'
+            doc['basis'] = 'launch'
+            doc['note'] = 'Weekly candles, UTC Monday-Sunday weeks, since launch. Latest week is in progress as of old. Dated snapshot shipped with the screener — not a live quote.'
+            if sym == 'SPCX':
+                doc['basis'] = 'listing'
+            SW.write_doc(self.path(sym), doc)
+            self.payloads[D.yahoo_symbol(sym)] = self.payload(sym, bars)
+        self.pack = self.save('screener-pack.json', {
+            'asOf': end,
+            'rows': [{'symbol': s, 'baseClose': self.closes[s][dt.date(2025, 12, 31)]} for s in D.STOCK_SYMS]
+        })
+
+    def payload(self, sym, bars):
+        days = sorted(bars)
+        return {
+            'meta': {'currency': 'USD'},
+            'timestamp': [int(dt.datetime(d.year, d.month, d.day, 9, 30, tzinfo=D.NY).timestamp()) for d in days],
+            'indicators': {'quote': [{
+                **{k: [bars[d][k] for d in days] for k in ('open', 'high', 'low', 'close')},
+                'volume': [100 for _ in days],
+            }]},
+        }
+
+    def fetch(self, ysym, since):
+        return copy.deepcopy(self.payloads[ysym])
+
+    def reconcile(self, symbols=None, now=None, fetch=None, extra=None):
+        symbols = list(self.VALUES) if symbols is None else symbols
+        codes = []
+        with _rc_mock.patch.object(D, 'fetch_yahoo_payload', side_effect=fetch or self.fetch):
+            with _rc_contextlib.redirect_stdout(io.StringIO()), _rc_contextlib.redirect_stderr(io.StringIO()):
+                for sym in symbols:
+                    codes.append(D.main(['--reconcile-latest-week', '--out-dir', self.dir,
+                                         '--now', now or self.now, '--symbol', sym] + (extra or [])))
+        return max(codes)
+
+    def older_bytes(self, raw):
+        text = raw.decode()
+        start = text.index('  "weeks": [')
+        last = text.rindex('\n    {\n      "monday":')
+        return text[start:last].encode()
+
+    def validate_daily(self, now=None):
+        now = now or self.now
+        fixture = {'now': now, 'symbols': {
+            s: [{'date': d.isoformat(), 'close': c} for d, c in sorted(rows.items())]
+            for s, rows in self.closes.items()
+        }}
+        fx = self.save('daily-fixture.json', fixture)
+        screen = os.path.join(self.dir, 'screen')
+        cmp_out = os.path.join(self.dir, 'cmp-daily.json')
+        results = []
+        with _rc_contextlib.redirect_stdout(io.StringIO()), _rc_contextlib.redirect_stderr(io.StringIO()):
+            for sym in self.VALUES:
+                results.append(_rc_sd.main(['--fixture', fx, '--symbol', sym, '--out-dir', screen,
+                                            '--weekly-dir', self.dir, '--now', now]))
+                if results[-1] == 0:
+                    results.append(_rc_sd.main(['--check-only', '--symbol', sym, '--out-dir', screen,
+                                                '--weekly-dir', self.dir, '--now', now]))
+            results.append(_rc_cd.main(['--fixture', fx, '--pack', self.pack, '--out', cmp_out,
+                                        '--weekly-dir', self.dir, '--now', now]))
+            if os.path.exists(cmp_out):
+                with open(cmp_out) as fh:
+                    doc = json.load(fh)
+                bad = _rc_cd.validate_doc(doc, SW.load_pack(self.pack)[1], self.dir, require_all=True)
+                results.append(1 if bad else 0)
+        return results
+
+    def test_dec31_thursday_close_reconciles_and_unblocks_daily_validators(self):
+        self.assertIn('2027-01-01', SW.HOLIDAYS)
+        self.assertEqual(dt.date(2026, 12, 31).weekday(), 3)
+        before = {s: self.read(s) for s in D.STOCK_SYMS}
+        initial = self.validate_daily()
+        self.assertTrue(any(initial))
+        self.assertEqual(self.reconcile(), 0)
+        for sym, (settled, stale) in self.VALUES.items():
+            old = json.loads(before[sym])
+            new = json.loads(self.read(sym))
+            self.assertEqual(old['weeks'][-1]['close'], stale)
+            self.assertEqual(new['weeks'][-1]['monday'], '2026-12-28')
+            self.assertEqual(new['weeks'][-1]['days'], 4)
+            self.assertEqual(new['weeks'][-1]['close'], settled)
+            self.assertEqual(new['weeks'][:-1], old['weeks'][:-1])
+            self.assertEqual(self.older_bytes(before[sym]), self.older_bytes(self.read(sym)))
+            self.assertEqual(new['asOf'], '2026-12-31')
+            self.assertIsNone(new['inProgress'])
+        for sym in set(D.STOCK_SYMS) - set(self.VALUES):
+            self.assertEqual(before[sym], self.read(sym))
+        self.assertEqual(set(self.validate_daily()), {0})
+        after = {s: self.read(s) for s in self.VALUES}
+        self.assertEqual(self.reconcile(), 0)
+        self.assertEqual(after, {s: self.read(s) for s in self.VALUES})
+
+    def test_dec31_full_session_uses_only_settled_bars(self):
+        day = '2026-12-31'
+        self.assertNotIn(day, D.EARLY_CLOSES)
+        self.assertTrue(SW.is_session_day(dt.date.fromisoformat(day)))
+        before = {s: self.read(s) for s in D.STOCK_SYMS}
+        for clock in ['13:15:00', '14:00:00', '15:00:00', '15:59:59']:
+            with self.subTest(clock=clock):
+                now = f'{day}T{clock}-05:00'
+                self.assertTrue(D.session_open(SW.parse_now(now)))
+                self.assertEqual(self.reconcile(now=now), 0)
+                self.assertEqual(before, {s: self.read(s) for s in D.STOCK_SYMS})
+        for clock in ['16:00:00', '16:14:59']:
+            with self.subTest(clock=clock):
+                now = f'{day}T{clock}-05:00'
+                self.assertFalse(D.session_open(SW.parse_now(now)))
+                self.assertEqual(self.reconcile(now=now), 0)
+                self.assertEqual(before, {s: self.read(s) for s in D.STOCK_SYMS})
+        self.assertEqual(self.reconcile(now=f'{day}T16:15:00-05:00'), 0)
+        for sym, (settled, _) in self.VALUES.items():
+            new = json.loads(self.read(sym))
+            self.assertEqual(new['asOf'], day)
+            self.assertEqual(new['weeks'][-1]['close'], settled)
+            self.assertIsNone(new['inProgress'])
+
+    EARLY_WEEKS = {
+        '2026-11-27': {
+            'monday': '2026-11-23', 'sunday': '2026-11-29',
+            'sessions': ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27'],
+            'holiday': '2026-11-26', 'weekday': 4,
+            'after': ['2026-11-28T08:00:00-05:00', '2026-11-29T20:00:00-05:00'],
+            'data': {
+                'BRK.B': ([572.36, 577.21, 579.32, 580.79], 582.73,
+                          (572.53, 583.73, 568.35, 580.79, 15614300)),
+                'SPOT': ([585.74, 599.74, 616.46, 620.38], 619.43,
+                         (579.23, 628.00, 573.13, 620.38, 5509200)),
+                'XYZ': ([73.24, 74.15, 76.10, 77.68], 77.51,
+                        (73.33, 78.69, 71.35, 77.68, 21146500)),
+            },
+        },
+        '2026-12-24': {
+            'monday': '2026-12-21', 'sunday': '2026-12-27',
+            'sessions': ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'],
+            'holiday': '2026-12-25', 'weekday': 3,
+            'after': ['2026-12-25T08:00:00-05:00', '2026-12-27T20:00:00-05:00'],
+            'data': {
+                'BRK.B': ([577.74, 584.17, 585.42, 587.84], 587.46,
+                          (575.04, 588.50, 574.80, 587.84, 12524390)),
+                'SPOT': ([611.14, 618.72, 612.74, 621.60], 621.51,
+                         (601.49, 628.00, 598.00, 621.60, 2733188)),
+                'XYZ': ([73.52, 74.27, 73.88, 74.35], 74.23,
+                        (74.77, 75.49, 72.53, 74.35, 12576667)),
+            },
+        },
+    }
+
+    def setup_early_week(self, end):
+        case = self.EARLY_WEEKS[end]
+        self.setup_week(end)
+        expected = {}
+        unsettled = {}
+        for sym, (closes, provisional, final) in case['data'].items():
+            o, h, l, c, volume = final
+            days = [dt.date.fromisoformat(d) for d in case['sessions']]
+            bars = {}
+            for i, day in enumerate(days):
+                opening = o if i == 0 else closes[i - 1]
+                bars[day] = {
+                    'open': opening,
+                    'high': h if i == 1 else max(opening, closes[i]),
+                    'low': l if i == 2 else min(opening, closes[i]),
+                    'close': closes[i],
+                }
+                self.closes[sym][day] = closes[i]
+            p = self.payloads[D.yahoo_symbol(sym)]
+            q = p['indicators']['quote'][0]
+            for i, day in enumerate(days):
+                idx = len(days) - i
+                for k in ('open', 'high', 'low', 'close'):
+                    q[k][-idx] = bars[day][k]
+                q['volume'][-idx] = volume // 4 if i < 3 else volume - 3 * (volume // 4)
+            expected[sym] = {
+                'monday': case['monday'], 'sunday': case['sunday'],
+                'label': f"{SW.dlabel(dt.date.fromisoformat(case['monday']))} \u2013 {SW.dlabel(dt.date.fromisoformat(case['sunday']))}",
+                'days': 4, 'open': o, 'high': h, 'low': l, 'close': c, 'volume': volume,
+            }
+            doc = json.loads(self.read(sym))
+            stale = dict(expected[sym])
+            stale.update(open=round(o + 0.10, 2), high=round(h - 0.50, 2),
+                         low=round(l + 0.50, 2), close=provisional, volume=volume - 250000)
+            doc['weeks'][-1] = stale
+            SW.write_doc(self.path(sym), doc)
+
+            live = copy.deepcopy(p)
+            lq = live['indicators']['quote'][0]
+            lq['close'][-1] = provisional
+            lq['high'][-1] = max(lq['high'][-1], provisional)
+            lq['low'][-1] = min(lq['low'][-1], provisional)
+            lq['volume'][-1] //= 2
+            unsettled[D.yahoo_symbol(sym)] = live
+
+            holiday = dt.date.fromisoformat(case['holiday'])
+            pos = len(p['timestamp']) - 1 if holiday < days[-1] else len(p['timestamp'])
+            p['timestamp'].insert(pos, int(dt.datetime(holiday.year, holiday.month, holiday.day,
+                                                       9, 30, tzinfo=D.NY).timestamp()))
+            for k in ('open', 'high', 'low', 'close', 'volume'):
+                q[k].insert(pos, None)
+        return expected, unsettled
+
+    def test_nov27_and_dec24_early_closes(self):
+        self.assertEqual({d for d in D.EARLY_CLOSES if d.startswith('2026-')},
+                         {'2026-11-27', '2026-12-24'})
+        for end, case in self.EARLY_WEEKS.items():
+            with self.subTest(end=end):
+                expected, unsettled = self.setup_early_week(end)
+                day = dt.date.fromisoformat(end)
+                self.assertEqual(day.weekday(), case['weekday'])
+                self.assertEqual([d.isoformat() for d in SW.expected_sessions(
+                    dt.date.fromisoformat(case['monday']), dt.date.fromisoformat(case['sunday']))],
+                    case['sessions'])
+                self.assertIn(case['holiday'], SW.HOLIDAYS)
+                self.assertTrue(D.session_open(SW.parse_now(f'{end}T12:59:59-05:00')))
+                self.assertFalse(D.session_open(SW.parse_now(f'{end}T13:00:00-05:00')))
+                self.assertEqual(D.run_type(SW.parse_now(f'{end}T13:15:00-05:00')), 'final')
+
+                before = {s: self.read(s) for s in D.STOCK_SYMS}
+                for clock in ['12:59:59', '13:00:00', '13:05:00', '13:15:00', '16:14:59']:
+                    with self.subTest(end=end, clock=clock):
+                        fetch = lambda ysym, since: copy.deepcopy(unsettled[ysym])
+                        self.assertEqual(self.reconcile(now=f'{end}T{clock}-05:00', fetch=fetch), 0)
+                        self.assertEqual(before, {s: self.read(s) for s in D.STOCK_SYMS})
+
+                settled_at = f'{end}T16:15:00-05:00'
+                self.assertEqual(self.reconcile(now=settled_at, extra=['--check-only']), 0)
+                self.assertEqual(before, {s: self.read(s) for s in D.STOCK_SYMS})
+                self.assertEqual(self.reconcile(now=settled_at), 0)
+                for sym in self.VALUES:
+                    old = json.loads(before[sym])
+                    new = json.loads(self.read(sym))
+                    self.assertNotEqual(old['weeks'][-1]['close'], expected[sym]['close'])
+                    self.assertEqual(len(new['weeks']), len(old['weeks']))
+                    self.assertEqual(new['weeks'][-1], expected[sym])
+                    self.assertEqual(new['weeks'][:-1], old['weeks'][:-1])
+                    self.assertEqual(self.older_bytes(before[sym]), self.older_bytes(self.read(sym)))
+                    self.assertEqual(new['asOf'], end)
+                    self.assertEqual(new['lastSession'], end)
+                    self.assertIsNone(new['inProgress'])
+                    self.assertIn(f'Latest week is a final close through {SW.dlabel(day)}.', new['note'])
+                for sym in set(D.STOCK_SYMS) - set(self.VALUES):
+                    self.assertEqual(before[sym], self.read(sym))
+
+                after = {s: self.read(s) for s in D.STOCK_SYMS}
+                for now in [settled_at] + case['after']:
+                    self.assertEqual(self.reconcile(now=now), 0)
+                    self.assertEqual(after, {s: self.read(s) for s in D.STOCK_SYMS})
+
+    def test_early_close_missing_or_invalid_final_bars_fail_closed(self):
+        for end, case in self.EARLY_WEEKS.items():
+            for sym in self.VALUES:
+                with self.subTest(end=end, sym=sym):
+                    expected, _ = self.setup_early_week(end)
+                    ysym = D.yahoo_symbol(sym)
+                    original = copy.deepcopy(self.payloads[ysym])
+                    before = self.read(sym)
+                    now = f'{end}T17:20:00-05:00'
+                    final_idx = original['timestamp'].index(int(dt.datetime.combine(
+                        dt.date.fromisoformat(end), dt.time(9, 30), tzinfo=D.NY).timestamp()))
+                    holiday_idx = original['timestamp'].index(int(dt.datetime.combine(
+                        dt.date.fromisoformat(case['holiday']), dt.time(9, 30), tzinfo=D.NY).timestamp()))
+
+                    missing = copy.deepcopy(original)
+                    missing['indicators']['quote'][0]['close'][final_idx] = None
+                    holiday = copy.deepcopy(original)
+                    for k in ('open', 'high', 'low', 'close'):
+                        holiday['indicators']['quote'][0][k][holiday_idx] = expected[sym]['close']
+                    holiday['indicators']['quote'][0]['volume'][holiday_idx] = 100
+                    self.payloads[ysym] = missing
+                    self.assertEqual(self.reconcile([sym], now=now), 1)
+                    self.assertEqual(before, self.read(sym))
+
+                    self.payloads[ysym] = holiday
+                    if case['holiday'] < end:
+                        self.assertEqual(self.reconcile([sym], now=case['after'][0]), 1)
+                        self.assertEqual(before, self.read(sym))
+                    else:
+                        self.assertEqual(self.reconcile([sym], now=case['after'][0]), 0)
+                        self.assertEqual(json.loads(self.read(sym))['weeks'][-1], expected[sym])
+
+                    self.payloads[ysym] = original
+                    self.assertEqual(self.reconcile([sym], now=case['after'][0]), 0)
+                    new = json.loads(self.read(sym))
+                    self.assertEqual(new['weeks'][-1], expected[sym])
+                    self.assertIsNone(new['inProgress'])
+                    self.assertEqual(self.older_bytes(before), self.older_bytes(self.read(sym)))
+
+    def test_new_week_finalizes_previous_week_and_appends(self):
+        sym = 'SPOT'
+        day = dt.date(2027, 1, 4)
+        p = self.payloads[sym]
+        p['timestamp'].append(int(dt.datetime(2027, 1, 4, 9, 30, tzinfo=D.NY).timestamp()))
+        q = p['indicators']['quote'][0]
+        for k, v in {'open': 622.0, 'high': 625.0, 'low': 620.0, 'close': 624.0, 'volume': 200}.items():
+            q[k].append(v)
+        p['timestamp'].append(int(dt.datetime(2027, 1, 5, 9, 30, tzinfo=D.NY).timestamp()))
+        for k in ('open', 'high', 'low', 'close', 'volume'):
+            q[k].append(None)
+        before = self.read(sym)
+        self.assertEqual(self.reconcile([sym], now='2027-01-05T10:00:00-05:00'), 0)
+        old, new = json.loads(before), json.loads(self.read(sym))
+        self.assertEqual(len(new['weeks']), len(old['weeks']) + 1)
+        self.assertEqual(self.older_bytes(before), self.older_bytes_for(self.read(sym), old['weeks'][-1]['monday']))
+        self.assertEqual(new['weeks'][-2]['close'], 621.60)
+        self.assertEqual(new['weeks'][-1]['monday'], day.isoformat())
+        self.assertEqual(new['weeks'][-1]['close'], 624.0)
+        self.assertIsNotNone(new['inProgress'])
+
+    def older_bytes_for(self, raw, monday):
+        text = raw.decode()
+        start = text.index('  "weeks": [')
+        idx = text.index('"monday": "' + monday + '"')
+        last = text.rindex('\n    {\n      ', 0, idx)
+        return text[start:last].encode()
+
+    def test_fetch_errors_and_invalid_candles_leave_file_untouched(self):
+        sym = 'SPOT'
+        before = self.read(sym)
+        original = copy.deepcopy(self.payloads[sym])
+
+        def fail(*args):
+            raise RuntimeError('Yahoo fetch failed')
+
+        self.assertEqual(self.reconcile([sym], fetch=fail), 1)
+        self.assertEqual(before, self.read(sym))
+
+        mutations = {
+            'null': lambda p: p['indicators']['quote'][0]['close'].__setitem__(-1, None),
+            'nan': lambda p: p['indicators']['quote'][0]['close'].__setitem__(-1, float('nan')),
+            'negative': lambda p: p['indicators']['quote'][0]['close'].__setitem__(-1, -1),
+            'envelope': lambda p: p['indicators']['quote'][0]['high'].__setitem__(-1, 1),
+            'missing': lambda p: [arr.pop() for arr in [p['timestamp']] + list(p['indicators']['quote'][0].values())],
+            'duplicate': lambda p: [arr.append(arr[-1]) for arr in [p['timestamp']] + list(p['indicators']['quote'][0].values())],
+            'lengths': lambda p: p['indicators']['quote'][0]['open'].pop(),
+            'empty': lambda p: p.clear(),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name=name):
+                p = copy.deepcopy(original)
+                mutate(p)
+                self.payloads[sym] = p
+                self.assertEqual(self.reconcile([sym]), 1)
+                self.assertEqual(before, self.read(sym))
+        self.payloads[sym] = original
+        self.assertTrue(any(self.validate_daily()))
+
+    def test_failed_rollover_is_atomic_and_other_symbols_continue(self):
+        sym = 'SPOT'
+        p = self.payloads[sym]
+        p['timestamp'].append(int(dt.datetime(2027, 1, 4, 9, 30, tzinfo=D.NY).timestamp()))
+        q = p['indicators']['quote'][0]
+        for k in ('open', 'high', 'low', 'close', 'volume'):
+            q[k].append(None)
+        xyz = self.payloads['XYZ']
+        xyz['timestamp'].append(p['timestamp'][-1])
+        for k, v in {'open': 74.35, 'high': 75.35, 'low': 73.35, 'close': 74.35, 'volume': 100}.items():
+            xyz['indicators']['quote'][0][k].append(v)
+        before = self.read(sym)
+        self.assertEqual(self.reconcile(now='2027-01-04T20:00:00-05:00'), 1)
+        self.assertEqual(before, self.read(sym))
+        self.assertEqual(json.loads(self.read('XYZ'))['weeks'][-2]['close'], 74.35)
+        self.assertEqual(json.loads(self.read('XYZ'))['weeks'][-1]['monday'], '2027-01-04')
+
+    def test_check_only_and_newer_intraday_file_are_unchanged(self):
+        sym = 'SPOT'
+        before = self.read(sym)
+        self.assertEqual(self.reconcile([sym], extra=['--check-only']), 0)
+        self.assertEqual(before, self.read(sym))
+        doc = json.loads(before)
+        doc['asOf'] = doc['lastSession'] = '2027-01-04'
+        SW.write_doc(self.path(sym), doc)
+        newer = self.read(sym)
+        fetch = _rc_mock.Mock(side_effect=AssertionError('unexpected fetch'))
+        self.assertEqual(self.reconcile([sym], fetch=fetch), 0)
+        fetch.assert_not_called()
+        self.assertEqual(newer, self.read(sym))
+
+
+_rc_result = _rc_unittest.TextTestRunner(verbosity=1).run(
+    _rc_unittest.defaultTestLoader.loadTestsFromTestCase(TestReconcileLatestWeek))
+n += _rc_result.testsRun
+f += len(_rc_result.failures) + len(_rc_result.errors)
+
 print('DESK_INTRADAY TESTS', n, 'FAIL', f)
 sys.exit(1 if f else 0)
