@@ -15,13 +15,23 @@
   "month_totals": {
    "2026-12": {
     "cash": {
-     "berkshire": 182.14,
-     "hf": 91.18,
-     "hodlr": 91.18,
-     "saylor": 455.4
+     "berkshire": 202.38,
+     "hf": 101.31,
+     "hodlr": 101.31,
+     "saylor": 506.0
     },
     "declared": true,
-    "per_share": 0.9
+    "per_share": 1.0
+   },
+   "2027-01": {
+    "cash": {
+     "berkshire": 202.38,
+     "hf": 101.31,
+     "hodlr": 101.31,
+     "saylor": 506.0
+    },
+    "declared": true,
+    "per_share": 1.0
    }
   },
   "per_share_note": "Modelled \u2014 the per-day $/share is approximate, pending source-confirmed payable precision; the declared monthly total stands.",
@@ -39,39 +49,515 @@
     "per_share": 0.03,
     "per_share_modelled": true,
     "record": "2026-12-28"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2026-12-29",
+    "pay": "2026-12-30",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2026-12-29"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2026-12-30",
+    "pay": "2026-12-31",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2026-12-30"
+   },
+   {
+    "cash": {
+     "berkshire": 8.1,
+     "hf": 4.05,
+     "hodlr": 4.05,
+     "saylor": 20.24
+    },
+    "ex": "2026-12-31",
+    "pay": "2027-01-04",
+    "pay_session": null,
+    "per_share": 0.04,
+    "per_share_modelled": true,
+    "record": "2026-12-31"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-01",
+    "pay": "2027-01-04",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-01"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-02",
+    "pay": "2027-01-04",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-02"
+   },
+   {
+    "cash": {
+     "berkshire": 8.1,
+     "hf": 4.05,
+     "hodlr": 4.05,
+     "saylor": 20.24
+    },
+    "ex": "2027-01-03",
+    "pay": "2027-01-04",
+    "pay_session": null,
+    "per_share": 0.04,
+    "per_share_modelled": true,
+    "record": "2027-01-03"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-04",
+    "pay": "2027-01-05",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-04"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-05",
+    "pay": "2027-01-06",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-05"
+   },
+   {
+    "cash": {
+     "berkshire": 8.1,
+     "hf": 4.05,
+     "hodlr": 4.05,
+     "saylor": 20.24
+    },
+    "ex": "2027-01-06",
+    "pay": "2027-01-07",
+    "pay_session": null,
+    "per_share": 0.04,
+    "per_share_modelled": true,
+    "record": "2027-01-06"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-07",
+    "pay": "2027-01-08",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-07"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-08",
+    "pay": "2027-01-11",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-08"
+   },
+   {
+    "cash": {
+     "berkshire": 8.1,
+     "hf": 4.05,
+     "hodlr": 4.05,
+     "saylor": 20.24
+    },
+    "ex": "2027-01-09",
+    "pay": "2027-01-11",
+    "pay_session": null,
+    "per_share": 0.04,
+    "per_share_modelled": true,
+    "record": "2027-01-09"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-10",
+    "pay": "2027-01-11",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-10"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-11",
+    "pay": "2027-01-12",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-11"
+   },
+   {
+    "cash": {
+     "berkshire": 8.1,
+     "hf": 4.05,
+     "hodlr": 4.05,
+     "saylor": 20.24
+    },
+    "ex": "2027-01-12",
+    "pay": "2027-01-13",
+    "pay_session": null,
+    "per_share": 0.04,
+    "per_share_modelled": true,
+    "record": "2027-01-12"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-13",
+    "pay": "2027-01-14",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-13"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-14",
+    "pay": "2027-01-15",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-14"
+   },
+   {
+    "cash": {
+     "berkshire": 8.1,
+     "hf": 4.05,
+     "hodlr": 4.05,
+     "saylor": 20.24
+    },
+    "ex": "2027-01-15",
+    "pay": "2027-01-19",
+    "pay_session": null,
+    "per_share": 0.04,
+    "per_share_modelled": true,
+    "record": "2027-01-15"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-16",
+    "pay": "2027-01-19",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-16"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-17",
+    "pay": "2027-01-19",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-17"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-18",
+    "pay": "2027-01-19",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-18"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-19",
+    "pay": "2027-01-20",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-19"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-20",
+    "pay": "2027-01-21",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-20"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-21",
+    "pay": "2027-01-22",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-21"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-22",
+    "pay": "2027-01-25",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-22"
+   },
+   {
+    "cash": {
+     "berkshire": 8.1,
+     "hf": 4.05,
+     "hodlr": 4.05,
+     "saylor": 20.24
+    },
+    "ex": "2027-01-23",
+    "pay": "2027-01-25",
+    "pay_session": null,
+    "per_share": 0.04,
+    "per_share_modelled": true,
+    "record": "2027-01-23"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-24",
+    "pay": "2027-01-25",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-24"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-25",
+    "pay": "2027-01-26",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-25"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-26",
+    "pay": "2027-01-27",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-26"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-27",
+    "pay": "2027-01-28",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-27"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-28",
+    "pay": "2027-01-29",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-28"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-29",
+    "pay": "2027-02-01",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-29"
+   },
+   {
+    "cash": {
+     "berkshire": 6.07,
+     "hf": 3.04,
+     "hodlr": 3.04,
+     "saylor": 15.18
+    },
+    "ex": "2027-01-30",
+    "pay": "2027-02-01",
+    "pay_session": null,
+    "per_share": 0.03,
+    "per_share_modelled": true,
+    "record": "2027-01-30"
+   },
+   {
+    "cash": {
+     "berkshire": 8.1,
+     "hf": 4.05,
+     "hodlr": 4.05,
+     "saylor": 20.24
+    },
+    "ex": "2027-01-31",
+    "pay": "2027-02-01",
+    "pay_session": null,
+    "per_share": 0.04,
+    "per_share_modelled": true,
+    "record": "2027-01-31"
    }
   ]
  },
- "generated": "2026-12-28T22:30:37Z",
+ "generated": "2026-12-28T23:00:39Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-28",
  "history_sessions": 249,
- "history_sha256": "f38e1ec3103803f643f354e33e770e0e622ad659061d5987349114b090cba513",
+ "history_sha256": "7a7695d6c2f2519f8b0613da3f7454b1e5d23b40ef7a61bf6ff9e338f705b825",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
-   "above_start": -18801.03,
-   "above_start_pct": -18.8,
-   "below_peak": 22695.97,
+   "above_start": -18781.07,
+   "above_start_pct": -18.78,
+   "below_peak": 22676.01,
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 81198.97
+   "value": 81218.93
   },
   "hf": {
-   "above_start": -44122.04,
-   "above_start_pct": -44.12,
-   "below_peak": 56476.61,
+   "above_start": -44096.14,
+   "above_start_pct": -44.1,
+   "below_peak": 56450.71,
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "value": 55877.96
+   "value": 55903.86
   },
   "hodlr": {
-   "above_start": -41994.35,
-   "above_start_pct": -41.99,
-   "below_peak": 53260.84,
+   "above_start": -41961.14,
+   "above_start_pct": -41.96,
+   "below_peak": 53227.63,
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 58005.65
+   "value": 58038.86
   },
   "saylor": {
    "above_start": -25847.25,
@@ -88,7 +574,7 @@
     "date": "2026-02-06",
     "pct": 7.23
    },
-   "drawdown_pct": -21.85,
+   "drawdown_pct": -21.83,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-16",
    "max_drawdown_pct": -28.55,
@@ -104,22 +590,22 @@
     "2026-09": 2.41,
     "2026-10": -0.19,
     "2026-11": -9.07,
-    "2026-12": -5.52
+    "2026-12": -5.49
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -5.52,
+   "mtd_pct": -5.49,
    "name": "Berkshire Killer",
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "since_launch_pct": -18.8,
-   "value": 81198.97,
+   "since_launch_pct": -18.78,
+   "value": 81218.93,
    "vol_ann_pct": 32.94,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -7.63
    },
    "year_base": "2025-12-31",
-   "year_pct": -18.8
+   "year_pct": -18.78
   },
   "brk": {
    "best_day": {
@@ -164,7 +650,7 @@
     "date": "2026-02-06",
     "pct": 12.52
    },
-   "drawdown_pct": -49.95,
+   "drawdown_pct": -49.9,
    "kind": "benchmark",
    "max_drawdown_date": "2026-12-16",
    "max_drawdown_pct": -54.62,
@@ -180,22 +666,22 @@
     "2026-09": 6.37,
     "2026-10": -7.61,
     "2026-11": -22.88,
-    "2026-12": -18.51
+    "2026-12": -18.44
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -18.51,
+   "mtd_pct": -18.44,
    "name": "Spot BTC",
    "peak_date": "2026-01-14",
    "peak_value": 110.77,
-   "since_launch_pct": -44.56,
-   "value": 55.44,
+   "since_launch_pct": -44.51,
+   "value": 55.49,
    "vol_ann_pct": 48.07,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -14.13
    },
    "year_base": "2025-12-31",
-   "year_pct": -44.56
+   "year_pct": -44.51
   },
   "gold": {
    "best_day": {
@@ -240,7 +726,7 @@
     "date": "2026-02-06",
     "pct": 16.17
    },
-   "drawdown_pct": -50.27,
+   "drawdown_pct": -50.24,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-16",
    "max_drawdown_pct": -55.78,
@@ -256,29 +742,29 @@
     "2026-09": 9.05,
     "2026-10": -9.39,
     "2026-11": -25.87,
-    "2026-12": -15.93
+    "2026-12": -15.89
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -15.93,
+   "mtd_pct": -15.89,
    "name": "Hedge Fund Killer",
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "since_launch_pct": -44.12,
-   "value": 55877.96,
+   "since_launch_pct": -44.1,
+   "value": 55903.86,
    "vol_ann_pct": 54.65,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -14.04
    },
    "year_base": "2025-12-31",
-   "year_pct": -44.12
+   "year_pct": -44.1
   },
   "hodlr": {
    "best_day": {
     "date": "2026-02-06",
     "pct": 14.21
    },
-   "drawdown_pct": -47.87,
+   "drawdown_pct": -47.84,
    "kind": "sleeve",
    "max_drawdown_date": "2026-12-16",
    "max_drawdown_pct": -53.23,
@@ -294,22 +780,22 @@
     "2026-09": 7.74,
     "2026-10": -8.26,
     "2026-11": -23.45,
-    "2026-12": -15.84
+    "2026-12": -15.79
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -15.84,
+   "mtd_pct": -15.79,
    "name": "Hodler Jam Sandwich",
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "since_launch_pct": -41.99,
-   "value": 58005.65,
-   "vol_ann_pct": 49.39,
+   "since_launch_pct": -41.96,
+   "value": 58038.86,
+   "vol_ann_pct": 49.38,
    "worst_day": {
     "date": "2026-02-05",
     "pct": -13.6
    },
    "year_base": "2025-12-31",
-   "year_pct": -41.99
+   "year_pct": -41.96
   },
   "mstr": {
    "best_day": {
