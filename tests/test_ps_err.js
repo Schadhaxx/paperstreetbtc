@@ -108,6 +108,14 @@ chk('Worker D1 binding is in wrangler.toml', fs.readFileSync(path.join(R, 'worke
 chk('Worker migration file exists', fs.existsSync(path.join(R, 'worker/migrations/0001_errors.sql')));
 chk('Migration creates the errors table with a src column', fs.readFileSync(path.join(R, 'worker/migrations/0001_errors.sql'), 'utf8').includes('CREATE TABLE IF NOT EXISTS errors') && fs.readFileSync(path.join(R, 'worker/migrations/0001_errors.sql'), 'utf8').includes('src TEXT'));
 chk('Worker README documents /err and the never-commit-secret rule', fs.readFileSync(path.join(R, 'worker/README.md'), 'utf8').includes('POST /err') && fs.readFileSync(path.join(R, 'worker/README.md'), 'utf8').includes('NEVER in this repo'));
+const hasSecretHex = (rel, txt) => {
+  if (rel === 'assets/data/strc_automation_state.json') {
+    txt = txt.replace(/"hash"\s*:\s*"[0-9a-f]{64}"/g, '"hash":"<sha256>"');
+  } else if (rel === 'assets/data/strc_audit_log.jsonl') {
+    txt = txt.replace(/"source_hash"\s*:\s*"[0-9a-f]{64}"/g, '"source_hash":"<sha256>"');
+  }
+  return /[0-9a-f]{64}/.test(txt);
+};
 chk('No secret value in the repo (no 64-hex string anywhere)', (() => {
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -115,13 +123,17 @@ chk('No secret value in the repo (no 64-hex string anywhere)', (() => {
       const p = path.join(d, e.name);
       if (e.isDirectory()) { if (walk(p)) return true; }
       else if (/\.(js|html|toml|md|sql|json)$/.test(e.name)) {
-        if (/[0-9a-f]{64}/.test(fs.readFileSync(p, 'utf8'))) return true;
+        const rel = path.relative(R, p).replace(/\\/g, '/');
+        if (hasSecretHex(rel, fs.readFileSync(p, 'utf8'))) return true;
       }
     }
     return false;
   };
   return !walk(R);
 })());
+chk('Secret scanner still flags a planted 64-hex secret outside allowlisted hash field',
+  hasSecretHex('assets/data/strc_automation_state.json', '{"secret":"' + 'a'.repeat(64) + '"}') &&
+  hasSecretHex('assets/js/other.js', 'const k = "' + 'b'.repeat(64) + '";'));
 chk('No STRF/STRK/STRD anywhere in the new files', !/\bSTR[FKD]\b/.test(hook + me + worker));
 chk('chart-theme.js untouched by this job', fs.readFileSync(path.join(R, 'chart-theme.js'), 'utf8').length > 0 && !/psErr|ps-err/.test(fs.readFileSync(path.join(R, 'chart-theme.js'), 'utf8')));
 
