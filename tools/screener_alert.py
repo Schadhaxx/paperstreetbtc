@@ -280,7 +280,182 @@ def decide(failed, stale, log_path, data_dir, repo=None, run_id=None,
                % (', '.join(failed), ', '.join(stale), session or ''))
 
 
+CMP_ISSUE_TITLE = 'cmp-daily is stale'
+CMP_ALERT_STEP = 'cmp-daily repeated failure (run turns red AFTER the recap was published)'
+CMP_FAILED_MARKER = 'cmp-daily status: failed'
+CMP_REMINDER = dt.timedelta(hours=24)
+CMP_TIME_RE = re.compile(r'<!-- cmp-daily-alerted: ([^ ]+) -->')
+
+
+def cmp_gh_api(method, path, token, data=None):
+    req = urllib.request.Request(
+        'https://api.github.com' + path,
+        data=json.dumps(data).encode() if data is not None else None,
+        method=method,
+        headers={'Authorization': 'Bearer ' + token,
+                 'Accept': 'application/vnd.github+json',
+                 'User-Agent': 'paperstreet-screener-alert'})
+    with urllib.request.urlopen(req, timeout=30) as f:
+        return json.load(f)
+
+
+def cmp_dates(data_dir, now=None):
+    session = cutoff_session(now)
+    try:
+        with open(os.path.join(data_dir, 'cmp-daily.json')) as f:
+            asof = dt.date.fromisoformat(json.load(f)['asOf'])
+    except Exception:
+        asof = None
+    return asof, session
+
+
+def cmp_previous_failed(repo, run_id, token, api):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def inspect(run):
+        jobs = api('GET', '/repos/%s/actions/runs/%s/jobs?per_page=20' % (repo, run['id']), token)
+        recap = next((j for j in jobs.get('jobs', []) if j.get('name') == 'recap'), None)
+        if recap is None or recap.get('conclusion') == 'skipped':
+            return None
+        steps = recap.get('steps') or []
+        alert = next((s for s in steps if s.get('name') == CMP_ALERT_STEP), None)
+        cmp_step = next((s for s in steps if s.get('name') == 'Comparison daily closes (validated; never blocks the recap or prices)'), None)
+        if alert is not None:
+            if alert.get('conclusion') in (None, 'skipped'):
+                return None
+        elif cmp_step is None or cmp_step.get('conclusion') in (None, 'skipped'):
+            return None
+        anns = api('GET', '/repos/%s/check-runs/%s/annotations?per_page=100' % (repo, recap['id']), token)
+        messages = [a.get('message') or '' for a in anns]
+        if alert is not None:
+            return any(CMP_FAILED_MARKER in m or 'cmp-daily update skipped;' in m for m in messages)
+        return any('cmp-daily update skipped;' in m for m in messages)
+
+    for page in range(1, 4):
+        runs = api('GET', '/repos/%s/actions/workflows/prices.yml/runs?per_page=100&page=%d&status=completed'
+                   % (repo, page), token).get('workflow_runs', [])
+        candidates = [r for r in runs if r.get('id', 0) < run_id and r.get('conclusion') != 'skipped']
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for start in range(0, len(candidates), 8):
+                for result in pool.map(inspect, candidates[start:start + 8]):
+                    if result is not None:
+                        return result
+        if len(runs) < 100:
+            break
+    return None
+
+
+def cmp_open_issues(repo, token, api):
+    found = []
+    page = 1
+    while True:
+        issues = api('GET', '/repos/%s/issues?state=open&per_page=100&page=%d' % (repo, page), token)
+        for issue in issues:
+            if issue.get('title') == CMP_ISSUE_TITLE and 'pull_request' not in issue:
+                found.append(issue)
+        if len(issues) < 100:
+            return found
+        page += 1
+
+
+def decide_cmp(status, data_dir, repo=None, run_id=None, token=None, _api=None, now=None):
+    api = _api or cmp_gh_api
+    asof, session = cmp_dates(data_dir, now)
+    now_utc = now.astimezone(dt.timezone.utc) if now is not None and now.tzinfo else dt.datetime.now(dt.timezone.utc)
+    details = 'cmp-daily.json asOf %s; expected session %s' % (asof or 'unreadable', session or 'unknown')
+    connected = bool(repo and run_id and token)
+
+    if status == 'ok':
+        if not connected:
+            return 0, 'cmp-daily: current (%s)' % details
+        try:
+            issues = cmp_open_issues(repo, token, api)
+            for issue in issues:
+                n = issue['number']
+                api('PATCH', '/repos/%s/issues/%s' % (repo, n), token,
+                    {'state': 'closed', 'state_reason': 'completed'})
+                api('POST', '/repos/%s/issues/%s/comments' % (repo, n), token,
+                    {'body': 'cmp-daily recovered: %s.' % details})
+            if issues:
+                return 0, '::notice::cmp-daily recovered; incident closed (%s)' % details
+            return 0, 'cmp-daily: current (%s)' % details
+        except Exception as e:
+            return 0, '::warning::cmp-daily recovered, but closing its incident failed (%s: %s)' % (type(e).__name__, e)
+
+    alert = '::error::cmp-daily repeated failure; %s; %s. See the cmp-daily step log.' % (CMP_FAILED_MARKER, details)
+    if not connected:
+        return 1, alert
+
+    try:
+        issues = cmp_open_issues(repo, token, api)
+        if issues:
+            issue = issues[0]
+            n = issue['number']
+            m = CMP_TIME_RE.search(issue.get('body') or '')
+            last = dt.datetime.fromisoformat(m.group(1)) if m else None
+            if last is not None and now_utc - last < CMP_REMINDER:
+                return 0, '::warning::%s; repeat of open incident #%s; %s' % (CMP_FAILED_MARKER, n, details)
+            api('POST', '/repos/%s/issues/%s/comments' % (repo, n), token,
+                {'body': 'cmp-daily is still failing: %s.' % details})
+            api('PATCH', '/repos/%s/issues/%s' % (repo, n), token,
+                {'body': '%s.\n\n<!-- cmp-daily-alerted: %s -->' % (details, now_utc.isoformat())})
+            return 1, alert
+
+        previous = cmp_previous_failed(repo, run_id, token, api)
+        if not previous:
+            return 0, '::warning::%s; first failure; %s' % (CMP_FAILED_MARKER, details)
+    except Exception as e:
+        print('::warning::cmp-daily repeat check failed (%s: %s); alerting' % (type(e).__name__, e))
+
+    try:
+        api('POST', '/repos/%s/issues' % repo, token,
+            {'title': CMP_ISSUE_TITLE,
+             'body': '%s.\n\n<!-- cmp-daily-alerted: %s -->' % (details, now_utc.isoformat())})
+    except Exception as e:
+        print('::warning::cmp-daily incident issue could not be opened (%s: %s)' % (type(e).__name__, e))
+    return 1, alert
+
+
+def cmp_main(argv):
+    opts = {}
+    if len(argv) % 2:
+        print('cmp alert arguments require values', file=sys.stderr)
+        return 2
+    for i in range(0, len(argv), 2):
+        if argv[i] not in ('--cmp', '--data-dir'):
+            print('unknown arg %s' % argv[i], file=sys.stderr)
+            return 2
+        opts[argv[i]] = argv[i + 1]
+    status = opts.get('--cmp')
+    data_dir = opts.get('--data-dir')
+    if status not in ('ok', 'failed', 'weekend') or not data_dir:
+        print('--cmp ok|failed|weekend and --data-dir are required', file=sys.stderr)
+        return 2
+    if status == 'weekend':
+        code, msg = decide_cmp_weekend(data_dir)
+    else:
+        repo = os.environ.get('GITHUB_REPOSITORY')
+        token = os.environ.get('GH_TOKEN')
+        try:
+            run_id = int(os.environ.get('GITHUB_RUN_ID') or '')
+        except ValueError:
+            run_id = None
+        code, msg = decide_cmp(status, data_dir, repo=repo, run_id=run_id, token=token)
+    print(msg)
+    return code
+
+
+def decide_cmp_weekend(data_dir, now=None):
+    asof, session = cmp_dates(data_dir, now)
+    if asof is None or session is None or asof < session:
+        return 1, ('::error::cmp-daily is stale over the weekend: cmp-daily.json asOf %s; '
+                   'expected session %s.' % (asof or 'unreadable', session or 'unknown'))
+    return 0, 'cmp-daily: current through %s' % asof
+
+
 def main(argv):
+    if '--cmp' in argv:
+        return cmp_main(argv)
     failed = stale = log_path = data_dir = ''
     i = 0
     while i < len(argv):

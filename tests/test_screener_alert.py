@@ -4,7 +4,9 @@
 Fixture-based, no network: the GitHub lookup takes a stub _gh_api.
 Run: python3 tests/test_screener_alert.py
 """
+import contextlib
 import datetime as dt
+import io
 import json
 import os
 import sys
@@ -393,6 +395,158 @@ class TestDecide(unittest.TestCase):
                                   _gh_api=fake, now=NOW)
             self.assertEqual(code, 0)
             self.assertIn('repeat', msg)
+
+
+class FakeCmpGitHub:
+    def __init__(self):
+        self.runs = []
+        self.jobs = {}
+        self.annotations = {}
+        self.issues = []
+        self.comments = []
+        self.next_id = 1
+        self.broken = False
+
+    def __call__(self, method, path, token, data=None):
+        if self.broken:
+            raise RuntimeError('GitHub unavailable')
+        if method == 'GET' and '/issues?' in path:
+            return [dict(i) for i in self.issues if i['state'] == 'open']
+        if method == 'GET' and '/workflows/prices.yml/runs?' in path:
+            return {'workflow_runs': list(reversed(self.runs))}
+        if method == 'GET' and '/actions/runs/' in path and '/jobs?' in path:
+            rid = int(path.split('/actions/runs/')[1].split('/')[0])
+            return {'jobs': self.jobs.get(rid, [])}
+        if method == 'GET' and '/check-runs/' in path:
+            cid = int(path.split('/check-runs/')[1].split('/')[0])
+            return self.annotations.get(cid, [])
+        if method == 'POST' and path.endswith('/issues'):
+            issue = dict(data, number=len(self.issues) + 1, state='open')
+            self.issues.append(issue)
+            return issue
+        if '/issues/' in path:
+            number = int(path.split('/issues/')[1].split('/')[0])
+            issue = self.issues[number - 1]
+            if method == 'PATCH':
+                issue.update(data)
+                return issue
+            if method == 'POST' and path.endswith('/comments'):
+                self.comments.append((number, data['body']))
+                return {}
+        raise AssertionError((method, path))
+
+    def skip(self):
+        rid = self.next_id
+        self.next_id += 1
+        self.runs.append({'id': rid, 'conclusion': 'success'})
+        self.jobs[rid] = [{'id': rid, 'name': 'recap', 'conclusion': 'skipped'}]
+
+    def run(self, status, data_dir, now):
+        rid = self.next_id
+        self.next_id += 1
+        code, msg = sa.decide_cmp(status, data_dir, repo='o/r', run_id=rid,
+                                  token='t', _api=self, now=now)
+        self.runs.append({'id': rid, 'conclusion': 'failure' if code else 'success'})
+        self.jobs[rid] = [{
+            'id': rid, 'name': 'recap', 'conclusion': 'success',
+            'steps': [{'name': sa.CMP_ALERT_STEP, 'conclusion': 'failure' if code else 'success'}],
+        }]
+        self.annotations[rid] = [{'message': msg.split('::', 2)[-1]}]
+        return code, msg
+
+
+class TestCmpAlerts(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+        self.gh = FakeCmpGitHub()
+        self.now = dt.datetime(2026, 12, 24, 20, 0, tzinfo=sd.ET)
+        self.set_asof('2026-12-23')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def set_asof(self, day):
+        with open(os.path.join(self.dir, 'cmp-daily.json'), 'w') as f:
+            json.dump({'asOf': day}, f)
+
+    def run_cmp(self, status, hours=0):
+        return self.gh.run(status, self.dir, self.now + dt.timedelta(hours=hours))
+
+    def test_repeated_failure_alerts_reminds_and_clears_on_recovery(self):
+        code, _ = self.run_cmp('ok')
+        self.assertEqual(code, 0)
+        code, msg = self.run_cmp('failed')
+        self.assertEqual(code, 0)
+        self.assertIn('first failure', msg)
+        self.assertEqual(self.gh.issues, [])
+
+        self.gh.skip()
+        code, msg = self.run_cmp('failed')
+        self.assertEqual(code, 1)
+        self.assertIn('::error::cmp-daily repeated failure', msg)
+        self.assertEqual(len(self.gh.issues), 1)
+        self.assertEqual(self.gh.issues[0]['state'], 'open')
+
+        code, msg = self.run_cmp('failed', hours=1)
+        self.assertEqual(code, 0)
+        self.assertIn('repeat of open incident', msg)
+        self.assertEqual(len(self.gh.issues), 1)
+
+        weekend = self.now + dt.timedelta(days=2)
+        self.assertEqual(sa.decide_cmp_weekend(self.dir, weekend)[0], 1)
+        code, _ = self.run_cmp('failed', hours=25)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(self.gh.comments), 1)
+        self.assertEqual(self.run_cmp('failed', hours=26)[0], 0)
+
+        self.set_asof('2026-12-24')
+        code, msg = self.run_cmp('ok', hours=27)
+        self.assertEqual(code, 0)
+        self.assertIn('recovered', msg)
+        self.assertEqual(self.gh.issues[0]['state'], 'closed')
+        self.assertEqual(sa.decide_cmp_weekend(self.dir, weekend)[0], 0)
+
+        self.assertEqual(self.run_cmp('failed', hours=28)[0], 0)
+        self.assertEqual(len(self.gh.issues), 1)
+        self.assertEqual(self.run_cmp('failed', hours=29)[0], 1)
+        self.assertEqual(len(self.gh.issues), 2)
+
+    def test_success_between_failures_resets_consecutive_count(self):
+        self.assertEqual(self.run_cmp('failed')[0], 0)
+        self.assertEqual(self.run_cmp('ok')[0], 0)
+        self.assertEqual(self.run_cmp('failed')[0], 0)
+        self.assertEqual(self.gh.issues, [])
+
+    def test_github_lookup_failure_alerts(self):
+        self.gh.broken = True
+        with contextlib.redirect_stdout(io.StringIO()):
+            code, msg = self.run_cmp('failed')
+        self.assertEqual(code, 1)
+        self.assertIn('::error::', msg)
+
+    def test_weekend_holiday_and_missing_file(self):
+        self.set_asof('2026-12-31')
+        saturday = dt.datetime(2027, 1, 2, 10, 17, tzinfo=sd.ET)
+        self.assertEqual(sa.decide_cmp_weekend(self.dir, saturday)[0], 0)
+        os.remove(os.path.join(self.dir, 'cmp-daily.json'))
+        self.assertEqual(sa.decide_cmp_weekend(self.dir, saturday)[0], 1)
+
+    def test_workflow_wiring(self):
+        root = os.path.join(os.path.dirname(__file__), '..')
+        with open(os.path.join(root, '.github/workflows/prices.yml')) as f:
+            yml = f.read()
+        recap = yml.split('\n  recap:\n', 1)[1]
+        weekend = yml.split('\n  btcd-stall-check:\n', 1)[1].split('\n  recap:\n', 1)[0]
+        self.assertLess(recap.index('tools/desk_intraday.py --reconcile-latest-week'),
+                        recap.index('tools/screener_daily.py --out-dir'))
+        self.assertIn('assets/data/stock-weekly-*.json', recap)
+        self.assertIn("steps.reconcile_weekly.outputs.changed == '1'", recap)
+        self.assertIn('name: ' + sa.CMP_ALERT_STEP, recap)
+        self.assertLess(recap.index('id: push'), recap.index('name: ' + sa.CMP_ALERT_STEP))
+        self.assertIn('tools/screener_alert.py --cmp "$status"', recap)
+        self.assertIn('tools/screener_alert.py --cmp weekend', weekend)
+        self.assertIn('or cmp_lag', yml)
 
 
 if __name__ == '__main__':
