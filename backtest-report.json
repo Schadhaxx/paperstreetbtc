@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-24",
+ "as_of": "2026-12-28",
  "base": "2025-12-31",
  "baseline": {
   "contributions": 0,
@@ -11,33 +11,33 @@
   "berkshire": {
    "bought": [],
    "contributed": 0,
-   "final": 82112.07,
-   "gain": -17887.93,
-   "gain_pct": -17.89,
+   "final": 81269.78,
+   "gain": -18730.22,
+   "gain_pct": -18.73,
    "skipped": []
   },
   "hf": {
    "bought": [],
    "contributed": 0,
-   "final": 56843.87,
-   "gain": -43156.13,
-   "gain_pct": -43.16,
+   "final": 55969.82,
+   "gain": -44030.18,
+   "gain_pct": -44.03,
    "skipped": []
   },
   "hodlr": {
    "bought": [],
    "contributed": 0,
-   "final": 58853.33,
-   "gain": -41146.67,
-   "gain_pct": -41.15,
+   "final": 58123.45,
+   "gain": -41876.55,
+   "gain_pct": -41.88,
    "skipped": []
   },
   "saylor": {
    "bought": [],
    "contributed": 0,
-   "final": 75015.8,
-   "gain": -24984.2,
-   "gain_pct": -24.98,
+   "final": 74152.75,
+   "gain": -25847.25,
+   "gain_pct": -25.85,
    "skipped": []
   }
  },
