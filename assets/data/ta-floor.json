@@ -1,33 +1,33 @@
 {
  "symbol": "BTC",
- "asOf": "2026-12-20",
- "dataThrough": "2026-12-26",
+ "asOf": "2026-12-27",
+ "dataThrough": "2026-12-27",
  "source": "2010-08-18..2014-09-16 blockchain.info market-price (daily avg); 2014-09-17 onward Yahoo Finance BTC-USD daily close (UTC day)",
  "v": 1,
  "anchor": {
-  "i": 48,
+  "i": 47,
   "date": "2022-11-21",
   "low": 15787.28
  },
  "binding": {
-  "i": 90,
+  "i": 89,
   "date": "2023-09-11",
   "low": 25162.65
  },
  "slopePerWeek": 223.2231,
  "floorNow": 63333.8,
  "floorPlus52": 74941.4,
- "projIdx": 313,
- "pctAbove": -22.2,
+ "projIdx": 312,
+ "pctAbove": -22.3,
  "touches": [
   {
-   "i": 90,
+   "i": 89,
    "date": "2023-09-11",
    "low": 25162.65,
    "line": 25162.65
   },
   {
-   "i": 236,
+   "i": 235,
    "date": "2026-06-29",
    "low": 58558.86,
    "line": 57753.22
@@ -35,111 +35,107 @@
  ],
  "swingLows": [
   {
-   "i": 25,
+   "i": 24,
    "date": "2022-06-13",
    "low": 19017.64
   },
   {
-   "i": 39,
+   "i": 38,
    "date": "2022-09-19",
    "low": 18547.4
   },
   {
-   "i": 48,
+   "i": 47,
    "date": "2022-11-21",
    "low": 15787.28
   },
   {
-   "i": 63,
+   "i": 62,
    "date": "2023-03-06",
    "low": 20187.24
   },
   {
-   "i": 77,
+   "i": 76,
    "date": "2023-06-12",
    "low": 25124.68
   },
   {
-   "i": 90,
+   "i": 89,
    "date": "2023-09-11",
    "low": 25162.65
   },
   {
-   "i": 109,
+   "i": 108,
    "date": "2024-01-22",
    "low": 39507.37
   },
   {
-   "i": 123,
+   "i": 122,
    "date": "2024-04-29",
    "low": 58254.01
   },
   {
-   "i": 141,
+   "i": 140,
    "date": "2024-09-02",
    "low": 53948.75
   },
   {
-   "i": 159,
+   "i": 158,
    "date": "2025-01-06",
    "low": 92484.04
   },
   {
-   "i": 172,
+   "i": 171,
    "date": "2025-04-07",
    "low": 76271.95
   },
   {
-   "i": 182,
+   "i": 181,
    "date": "2025-06-16",
    "low": 100987.14
   },
   {
-   "i": 192,
+   "i": 191,
    "date": "2025-08-25",
    "low": 108236.71
   },
   {
-   "i": 204,
+   "i": 203,
    "date": "2025-11-17",
    "low": 84648.36
   },
   {
-   "i": 215,
+   "i": 214,
    "date": "2026-02-02",
    "low": 62702.1
   },
   {
-   "i": 236,
+   "i": 235,
    "date": "2026-06-29",
    "low": 58558.86
   }
  ],
- "lastClose": 49297.64,
- "firstClose": 50809.52,
- "chg5y": -3.0,
+ "lastClose": 49236.99,
+ "firstClose": 47345.22,
+ "chg5y": 4.0,
  "ath": {
   "date": "2025-09-29",
   "price": 123513.48
  },
  "ddAth": -60.1,
  "broken": true,
- "breakTrigger": 61848.36,
+ "breakTrigger": 62067.12,
  "breakRule": "Completed weekly close (Monday-Sunday UTC) 2% or more below the floor. An in-progress week does not count.",
  "maxUnderPct": -26.47,
- "lastCompletedWeek": "2026-12-14",
- "lastCompletedSunday": "2026-12-20",
- "lastCompletedClose": 46406.33,
- "floorAtLastCompleted": 63110.58,
- "pctAtLastCompleted": -26.5,
- "inProgressWeek": "2026-12-21",
- "inProgressClose": 49297.64,
- "inProgressPct": -22.2,
+ "lastCompletedWeek": "2026-12-21",
+ "lastCompletedSunday": "2026-12-27",
+ "lastCompletedClose": 49236.99,
+ "floorAtLastCompleted": 63333.8,
+ "pctAtLastCompleted": -22.3,
+ "inProgressWeek": null,
+ "inProgressClose": null,
+ "inProgressPct": null,
  "weeks": [
-  [
-   "2021-12-20",
-   50809.52
-  ],
   [
    "2021-12-27",
    47345.22
@@ -1182,7 +1178,7 @@
   ],
   [
    "2026-12-21",
-   49297.64
+   49236.99
   ]
  ]
 }
