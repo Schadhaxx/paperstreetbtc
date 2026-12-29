@@ -32,9 +32,9 @@ chk('isFresh: a week before the week is stale', isFresh('2026-11-22', now - 8 * 
 chk('isFresh: garbage is stale', isFresh('soon', now) === false && isFresh(null, now) === false && isFresh('', now) === false);
 
 const page = fs.readFileSync(path.join(R, 'screener.html'), 'utf8');
-chk('page loads screener.js scr22', page.indexOf('assets/js/screener.js?v=scr24') !== -1);
+chk('page loads pinned screener.js once', new Set([...page.matchAll(/assets\/js\/screener\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1])).size === 1);
 chk('page has spark-row css', page.indexOf('.tile .spark-row') !== -1);
-chk('screener.js fetches spark-pack spk1', src.indexOf("assets/data/spark-pack.json?v=spk1") !== -1);
+chk('screener.js fetches pinned spark-pack once', new Set([...src.matchAll(/assets\/data\/spark-pack\.json\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1])).size === 1);
 chk('screener.js renders sparks in cards and tiles', src.indexOf('sparkFor(r.symbol)') !== -1 && src.indexOf('class="spark-row"') !== -1);
 
 const pack = JSON.parse(fs.readFileSync(path.join(R, 'assets/data/spark-pack.json'), 'utf8'));

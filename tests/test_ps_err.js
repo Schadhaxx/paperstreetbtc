@@ -42,38 +42,42 @@ chk('hook never sends the raw UA (no userAgent key in any payload)', !/userAgent
 chk('hook respects the /me/ opt-out flag ps-no-count', hook.includes("localStorage.getItem('ps-no-count')"));
 chk('hook skips automated browsers', hook.includes('navigator.webdriver'));
 chk('hook reads ?src= on arrival and keeps it for the tab session', hook.includes("get('src')") && hook.includes("sessionStorage.setItem('ps-src'"));
-chk('hook pin is err1', hook.includes("PIN = 'err1'"));
+const hookPin = (hook.match(/PIN = '([A-Za-z0-9_-]+)'/) || [])[1];
+chk('hook declares a pin', !!hookPin, hookPin);
 chk('hook never throws: whole file in try/catch', hook.includes('(function () {\n  try {'));
 
 const BEACON_LOADER = /localStorage\.getItem\('ps-no-count'\)[^}]*beacon\.min\.js/s;
 let hookTags = 0, beaconRefs = 0, loaderPins = 0, panelPins = 0, evTags = 0;
+const hookPinSet = new Set(), loaderPinSet = new Set(), evPinSet = new Set();
 for (const p of PAGES) {
   const t = fs.readFileSync(path.join(R, p), 'utf8');
-  const tags = (t.match(/ps-err\.js\?v=err1/g) || []).length;
+  const tags = (t.match(/ps-err\.js\?v=[A-Za-z0-9_-]+/g) || []).length;
+  [...t.matchAll(/ps-err\.js\?v=([A-Za-z0-9_-]+)/g)].forEach(m => hookPinSet.add(m[1]));
   hookTags += tags;
   if (tags !== 1) console.log('FAIL ps-err tag count', p, tags);
-  const beforeTheme = /ps-err\.js\?v=err1"><\/script>\s*<script src="[^"]*chart-theme\.js\?v=ct1"/.test(t);
+  const beforeTheme = /ps-err\.js\?v=[A-Za-z0-9_-]+"><\/script>\s*<script src="[^"]*chart-theme\.js\?v=[A-Za-z0-9_-]+"/.test(t);
   if (!beforeTheme) console.log('FAIL ps-err not immediately before chart-theme', p);
   const beacons = (t.match(/beacon\.min\.js/g) || []).length;
   beaconRefs += beacons;
   if (beacons !== 1) console.log('FAIL beacon ref count', p, beacons);
   if (!BEACON_LOADER.test(t)) console.log('FAIL beacon is not behind the opt-out loader', p);
-  if (/btcchart\.js\?v=wr54/.test(t)) loaderPins++;  if (/btcchart\.js\?v=wr14/.test(t)) console.log('FAIL stale wr14 loader pin', p);
+  const loaderMatches = [...t.matchAll(/btcchart\.js\?v=([A-Za-z0-9_-]+)/g)]; if (loaderMatches.length) loaderPins++; loaderMatches.forEach(m => loaderPinSet.add(m[1]));  if (/btcchart\.js\?v=wr14/.test(t)) console.log('FAIL stale wr14 loader pin', p);
   /* INFRA: the old check here failed on any ps-ev.js tag — written
      when Stage 3 was not live yet. Stage 3 went live Fri 27 Nov 2026
      (ps-ev.js ev1 on all 16 pages), so the tag is expected; count it
      instead of flagging it. (The ev1 pin value itself is covered by
      tests/test_pins.py.) */
-  evTags += (t.match(/ps-ev\.js\?v=ev1/g) || []).length;
+  evTags += (t.match(/ps-ev\.js\?v=[A-Za-z0-9_-]+/g) || []).length;
+  [...t.matchAll(/ps-ev\.js\?v=([A-Za-z0-9_-]+)/g)].forEach(m => evPinSet.add(m[1]));
 }
-chk('exactly one ps-err.js?v=err1 tag on each of the 16 pages', hookTags === 16, 'tags=' + hookTags);
+chk('exactly one pinned ps-err.js tag on each of the 16 pages, pin matches hook', hookTags === 16 && hookPinSet.size === 1 && hookPinSet.has(hookPin), 'tags=' + hookTags + ' pins=' + [...hookPinSet]);
 chk('exactly one beacon.min.js reference on each of the 16 pages', beaconRefs === 16, 'refs=' + beaconRefs);
 chk('beacon loader checks the opt-out flag on every page', true);
-chk('all 16 pages use btcchart.js?v=wr54', loaderPins === 16, 'wr49=' + loaderPins);
-chk('Stage 3 ps-ev.js?v=ev1 tag on each of the 16 pages', evTags === 16, 'ev1=' + evTags);
+chk('all 16 pages use one btcchart.js pin', loaderPins === 16 && loaderPinSet.size === 1, 'pages=' + loaderPins + ' pins=' + [...loaderPinSet]);
+chk('Stage 3 pinned ps-ev.js tag on each of the 16 pages', evTags === 16 && evPinSet.size === 1, 'tags=' + evTags + ' pins=' + [...evPinSet]);
 
 const stub = fs.readFileSync(path.join(R, 'assets/js/btcchart.js'), 'utf8');
-chk('btcchart.js loads the panel at wr49', /btcchart-panel.js\?v=wr54/.test(stub));const panel = fs.readFileSync(path.join(R, 'assets/js/btcchart-panel.js'), 'utf8');
+chk('btcchart.js loads the panel at the page loader pin', new Set([...stub.matchAll(/btcchart-panel\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1])).size === 1 && loaderPinSet.has((stub.match(/btcchart-panel\.js\?v=([A-Za-z0-9_-]+)/) || [])[1]));const panel = fs.readFileSync(path.join(R, 'assets/js/btcchart-panel.js'), 'utf8');
 chk('panel lineFail reports through the guarded __psErr hook', /function lineFail\(\)\{[\s\S]*?__psErr\('lineFail'/.test(panel));
 chk('panel lineFail keeps the clear-and-retry behaviour', /function lineFail\(\)\{[\s\S]*?lineRetry=true/.test(panel));
 

@@ -4,7 +4,7 @@ assets/articles.json (manifest order = page order), embedded fallback
 renders the same four cards if the manifest fetch fails / is invalid.
 Static checks + Playwright headless (success, HTTP 500, invalid JSON,
 modal open from a generated card)."""
-import http.server, json, os, socketserver, threading
+import http.server, json, os, re, socketserver, threading
 from playwright.sync_api import sync_playwright
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -14,6 +14,7 @@ def chk(name, ok, extra=''):
     if not ok: f += 1; print('FAIL', name, extra)
     else: print('PASS', name)
 def src(p): return open(os.path.join(R, p), encoding='utf-8').read()
+def pin(text, name): return re.findall(re.escape(name) + r'\?v=([A-Za-z0-9_-]+)', text)
 
 EXPECTED = [
     ('canada-monetary-policy', '9 Oct 2026', 'An alternative vision for Canadian monetary policy',
@@ -43,7 +44,7 @@ chk('index: no hand-written article cards', '<article class="article">' not in i
 chk('index: generated container + noscript fallback + lead preserved',
     'id="articlesList"' in idx and '<noscript>' in idx
     and 'Long-form notes from @PaperstreetBTC' in idx)
-chk('index: s1 pin bumped s1d', 'assets/js/s1.js?v=s1d' in idx)
+chk('index: one s1 pin', len(set(pin(idx, 'assets/js/s1.js'))) == 1, pin(idx, 'assets/js/s1.js'))
 s1 = src('assets/js/s1.js')
 chk('s1: fetches manifest no-cache, fallback + validation + delegation',
     "fetch('assets/articles.json', { cache: 'no-cache'" in s1

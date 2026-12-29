@@ -56,7 +56,7 @@ chk('drawDailyNative layout carries kind daily', /lineGeom=\{kind:'daily',pad/.t
    (or null) to drawDailyNative on 5Y/10Y line views with no comparison. */
 chk('drawDaily draws natively, lineFail() on failure, floor + MA passed through',
   /var nativeOK=drawDailyNative\(d,\{sx:sx,S:S,G:G,M:M,s0:s0,g0:g0,m0:m0,hasLive:hasLive,log:effLog,floor:\(FLOOR_ON&&\/\^\(5Y\|10Y\)\$\/\.test\(rng\)&&!sx\)\?FLOOR:null,ma:\(MA200_ON&&\/\^\(5Y\|10Y\)\$\/\.test\(rng\)&&!sx\)\?MA200:null\}\);lineDrawn=nativeOK;\n  if\(nativeOK\)lineRetry=false;else lineFail\(\);/.test(panel));
-chk('drawDaily has no Chart.js guard', /function drawDaily\(\)\{ensureCompare\(\);if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}clearCandState\(\);/.test(panel));
+chk('drawDaily has no Chart.js guard', /function drawDaily\(\)\{if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}clearCandState\(\);/.test(panel));
 chk('draw-failure isolation records __BTC_DRAWERR for the daily line', /window\.__BTC_DRAWERR=\{where:'drawDailyNative'/.test(panel));
 
 /* Comparison rebasing + log scale.
@@ -97,18 +97,20 @@ chk('panel keeps endPress (round-3 pill fix)', /function endPress\(\)/.test(pane
 chk('needChart removed with Chart.js', !/needChart/.test(panel));
 
 /* Chart.js removal (20 Nov 2026): loader + panel et29 -> ta3 -> ta4 (Stage 4, 21 Nov 2026) -> ta5 (candle default, 21 Nov 2026) -> ta6 ($NaN label fix, 21 Nov 2026) -> wr1 (weekly rollover fix, 21 Nov 2026) -> wr2 (TA Beta label, 21 Nov 2026) -> wr3 (drawing fixes Stage 1, 21 Nov 2026) -> wr4 (drawing fixes Job 1, 21 Nov 2026) -> wr5 (drawing fixes Job 2, 21 Nov 2026) -> wr6 (drawing fixes Job 3, 22 Nov 2026) -> ta12/wr7 (drawing fixes Job 4, 22 Nov 2026) -> ta13/wr8 (drawing fixes Job 5, 22 Nov 2026) -> ta15/wr10 (drawing fixes Job 6, 22 Nov 2026) -> ta16/wr11 (drawing fixes Job 9, 22 Nov 2026) -> ta17/wr12 (drawing fixes Job 11, 22 Nov 2026) -> ta18/wr13 (drawing fixes Job 12, 22 Nov 2026) -> wr14 (drawing fixes Job 10, 22 Nov 2026) -> wr17/wr18 + ta19 (follow-ups, 28 Nov 2026) -> wr19 (TA 2.0 floor rebase, 28 Nov 2026) -> wr20 (TA 2.0 MA200 rebase, 28 Nov 2026) -> wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) -> wr26 (pinch-to-zoom, 28 Nov 2026) -> wr27 (future-proofing YTD/Max, 4 Dec 2026) -> wr28 (year-pill More menu, 5 Dec 2026) -> wr29 (year-boundary one rule, 5 Dec 2026) -> wr31 (YTD pill label, 5 Dec 2026) -> wr32 (year pills all behind More, 13 Dec 2026) -> wr33 (BTC price line, 13 Dec 2026) -> wr34 (TA Stage 1, 16 Dec 2026) -> wr35 (TA Stage 2, 16 Dec 2026) -> wr39 (desk pill charts + tlCandleIndices must-fix, 16 Dec 2026) -> wr39 (clock shared-poll bundle, 19 Dec 2026) */
-chk('stub loads the panel with wr49', /btcchart-panel\.js\?v=wr54/.test(stub));chk('stub does not load the panel with et20', !/btcchart-panel\.js\?v=et20/.test(stub));
+const panelPinSet = new Set([...stub.matchAll(/btcchart-panel\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1]));
+chk('stub loads the panel pinned once', panelPinSet.size === 1);chk('stub does not load the panel with et20', !/btcchart-panel\.js\?v=et20/.test(stub));
 const pages = ['index.html', 'screener.html', 'compare/index.html', 'clock/index.html', 'recap/index.html',
   'recap/2026-01/index.html', 'recap/2026-02/index.html', 'recap/2026-03/index.html', 'recap/2026-04/index.html',
   'recap/2026-05/index.html', 'recap/2026-06/index.html', 'recap/2026-07/index.html', 'recap/2026-08/index.html',
   'recap/2026-09/index.html', 'recap/2026-10/index.html', 'recap/2026-11/index.html'];
-let wr14 = 0, other = [];
+let callerCount = 0; const callerPinSet = new Set();
 pages.forEach(function (p) {
   const html = fs.readFileSync(path.join(R, p), 'utf8');
-  const m = html.match(/btcchart\.js\?v=([a-z0-9]+)/g) || [];
-  m.forEach(function (x) { if (x === 'btcchart.js?v=wr54') wr14++; else other.push(p + ':' + x); });
+  const m = [...html.matchAll(/btcchart\.js\?v=([A-Za-z0-9_-]+)/g)];
+  if (m.length) callerCount++;
+  m.forEach(function (x) { callerPinSet.add(x[1]); });
 });
-chk('all 16 callers pin wr49', wr14 === 16 && other.length === 0, 'wr49=' + wr14 + ' other=' + JSON.stringify(other));/* YTD hero chart out of scope: still Chart.js */
+chk('all 16 callers use one pin matching panel pin', callerCount === 16 && callerPinSet.size === 1 && panelPinSet.has([...callerPinSet][0]), 'callers=' + callerCount + ' pins=' + JSON.stringify([...callerPinSet]));/* YTD hero chart out of scope: still Chart.js */
 chk('s2.js has no Chart.js fallback (removed 20 Nov 2026)', !/new Chart\s*\(/.test(s2) && !/typeof Chart/.test(s2));
 
 console.log('STAGE2 STEP3 TESTS', n, 'FAIL', f);
