@@ -146,11 +146,39 @@ class TestSignature(unittest.TestCase):
         self.assertIsNone(sa.parse_alert_message(''))
 
 
-def stub_gh_api_factory(runs, per_run):
-    """Fake gh_api: `runs` is the workflow-runs list; `per_run` maps a
-    run id to (jobs, annotations) for that run."""
+class mock_env:
+    def __init__(self, **kw):
+        self.kw = kw
+        self.old = {}
+
+    def __enter__(self):
+        for k, v in self.kw.items():
+            self.old[k] = os.environ.get(k)
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def __exit__(self, *a):
+        for k, v in self.old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def stub_gh_api_factory(runs, per_run, completed_runs=None, paths=None):
+    """Fake gh_api: `runs` is the failed workflow-runs list (what
+    status=failure returns); `per_run` maps a run id to (jobs,
+    annotations) for that run. `completed_runs`, when given, is what a
+    status=completed query returns. Requested paths are appended to
+    `paths` when provided."""
     def fake(path, token):
         if 'workflows/prices.yml/runs' in path:
+            if paths is not None:
+                paths.append(path)
+            if 'status=failure' not in path:
+                return {'workflow_runs': list(completed_runs or [])}
             return {'workflow_runs': runs}
         if '/jobs?' in path:
             rid = int(path.split('/actions/runs/')[1].split('/')[0])
@@ -395,6 +423,113 @@ class TestDecide(unittest.TestCase):
                                   _gh_api=fake, now=NOW)
             self.assertEqual(code, 0)
             self.assertIn('repeat', msg)
+
+
+class TestFailedRunLookup(unittest.TestCase):
+    """Repeat detection reads earlier FAILED prices runs, so an alert
+    stays deduped however many quiet or skipped runs follow it."""
+
+    def decide(self, tmp, fake, failed='TSLA, DIA', log_text=LOG_NULL, now=None):
+        log = write_log(tmp, log_text)
+        return sa.decide(failed, '', log, tmp, repo='o/r', run_id=200,
+                         token='t', _gh_api=fake, now=now)
+
+    def behind(self, tmp):
+        write_daily(tmp, 'TSLA', '2026-11-25')
+        write_daily(tmp, 'DIA', '2026-11-25')
+
+    def test_query_asks_for_failed_runs_on_branch(self):
+        paths = []
+        fake = stub_gh_api_factory([], {}, paths=paths)
+        with mock_env(GITHUB_REF_NAME='main'):
+            sa.prev_alert_signature('o/r', 200, 't', _gh_api=fake)
+        self.assertEqual(len(paths), 1)
+        self.assertIn('status=failure', paths[0])
+        self.assertIn('per_page=30', paths[0])
+        self.assertIn('branch=main', paths[0])
+        self.assertNotIn('status=completed', paths[0])
+        paths.clear()
+        with mock_env(GITHUB_REF_NAME=None):
+            sa.prev_alert_signature('o/r', 200, 't', _gh_api=fake)
+        self.assertNotIn('branch=', paths[0])
+
+    def test_quiet_when_identical_alert_is_over_25_runs_back(self):
+        # Dec 28 pattern: the prior alert, then 25+ quiet/skipped runs.
+        # status=failure returns the prior alert directly.
+        completed = [{'id': i, 'status': 'completed', 'conclusion': 'success'}
+                     for i in range(199, 160, -1)]
+        fake = stub_gh_api_factory(
+            [{'id': 150, 'status': 'completed', 'conclusion': 'failure'}],
+            {150: ([{'id': 7, 'name': 'recap'}], alert_ann())},
+            completed_runs=completed)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.behind(tmp)
+            code, msg = self.decide(tmp, fake)
+            self.assertEqual(code, 0)
+            self.assertIn('repeat', msg)
+
+    def test_quiet_when_other_failures_sit_between(self):
+        # A failed run from another cause carries no screener alert line.
+        fake = stub_gh_api_factory(
+            [{'id': 190, 'conclusion': 'failure'},
+             {'id': 150, 'conclusion': 'failure'}],
+            {190: ([{'id': 9, 'name': 'recap'}],
+                   [{'message': 'cmp-daily update skipped; the comparison chart keeps yesterday file'}]),
+             150: ([{'id': 7, 'name': 'recap'}], alert_ann())})
+        with tempfile.TemporaryDirectory() as tmp:
+            self.behind(tmp)
+            code, msg = self.decide(tmp, fake)
+            self.assertEqual(code, 0)
+            self.assertIn('repeat', msg)
+
+    def test_current_run_is_skipped(self):
+        fake = stub_gh_api_factory(
+            [{'id': 200, 'conclusion': 'failure'}],
+            {200: ([{'id': 7, 'name': 'recap'}], alert_ann())})
+        with tempfile.TemporaryDirectory() as tmp:
+            self.behind(tmp)
+            code, msg = self.decide(tmp, fake)
+            self.assertEqual(code, 1)
+            self.assertIn('::error::', msg)
+
+    def test_red_when_prior_alert_has_different_symbols(self):
+        fake = stub_gh_api_factory(
+            [{'id': 150, 'conclusion': 'failure'}],
+            {150: ([{'id': 7, 'name': 'recap'}], alert_ann(failed='TSLA'))})
+        with tempfile.TemporaryDirectory() as tmp:
+            self.behind(tmp)
+            code, msg = self.decide(tmp, fake)
+            self.assertEqual(code, 1)
+            self.assertIn('::error::', msg)
+
+    def test_red_when_prior_alert_has_new_session(self):
+        fake = stub_gh_api_factory(
+            [{'id': 150, 'conclusion': 'failure'}],
+            {150: ([{'id': 7, 'name': 'recap'}],
+                   alert_ann(session='2026-11-26'))})
+        with tempfile.TemporaryDirectory() as tmp:
+            self.behind(tmp)
+            code, msg = self.decide(tmp, fake)
+            self.assertEqual(code, 1)
+            self.assertIn('::error::', msg)
+
+    def test_red_when_lookup_raises(self):
+        def boom(path, token):
+            raise RuntimeError('network down')
+        with tempfile.TemporaryDirectory() as tmp:
+            self.behind(tmp)
+            with contextlib.redirect_stdout(io.StringIO()):
+                code, msg = self.decide(tmp, boom)
+            self.assertEqual(code, 1)
+            self.assertIn('::error::', msg)
+
+    def test_red_when_credentials_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.behind(tmp)
+            log = write_log(tmp, LOG_NULL)
+            code, msg = sa.decide('TSLA, DIA', '', log, tmp)
+            self.assertEqual(code, 1)
+            self.assertIn('::error::', msg)
 
 
 class FakeCmpGitHub:

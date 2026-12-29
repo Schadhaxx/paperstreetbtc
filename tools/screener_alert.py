@@ -8,11 +8,12 @@ Yahoo blanks a close, the run turns red after publish, and the same alert
 repeats until Yahoo heals). Two guards, both from Grok Bot's plan
 (Fri 27 Nov 2026, follow-up #1):
 
-(a) Alert once. If this failure is identical to the previous completed run's
-    alert -- same failed symbols, same stale keys, same session date -- it
-    is a repeat of an already-alerted incident. Stay quiet until the
-    signature changes (i.e. until the files move). A new session failing
-    the same way is a NEW alert, not a repeat.
+(a) Alert once. If this failure is identical to the most recent screener
+    alert among earlier failed prices runs on this branch -- same failed
+    symbols, same stale keys, same session date -- it is a repeat of an
+    already-alerted incident. Stay quiet until the signature changes
+    (i.e. until the files move). A new session failing the same way is a
+    NEW alert, not a repeat.
 (b) Stay quiet when the published files already hold that session's close.
     For each failed symbol, check its published daily file's asOf against
     the session date (the null-close date from the screener log). A symbol
@@ -39,6 +40,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 import urllib.request
 import urllib.error
 
@@ -190,25 +192,28 @@ def gh_api(path, token):
         return json.load(f)
 
 
-def prev_alert_signature(repo, run_id, token, _gh_api=None, max_runs=20):
-    """Signature of the most recent screener alert in recent runs.
+def prev_alert_signature(repo, run_id, token, _gh_api=None, max_runs=30,
+                         branch=None):
+    """Signature of the most recent screener alert among earlier failed runs.
 
-    Walks back through the most recent completed prices runs (newest
-    first) and returns the signature of the first alert line found. A
-    quiet run carries no alert, so the walk must skip quiet runs --
-    otherwise the first repeat would be the last alert ever seen (the
-    run right after an alert is quiet, so its recap job has no alert
-    line, and the chain would break on the second repeat).
-    Returns None when no alert is found in the window (or the lookup
-    fails); the caller treats None as "cannot confirm a repeat" and
-    alerts (fails open). A window of 20 runs is ~100 min at the 5-min
-    cadence, so a very long incident re-alerts about hourly -- a
-    reminder, not the every-5-minutes flood.
+    A screener alert turns its run red, while a quiet repeat exits 0, so
+    the earlier alert is always one of the failed prices runs on this
+    branch, however many quiet or skipped runs came after it. Walks those
+    failed runs (newest first) and returns the signature of the first
+    screener alert line found. Failed runs from other causes carry no
+    screener alert line and are skipped.
+    Returns None when no alert is found (or the lookup fails); the caller
+    treats None as "cannot confirm a repeat" and alerts (fails open).
     """
     gh = _gh_api or gh_api
+    if branch is None:
+        branch = os.environ.get('GITHUB_REF_NAME') or None
     try:
-        runs = gh('/repos/%s/actions/workflows/prices.yml/runs'
-                  '?per_page=%d&status=completed' % (repo, max_runs), token)
+        path = ('/repos/%s/actions/workflows/prices.yml/runs'
+                '?per_page=%d&status=failure' % (repo, max_runs))
+        if branch:
+            path += '&branch=' + urllib.parse.quote(branch, safe='')
+        runs = gh(path, token)
         for r in runs.get('workflow_runs', []):
             if r.get('id', 0) >= run_id:
                 continue
@@ -221,7 +226,7 @@ def prev_alert_signature(repo, run_id, token, _gh_api=None, max_runs=20):
                     break
             if recap is None:
                 continue
-            anns = gh('/repos/%s/check-runs/%s/annotations'
+            anns = gh('/repos/%s/check-runs/%s/annotations?per_page=100'
                       % (repo, recap['id']), token)
             for a in anns:
                 parsed = parse_alert_message(a.get('message') or '')
