@@ -30,21 +30,7 @@ window.__shifts = [];
 try {
   new PerformanceObserver((list) => {
     for (const e of list.getEntries()) {
-      if (!e.hadRecentInput) {
-        const sources = (e.sources || []).map(s => {
-          const n = s.node;
-          let desc = null;
-          if (n) {
-            const cls = (typeof n.className === 'string') ? n.className.trim().replace(/\s+/g, '.') : '';
-            desc = (n.nodeName || '') + (n.id ? '#' + n.id : '') + (cls ? '.' + cls : '');
-          }
-          const pr = s.previousRect, cr = s.currentRect;
-          return {node: desc,
-            prev: pr ? [Math.round(pr.x), Math.round(pr.y), Math.round(pr.width), Math.round(pr.height)] : null,
-            cur: cr ? [Math.round(cr.x), Math.round(cr.y), Math.round(cr.width), Math.round(cr.height)] : null};
-        });
-        window.__shifts.push({v: e.value, t: e.startTime, sources});
-      }
+      if (!e.hadRecentInput) window.__shifts.push({v: e.value, t: e.startTime});
     }
   }).observe({type: 'layout-shift', buffered: true});
 } catch (err) {}
@@ -236,7 +222,6 @@ def main(argv=None):
                         rows.append({"config": name, "path": path,
                                      "cls": round(cls, 4),
                                      "cls_total": round(total, 4),
-                                     "shifts": shifts,
                                      "console_errors": errors,
                                      "failed": failed, "theme": theme})
                         print("%s %-16s CLS %.4f (total %.4f) console=%d failed=%d theme=%s"
