@@ -528,36 +528,36 @@
    }
   ]
  },
- "generated": "2026-12-29T02:30:41Z",
+ "generated": "2026-12-29T09:00:44Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-28",
  "history_sessions": 249,
- "history_sha256": "d20debf22698f2f8e81e6b54524187a7f6d91dac01a56fa06bfad99a9a677e10",
+ "history_sha256": "1ab714bba895f4f9a49ee0a51ba79684f5848ce8fe60fd8f18fc2b567970b13c",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
-   "above_start": -18581.74,
+   "above_start": -18581.48,
    "above_start_pct": -18.58,
-   "below_peak": 22476.68,
+   "below_peak": 22476.42,
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 81418.26
+   "value": 81418.52
   },
   "hf": {
-   "above_start": -43837.55,
+   "above_start": -43837.22,
    "above_start_pct": -43.84,
-   "below_peak": 56192.12,
+   "below_peak": 56191.79,
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "value": 56162.45
+   "value": 56162.78
   },
   "hodlr": {
-   "above_start": -41629.52,
+   "above_start": -41629.1,
    "above_start_pct": -41.63,
-   "below_peak": 52896.01,
+   "below_peak": 52895.59,
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 58370.48
+   "value": 58370.9
   },
   "saylor": {
    "above_start": -25847.25,
@@ -598,7 +598,7 @@
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
    "since_launch_pct": -18.58,
-   "value": 81418.26,
+   "value": 81418.52,
    "vol_ann_pct": 32.93,
    "worst_day": {
     "date": "2026-02-05",
@@ -750,7 +750,7 @@
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
    "since_launch_pct": -43.84,
-   "value": 56162.45,
+   "value": 56162.78,
    "vol_ann_pct": 54.64,
    "worst_day": {
     "date": "2026-02-05",
@@ -788,7 +788,7 @@
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
    "since_launch_pct": -41.63,
-   "value": 58370.48,
+   "value": 58370.9,
    "vol_ann_pct": 49.37,
    "worst_day": {
     "date": "2026-02-05",
