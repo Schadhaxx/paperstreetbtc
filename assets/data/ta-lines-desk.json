@@ -1123,7 +1123,7 @@
   "asOf": "2026-12-29"
  },
  "GOLD": {
-  "lastClose": 3553.4,
+  "lastClose": 3555.0,
   "atr": 214.63,
   "weeks": 270,
   "levels": [
@@ -1210,10 +1210,10 @@
   ],
   "symbol": "GOLD",
   "name": "Gold",
-  "asOf": "29 Dec 2026, 4:36 PM ET"
+  "asOf": "29 Dec 2026, 4:40 PM ET"
  },
  "WTI": {
-  "lastClose": 78.74,
+  "lastClose": 78.71,
   "atr": 8.87,
   "weeks": 270,
   "levels": [
@@ -1296,7 +1296,7 @@
   ],
   "symbol": "WTI",
   "name": "WTI Crude",
-  "asOf": "29 Dec 2026, 4:36 PM ET"
+  "asOf": "29 Dec 2026, 4:40 PM ET"
  },
  "US10Y": {
   "lastClose": 5.064,
