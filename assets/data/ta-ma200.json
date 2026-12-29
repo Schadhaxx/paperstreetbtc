@@ -1,32 +1,32 @@
 {
  "v": 1,
  "source": "2010-08-18..2014-09-16 blockchain.info market-price (daily avg); 2014-09-17 onward Yahoo Finance BTC-USD daily close (UTC day)",
- "asOf": "2026-12-27",
- "dataThrough": "2026-12-27",
- "maNow": 68831.83,
- "maPrev": 68703.45,
- "lastClose": 49236.99,
- "prevClose": 46406.33,
+ "asOf": "2026-12-28",
+ "dataThrough": "2026-12-28",
+ "maNow": 68964.48,
+ "maPrev": 68831.83,
+ "lastClose": 48965.03,
+ "prevClose": 49236.99,
  "lastWeek": {
+  "monday": "2026-12-28",
+  "close": 48965.03,
+  "ma": 68964.48,
+  "days": 1,
+  "inProgress": true
+ },
+ "prevWeek": {
   "monday": "2026-12-21",
   "close": 49236.99,
   "ma": 68831.83,
   "days": 7,
-  "inProgress": true
- },
- "prevWeek": {
-  "monday": "2026-12-14",
-  "close": 46406.33,
-  "ma": 68703.45,
-  "days": 7,
   "inProgress": false
  },
- "priceVsMaNowPct": -28.47,
- "priceVsMaPrevPct": -32.45,
- "maYearAgo": 56802.93,
- "maSlopePerWeek": 228.86,
- "weeksBelow": 62,
- "weeksTotal": 655,
+ "priceVsMaNowPct": -29.0,
+ "priceVsMaPrevPct": -28.47,
+ "maYearAgo": 57067.9,
+ "maSlopePerWeek": 226.23,
+ "weeksBelow": 63,
+ "weeksTotal": 656,
  "longestBelowWeeks": 30,
  "longestBelow": {
   "start": "2022-08-15",
@@ -4034,6 +4034,12 @@
    49236.99,
    44984.32,
    68831.83
+  ],
+  [
+   "2026-12-28",
+   48965.03,
+   48965.03,
+   68964.48
   ]
  ]
 }
