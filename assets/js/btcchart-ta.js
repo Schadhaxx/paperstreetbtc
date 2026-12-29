@@ -1409,11 +1409,20 @@ function placeFloat(anchor,fl){
      offsets — without them a scrolled sheet placed the Candles/Line
      menu scrollTop px too high, partly covering the + S&P 500 chip. */
   var left=Math.min(ar.right-pr.left-ox,pr.right-pr.left-ox)-pw+(op.scrollLeft||0);
+  var maxLeft=Math.max(0,(pr.width-ox*2)-pw)+(op.scrollLeft||0);
+  if(left>maxLeft)left=maxLeft;
   if(left<0)left=0;
   var top=(ar.bottom-pr.top-oy)+6+(op.scrollTop||0);
-  fl.style.left=left+'px';fl.style.top=top+'px';
   var maxH=window.innerHeight-6-(ar.bottom+6);
-  if(top+ph>window.innerHeight-6&&maxH>120){fl.style.maxHeight=maxH+'px';fl.style.overflowY='auto';}
+  if(ph>maxH&&ar.top-12>maxH&&ar.top-12>120){
+    top=(ar.top-pr.top-oy)-ph-6+(op.scrollTop||0);
+    if(top<0)top=0;
+    fl.style.left=left+'px';fl.style.top=top+'px';
+    fl.style.maxHeight=(ar.top-12)+'px';fl.style.overflowY='auto';
+    return;
+  }
+  fl.style.left=left+'px';fl.style.top=top+'px';
+  if(ph>maxH&&maxH>120){fl.style.maxHeight=maxH+'px';fl.style.overflowY='auto';}
   else{fl.style.maxHeight='';fl.style.overflowY='';}
 }
 
@@ -1649,23 +1658,34 @@ function syncTfSubs(){
   if(ds)ds.textContent='20 \u00b7 '+(taIsLineView(viewState())?'close':'high / low')+(tf?' \u00b7 '+tf:'');
 }
 function panelDocked(){return dlg&&!dlg.classList.contains('bc-inline')&&window.matchMedia('(max-width:640px),(orientation:landscape) and (max-height:500px)').matches;}
-function openPanel(){
-  if(isPriceMode())return;
-  renderPanel();
+function placePanel(){
   if(panelDocked()){if(rsiEl&&rsiEl.parentNode&&panelEl.parentNode!==rsiEl.parentNode)rsiEl.parentNode.insertBefore(panelEl,rsiEl.nextSibling);}
   else if(panelEl.parentNode!==floatParent())floatParent().appendChild(panelEl);
-  panelEl.hidden=false;panelOpen=true;
-  taBtn.classList.add('open');taBtn.setAttribute('aria-expanded','true');
   if(panelDocked()){panelEl.style.left='';panelEl.style.top='';panelEl.style.maxHeight='';panelEl.style.overflowY='';}
   else{if(!(dlg.classList.contains('bc-inline')&&window.innerWidth<=640)){panelEl.style.maxHeight='';panelEl.style.overflowY='';}placeFloat(taBtn,panelEl);
     if(dlg.classList.contains('bc-inline')&&window.innerWidth<=640){var bx=dlg.querySelector('.bc-box'),op=panelEl.offsetParent;
-      if(bx&&op){panelEl.style.left='8px';panelEl.style.top=(bx.getBoundingClientRect().bottom-op.getBoundingClientRect().top+(op.scrollTop||0)+8)+'px';}}}
+      if(bx&&op){panelEl.style.left='8px';panelEl.style.top=(bx.getBoundingClientRect().bottom-op.getBoundingClientRect().top+(op.scrollTop||0)+8)+'px';}
+      panelEl.style.maxHeight='calc(100dvh - 24px)';panelEl.style.overflowY='auto';}}
+}
+function openPanel(){
+  if(isPriceMode())return;
+  renderPanel();
+  panelEl.hidden=false;panelOpen=true;
+  taBtn.classList.add('open');taBtn.setAttribute('aria-expanded','true');
+  placePanel();
   if(panelDocked()){try{panelEl.scrollIntoView({block:'start',behavior:'smooth'});}catch(e){panelEl.scrollIntoView();}}
-  else if(dlg.classList.contains('bc-inline')&&window.innerWidth<=640){panelEl.style.maxHeight='calc(100dvh - 24px)';panelEl.style.overflowY='auto';try{panelEl.scrollIntoView({block:'nearest'});}catch(e){}}
+  else if(dlg.classList.contains('bc-inline')&&window.innerWidth<=640){try{panelEl.scrollIntoView({block:'nearest'});}catch(e){}}
   var first=panelEl.querySelector('.ta-sw');
   if(first&&!panelDocked())first.focus();
 }
-window.addEventListener('resize',function(){if(panelOpen&&panelEl&&window.innerWidth>640){panelEl.style.maxHeight='';panelEl.style.overflowY='';}});
+window.addEventListener('resize',function(){
+  if(menuOpen&&menuEl&&typBtn)placeFloat(typBtn,menuEl);
+  if(panelOpen&&panelEl&&taBtn){placePanel();
+    if(dlg&&dlg.classList.contains('bc-inline')&&window.innerWidth<=640&&!panelDocked()){
+      try{panelEl.scrollIntoView({block:'nearest'});}catch(e){}
+    }
+  }
+});
 function closePanel(focusPill){
   if(!panelOpen)return;
   panelOpen=false;

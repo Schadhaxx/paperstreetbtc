@@ -135,7 +135,7 @@ window.__BTC_PRICE_LINE={priceAtY:plPriceAtY,yAtPrice:plYAtPrice,clampLabelY:plC
    2026: the TA plan keeps every overlay off by default); the 200W MA
    toggle shows it. */
 var MA200=null,ma200P=null,MA200_ON=false,ma200FailAt=0;
-var DATA=null,PROV=false,dataP=null,dataFailed=false,DATA_AT_ISO=null,DATA_END=null, /* DATA_END: the shipped btc-daily.json end — the last SHIPPED close (§15) */SPX=null,SPXK=[],SHOWSPX=false,GOLD=null,GOLDK=[],SHOWGLD=false,MSTR=null,MSTRK=[],SHOWMSTR=false,CBDAILY=null;
+var DATA=null,PROV=false,dataP=null,dataFailed=false,DATA_AT_ISO=null,DATA_END=null, /* DATA_END: the shipped btc-daily.json end — the last SHIPPED close (§15) */SPX=null,SPXK=[],SHOWSPX=false,GOLD=null,GOLDK=[],SHOWGLD=false,MSTR=null,MSTRK=[],SHOWMSTR=false,CBDAILY=null,HIST_CLOSES=null,CMP_P={},CMP_FAIL_AT={};
 /* Skunkworks floor prototype (test branch only): long-term price floor
    from tools/ta_floor.py (ta-floor.json, a generated artifact kept current
    by .github/workflows/ta-lines-refresh.yml). Drawn on 5Y/10Y (line and
@@ -1898,12 +1898,9 @@ function onK(K,M,d){var lo=0,hi=K.length-1,a=-1;while(lo<=hi){var mid=(lo+hi)>>1
 function spxOn(d){return onK(SPXK,SPX,d);}function gldOn(d){return onK(GOLDK,GOLD,d);}function mstrOn(d){return onK(MSTRK,MSTR,d);}
 function getData(){if(dataP)return dataP;
   var st=tf8(U('../data/btc-daily.json')).then(function(r){return r.json();}); /* Batch B bug 12: 8s abort */
-  var sx=tf8(U('../data/spx-daily.json')).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
-  var gx=tf8(U('../data/gold-daily.json')).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
-  var mx=tf8(U('../data/mstr-daily.json')).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   var hj=tf8(RAW+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   var cb=tf8('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
-  dataP=Promise.all([st,hj,cb,sx,gx,mx]).then(function(r){var m={},s=r[0].d,end=r[0].end;if(end)DATA_END=end;s.forEach(function(p){m[p[0]]=p[1];});
+  dataP=Promise.all([st,hj,cb]).then(function(r){var m={},s=r[0].d,end=r[0].end;if(end)DATA_END=end;s.forEach(function(p){m[p[0]]=p[1];});
     var today=new Date().toISOString().slice(0,10);
     if(Array.isArray(r[2]))r[2].forEach(function(c){var d=new Date(c[0]*1000).toISOString().slice(0,10);if(d>end&&d<today)m[d]=c[4];});
     if(r[1]&&r[1].closes){for(var d in r[1].closes){var v=r[1].closes[d].BTC;if(d>end&&v!=null)m[d]=v;}PROV=(r[1].btc_provisional||[]).length>0;}
@@ -1913,23 +1910,52 @@ function getData(){if(dataP)return dataP;
        close — getData already fetched it, and the range candle view needs it.
        Coinbase returns [time, low, high, open, close, volume]; sorted oldest first. */
     if(Array.isArray(r[2]))CBDAILY=r[2].map(function(c){return {t:c[0]*1000,o:c[3],h:c[2],l:c[1],c:c[4]};}).filter(function(p){return isFinite(p.c)&&p.c>0&&isFinite(p.o)&&isFinite(p.h)&&isFinite(p.l);}).sort(function(a,b){return a.t-b.t;});else CBDAILY=null;
-    /* S&P 500: ^GSPC static closes; newer sessions extended by SPY % moves from history.json (used only for % change) */
-    SPX={};if(r[3]&&r[3].d){var sd=r[3].d,se=r[3].end,lv=sd[sd.length-1][1];sd.forEach(function(p){SPX[p[0]]=p[1];});
-      var hc=r[1]&&r[1].closes,spy0=hc&&hc[se]&&hc[se].SPY;if(spy0){Object.keys(hc).sort().forEach(function(d){if(d>se&&hc[d].SPY!=null)SPX[d]=lv*hc[d].SPY/spy0;});}
-      SPXK=Object.keys(SPX).sort();}
-    /* Gold: GC=F static closes; newer sessions extended by GLD % moves from history.json (used only for % change) */
-    GOLD={};if(r[4]&&r[4].d){var gd=r[4].d,ge=r[4].end,gl=gd[gd.length-1][1];gd.forEach(function(p){GOLD[p[0]]=p[1];});
-      var hc2=r[1]&&r[1].closes,g0=hc2&&hc2[ge]&&hc2[ge].GLD;if(g0){Object.keys(hc2).sort().forEach(function(d){if(d>ge&&hc2[d].GLD!=null)GOLD[d]=gl*hc2[d].GLD/g0;});}
-      GOLDK=Object.keys(GOLD).sort();}
-    /* MSTR: static daily closes (Yahoo, split-adjusted, back to 2010-08-17); newer sessions extended by history.json MSTR actual closes */
-    MSTR={};if(r[5]&&r[5].d){var md=r[5].d,me=r[5].end;md.forEach(function(p){MSTR[p[0]]=p[1];});
-      var hc3=r[1]&&r[1].closes;if(hc3){Object.keys(hc3).sort().forEach(function(d){if(d>me&&hc3[d].MSTR!=null)MSTR[d]=hc3[d].MSTR;});}
-    }else if(r[1]&&r[1].closes){Object.keys(r[1].closes).sort().forEach(function(d){if(r[1].closes[d].MSTR!=null)MSTR[d]=r[1].closes[d].MSTR;});}
-    MSTRK=Object.keys(MSTR).sort();
+    HIST_CLOSES=(r[1]&&r[1].closes)||null;
+    if(SPXK.length||GOLDK.length||MSTRK.length){SPX=null;SPXK=[];GOLD=null;GOLDK=[];MSTR=null;MSTRK=[];CMP_P={};}
     DATA_AT_ISO=DataRollover.utcDateISO(Date.now()); /* SHOULD 5: the UTC date DATA was loaded */
     dataFailed=false;
     return DATA;});
   dataP.catch(function(){dataP=null;if(!DATA)dataFailed=true;});return dataP;}
+function loadCompare(key){
+  var loaded=key==='spx'?SPXK:key==='gld'?GOLDK:MSTRK;
+  if(loaded.length)return Promise.resolve(true);
+  if(CMP_P[key])return CMP_P[key];
+  if(CMP_FAIL_AT[key]&&Date.now()-CMP_FAIL_AT[key]<60000)return Promise.resolve(false);
+  var file=key==='spx'?'spx-daily.json':key==='gld'?'gold-daily.json':'mstr-daily.json';
+  CMP_P[key]=getData().then(function(){
+    return tf8(U('../data/'+file)).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+  }).then(function(j){
+    var map={},hc=HIST_CLOSES;
+    if(j&&j.d&&j.d.length){
+      var end=j.end,lv=j.d[j.d.length-1][1];
+      j.d.forEach(function(p){map[p[0]]=p[1];});
+      if(key==='mstr'){
+        if(hc)Object.keys(hc).sort().forEach(function(d){if(d>end&&hc[d].MSTR!=null)map[d]=hc[d].MSTR;});
+      }else{
+        var sym=key==='spx'?'SPY':'GLD',base=hc&&hc[end]&&hc[end][sym];
+        if(base)Object.keys(hc).sort().forEach(function(d){if(d>end&&hc[d][sym]!=null)map[d]=lv*hc[d][sym]/base;});
+      }
+    }else if(key==='mstr'&&hc){
+      Object.keys(hc).sort().forEach(function(d){if(hc[d].MSTR!=null)map[d]=hc[d].MSTR;});
+    }
+    var keys=Object.keys(map).sort();
+    if(key==='spx'){SPX=map;SPXK=keys;}else if(key==='gld'){GOLD=map;GOLDK=keys;}else{MSTR=map;MSTRK=keys;}
+    if(!keys.length){CMP_P[key]=null;CMP_FAIL_AT[key]=Date.now();return false;}
+    return true;
+  }).catch(function(){CMP_P[key]=null;CMP_FAIL_AT[key]=Date.now();return false;});
+  return CMP_P[key];
+}
+function ensureCompare(){
+  var want=[];
+  if(SHOWSPX&&!SPXK.length)want.push('spx');
+  if(SHOWGLD&&!GOLDK.length)want.push('gld');
+  if(SHOWMSTR&&!MSTRK.length)want.push('mstr');
+  want.forEach(function(key){
+    loadCompare(key).then(function(ok){
+      if(ok&&dlg&&!dlg.hidden&&(SHOWSPX||SHOWGLD||SHOWMSTR)&&rng!=='1D')draw();
+    });
+  });
+}
 /* Skunkworks floor: lazy fetch of the ta-floor.json generated artifact
    (cached; a failed fetch retries at most once a minute, and a missing or bad
    file means no floor is drawn -- never an error on the page). */
@@ -2494,8 +2520,8 @@ var taLoaded=false;
 function loadTA(){
   if(taLoaded)return;taLoaded=true;
   try{
-    var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta24');document.head.appendChild(l);
-    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta37');    s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
+    var l=document.createElement('link');l.rel='stylesheet';l.href=U('../css/btcchart-ta.css?v=ta25');document.head.appendChild(l);
+    var s=document.createElement('script');s.src=U('btcchart-ta.js?v=ta38');    s.onload=function(){try{if(window.__BTTA&&window.__BTTA.init)window.__BTTA.init(window.__BCTA);}catch(e){}};
     s.onerror=function(){taLoaded=false;};
     document.head.appendChild(s);
   }catch(e){taLoaded=false;}
@@ -2619,7 +2645,7 @@ function initShare(){
   }).catch(function(){shareLoaded=false;});
 }
 function build(){dim=document.createElement('div');dim.className='bc-dim';dim.hidden=true;
-  dlg=document.createElement('div');dlg.className=INLINE?'bc-w bc-inline':'bc-w';dlg.hidden=true;dlg.setAttribute('role','dialog');if(!INLINE)dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','bcTitle');
+  dlg=document.createElement('div');dlg.className=INLINE?'bc-w bc-inline':'bc-w';dlg.hidden=true;if(!INLINE){dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','bcTitle');}
   dlg.innerHTML='<div class="bc-grab" aria-hidden="true"></div><div class="bc-h"><div><span class="lp-lab" id="bcTitle"><span class="lp-dot" aria-hidden="true"></span>Live BTC · BTC/'+CUR.code+'</span><div class="bc-px"><span id="bcPx">—</span><span id="bcChg" class="hdr-chg"></span></div><div class="bc-rr" id="bcRr"></div></div><span style="display:flex;gap:8px;align-items:flex-start"><span id="bcShareHost"></span><button type="button" class="bc-x" id="bcX" aria-label="Close BTC chart">✕</button></span></div>'
    +'<div class="bc-rg" id="bcRg"><div class="bc-rgs" id="bcRgs" role="group" aria-label="Chart range">'+rangePillsHTML()+'</div><div class="bc-more-menu" id="bcMoreMenu" hidden></div><span class="bc-rg-hint" id="bcRgHint" aria-hidden="true">\u2190 Swipe for longer ranges</span><span class="bc-sc" id="bcSc" role="group" aria-label="Scale"><button type="button" data-s="lin">Linear</button><button type="button" data-s="log">Log</button></span></div>'
    +'<div class="bc-row2" id="bcRow2"><div class="bc-lg" id="bcLg"><span class="bc-k bc-k-btc"><i aria-hidden="true"></i>BTC</span><button type="button" class="bc-k bc-k-spx" id="bcSpx" aria-pressed="false"><i aria-hidden="true"></i><span id="bcSpxT">+ S&amp;P 500</span></button><button type="button" class="bc-k bc-k-spx bc-k-gld" id="bcGld" aria-pressed="false"><i aria-hidden="true"></i><span id="bcGldT">+ Gold</span></button><button type="button" class="bc-k bc-k-spx bc-k-mstr" id="bcMstr" aria-pressed="false"><i aria-hidden="true"></i><span id="bcMstrT">+ MSTR</span></button><button type="button" class="bc-k" id="bcFloor" aria-pressed="true" style="display:none"><i aria-hidden="true"></i><span id="bcFloorT">Trend support (weekly closes) ✕</span></button><button type="button" class="bc-k" id="bcMA200" aria-pressed="true" style="display:none"><i aria-hidden="true"></i><span id="bcMA200T">200W MA ✕</span></button></div><button type="button" class="ta-typ" id="taTyp" aria-haspopup="true" aria-expanded="false" aria-label="Chart type: Line"><span>Line</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ta-pill" id="taPill" aria-haspopup="dialog" aria-expanded="false" aria-label="Technical analysis"><span>TA</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="bc-ct" id="bcCt" role="group" aria-label="1D chart type" style="display:none"><span class="bc-ct-lab">Chart</span><button type="button" data-ct="line">Line</button><button type="button" data-ct="1h">1H</button><button type="button" data-ct="4h">4H</button></div>'   +'<div class="bc-ct" id="bcCg" role="group" aria-label="Range chart type" style="display:none"><span class="bc-ct-lab">Chart</span><button type="button" data-cg="line">Line</button><button type="button" data-cg="candles">Candles</button><span class="bc-ct-lab" id="bcCgGranLab" style="display:none">Size</span><button type="button" data-cggran="4h" style="display:none">4H</button><button type="button" data-cggran="daily" style="display:none">Daily</button><button type="button" data-cggran="weekly" style="display:none">Weekly</button><button type="button" data-cggran="monthly" style="display:none">Monthly</button><button type="button" data-cggran="yearly" style="display:none">Yearly</button></div>'
@@ -2792,7 +2818,7 @@ function maybeRefreshData(){
   DATA_REFRESH_AT=now;dataRefreshP=true;dataP=null;
   getData().then(function(){dataRefreshP=false;if(dlg&&!dlg.hidden)draw();}).catch(function(){dataRefreshP=false;});
 }
-function drawDaily(){if(!DATA){if(dataFailed)showDataError();else $('bcRr').textContent='Loading chart data…';return;}clearCandState();lineDrawn=false;lineHover=-1;linePts=null;lineGeom=null;head();var _cg=$('bcCg');if(_cg)syncCg();
+function drawDaily(){ensureCompare();if(!DATA){if(dataFailed)showDataError();else $('bcRr').textContent='Loading chart data…';return;}clearCandState();lineDrawn=false;lineHover=-1;linePts=null;lineGeom=null;head();var _cg=$('bcCg');if(_cg)syncCg();
 var d=series(),big=/^(5Y|10Y|Max)$/.test(rng),hasLive=live.usd!=null,stalePx=live.usd!=null&&LiveFresh.isStale(live.at,Date.now()),sxo=SHOWSPX&&SPXK.length>0,gxo=SHOWGLD&&GOLDK.length>0,mxo=SHOWMSTR&&MSTRK.length>0,sx=sxo||gxo||mxo;
   /* Skunkworks floor + 200W MA: the toggles show on 5Y/10Y (line and
      candles), never with a comparison on (a price floor means nothing

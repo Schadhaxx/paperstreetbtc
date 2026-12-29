@@ -40,6 +40,6 @@ chk('dc sublabel close on line view',src.includes("taIsLineView(viewState())?'cl
 chk('clock inline max-height cleared wider',src.includes("!(dlg.classList.contains('bc-inline')&&window.innerWidth<=640)){panelEl.style.maxHeight='';panelEl.style.overflowY='';}"));
 chk('warm HL 10s failure throttle',panel.includes('tawThrottled')&&panel.includes("TAW_FAIL_AT['hl:'+kind]=Date.now()")&&panel.includes('TAW_FAIL_AT[kind]=Date.now()'));
 chk('line view warm HL pure close no fetch',src.includes("if(taIsLineView(API.state()))return {h:warm.slice(),l:warm.slice()};"));
-chk('clock max-height cleared on resize wider',src.includes("addEventListener('resize'")&&src.includes('panelOpen&&panelEl&&window.innerWidth>640'));
+chk('clock panel re-placed on resize',src.includes("addEventListener('resize'")&&src.includes('panelOpen&&panelEl&&taBtn')&&src.includes('placePanel()'));
 console.log(pass+' PASS, '+fail+' FAIL');
 process.exit(fail?1:0);

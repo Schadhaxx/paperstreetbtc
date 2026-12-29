@@ -14,11 +14,15 @@
 <meta name="twitter:image" content="https://paperstreetbtc.com/assets/og-card.png">
 <meta name="twitter:image:alt" content="Paperstreet BTC owl logo">
 <link rel="canonical" href="https://paperstreetbtc.com/clock/">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="theme-color" content="#070b18">
 <link rel="preconnect" href="https://paperstreet-quotes.schadha08.workers.dev">
 <link rel="preconnect" href="https://mempool.space">
 <link rel="preload" href="../assets/fonts/outfit-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/css/nav.css?v=cr033">
-<link rel="stylesheet" href="../light.css?v=lm12">
+<link rel="stylesheet" href="../light.css?v=lm13">
 <script src="../assets/js/ps-err.js?v=err1"></script>
 <script src="../chart-theme.js?v=ct1"></script>
 <script src="../assets/js/ps-ev.js?v=ev1" defer></script>
@@ -48,10 +52,10 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(rg
 .price{min-height:1em;font-size:clamp(52px,12vw,104px);font-weight:950;letter-spacing:-.04em;line-height:.95;margin:8px 0 6px;text-shadow:0 0 34px rgba(34,211,238,.25);font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none} /* Batch B bug 11: dragging the giant price must not select its text */
 .price span{color:#22d3ee}
 .chg{min-height:24px;font-size:19px;font-weight:900}.up{color:#22c55e}.down{color:#ef4444}
-.ticker{overflow:hidden;border:1px solid #1e293b;border-radius:999px;margin-top:16px;background:rgba(15,23,42,.8);white-space:nowrap}
+.ticker{min-height:25px;overflow:hidden;border:1px solid #1e293b;border-radius:999px;margin-top:16px;background:rgba(15,23,42,.8);white-space:nowrap}
 .ticker div{display:inline-block;padding:9px 0;animation:scroll 30s linear infinite;font-weight:700;color:#cbd5e1}
 .ticker b{color:#22d3ee}@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.focus{margin-top:18px;border:1px solid #1e293b;border-radius:24px;padding:22px;background:rgba(15,23,42,.85);min-height:230px;position:relative;overflow:hidden}
+.focus{min-height:512px;margin-top:18px;border:1px solid #1e293b;border-radius:24px;padding:22px;background:rgba(15,23,42,.85);min-height:230px;position:relative;overflow:hidden}
 .focus h2{margin:0 0 4px;font-size:22px}.focus p{color:#94a3b8;line-height:1.55;margin:6px 0}
 .big{font-size:clamp(38px,9vw,64px);font-weight:950;letter-spacing:-.03em;margin:8px 0;font-variant-numeric:tabular-nums}
 .big span{color:#facc15}
@@ -63,7 +67,7 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(rg
 @keyframes shimmer{from{background-position:0 0}to{background-position:200% 0}}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}}
-.tile{border:1px solid #1e293b;border-radius:18px;padding:16px;background:rgba(15,23,42,.8)}
+.tile{min-height:117px;border:1px solid #1e293b;border-radius:18px;padding:16px;background:rgba(15,23,42,.8)}
 .tile .v{font-size:28px;font-weight:900;margin-top:6px;font-variant-numeric:tabular-nums}.tile .s{color:#94a3b8;font-size:13px;margin-top:4px;line-height:1.5}
 .foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;color:#94a3b8;font-size:13px}
 button.refresh{background:transparent;color:#22d3ee;border:1px solid rgba(34,211,238,.5);border-radius:999px;padding:7px 14px;font-weight:900;cursor:pointer}
@@ -98,7 +102,7 @@ button.refresh{background:transparent;color:#22d3ee;border:1px solid rgba(34,211
 /* Muted text + hash card, as classes (not inline styles) so light mode can
    recolour them. .mut = #94a3b8, .mut2 = #64748b. */
 .mut{color:#94a3b8}
-.mut2{color:#64748b}
+.mut2{color:#94a3b8}
 .hash-card{margin-top:16px;border:1px solid #1e293b;border-radius:24px;padding:22px;background:rgba(15,23,42,.85)}
 .note a{color:#22d3ee}
 /* ---- LIGHT MODE, 6 Nov 2026 (Sunil) ----
@@ -153,7 +157,14 @@ html[data-theme="light"] body.ps-clock .bc-ct button{color:#475569;border-color:
 html[data-theme="light"] body.ps-clock .bc-ct button.on{background:#22d3ee;color:#041018;border-color:#22d3ee}
 .wl-btn{background:transparent;color:#22d3ee;border:1px solid rgba(34,211,238,.5);border-radius:999px;padding:0 8px;line-height:13px;font-weight:900;font-size:11px;cursor:pointer;font-family:inherit;margin-left:4px;position:relative}.wl-btn::after{content:"";position:absolute;inset:-12px -6px}.wl-btn[aria-pressed="true"]{background:#22d3ee;color:#041018;border-color:#22d3ee}.wl-btn.wl-wait{border-style:dashed}.wl-btn[hidden]{display:none}
 html[data-theme="light"] body.ps-clock .wl-btn{color:#0e7490;border-color:#0e7490}html[data-theme="light"] body.ps-clock .wl-btn[aria-pressed="true"]{background:#22d3ee;color:#041018;border-color:#22d3ee}
-</style><link rel="stylesheet" href="clock-v4.css?v=v4lf3"></head><body class="ps-clock"><div class="wrap">
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (min-width:430px) and (max-width:639px){.focus{min-height:504px}}
+@media (min-width:640px){.focus{min-height:479px}}
+@media (min-width:1100px){.focus{min-height:454px}}
+@media (min-width:1280px){.focus{min-height:359px}}
+@media (max-width:639px){.top{min-height:47px}}
+@media (max-width:380px){.top{min-height:70px}}
+</style><link rel="stylesheet" href="clock-v4.css?v=v4lf4"></head><body class="ps-clock"><main class="wrap"><h1 class="sr-only">Live BTC Chart</h1>
 <a class="brand" href="../index.html"><picture><source type="image/webp" srcset="../assets/img/owl-220.webp"><img src="../assets/img/owl-220.png" alt="Paperstreet BTC" class="logo"></picture><span class="brand-text">Paperstreet <span>BTC</span></span><span class="brand-clock">· Live BTC Chart</span></a>
 <div class="top"><span class="lab">₿ Live BTC Chart</span><span class="live"><i></i>LIVE · AUTO<button type="button" class="wl-btn" id="wakeBtn" aria-pressed="false" title="Keep this screen from sleeping while the page is open" hidden>Keep screen on</button></span><span class="et" id="now">—</span></div>
 
@@ -219,7 +230,7 @@ html[data-theme="light"] body.ps-clock .wl-btn{color:#0e7490;border-color:#0e749
 <div class="foot"><span>Price: live quote Worker / CoinGecko (USD + CAD), Coinbase fallback (USD only) · CAD chart values converted at the live USD→CAD rate<span id="fxRate"></span> · Blocks, fees, difficulty: mempool.space (blocks/fees every 2 min, difficulty every 5 min) · <button class="refresh" id="refreshBtn" type="button">Refresh now</button></span><span id="status"></span></div>
 <p class="note">Live data when online; if a feed fails it holds the last good value and says so — it never invents a number. Switch to CAD to see the price in Canadian dollars: the chart converts at the live USD→CAD rate, so historical CAD values use today's rate and are approximate. This page is not linked from the rest of the site. <a href="../index.html">← Back to PaperStreet</a> · Not financial advice.</p>
 
-</div>
+</main>
 <script>
 var $=function(i){return document.getElementById(i);};
 var lastPrice=null,lastBlock=null,lastBlockTs=null,lastChg=null,lastCad=null,lastCadChg=null,lastEcon=null,lastFetch=0,nextAt=0,failed=false,paused=false,lastFees=null,lastMempool=null,lastDiff=null,stalePaint=false,lgAt=0,panes=['pane-block','pane-sats','pane-halving','pane-net'],pi=0;var cur='USD';try{var sc=localStorage.getItem('ps-clock-cur');if(sc==='CAD'||sc==='USD')cur=sc;}catch(e){}var fxRate=1;
@@ -411,7 +422,7 @@ setInterval(function(){if(!document.hidden)update('interval');},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){tick();update('visible');}});
 </script>
 <script src="../assets/js/et.js?v=et3" defer></script>
-<script src="../assets/js/btcchart.js?v=wr53" defer></script><script src="clock-v4.js?v=v4w" defer></script>
+<script src="../assets/js/btcchart.js?v=wr54" defer></script><script src="clock-v4.js?v=v4w" defer></script>
 <script>
 /* V4: after the inlined chart mounts, fire one resize so the canvas
    matches the contained stage (the page already redraws on resize). */

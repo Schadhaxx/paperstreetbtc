@@ -25,6 +25,10 @@
 <meta name="twitter:image" content="https://paperstreetbtc.com/assets/og-card.png">
 <meta name="twitter:image:alt" content="Paperstreet BTC owl logo">
 <link rel="canonical" href="https://paperstreetbtc.com/screener.html">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#070b18">
 <link rel="stylesheet" href="assets/css/nav.css?v=cr033">
 <!-- REMOVABLE BY DESIGN: This page is part of the additive The Desk pack.
      To shut it off and delete it, delete screener.html, assets/data/screener-pack.json,
@@ -35,7 +39,7 @@
      homepage nav, "The Desk".) -->
 <style>
   * { box-sizing:border-box; }
-  :root { --bg:#05070f; --card:#121a2e; --card2:#16213d; --line:#233253; --txt:#eef2fb; --mut:#94a3b8; --green:#22c55e; --red:#ef4444; --cyan:#22d3ee; --orange:#f97316; }
+  :root { --bg:#05070f; --card:#121a2e; --card2:#16213d; --line:#233253; --txt:#eef2fb; --mut:#94a3b8; --green:#22c55e; --red:#f87171; --cyan:#22d3ee; --orange:#f97316; }
   body { margin:0; padding-bottom:96px; background:radial-gradient(900px 400px at 85% -10%,rgba(34,211,238,.22),transparent 60%),radial-gradient(700px 350px at -10% 0,rgba(249,115,22,.14),transparent 55%),var(--bg); color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Outfit,system-ui,sans-serif; -webkit-text-size-adjust:100%; }
   .wrap { max-width:1060px; margin:0 auto; padding:18px 14px 44px; }
   header { padding:22px 2px 8px; }
@@ -84,8 +88,8 @@
   h2 { font-size:22px; margin:26px 2px 4px; letter-spacing:-.01em; }
   .secsub, .box-note { color:var(--mut); font-size:14px; margin:0 2px 14px; line-height:1.5; }
   .kpis { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0 4px; }
-  #indicators-body.is-loading { min-height:553px; }
-  .tile { background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:20px; padding:16px; min-height:118px; position:relative; }
+  #indicators-body.is-loading { min-height:719px; }
+  .tile { background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:20px; padding:16px; min-height:150px; position:relative; }
   .tile[data-symbol="GOLD"], .tile[data-symbol="WTI"], .tile[data-symbol="US10Y"], .tile[data-symbol="VIX"] { cursor:pointer; }
   .tile[data-symbol="GOLD"]:hover, .tile[data-symbol="WTI"]:hover, .tile[data-symbol="US10Y"]:hover, .tile[data-symbol="VIX"]:hover { border-color:#3b82f6; }
   /* Gold YTD weekly candle modal (30 Oct 2026): iPhone-first, one
@@ -165,7 +169,7 @@
      TSLA chip, IBIT row, captions, footer). On the Desk it docks in the
      empty top-right corner of the page header instead of floating over
      the cards, so it never covers content. */
-  @media (max-width:760px), (orientation:landscape) and (max-height:500px){
+  @media (max-width:900px), (orientation:landscape) and (max-height:500px){
     .ps-theme-pill { position:absolute !important; top:calc(40px + env(safe-area-inset-top, 0px)) !important; right:calc(16px + env(safe-area-inset-right, 0px)) !important; left:auto !important; bottom:auto !important; }
   }
   .tile .k { font-size:11px; letter-spacing:.14em; color:var(--mut); font-weight:800; text-transform:uppercase; }
@@ -189,8 +193,8 @@
   .btn { height:48px; padding:0 16px; border-radius:999px; border:1px solid var(--line); background:#0b1226; color:var(--txt); font-size:14px; font-weight:700; cursor:pointer; }
   .btn.active { background:var(--cyan); color:#05070f; border-color:var(--cyan); }
   .cards { display:grid; gap:12px; }
-  #screener-body.is-loading { min-height:2582px; }
-  .card { background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:22px; padding:16px; position:relative; cursor:pointer; }
+  #screener-body.is-loading { min-height:2740px; }
+  .card { background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:22px; padding:16px; min-height:157px; position:relative; cursor:pointer; }
   .card:hover { border-color:#3b82f6; }
   .card:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
   .card.loser { border-color:rgba(239,68,68,.45); }
@@ -281,10 +285,10 @@
     .wrap { padding:26px 22px 56px; } h1 { font-size:42px; }
     .kpis { grid-template-columns:repeat(4,1fr); }
     .cards { grid-template-columns:1fr 1fr; } .tile .v { font-size:30px; } .btc-pill-row .hdr-tick { font-size:30px; }
-    #indicators-body.is-loading { min-height:284px; }
-    #screener-body.is-loading { min-height:1312px; }
+    #indicators-body.is-loading { min-height:360px; }
+    #screener-body.is-loading { min-height:1388px; }
   }
-  @media (min-width:1000px) { .cards { grid-template-columns:1fr 1fr 1fr; } #indicators-body.is-loading { min-height:270px; } #screener-body.is-loading { min-height:990px; } }
+  @media (min-width:1000px) { .cards { grid-template-columns:1fr 1fr 1fr; } #indicators-body.is-loading { min-height:346px; } #screener-body.is-loading { min-height:1050px; } }
   /* Collapsible explanatory text (30 Oct 2026): default closed behind a
      "+" pill styled like .ind-info-btn; native <details>, no JS. */
   details.more { margin:0 2px 12px; }
@@ -312,15 +316,31 @@
     #ind-enh{position:sticky;bottom:-10px;background:#101a2e;padding:8px 0;z-index:4}
     html[data-theme="light"] #ind-enh{background:#fff}
   }
+  .skel{pointer-events:none;cursor:default}
+  .skel::after{content:"";display:block;height:100%;border-radius:12px;background:linear-gradient(100deg,rgba(148,163,184,.10) 40%,rgba(148,163,184,.22) 50%,rgba(148,163,184,.10) 60%);background-size:200% 100%;animation:skel 1.4s ease-in-out infinite}
+  @keyframes skel{from{background-position:120% 0}to{background-position:-80% 0}}
+  @media (prefers-reduced-motion:reduce){.skel::after{animation:none}}
+  @media (min-width:430px) and (max-width:699px){#indicators-body.is-loading{min-height:691px}#screener-body.is-loading{min-height:2704px}}
+  @media (min-width:560px) and (max-width:699px){#indicators-body.is-loading{min-height:663px}}
+  @media (min-width:600px) and (max-width:699px){#indicators-body.is-loading{min-height:649px}}
+  @media (min-width:834px) and (max-width:999px){#indicators-body.is-loading{min-height:346px}#screener-body.is-loading{min-height:1352px}}
+  @media (max-width:479px){.pills{min-height:82px}}
+  @media (max-width:699px){.status-line{min-height:40px}.cmp-stats{min-height:116px}}
+  @media (max-width:499px){.cmp-note{min-height:38px}}
+  .kpis .skel{min-height:164px}
+  @media (min-width:700px){.kpis .skel{min-height:167px}}
+  @media (min-width:834px){.kpis .skel{min-height:167px}}
+  .cmp-board{min-height:94px}
+  #cmp-tip[hidden]{display:block!important;visibility:hidden;min-height:72px}
 </style>
-<link rel="stylesheet" href="light.css?v=lm12">
+<link rel="stylesheet" href="light.css?v=lm13">
 <script src="assets/js/ps-err.js?v=err1"></script>
 <script src="chart-theme.js?v=ct1"></script>
 <script src="assets/js/ps-ev.js?v=ev1" defer></script>
 <script src="assets/js/ps-prefetch.js?v=pf1" defer></script>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <header>
     <a class="brand-row" href="index.html"><picture><source type="image/webp" srcset="assets/img/owl-220.webp"><img src="assets/img/owl-220.png" alt="Paperstreet BTC"></picture><span class="brand-name">Paperstreet <span class="brand-btc">BTC</span></span></a>
     <h1>The Desk.</h1>
@@ -331,7 +351,7 @@
   <section aria-label="Market Indicators">
   <h2>Market Indicators</h2>
   <details class="more"><summary><span class="more-btn" aria-hidden="true"></span>About the indicators</summary><p class="box-note">WTI $/barrel · Gold (COMEX futures) $/troy oz · 10-Year % (day change in percentage points) · VIX points · DIA USD (SPDR Dow Jones Industrial Average ETF) · QQQ USD · CAD/USD (USD per CAD) · DXY points. Tap a tile for its YTD weekly candle chart.</p></details>
-  <div class="kpis is-loading" id="indicators-body"><p>Loading…</p></div>
+  <div class="kpis is-loading" id="indicators-body" aria-busy="true"><div class="tile skel" aria-hidden="true"></div><div class="tile skel" aria-hidden="true"></div><div class="tile skel" aria-hidden="true"></div><div class="tile skel" aria-hidden="true"></div><div class="tile skel" aria-hidden="true"></div><div class="tile skel" aria-hidden="true"></div><div class="tile skel" aria-hidden="true"></div><div class="tile skel" aria-hidden="true"></div></div>
   <p class="status-line" id="indicators-status">Loading status…</p>
   </section>
 
@@ -350,7 +370,7 @@
     <button class="btn" data-sort="dayChangePct">Day ↕</button>
     <button class="btn" data-sort="ytdPct">YTD ↕</button>
   </div>
-  <div class="cards is-loading" id="screener-body"><p>Loading…</p></div>
+  <div class="cards is-loading" id="screener-body" aria-busy="true"><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div></div>
   <p class="count" id="screener-count"></p>
   <p class="status-line" id="stocks-status">Loading status…</p>
   </section>
@@ -414,9 +434,9 @@
   </section>
 
   <p class="disclaimer">Not financial advice. Not an offer to buy or sell any security. Gold here is COMEX futures (GC=F), not spot; WTI is the NYMEX front-month futures quote; VIX is the Cboe index level in points, not a traded price. <a href="index.html">Back to the main page</a>.</p>
-</div>
-<div class="ind-modal" id="ind-modal" aria-hidden="true" role="dialog" aria-label="Indicator weekly candle chart">
-  <div class="ind-dialog">
+</main>
+<div class="ind-modal" id="ind-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="ind-title">
+  <div class="ind-dialog" tabindex="-1">
     <div class="ind-head"><h3 id="ind-title">Gold — YTD weekly candles</h3><span><span id="ind-liveprice"></span></span><span style="display:flex;gap:8px;"><button type="button" class="ind-info-btn" id="ind-info-top" aria-label="About this chart">+</button><button type="button" class="btn" id="ind-close" aria-label="Close indicator chart">✕</button></span></div>
     <p class="ind-sub" id="ind-sub" hidden></p>
     <div id="ind-info-pill" role="note" tabindex="0"><button type="button" id="ind-info-x" aria-label="Dismiss">✕</button><span id="ind-info-text"></span></div>
@@ -442,14 +462,14 @@
     <button type="button" class="btn" id="ind-retry">Retry</button>
   </div>
 </div>
-<script src="assets/js/screener.js?v=scr23"></script>
+<script src="assets/js/screener.js?v=scr24"></script>
 <!-- Desk lazy-load (19 Dec 2026): tiny stub; the pill-chart engine
-     (assets/js/screener-indicator-chart.js?v=deskta27) loads on first pill tap,
+     (assets/js/screener-indicator-chart.js?v=deskta28) loads on first pill tap,
      hover/focus/touch intent, or at idle — not on every Desk visit. -->
-<script src="assets/js/desk-lazy-loader.js?v=dl13"></script>
+<script src="assets/js/desk-lazy-loader.js?v=dl14"></script>
 <script src="assets/js/ps-chart-math.js?v=cm1"></script><script src="assets/js/screener-chart.js?v=cmp23"></script>
 <script src="assets/js/et.js?v=et3"></script>
-<script src="assets/js/btcchart.js?v=wr53"></script>
+<script src="assets/js/btcchart.js?v=wr54"></script>
 <script src="assets/js/theme-pill.js?v=lm6" defer></script>
 <a class="clock-float" href="clock/index.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.4 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Live BTC Chart</a>
 <script>/* Keep screen on (Screen Wake Lock API), 15 Nov 2026. Desk page.
