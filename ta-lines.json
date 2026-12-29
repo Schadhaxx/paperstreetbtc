@@ -1,35 +1,22 @@
 {
  "v": 1,
  "kind": "ta-lines",
- "asOf": "2026-12-29T21:22:54Z",
+ "asOf": "2026-12-29T22:22:55Z",
  "timeframes": {
   "1h": {
-   "asOf": "2026-12-29T21:00:00Z",
-   "lastClose": 47962.5,
-   "atr": 328.12,
+   "asOf": "2026-12-29T22:00:00Z",
+   "lastClose": 48203.2,
+   "atr": 322.21,
    "levels": [
     {
      "price": 48155.36,
      "kind": "resistance",
-     "score": 5.969,
-     "rawScore": 6.476,
-     "distAtr": 0.59,
+     "score": 6.338,
+     "rawScore": 6.47,
+     "distAtr": 0.15,
      "touches": 9,
      "lastTouch": "2026-12-28T16:00:00Z",
-     "ageCandles": 29,
-     "broken": true,
-     "held": false,
-     "extreme": false
-    },
-    {
-     "price": 47368.1,
-     "kind": "support",
-     "score": 5.447,
-     "rawScore": 7.002,
-     "distAtr": 1.81,
-     "touches": 15,
-     "lastTouch": "2026-12-23T20:00:00Z",
-     "ageCandles": 145,
+     "ageCandles": 30,
      "broken": true,
      "held": false,
      "extreme": false
@@ -37,12 +24,25 @@
     {
      "price": 48716.97,
      "kind": "resistance",
-     "score": 4.463,
-     "rawScore": 6.138,
-     "distAtr": 2.3,
+     "score": 4.916,
+     "rawScore": 6.132,
+     "distAtr": 1.59,
      "touches": 7,
      "lastTouch": "2026-12-29T14:00:00Z",
-     "ageCandles": 7,
+     "ageCandles": 8,
+     "broken": true,
+     "held": false,
+     "extreme": false
+    },
+    {
+     "price": 47368.1,
+     "kind": "support",
+     "score": 4.887,
+     "rawScore": 7.0,
+     "distAtr": 2.59,
+     "touches": 15,
+     "lastTouch": "2026-12-23T20:00:00Z",
+     "ageCandles": 146,
      "broken": true,
      "held": false,
      "extreme": false
@@ -57,10 +57,10 @@
       "price": 46635.03
      },
      "touches": 7,
-     "score": 6.929,
-     "rawScore": 6.954,
-     "distAtr": 0.03,
-     "priceNow": 47953.93,
+     "score": 6.264,
+     "rawScore": 6.949,
+     "distAtr": 0.75,
+     "priceNow": 47962.03,
      "broken": false,
      "held": false
     },
@@ -72,10 +72,10 @@
       "price": 48915.7
      },
      "touches": 7,
-     "score": 6.151,
-     "rawScore": 7.004,
-     "distAtr": 0.94,
-     "priceNow": 47655.18,
+     "score": 5.617,
+     "rawScore": 7.165,
+     "distAtr": 1.76,
+     "priceNow": 47637.43,
      "broken": false,
      "held": false
     }
@@ -165,15 +165,15 @@
   },
   "1d": {
    "asOf": "2026-12-29T00:00:00Z",
-   "lastClose": 47957.43,
+   "lastClose": 48175.72,
    "atr": 2526.22,
    "levels": [
     {
      "price": 50907.87,
      "kind": "resistance",
-     "score": 4.229,
+     "score": 4.28,
      "rawScore": 4.973,
-     "distAtr": 1.17,
+     "distAtr": 1.08,
      "touches": 2,
      "lastTouch": "2026-12-25T00:00:00Z",
      "ageCandles": 4,
@@ -184,9 +184,9 @@
     {
      "price": 62185.22,
      "kind": "resistance",
-     "score": 2.969,
+     "score": 3.005,
      "rawScore": 6.482,
-     "distAtr": 5.63,
+     "distAtr": 5.55,
      "touches": 9,
      "lastTouch": "2026-12-01T00:00:00Z",
      "ageCandles": 28,
@@ -197,9 +197,9 @@
     {
      "price": 65223.78,
      "kind": "resistance",
-     "score": 2.708,
+     "score": 2.741,
      "rawScore": 6.986,
-     "distAtr": 6.83,
+     "distAtr": 6.75,
      "touches": 12,
      "lastTouch": "2026-11-23T00:00:00Z",
      "ageCandles": 36,
@@ -210,9 +210,9 @@
     {
      "price": 40787.96,
      "kind": "support",
-     "score": 2.596,
+     "score": 2.565,
      "rawScore": 3.847,
-     "distAtr": 2.84,
+     "distAtr": 2.92,
      "touches": 1,
      "lastTouch": "2026-12-05T00:00:00Z",
      "ageCandles": 24,
@@ -230,9 +230,9 @@
       "price": 61437.66
      },
      "touches": 6,
-     "score": 6.53,
+     "score": 6.609,
      "rawScore": 6.873,
-     "distAtr": 0.37,
+     "distAtr": 0.28,
      "priceNow": 48888.61,
      "broken": false,
      "held": false
@@ -245,9 +245,9 @@
       "price": 65618.51
      },
      "touches": 8,
-     "score": 5.692,
+     "score": 5.624,
      "rawScore": 6.721,
-     "distAtr": 1.2,
+     "distAtr": 1.28,
      "priceNow": 44929.71,
      "broken": false,
      "held": false
