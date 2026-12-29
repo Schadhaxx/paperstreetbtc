@@ -325,7 +325,7 @@
  },
  "META": {
   "lastClose": 722.07,
-  "atr": 52.69,
+  "atr": 52.7,
   "weeks": 270,
   "levels": [
    {
@@ -1123,7 +1123,7 @@
   "asOf": "2026-12-29"
  },
  "GOLD": {
-  "lastClose": 3553.5,
+  "lastClose": 3553.1,
   "atr": 214.63,
   "weeks": 270,
   "levels": [
@@ -1210,10 +1210,10 @@
   ],
   "symbol": "GOLD",
   "name": "Gold",
-  "asOf": "29 Dec 2026, 4:16 PM ET"
+  "asOf": "29 Dec 2026, 4:20 PM ET"
  },
  "WTI": {
-  "lastClose": 78.75,
+  "lastClose": 78.73,
   "atr": 8.87,
   "weeks": 270,
   "levels": [
@@ -1296,7 +1296,7 @@
   ],
   "symbol": "WTI",
   "name": "WTI Crude",
-  "asOf": "29 Dec 2026, 4:16 PM ET"
+  "asOf": "29 Dec 2026, 4:20 PM ET"
  },
  "US10Y": {
   "lastClose": 5.064,
@@ -1387,7 +1387,7 @@
   "asOf": "29 Dec 2026, 4:16 PM ET"
  },
  "VIX": {
-  "lastClose": 15.5,
+  "lastClose": 15.52,
   "atr": 6.66,
   "weeks": 270,
   "levels": [
@@ -1444,47 +1444,44 @@
     "endPrice": 12.77
    },
    {
-    "type": "resistance",
-    "slope": -0.05,
+    "type": "support",
+    "slope": 0.01,
     "anchor": [
-     71,
-     30.81
+     85,
+     12.73
     ],
     "anchor2": [
-     222,
-     23.1
+     244,
+     14.96
     ],
-    "touches": 22,
+    "touches": 19,
     "touchIdx": [
-     4,
-     12,
-     16,
-     26,
-     32,
-     47,
-     58,
-     71,
-     103,
-     148,
-     156,
-     163,
-     169,
-     190,
-     195,
-     200,
-     206,
-     211,
-     222,
-     240,
-     247,
-     254
+     85,
+     90,
+     97,
+     110,
+     124,
+     133,
+     141,
+     146,
+     151,
+     161,
+     168,
+     177,
+     199,
+     208,
+     216,
+     239,
+     244,
+     252,
+     264
     ],
-    "endPrice": 20.7
+    "endPrice": 15.31
    }
   ],
   "symbol": "VIX",
   "name": "VIX",
-  "asOf": "29 Dec 2026, 4:16 PM ET"
+  "asOf": "29 Dec 2026, 4:20 PM ET"
  },
  "DIA": {
   "lastClose": 503.8,
@@ -1670,7 +1667,7 @@
   "asOf": "29 Dec 2026, 4:16 PM ET"
  },
  "CADUSD": {
-  "lastClose": 0.694,
+  "lastClose": 0.6939,
   "atr": 0.0072,
   "weeks": 270,
   "levels": [
@@ -1763,10 +1760,10 @@
   ],
   "symbol": "CADUSD",
   "name": "CAD/USD",
-  "asOf": "29 Dec 2026, 4:16 PM ET"
+  "asOf": "29 Dec 2026, 4:20 PM ET"
  },
  "DXY": {
-  "lastClose": 106.78,
+  "lastClose": 106.77,
   "atr": 1.08,
   "weeks": 270,
   "levels": [
@@ -1849,6 +1846,6 @@
   ],
   "symbol": "DXY",
   "name": "US Dollar Index",
-  "asOf": "29 Dec 2026, 4:16 PM ET"
+  "asOf": "29 Dec 2026, 4:20 PM ET"
  }
 }
