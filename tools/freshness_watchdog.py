@@ -27,12 +27,9 @@ DESK_ROLLING_WEEKDAYS (3) ET weekdays -- still stale after two
 final-window heals = stop and alert. Malformed state entries are
 ignored, never fatal. Dispatch history lives in the --state file (the
 ONLY file this tool writes; the workflow's scope guard refuses any
-other change). The default, assets/data/freshness-watchdog-state.json,
-matches the workflow currently on main, so this tool is safe to merge
-before the workflow patch in proposals/jan-workflows-dec28/ is applied;
-that patch passes --state data-branch/freshness-watchdog-state.json
-explicitly, moving state commits to the data branch (no Pages build,
-no push freeze) and seeding it from the assets/data copy. A
+other change). The default is assets/data/freshness-watchdog-state.json; the workflow
+passes --state data-branch/freshness-watchdog-state.json explicitly,
+moving state commits to the data branch (no Pages build, no push freeze). A
 "kill_switch": true in that file disables dispatching (report only).
 
 Stale rules (deliberately holiday-tolerant; a false dispatch is capped

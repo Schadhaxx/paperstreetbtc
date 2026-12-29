@@ -66,8 +66,6 @@ chk('clock bc reserve stacked', 'min-height:304px' in clock_css)
 chk('clock bc reserve tablet', 'clamp(360px,100dvh - 420px,560px) + 84px' in clock_css)
 chk('clock focus reserve', '.focus{min-height:512px' in clock
     and '.focus{min-height:479px}' in clock)
-# Phone focus reserve must not be overridden by a later duplicate
-# min-height in the same rule (230px won, pane rotation shrank the card).
 focus_rule = clock[clock.index('.focus{min-height:'):clock.index('}', clock.index('.focus{min-height:'))]
 chk('clock focus no duplicate min-height', focus_rule.count('min-height:') == 1)
 chk('clock focus phone reserves',
@@ -115,7 +113,7 @@ chk('css pin-bump enforced', "'*.js', '*.css'" in pins)
 for pin in ('screener.js?v=scr25', 'desk-lazy-loader.js?v=dl14',
             'light.css?v=lm13'):
     chk('desk pin ' + pin, pin in desk)
-chk('clock pins', 'clock-v4.css?v=v4lf4' in clock and 'light.css?v=lm13' in clock
+chk('clock pins', 'clock-v4.css?v=v4lf5' in clock and 'light.css?v=lm13' in clock
     and 'btcchart.js?v=wr54' in clock)
 chk('panel ta pins', 'btcchart-ta.js?v=ta38' in panel and 'btcchart-ta.css?v=ta25' in panel)
 chk('loader pin', 'btcchart-panel.js?v=wr54' in read('assets/js/btcchart.js'))

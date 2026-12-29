@@ -87,10 +87,6 @@ class BookStatsReconcile(unittest.TestCase):
 
 
 class NewToolsExecutable(unittest.TestCase):
-    # Dwight review, PR #149: new tools carry a shebang, so they must
-    # carry the exec bit too. Pepper's snapshot push cannot carry file
-    # modes; see proposals/jan-workflows-dec28/README.md for the
-    # git update-index --chmod=+x line Chief applies with the patch.
     def test_new_tools_are_executable(self):
         for rel in ("tools/book_stats_reconcile.py",
                     "tools/playwright_smoke_gate.py"):
