@@ -3,22 +3,22 @@
   "indicators": [
     {
       "baseClose": null,
-      "dayChange": -0.8,
-      "dayChangePct": -0.99,
+      "dayChange": -1.04,
+      "dayChangePct": -1.29,
       "name": "WTI Crude Oil",
       "prevClose": 80.93,
-      "price": 80.13,
+      "price": 79.89,
       "symbol": "WTI",
       "unit": "usd-barrel",
       "ytdPct": null
     },
     {
       "baseClose": null,
-      "dayChange": -29.8,
-      "dayChangePct": -0.82,
+      "dayChange": -43.6,
+      "dayChangePct": -1.2,
       "name": "Gold (COMEX futures)",
       "prevClose": 3646.7,
-      "price": 3616.9,
+      "price": 3603.1,
       "symbol": "GOLD",
       "unit": "usd-oz",
       "ytdPct": null
@@ -271,5 +271,5 @@
     }
   ],
   "sources": "28 Dec 2026 closes (latest completed session; prev close 24 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes are the tile-YTD bases rolled by the nightly pack step (the prior year-end close, or the listing close for a symbol listed after it). Regenerated 28 Dec 2026 by the recap job (was 28 Dec 2026 closes).",
-  "version": 45
+  "version": 46
 }
