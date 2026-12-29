@@ -664,6 +664,14 @@
       }));
       var count = document.getElementById('screener-count');
       if (count) count.textContent = list.length + ' of ' + rows.length + ' shown';
+      var empty = document.getElementById('screener-empty');
+      if (empty) {
+        var q = state.q.trim();
+        empty.hidden = list.length > 0 || !rows.length;
+        empty.textContent = empty.hidden ? ''
+          : (q ? 'No matches for \u201c' + q + '\u201d. Try another symbol or name.'
+               : 'No stocks match the current filter.');
+      }
       body.classList.remove('is-loading'); body.removeAttribute('aria-busy');
     }
     var itbody = document.getElementById('indicators-body');

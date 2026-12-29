@@ -80,6 +80,7 @@
       '.ps-share-chip:focus-visible,.ps-share-btn:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}' +
       '.ps-share-row{display:flex;justify-content:flex-end;margin:0 0 6px}' +
       '#ind-share-host{margin-left:auto}' +
+      '.ps-share-title{font:700 13px Inter,system-ui,sans-serif;margin:0 0 8px}' +
       '.ps-share-sheet{margin-top:10px;border:1px dashed #22d3ee;border-radius:12px;padding:11px;text-align:left}' +
       '.ps-share-sheet img{width:auto;max-width:100%;height:auto;max-height:min(34vh,300px);display:block;margin:0 auto;border-radius:8px}' +
       '.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}' +
@@ -176,6 +177,7 @@
     });
   }
   function val(v) { return typeof v === 'function' ? v() : v; }
+  var sheetSeq = 0;
   function attach(opts) {
     injectCss();
     var chip = document.createElement('button');
@@ -183,12 +185,20 @@
     chip.className = 'ps-share-chip';
     chip.textContent = '\u2197 Share';
     chip.setAttribute('aria-label', opts.label || 'Share this chart');
+    chip.setAttribute('aria-haspopup', 'dialog');
     chip.setAttribute('aria-expanded', 'false');
     if (opts.chipParent) opts.chipParent.appendChild(chip);
     var sheet = document.createElement('div');
     sheet.className = 'ps-share-sheet';
     sheet.hidden = true;
+    sheetSeq += 1;
+    sheet.id = 'ps-share-sheet-' + sheetSeq;
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'false');
+    sheet.setAttribute('aria-labelledby', sheet.id + '-title');
+    chip.setAttribute('aria-controls', sheet.id);
     sheet.innerHTML =
+      '<div class="ps-share-title" id="' + sheet.id + '-title"></div>' +
       '<img alt="Preview of the chart image to share">' +
       '<div class="ps-share-btns">' +
       '<button type="button" class="ps-share-btn primary" data-act="copy">Copy image (PNG)</button>' +
@@ -202,6 +212,7 @@
     } else if (opts.chipParent) {
       opts.chipParent.parentNode.insertBefore(sheet, opts.chipParent.nextSibling);
     }
+    sheet.querySelector('.ps-share-title').textContent = opts.label || 'Share this chart';
     var img = sheet.querySelector('img');
     var status = sheet.querySelector('.ps-share-status');
     var linkEl = sheet.querySelector('.ps-share-link');
@@ -231,10 +242,19 @@
       if (open) {
         say('');
         try { refresh(); } catch (e) { say('Could not build the image.'); }
+        var first = sheet.querySelector('[data-act="copy"]');
+        if (first) { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
         var reveal = function () { if (!sheet.hidden) sheet.scrollIntoView({ block: 'end', inline: 'nearest' }); };
         if (img.complete) reveal();
         else img.addEventListener('load', reveal, { once: true });
       }
+    });
+    sheet.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || sheet.hidden) return;
+      e.preventDefault(); e.stopPropagation();
+      sheet.hidden = true;
+      chip.setAttribute('aria-expanded', 'false');
+      chip.focus();
     });
     sheet.addEventListener('click', function (e) {
       var btn = e.target.closest && e.target.closest('[data-act]');

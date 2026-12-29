@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Second-origin fallback (20 Dec 2026): Desk prices.json + shipped packs.
 
-screener.js (scr24): prices.json primary is the raw.githubusercontent
+screener.js (scr25): prices.json primary is the raw.githubusercontent
 data branch; on any failure (network/HTTP/bad shape) the same file is
 fetched from api.github.com contents (raw media type) — same data
 branch, different origin. Both down -> null exactly as before (Worker
@@ -20,7 +20,7 @@ def chk(name, ok, extra=''):
 def src(p): return open(os.path.join(R, p)).read()
 
 scr = src('assets/js/screener.js'); page = src('screener.html')
-chk('pin scr24', 'assets/js/screener.js?v=scr24' in page)
+chk('pin scr25', 'assets/js/screener.js?v=scr25' in page)
 chk('mirror constants', 'api.github.com/repos/Schadhaxx/paperstreetbtc/contents/prices.json?ref=data' in scr
     and "PACK_MIRROR_BASE = 'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/main/'" in scr)
 
