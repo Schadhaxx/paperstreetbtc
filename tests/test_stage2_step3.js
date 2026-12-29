@@ -56,7 +56,7 @@ chk('drawDailyNative layout carries kind daily', /lineGeom=\{kind:'daily',pad/.t
    (or null) to drawDailyNative on 5Y/10Y line views with no comparison. */
 chk('drawDaily draws natively, lineFail() on failure, floor + MA passed through',
   /var nativeOK=drawDailyNative\(d,\{sx:sx,S:S,G:G,M:M,s0:s0,g0:g0,m0:m0,hasLive:hasLive,log:effLog,floor:\(FLOOR_ON&&\/\^\(5Y\|10Y\)\$\/\.test\(rng\)&&!sx\)\?FLOOR:null,ma:\(MA200_ON&&\/\^\(5Y\|10Y\)\$\/\.test\(rng\)&&!sx\)\?MA200:null\}\);lineDrawn=nativeOK;\n  if\(nativeOK\)lineRetry=false;else lineFail\(\);/.test(panel));
-chk('drawDaily has no Chart.js guard', /function drawDaily\(\)\{if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}clearCandState\(\);/.test(panel));
+chk('drawDaily has no Chart.js guard', /function drawDaily\(\)\{ensureCompare\(\);if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}clearCandState\(\);/.test(panel));
 chk('draw-failure isolation records __BTC_DRAWERR for the daily line', /window\.__BTC_DRAWERR=\{where:'drawDailyNative'/.test(panel));
 
 /* Comparison rebasing + log scale.

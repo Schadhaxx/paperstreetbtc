@@ -90,7 +90,7 @@ chk('loader: 30s staleness ticker greys the pill dot, head-only panel refresh', 
 chk('panel: P.head refreshes the header without redrawing', /P\.head=function\(\)\{if\(dlg&&!dlg\.hidden\)head\(\);\};/.test(panel));
 
 /* --- SHOULD 3: first open does not wait on DATA; retry --- */
-chk('panel: drawDaily shows a retry when DATA failed, loading state while pending', /function drawDaily\(\)\{if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}/.test(panel));
+chk('panel: drawDaily shows a retry when DATA failed, loading state while pending', /function drawDaily\(\)\{ensureCompare\(\);if\(!DATA\)\{if\(dataFailed\)showDataError\(\);else \$\('bcRr'\)\.textContent='Loading chart data…';return;\}/.test(panel));
 chk('panel: retry button re-runs getData and redraws', /id="bcRetry"/.test(panel) && /b\.onclick=function\(\)\{dataFailed=false;/.test(panel));
 chk('panel: getData failure sets dataFailed only when DATA is still missing', /dataP\.catch\(function\(\)\{dataP=null;if\(!DATA\)dataFailed=true;\}\)/.test(panel));
 

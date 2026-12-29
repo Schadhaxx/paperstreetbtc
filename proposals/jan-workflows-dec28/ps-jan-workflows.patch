@@ -1,0 +1,404 @@
+diff --git a/.github/workflows/freshness-watchdog.yml b/.github/workflows/freshness-watchdog.yml
+index 68f41eb..4e2a5b4 100644
+--- a/.github/workflows/freshness-watchdog.yml
++++ b/.github/workflows/freshness-watchdog.yml
+@@ -1,18 +1,14 @@
+ name: freshness-watchdog
+-# Outside freshness check: stale dataset -> capped re-dispatch of the
+-# owning workflow -> red run ONLY if the self-heal fails/exhausts.
+-# Tool + rules: tools/freshness_watchdog.py,
+-# proposals/freshness-watchdog-dec19/README.md.
+ on:
+   schedule:
+-    - cron: '7,37 13-22 * * 1-5'  # weekday market/evening ET (EST+EDT)
+-    - cron: '22 17,18 * * 1-5'    # 1:22 PM ET early-close desk final window (1:15-1:30 PM ET), as desk-intraday.yml
+-    - cron: '7 14 * * 0,6'        # weekend late morning ET
+-    - cron: '7 4 * * *'           # nightly catch (after ta-lines-refresh 02:45 UTC)
++    - cron: '7,37 13-22 * * 1-5'
++    - cron: '22 17,18 * * 1-5'
++    - cron: '7 14 * * 0,6'
++    - cron: '7 4 * * *'
+   workflow_dispatch:
+ permissions:
+-  actions: write   # re-dispatch owning workflows (the self-heal)
+-  contents: read   # state push uses the DATA_DEPLOY_KEY checkout, not GITHUB_TOKEN
++  actions: write
++  contents: read
+ concurrency:
+   group: freshness-watchdog
+   cancel-in-progress: false
+@@ -21,44 +17,52 @@ jobs:
+     runs-on: ubuntu-latest
+     timeout-minutes: 5
+     steps:
+-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2, pinned
++      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+         with:
+           ref: main
+           fetch-depth: 1
+-          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}   # push state to protected main (as prices.yml)
+-          persist-credentials: true
+-      - name: Checkout data branch (health.json only)
+-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2, pinned
++          persist-credentials: false
++      - name: Checkout data branch
++        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+         with:
+           ref: data
+           path: data-branch
+           fetch-depth: 1
++          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
++          persist-credentials: true
+       - name: Freshness check + capped self-heal
+         id: check
+         env:
+           GH_TOKEN: ${{ github.token }}
+         run: |
++          if [ ! -f data-branch/freshness-watchdog-state.json ] && [ -f assets/data/freshness-watchdog-state.json ]; then
++            cp assets/data/freshness-watchdog-state.json data-branch/freshness-watchdog-state.json
++          fi
+           set +e
+           python3 tools/freshness_watchdog.py --execute \
+-            --health data-branch/health.json
++            --health data-branch/health.json \
++            --state data-branch/freshness-watchdog-state.json
+           echo "code=$?" >> "$GITHUB_OUTPUT"
+-      - name: Commit state file only (scope guard, always)
++      - name: Commit state file to data branch only
+         if: always()
+         run: |
+-          rm -rf data-branch
+-          changed=$(git status --porcelain | awk '{print $2}')
++          changed=$(git -C data-branch status --porcelain | awk '{print $2}')
+           for f in $changed; do
+-            if [ "$f" != "assets/data/freshness-watchdog-state.json" ]; then
++            if [ "$f" != "freshness-watchdog-state.json" ]; then
+               echo "::error::scope guard: unexpected change $f"; exit 1
+             fi
+           done
++          main_changed=$(git status --porcelain -- ':!data-branch')
++          if [ -n "$main_changed" ]; then
++            echo "::error::scope guard: main checkout changed: $main_changed"; exit 1
++          fi
+           if [ -z "$changed" ]; then echo "state unchanged"; exit 0; fi
+-          git config user.name "freshness-watchdog"
+-          git config user.email "actions@github.com"
+-          git add assets/data/freshness-watchdog-state.json
+-          git commit -m "freshness-watchdog: dispatch state"
++          git -C data-branch config user.name "freshness-watchdog"
++          git -C data-branch config user.email "actions@github.com"
++          git -C data-branch add freshness-watchdog-state.json
++          git -C data-branch commit -m "freshness-watchdog: dispatch state"
+           for i in 1 2 3; do
+-            git pull --rebase origin main && git push origin HEAD:main && exit 0
++            git -C data-branch pull --rebase origin data && git -C data-branch push origin HEAD:data && exit 0
+             sleep 5
+           done
+           echo "::error::state push failed after retries"; exit 1
+diff --git a/.github/workflows/nightly-book-stats.yml b/.github/workflows/nightly-book-stats.yml
+new file mode 100644
+index 0000000..e382513
+--- /dev/null
++++ b/.github/workflows/nightly-book-stats.yml
+@@ -0,0 +1,29 @@
++name: nightly-book-stats
++on:
++  schedule:
++    - cron: '30 7 * * *'
++  workflow_dispatch:
++permissions:
++  contents: read
++jobs:
++  reconcile:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
++        with:
++          ref: main
++          persist-credentials: false
++      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
++        with:
++          ref: data
++          path: data-branch
++          persist-credentials: false
++      - uses: actions/setup-node@v4
++        with:
++          node-version: '20'
++      - name: Book vs stats reconciliation
++        run: >-
++          python3 tools/book_stats_reconcile.py
++          --history data-branch/history.json
++          --stats data-branch/stats.json
+diff --git a/.github/workflows/playwright-smoke-gate.yml b/.github/workflows/playwright-smoke-gate.yml
+new file mode 100644
+index 0000000..1d11114
+--- /dev/null
++++ b/.github/workflows/playwright-smoke-gate.yml
+@@ -0,0 +1,52 @@
++name: playwright-smoke-gate
++on:
++  pull_request:
++  push:
++    branches: [main]
++    paths-ignore:
++      - 'assets/data/**'
++      - 'proposals/**'
++  workflow_dispatch:
++permissions:
++  contents: read
++concurrency:
++  group: playwright-smoke-gate-${{ github.ref }}
++  cancel-in-progress: true
++jobs:
++  smoke-gate:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
++        with:
++          persist-credentials: false
++      - uses: actions/setup-python@v5
++        with:
++          python-version: '3.12'
++          cache: pip
++      - name: Install Playwright
++        id: pw
++        run: |
++          python3 -m pip install playwright
++          echo "version=$(python3 -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
++      - name: Cache Chromium
++        id: chromium-cache
++        uses: actions/cache@v4
++        with:
++          path: ~/.cache/ms-playwright
++          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
++      - name: Install Chromium
++        if: steps.chromium-cache.outputs.cache-hit != 'true'
++        run: python3 -m playwright install --with-deps chromium
++      - name: Install Chromium system deps
++        if: steps.chromium-cache.outputs.cache-hit == 'true'
++        run: python3 -m playwright install-deps chromium
++      - name: Playwright smoke gate
++        run: python3 tools/playwright_smoke_gate.py --json-out smoke-gate.json
++      - name: Upload smoke gate report
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: playwright-smoke-gate
++          path: smoke-gate.json
++          if-no-files-found: ignore
+diff --git a/.github/workflows/post-merge-smoke.yml b/.github/workflows/post-merge-smoke.yml
+index 81be4c5..eb21628 100644
+--- a/.github/workflows/post-merge-smoke.yml
++++ b/.github/workflows/post-merge-smoke.yml
+@@ -26,16 +26,26 @@ jobs:
+       contents: read
+       issues: write
+     steps:
+-      - uses: actions/checkout@v4
++      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2, pinned
+         with:
+           persist-credentials: false
+-      - uses: actions/setup-python@v5
++      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+         with:
+           python-version: '3.12'
++      - name: Cache Playwright Chromium
++        id: pw-cache
++        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830   # v4.3.0, pinned
++        with:
++          path: ~/.cache/ms-playwright
++          key: playwright-${{ runner.os }}-1.66.1
+       - name: Install Playwright + Chromium
+         run: |
+-          python3 -m pip install playwright
+-          python3 -m playwright install --with-deps chromium
++          python3 -m pip install playwright==1.66.1
++          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
++            python3 -m playwright install-deps chromium
++          else
++            python3 -m playwright install --with-deps chromium
++          fi
+       - name: Live smoke (wait for Pages, retry propagation)
+         run: |
+           set -o pipefail
+@@ -44,7 +54,7 @@ jobs:
+             --json-out smoke.json --annotations | tee smoke.txt
+       - name: Upload smoke report
+         if: always()
+-        uses: actions/upload-artifact@v4
++        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2, pinned
+         with:
+           name: smoke-report
+           path: |
+@@ -56,6 +66,7 @@ jobs:
+         env:
+           GH_TOKEN: ${{ github.token }}
+         run: |
++          [ -f smoke.txt ] || echo "smoke.txt missing: the run failed before the live smoke step (see the run log)." > smoke.txt
+           gh issue create --repo "${{ github.repository }}" \
+             --title "SMOKE FAIL after ${{ github.sha }}" \
+             --body-file smoke.txt
+diff --git a/.github/workflows/prices.yml b/.github/workflows/prices.yml
+index f809e11..543bd90 100644
+--- a/.github/workflows/prices.yml
++++ b/.github/workflows/prices.yml
+@@ -2,7 +2,7 @@ name: prices
+ on:
+   schedule:
+     - cron: '*/5 * * * 1-5'   # Mon-Fri UTC
+-    - cron: '*/5 0-1 * * 6'   # Sat 00:00-01:59 UTC = Fri evening ET
++    - cron: '*/5 0-2 * * 6'   # Sat 00:00-02:59 UTC = Fri evening ET (covers Fri 9:00-9:30 PM EST; gate cuts after 21:30 ET)
+     - cron: '17 15 * * 0,6'   # BP: Sat+Sun ~11:17 AM EDT / 10:17 AM EST, btc-daily 48 h stall check ONLY (read-only, never writes prices)
+   workflow_dispatch:
+     inputs:
+@@ -635,10 +635,18 @@ jobs:
+         id: finalc
+         if: success() && steps.gate.outputs.run == '1'
+         run: |
+-          curl -fsS --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/${{ github.repository }}/main/recap/months.js?t=$(date +%s)" -o /tmp/months.js || echo "" > /tmp/months.js
+-          curl -fsS --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/${{ github.repository }}/main/assets/data/btc-daily.json?t=$(date +%s)" | python3 -c "import json,sys;print(json.load(sys.stdin)['end'])" > /tmp/bd_end || echo "" > /tmp/bd_end
++          echo 0 > /tmp/main_fetch_ok
++          for wait in 0 5 15; do sleep $wait; if git -C work fetch -q --depth 1 origin main; then echo 1 > /tmp/main_fetch_ok; break; fi; echo "main fetch failed, retrying"; done
+           python3 - <<'PY' >> "$GITHUB_OUTPUT"
+-          import json, re, datetime as dt, os, urllib.request, urllib.error, zoneinfo
++          import json, re, datetime as dt, os, subprocess, zoneinfo
++          fetch_ok = open('/tmp/main_fetch_ok').read().strip() == '1'
++          def show(path):
++              if not fetch_ok: return None
++              r = subprocess.run(['git', '-C', 'work', 'show', f'FETCH_HEAD:{path}'], capture_output=True)
++              return r.stdout if r.returncode == 0 else None
++          def asof_of(path):
++              try: return (json.loads(show(path)) or {}).get('asOf') or ''
++              except Exception: return ''
+           def lastf(p):
+               try:
+                   h = json.load(open(p)); pv = set(h.get('btc_provisional') or [])
+@@ -646,22 +654,24 @@ jobs:
+                   return max(d for d in h['closes'] if d not in pv or d in tf)
+               except Exception: return ''
+           old, new = lastf(os.path.join(os.environ.get('PREV', '/tmp'), 'history.json')), lastf('work/history.json')
+-          mj = open('/tmp/months.js').read()
++          mj = (show('recap/months.js') or b'').decode('utf-8', 'replace')
+           e = re.search(r"\{slug:'%s',title:'([^']*)'" % new[:7], mj) if new else None
+           t = re.search(r'through ([A-Z][a-z]{2} \d+, \d{4})', e.group(1)) if e else None
+           thru = dt.datetime.strptime(t.group(1), '%b %d, %Y').date().isoformat() if t else ''
+           lag = bool(new) and (e is None or ('month to date' in e.group(1) and thru < new))
+-          now = dt.datetime.now(dt.timezone.utc); bd_end = open('/tmp/bd_end').read().strip()
++          now = dt.datetime.now(dt.timezone.utc)
++          try: bd_end = json.loads(show('assets/data/btc-daily.json'))['end']
++          except Exception: bd_end = ''
+           last_final_day = (now - dt.timedelta(minutes=20)).date() - dt.timedelta(days=1)   # newest UTC day that is final
+           bd_lag = bool(bd_end) and bd_end < last_final_day.isoformat()
+           # stock-daily lag: retrigger recap if any Desk daily file is
+           # behind history's newest final close (mirrors btc-daily lag).
+-          # If every fetch fails, do not set lag (avoid false retriggers).
++          # If the main fetch fails, do not set lag (avoid false retriggers).
+           def lagged(asofs, miss, newest):
+               # True when at least one file fetched and any fetched asOf
+               # is behind history's newest final close, or any fetch
+-              # missed. All-failed -> False: a raw.githubusercontent
+-              # outage must not retrigger the recap.
++              # missed. All-failed -> False: a failed main fetch
++              # must not retrigger the recap.
+               return bool(newest) and bool(asofs) and (any(a < newest for a in asofs) or bool(miss))
+           SD = ('AAPL','AMZN','BRK.B','GOOGL','IBIT','META','MSFT','MSTR','MU','NFLX','NVDA','PLTR','SPCX','SPOT','TSLA','XYZ')
+           # Indicator daily files (follow-up #4): an ind-daily file that
+@@ -683,48 +693,24 @@ jobs:
+           # tools/screener_alert.py, so a lasting Yahoo outage does not
+           # email on every retry.
+           IND = ('ind-daily-wti.json', 'ind-daily-gold.json', 'ind-daily-us10y.json', 'ind-daily-vix.json', 'ind-daily-dia.json', 'ind-daily-qqq.json', 'ind-daily-usdcad.json', 'ind-daily-dxy.json')
+-          repo = '${{ github.repository }}'
+           sd_asofs, sd_miss = [], []
+           ind_asofs, ind_miss = [], []
+-          ts = int(now.timestamp())
+           for sym in SD:
+-              url = f'https://raw.githubusercontent.com/{repo}/main/assets/data/stock-daily-{sym}.json?t={ts}'
+-              try:
+-                  req = urllib.request.Request(url, headers={'User-Agent': 'paperstreetbtc-finalc'})
+-                  with urllib.request.urlopen(req, timeout=8) as fh:
+-                      asof = (json.load(fh) or {}).get('asOf') or ''
+-                  if asof:
+-                      sd_asofs.append(asof)
+-                  else:
+-                      sd_miss.append(sym)
+-              except Exception:
+-                  sd_miss.append(sym)
++              asof = asof_of(f'assets/data/stock-daily-{sym}.json')
++              (sd_asofs if asof else sd_miss).append(asof or sym)
+           for fname in IND:
+-              url = f'https://raw.githubusercontent.com/{repo}/main/assets/data/{fname}?t={ts}'
+-              try:
+-                  req = urllib.request.Request(url, headers={'User-Agent': 'paperstreetbtc-finalc'})
+-                  with urllib.request.urlopen(req, timeout=8) as fh:
+-                      asof = (json.load(fh) or {}).get('asOf') or ''
+-                  if asof:
+-                      ind_asofs.append(asof)
+-                  else:
+-                      ind_miss.append(fname)
+-              except Exception:
+-                  ind_miss.append(fname)
++              asof = asof_of(f'assets/data/{fname}')
++              (ind_asofs if asof else ind_miss).append(asof or fname)
+           now_et = now.astimezone(zoneinfo.ZoneInfo('America/New_York'))
+           sd_lag = lagged(sd_asofs, sd_miss, new)
+           ind_lag = (now_et.hour >= 18) and lagged(ind_asofs, ind_miss, new)
+-          cmp_lag = False
+-          try:
+-              req = urllib.request.Request(f'https://raw.githubusercontent.com/{repo}/main/assets/data/cmp-daily.json?t={ts}',
+-                                           headers={'User-Agent': 'paperstreetbtc-finalc'})
+-              with urllib.request.urlopen(req, timeout=8) as fh:
+-                  cmp_asof = (json.load(fh) or {}).get('asOf') or ''
++          cmp_raw = show('assets/data/cmp-daily.json')
++          if cmp_raw is None:
++              cmp_lag = fetch_ok
++          else:
++              try: cmp_asof = (json.loads(cmp_raw) or {}).get('asOf') or ''
++              except Exception: cmp_asof = ''
+               cmp_lag = bool(new and cmp_asof < new)
+-          except urllib.error.HTTPError as e:
+-              cmp_lag = e.code == 404
+-          except Exception:
+-              cmp_lag = False
+           flag = '1' if (new and (new > old or lag)) or bd_lag or sd_lag or ind_lag or cmp_lag else '0'
+           print('final_close=' + flag)
+           import sys; print(f'newest final close: before {old or "-"}, now {new or "-"}; recap lagging: {lag}; btc-daily end {bd_end} lagging: {bd_lag}; stock-daily lagging: {sd_lag}; ind-daily lagging: {ind_lag}; final_close={flag}', file=sys.stderr)
+diff --git a/.github/workflows/ta-lines-refresh.yml b/.github/workflows/ta-lines-refresh.yml
+index 41d0dca..00b6cf5 100644
+--- a/.github/workflows/ta-lines-refresh.yml
++++ b/.github/workflows/ta-lines-refresh.yml
+@@ -29,6 +29,7 @@ on:
+   schedule:
+     - cron: '45 2 * * *'   # 02:45 UTC = 9:45 PM EST / 10:45 PM EDT: after the 8:00-9:30 PM ET freeze (live fixes 1)
+   push:
++    branches: [main]
+     paths:
+       - assets/data/btc-daily.json
+   workflow_dispatch:
+@@ -53,7 +54,11 @@ jobs:
+           fetch-depth: 0
+           ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+           persist-credentials: true
++      - name: Freeze guard (8:00-9:30 PM ET)
++        id: freeze
++        run: python3 tools/weekend_freeze_guard.py
+       - name: Regenerate ta-floor.json + ta-ma200.json from btc-daily.json
++        if: steps.freeze.outputs.ok == '1'
+         run: |
+           set -e
+           python3 tools/ta_floor.py
+@@ -62,11 +67,13 @@ jobs:
+       # fields must be present and typed. A bad fixture fails the run
+       # with no commit.
+       - name: Validate fixtures
++        if: steps.freeze.outputs.ok == '1'
+         run: |
+           set -e
+           python3 -c "import json; f=json.load(open('assets/data/ta-floor.json')); m=json.load(open('assets/data/ta-ma200.json')); assert f['v']==1 and m['v']==1; assert isinstance(f['broken'], bool); print('floor asOf', f['asOf'], 'broken', f['broken'], 'floorNow', f['floorNow']); print('ma200 asOf', m['asOf'], 'maNow', m['maNow'])"
+       - name: Commit + push if changed (rebase + retry, never force)
+         id: push
++        if: steps.freeze.outputs.ok == '1'
+         run: |
+           set -e
+           git config user.name "github-actions[bot]"

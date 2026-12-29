@@ -86,5 +86,20 @@ class BookStatsReconcile(unittest.TestCase):
                         problems)
 
 
+class NewToolsExecutable(unittest.TestCase):
+    # Dwight review, PR #149: new tools carry a shebang, so they must
+    # carry the exec bit too. Pepper's snapshot push cannot carry file
+    # modes; see proposals/jan-workflows-dec28/README.md for the
+    # git update-index --chmod=+x line Chief applies with the patch.
+    def test_new_tools_are_executable(self):
+        for rel in ("tools/book_stats_reconcile.py",
+                    "tools/playwright_smoke_gate.py"):
+            path = os.path.join(ROOT, rel)
+            with open(path) as f:
+                self.assertTrue(f.readline().startswith("#!"), rel)
+            self.assertTrue(os.access(path, os.X_OK),
+                            rel + " is not executable (chmod +x)")
+
+
 if __name__ == "__main__":
     unittest.main()

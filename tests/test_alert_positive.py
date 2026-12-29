@@ -597,9 +597,8 @@ class WorkflowAlertWiring(unittest.TestCase):
             (".github/workflows/weekend-btc-refresh.yml",
              ["if: failure()", "weekend-btc-refresh failed", "gh api"]),
             (".github/workflows/freshness-watchdog.yml",
-             ["steps.check.outputs.code == '1'", "::error::freshness watchdog",
-              "data-branch/freshness-watchdog-state.json",
-              "HEAD:data"]),
+             ["steps.check.outputs.code == '1'",
+              "::error::freshness watchdog"]),
             (".github/workflows/cmp-intraday.yml",
              ["::error::cmp-intraday.json was not published", "exit 1"]),
             (".github/workflows/desk-intraday.yml",
@@ -615,8 +614,38 @@ class WorkflowAlertWiring(unittest.TestCase):
             text = self.text(rel)
             for needle in needles:
                 self.assertIn(needle, text, rel + " missing " + needle)
-        self.assertNotIn("assets/data/freshness-watchdog-state.json",
-                         self.text("tools/freshness_watchdog.py"))
+
+    def test_freshness_state_path_is_consistent(self):
+        # Pepper cannot push .github/workflows/*, so the data-branch
+        # state workflow lives in proposals/jan-workflows-dec28/ until
+        # Chief applies it. Either workflow version is acceptable, but
+        # tool default, workflow, and patch must agree on the state
+        # path in whichever combination is actually in the tree.
+        tool = self.text("tools/freshness_watchdog.py")
+        wf = self.text(".github/workflows/freshness-watchdog.yml")
+        patch = self.text(
+            "proposals/jan-workflows-dec28/ps-jan-workflows.patch")
+        # The patch is the destination: explicit data-branch state.
+        self.assertIn("--state data-branch/freshness-watchdog-state.json",
+                      patch)
+        self.assertIn("HEAD:data", patch)
+        # Tool default matches the workflow on main, so merging before
+        # the patch is applied cannot strand state at the repo root.
+        self.assertIn(
+            "default='assets/data/freshness-watchdog-state.json'", tool)
+        if "data-branch/freshness-watchdog-state.json" in wf:
+            # Patched workflow: explicit --state, data-branch commit.
+            self.assertIn(
+                "--state data-branch/freshness-watchdog-state.json", wf)
+            self.assertIn("HEAD:data", wf)
+        else:
+            # Workflow on main: no --state, so the tool default above
+            # is the path its scope guard commits to main.
+            self.assertIn("assets/data/freshness-watchdog-state.json", wf)
+            self.assertIn("HEAD:main", wf)
+            self.assertTrue(pathlib.Path(
+                ROOT, "assets/data/freshness-watchdog-state.json"
+            ).exists(), "seed state file missing for main workflow")
 
 
 if __name__ == "__main__":
