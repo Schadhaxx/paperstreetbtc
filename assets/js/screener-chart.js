@@ -1123,6 +1123,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     } else {
       line = 'Rebased to 0% at the start of this window. Closes through ' + closesThrough() + '.';
     }
+    if (benchOn.SPY || benchOn.QQQ) line += ' SPY/QQQ are price return here (dividends not reinvested).';
     note.textContent = line;
   }
 

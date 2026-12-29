@@ -309,7 +309,7 @@ def norm_basis(b):
     return LEGACY_BASIS.get(b, b)
 
 
-def pack_base_date(sym, cutoff):
+def pack_base_date(sym, cutoff, closes=None):
     """The date whose close the pack's baseClose must equal (the MUST
     in report §4): the last close of the prior year for the year of
     the latest session (cutoff), or the listing date for a symbol
@@ -321,8 +321,18 @@ def pack_base_date(sym, cutoff):
     year_base = dt.date(cutoff.year - 1, 12, 31)
     if spec['basis'] == 'listing':
         listing = dt.date.fromisoformat(spec['base_session'])
-        return max(year_base, listing)
-    return year_base
+        if listing > year_base:
+            return listing
+    # 31 Dec is not always a session (Sun 31 Dec 2028 -> the Jan 2029
+    # roll): the base is the last session on or before it.
+    if closes:
+        cand = [d for d in closes if d <= year_base]
+        if cand and (year_base - max(cand)).days <= 10:
+            return max(cand)
+    d = year_base
+    while not is_session_day(d):
+        d -= dt.timedelta(days=1)
+    return d
 
 
 # One roll behind is legitimate only on the first runs of a year: the
@@ -350,7 +360,7 @@ def pack_roll_behind_warning(sym, closes, pack_base, cutoff, base_date_fn):
     base_date_fn is the tool's pack_base_date."""
     if pack_base is None:
         return ''
-    pbd = base_date_fn(sym, cutoff)
+    pbd = base_date_fn(sym, cutoff, closes)
     if pbd in closes and abs(closes[pbd] - float(pack_base)) <= 0.01:
         return ''
     if not pack_roll_grace_over(cutoff):
@@ -374,10 +384,10 @@ def pack_close_matches(sym, bars, pack_base, cutoff):
     bar dict with a 'close'; the launch-base close must be present
     under the base date."""
     closes = {d: b['close'] for d, b in bars.items()}
-    pbd = pack_base_date(sym, cutoff)
+    pbd = pack_base_date(sym, cutoff, closes)
     if pbd in closes and abs(closes[pbd] - float(pack_base)) <= 0.01:
         return True
-    prev = pack_base_date(sym, dt.date(cutoff.year - 1, 1, 15))
+    prev = pack_base_date(sym, dt.date(cutoff.year - 1, 1, 15), closes)
     if prev != pbd and prev in closes and abs(closes[prev] - float(pack_base)) <= 0.01:
         return True
     return False
@@ -407,7 +417,7 @@ def build_doc(sym, bars, now, pack_row):
     # weekly file keeps in its own baseClose. One roll behind is
     # legitimate (the pack is rolled by the nightly run after this
     # check); anything else is a data error.
-    pbd = pack_base_date(sym, cutoff)
+    pbd = pack_base_date(sym, cutoff, {d: b['close'] for d, b in bars.items()})
     if pbd not in bars:
         raise RuntimeError(f'{sym}: missing pack base session {pbd} — not writing')
     if not pack_close_matches(sym, bars, pack_base, cutoff):

@@ -432,9 +432,10 @@ def main(argv=None):
         time.sleep(args.retry_delay)
     emit(report, args.format, annotations)
     if args.json_out:
-        with open(args.json_out, "w", encoding="utf-8") as f:
+        with open(args.json_out + ".tmp", "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
             f.write("\n")
+        os.replace(args.json_out + ".tmp", args.json_out)
     return 0 if report["ok"] else 1
 
 

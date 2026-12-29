@@ -209,6 +209,21 @@ def test_contribution_raises_future_dividends():
           series["2026-01-05"])
 
 
+def test_contribution_on_ex_date_no_dividend():
+    """A buy ON the ex-date (2026-01-05), open or close, does not
+    receive that dividend (compare.js lump rule: ex > buy date).
+    Receivable stays $500 (initial 500 STRC), not $550."""
+    # close: BTC (0.5+5000/120000) x 120000 + STRC 550 x 100 + $500
+    # receivable = 65000 + 55000 + 500. open: BTC leg at the 115000
+    # open, so 65217.39 + 55000 + 500.
+    for mode, want in (("open", 120717.39), ("close", 120500)):
+        eng = synth_engine(price_mode=mode)
+        series, _ = eng.run("test", [{"date": "2026-01-05", "amount": 10000}])
+        check("ex-date buy no dividend (%s)" % mode,
+              approx(series["2026-01-05"], want, 0.05),
+              series["2026-01-05"])
+
+
 def test_vehicle_open_uses_close():
     """In ETF mode an open-priced contribution buys the BTC leg at the
     vehicle CLOSE (no vehicle opens exist) — the item-3 treatment."""
@@ -426,6 +441,7 @@ if __name__ == "__main__":
     test_contribution_weekend_held()
     test_contribution_skips()
     test_contribution_raises_future_dividends()
+    test_contribution_on_ex_date_no_dividend()
     test_vehicle_open_uses_close()
     test_dca_schedules()
     test_weekly_equalized()

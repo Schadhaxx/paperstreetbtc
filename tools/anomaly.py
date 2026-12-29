@@ -45,6 +45,7 @@ Exit 0 = scan complete, 1 = input unreadable, 2 = usage error.
 import argparse
 import ast
 import json
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -353,9 +354,10 @@ def main(argv=None):
     }
     if args.out:
         try:
-            with open(args.out, "w") as f:
+            with open(args.out + ".tmp", "w") as f:
                 json.dump(report, f, indent=1, sort_keys=True)
                 f.write("\n")
+            os.replace(args.out + ".tmp", args.out)
         except OSError as e:
             return fail("cannot write report: %s" % e)
 

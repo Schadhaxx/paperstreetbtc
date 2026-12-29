@@ -40,10 +40,10 @@ The CADUSD key holds USD per 1 CAD (Yahoo CADUSD=X); the Desk page
 symbol is USDCAD, and the pill maps USDCAD -> CADUSD when it reads
 this file.
 
-Gold is the regression check: it MUST reproduce the site-file run
-exactly (ATR $231.66, last close $3,863.30, levels $4,836.35 /
-$3,985.57 / $4,410.60, sloped resistances +$15.39/+$14.92 per week,
-9 touches each). The gold mockup artifact used a longer Yahoo series
+Gold is the regression check: on the frozen 267-week prefix it MUST
+reproduce ATR $237.21, last close $3,743.70, levels $4,836.35 /
+$3,985.57 / $4,410.60 and one bounding sloped resistance
+-$27.71 per week, 3 touches (tests/test_ta_lines_desk.py). The gold mockup artifact used a longer Yahoo series
 and different numbers; the branch uses the site's backfilled
 267-week file (Dec 2026 recompute; the original 47-week run gave
 ATR $232.76, levels $5,510.15 / $4,836.35 / $4,027.70, one sloped
@@ -67,12 +67,17 @@ K = 3               # pivot lookback
 ATR_PERIOD = 14
 CLUSTER_TOL_ATR = 1.0   # merge pivots within ~1 ATR, in percent terms
 SLOPE_TOL_ATR = 0.5     # a pivot "touches" a sloped line within 0.5 ATR, in percent terms
+SLOPE_MIN_SPAN = 10     # anchor pivots at least this many candles apart (tools/ta_lines.py)
 LEVEL_MAX_DIST = 0.40   # drop levels more than 40% from the last close
 LEVEL_MAX_AGE = 52      # drop levels not touched in over 52 weeks
 LEVEL_MIN_TOUCHES = 2   # drop single-touch levels
 LEVEL_DEDUP_TOL_ATR = 0.5  # dedup levels within 0.5 ATR (percent) of a better level
 SLOPED_MAX_DIST = 0.40  # drop sloped lines whose endPrice is >40% from the last close
 SLOPED_MAX_AGE = 52     # drop sloped lines not touched in over 52 weeks
+WRONG_TOL_ATR = 0.5     # wrong-side tolerance, in ATR (percent terms)
+CONSEC_LIMIT = 3        # >= this many consecutive wrong-side closes -> invalid
+RECENT_BARS = 6         # any wrong-side close in the last this many bars -> invalid
+TOTAL_CAP = 5           # more than this many wrong-side closes total -> invalid
 
 # symbol -> (weekly file, display name)
 # CADUSD (not USDCAD): the value is USD per 1 CAD (Yahoo CADUSD=X).
@@ -129,15 +134,16 @@ def compute(weeks, sym=''):
     highs = [c['high'] for c in candles]
     lows = [c['low'] for c in candles]
 
-    # --- ATR(14), Wilder ---
+    # --- ATR(14), Wilder (tools/ta_lines.py atr(): true ranges start
+    # at the second bar, seeded on the first ATR_PERIOD of them) ---
+    if n < ATR_PERIOD + 1:
+        return {'lastClose': rnd(closes[-1], sym) if closes else None,
+                'atr': None, 'weeks': n, 'levels': [], 'sloped': []}
     trs = []
-    for i in range(n):
-        if i == 0:
-            trs.append(highs[i] - lows[i])
-        else:
-            trs.append(max(highs[i] - lows[i],
-                           abs(highs[i] - closes[i - 1]),
-                           abs(lows[i] - closes[i - 1])))
+    for i in range(1, n):
+        trs.append(max(highs[i] - lows[i],
+                       abs(highs[i] - closes[i - 1]),
+                       abs(lows[i] - closes[i - 1])))
     atr = sum(trs[:ATR_PERIOD]) / ATR_PERIOD
     for tr in trs[ATR_PERIOD:]:
         atr = (atr * (ATR_PERIOD - 1) + tr) / ATR_PERIOD
@@ -148,12 +154,14 @@ def compute(weeks, sym=''):
     # not against today's dollar ATR.
     atr_pct = (atr / last_close) if last_close else 0.0
 
-    # --- Pivots (fractal, k=3) ---
+    # --- Pivots (fractal, k=3; tools/ta_lines.py pivots(): first bar
+    # of a maximal plateau only, so equal highs/lows do not each
+    # count as a separate touch) ---
     swing_highs, swing_lows = [], []  # (index, price)
     for i in range(K, n - K):
-        if highs[i] == max(highs[i - K:i + K + 1]):
+        if highs[i] > highs[i - 1] and highs[i] == max(highs[i - K:i + K + 1]):
             swing_highs.append((i, highs[i]))
-        if lows[i] == min(lows[i - K:i + K + 1]):
+        if lows[i] < lows[i - 1] and lows[i] == min(lows[i - K:i + K + 1]):
             swing_lows.append((i, lows[i]))
 
     # --- Cluster pivots into horizontal levels (percent tolerance) ---
@@ -239,13 +247,42 @@ def compute(weeks, sym=''):
         levels = relaxed[:1]
 
     # --- Sloped lines: pivot pairs with 3+ touches, sane slope ---
+    def bounds_price(i0, p0, slope, kind):
+        # tools/ta_lines.py sloped_line_valid() rule A, in percent
+        # terms: the line must bound the price, never cut through it.
+        end_price = p0 + slope * ((n - 1) - i0)
+        if kind == 'support' and end_price > last_close:
+            return False
+        if kind == 'resistance' and end_price < last_close:
+            return False
+        def wrong_side(i):
+            lp = p0 + slope * (i - i0)
+            tol = WRONG_TOL_ATR * atr_pct * lp
+            return ((kind == 'support' and closes[i] < lp - tol) or
+                    (kind == 'resistance' and closes[i] > lp + tol))
+        for i in range(max(i0, n - RECENT_BARS), n):
+            if wrong_side(i):
+                return False
+        wrong = consec = 0
+        for i in range(i0, n):
+            if wrong_side(i):
+                wrong += 1
+                consec += 1
+                if consec >= CONSEC_LIMIT or wrong > TOTAL_CAP:
+                    return False
+            else:
+                consec = 0
+        return True
+
     def sloped_lines(pivots):
         out = []
         pts = sorted(pivots)
         for a in range(len(pts)):
-            for b in range(a + 3, len(pts)):  # at least 3 candles apart
+            for b in range(a + 1, len(pts)):
                 i0, p0 = pts[a]
                 i1, p1 = pts[b]
+                if i1 - i0 < SLOPE_MIN_SPAN:
+                    continue
                 slope = (p1 - p0) / (i1 - i0)  # $ per week
                 # Sane slope: under 1.5 ATR per week, in percent terms
                 # (judged against the anchor price, not today's price).
@@ -258,6 +295,9 @@ def compute(weeks, sym=''):
                         touched.append(idx)
                 if len(touched) >= 3:
                     end_price = p0 + slope * ((n - 1) - i0)
+                    kind = 'support' if end_price < last_close else 'resistance'
+                    if not bounds_price(i0, p0, slope, kind):
+                        continue
                     lo = min(lows) * (1.0 - atr_pct)
                     hi = max(highs) * (1.0 + atr_pct)
                     if lo <= end_price <= hi:
@@ -270,8 +310,17 @@ def compute(weeks, sym=''):
                             'endPrice': end_price,
                         })
         out.sort(key=lambda l: (-l['touches'], l['anchor'][0]))
-        kept = []
+        # Collapse exact duplicates: different anchor pairs on the same
+        # geometric line are one line, not competing candidates.
+        seen, uniq = set(), []
         for ln in out:
+            key = (round(ln['slope'], 9), round(ln['endPrice'], 6))
+            if key in seen:
+                continue
+            seen.add(key)
+            uniq.append(ln)
+        kept = []
+        for ln in uniq:
             if any(abs(ln['slope'] - k['slope']) < 0.3 * atr_pct * k['anchor'][1] and
                    abs(ln['anchor'][1] - k['anchor'][1]) < 0.5 * atr_pct * k['anchor'][1]
                    for k in kept):
@@ -336,8 +385,9 @@ def main():
         sl = ' / '.join(f"{s['type'][:3]} {s['slope']:+}/wk {s['touches']}t" for s in rec['sloped'])
         print(f"{sym}: weeks={rec['weeks']} atr={rec['atr']} last={rec['lastClose']} "
               f"levels=[{lv}] sloped=[{sl}]")
-    with open(OUT, 'w') as f:
+    with open(OUT + '.tmp', 'w') as f:
         json.dump(out, f, indent=1)
+    os.replace(OUT + '.tmp', OUT)
     print('wrote', OUT, f"({len(out)} symbols)")
 
 

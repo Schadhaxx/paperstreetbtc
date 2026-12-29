@@ -258,5 +258,30 @@ class TestAutoAddStepSimulation(unittest.TestCase):
         self.assertIn('changed=0', open(out).read())
 
 
+class TestOpsHardening(unittest.TestCase):
+    def test_friday_evening_cron_covers_est_tail(self):
+        self.assertIn("'*/5 0-2 * * 6'", YML)
+
+    def test_finalc_uses_local_git_show_not_raw_fetches(self):
+        step = _step(YML, 'Final-close check')
+        self.assertIn("git -C work fetch -q --depth 1 origin main", step)
+        self.assertIn("'show', f'FETCH_HEAD:{path}'", step)
+        self.assertNotIn('raw.githubusercontent', step)
+        self.assertNotIn('urlopen', step)
+
+    def test_ta_lines_refresh_main_only_and_freeze_guarded(self):
+        yml = open(os.path.join(ROOT, '.github/workflows/ta-lines-refresh.yml')).read()
+        self.assertIn('branches: [main]', yml)
+        self.assertIn('tools/weekend_freeze_guard.py', yml)
+        self.assertEqual(yml.count("steps.freeze.outputs.ok == '1'"), 3)
+
+    def test_post_merge_smoke_pinned_cached_and_guarded(self):
+        yml = open(os.path.join(ROOT, '.github/workflows/post-merge-smoke.yml')).read()
+        for line in yml.splitlines():
+            if 'uses:' in line:
+                self.assertRegex(line, r'@[0-9a-f]{40}\b', line)
+        self.assertIn('actions/cache@', yml)
+        self.assertIn('[ -f smoke.txt ]', yml)
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -164,6 +164,18 @@ def _close_on(s, d):
     return None
 
 
+def _close_on_or_before(s, d):
+    dates, closes = s.get('dates') or [], s.get('closes') or []
+    cand = [(dt.date.fromisoformat(x), c) for x, c in zip(dates, closes)
+            if x <= d.isoformat()]
+    if s.get('baseDate') and s['baseDate'] <= d.isoformat():
+        cand.append((dt.date.fromisoformat(s['baseDate']), s.get('baseClose')))
+    if not cand:
+        return None
+    used, c = max(cand)
+    return c if (d - used).days <= 10 else None
+
+
 def pack_base_close_ok(base, s, asof):
     """The pack's baseClose must equal the close on the pack base date
     for asOf's year — or on the previous year's pack base date (the
@@ -182,7 +194,7 @@ def pack_base_close_ok(base, s, asof):
             pbd = max(yb, dt.date.fromisoformat(s['baseDate']))
         else:
             pbd = yb
-        c = _close_on(s, pbd)
+        c = _close_on_or_before(s, pbd)
         if c is not None and abs(float(c) - float(base)) <= 0.01:
             if year != asof_d.year and pack_roll_grace_over(asof_d):
                 print(f'::warning::pack baseClose {base} is still on the {year - 1} year-end base on {asof} — the January pack roll (cmp_daily write_pack) has not run; tile YTD is stale')
@@ -379,9 +391,10 @@ def derive(pack_path, cmp_path, daily_dir, fx_fixture):
 
 
 def write_doc(path, doc):
-    with open(path, 'w') as f:
+    with open(path + '.tmp', 'w') as f:
         json.dump(doc, f, indent=2)
         f.write('\n')
+    os.replace(path + '.tmp', path)
 
 
 def main(argv):

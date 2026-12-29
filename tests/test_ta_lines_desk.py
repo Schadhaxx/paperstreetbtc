@@ -3,8 +3,9 @@
 
 Pure Python, no network, no browser. Gold is the regression check: the
 job MUST reproduce the frozen gold run exactly (ATR $237.21, last
-close $3,743.70, levels $4,836.35 / $3,985.57 / $4,410.60, sloped
-resistances +$15.39/+$15.23 per week, 9 touches each), and every
+close $3,743.70, levels $4,836.35 / $3,985.57 / $4,410.60, one bounding sloped
+resistance -$27.71 per week, 3 touches (the old +$15.39/+$15.23
+lines cut through price and fail the bounding rule)), and every
 one of the 24 Desk symbols must be present in the committed fixture
 with well-formed levels/sloped lists.
 
@@ -29,12 +30,9 @@ correctly typed resistance. The original 47-week run gave
 ATR $232.76, levels $5,510.15 / $4,836.35 / $4,027.70 and one sloped
 resistance -$27.71/wk; those numbers are history, not a regression.
 
-The fixture is computed on the full backfilled series (267 weeks for
-21 symbols, IBIT 153, SPCX 27). MSTR keeps a single fallback level
-($100.19, 9 touches, 43% from the close) because a big decline leaves
-every cluster far or stale; SPCX has no levels (27 weeks, only
-single-touch clusters), so the fixture holds 23 of 24 symbols with
-levels.
+The fixture is computed on the full backfilled series. MSTR keeps a
+single fallback level ($100.19, 9 touches) because a big decline
+leaves every cluster far or stale.
 
 usage: python3 tests/test_ta_lines_desk.py   exit 0 = all pass
 """
@@ -90,15 +88,48 @@ chk('gold: levels all resistance (old supports were stale)',
     rec['levels'])
 chk('gold: levels 2/3/2 touches',
     [lv['touches'] for lv in rec['levels']] == [2, 3, 2], rec['levels'])
-chk('gold: 2 sloped lines', len(rec['sloped']) == 2, rec['sloped'])
+# Bounding rule (ported from tools/ta_lines.py sloped_line_valid):
+# the old +15.39/+15.23 resistances cut through price, so they are
+# dropped; one bounding resistance remains.
+chk('gold: 1 sloped line (bounding rule)', len(rec['sloped']) == 1, rec['sloped'])
 sl = rec['sloped'][0]
-chk('gold: sloped[0] resistance +15.39/wk, 9 touches, anchor [100, 1823.5], end 4378.24',
-    sl['type'] == 'resistance' and sl['slope'] == 15.39 and sl['touches'] == 9
-    and sl['anchor'] == [100, 1823.5] and sl['endPrice'] == 4378.24, sl)
-sl2 = rec['sloped'][1]
-chk('gold: sloped[1] resistance +15.23/wk, 9 touches, anchor [106, 1935.6], end 4371.91',
-    sl2['type'] == 'resistance' and sl2['slope'] == 15.23 and sl2['touches'] == 9
-    and sl2['anchor'] == [106, 1935.6] and sl2['endPrice'] == 4371.91, sl2)
+chk('gold: sloped[0] resistance -27.71/wk, 3 touches, anchor [221, 5586.2], end 4339.4',
+    sl['type'] == 'resistance' and sl['slope'] == -27.71 and sl['touches'] == 3
+    and sl['anchor'] == [221, 5586.2] and sl['endPrice'] == 4339.4, sl)
+
+# Plateau pivots (tools/ta_lines.py pivots()): two equal-high plateaus
+# are two touches, not four.
+_wk = [{'monday': '2026-01-05', 'open': 100, 'high': 101, 'low': 99, 'close': 100}
+       for _ in range(40)]
+for _i in (10, 11, 25, 26):
+    _wk[_i] = dict(_wk[_i], high=110)
+_plat = TLD.compute([dict(w) for w in _wk])
+chk('plateau: equal highs count once per plateau (2 touches at 110)',
+    any(lv['price'] == 110 and lv['touches'] == 2 for lv in _plat['levels']),
+    _plat['levels'])
+# ATR seeding (tools/ta_lines.py atr()): the first bar's range is not
+# a true range; a huge first bar must not enter the seed.
+_wk2 = [{'monday': '2026-01-05', 'open': 100, 'high': 101, 'low': 99, 'close': 100}
+        for _ in range(15)]
+_wk2[0] = dict(_wk2[0], high=200, low=100)
+chk('atr: first-bar range excluded from the Wilder seed',
+    TLD.compute([dict(w) for w in _wk2])['atr'] == 2.0,
+    TLD.compute([dict(w) for w in _wk2])['atr'])
+chk('atr: fewer than period+1 bars -> atr None, no levels',
+    TLD.compute([dict(w) for w in _wk2[:10]])['atr'] is None)
+# Pivot-pair loop: anchor span is measured in candles, not pivot-list
+# positions. Three collinear swing highs (the only pivots) must form
+# one line; counting pivots (b >= a+3) could never pair them, and the
+# (10,30)/(30,50) anchor pairs are the same geometric line, not two.
+_wk3 = [{'monday': '2026-01-05', 'open': 100, 'high': 101, 'low': 99, 'close': 100}
+        for _ in range(70)]
+for _i, _p in ((10, 130), (30, 120), (50, 110)):
+    _wk3[_i] = dict(_wk3[_i], high=_p)
+_pair = TLD.compute([dict(w) for w in _wk3])['sloped']
+chk('pivot pairs: 3 collinear pivots form exactly one sloped line',
+    len(_pair) == 1 and _pair[0]['slope'] == -0.5
+    and _pair[0]['anchor'] == [10, 130] and _pair[0]['touches'] == 3
+    and _pair[0]['touchIdx'] == [10, 30, 50], _pair)
 
 with open(FIXTURE) as fh:
     fix = json.load(fh)
@@ -177,7 +208,7 @@ for sym, entry in fix.items():
             ok_valid = False
             bad.append((sym, 'sloped stale >52w', ln))
 chk('fixture: validity filters hold (2+ touches, <=40% away, <=52w old, correct side)', ok_valid, bad)
-chk('fixture: MSTR fallback is the single documented exception (1 level, 43% away, 9 touches)',
+chk('fixture: MSTR fallback is the single documented exception (1 level, >40% away, 9 touches)',
     len(fix['MSTR']['levels']) == 1
     and fix['MSTR']['levels'][0]['price'] == 100.19
     and fix['MSTR']['levels'][0]['touches'] == 9

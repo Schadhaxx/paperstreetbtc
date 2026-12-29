@@ -57,8 +57,8 @@ chk('screener cmpNiceTicks stays local', /function cmpNiceTicks\(min, max, maxTi
 /* pages load shared file (cm1) before the consumer, consumer pin fresh */
 const pages = [
   ['index.html', 'assets/js/ps-chart-math.js?v=cm1', 'assets/js/s2.js?v=p22'],
-  ['compare/index.html', '../assets/js/ps-chart-math.js?v=cm1', '../assets/js/compare.js?v=et50'],
-  ['screener.html', 'assets/js/ps-chart-math.js?v=cm1', 'assets/js/screener-chart.js?v=cmp23'],
+  ['compare/index.html', '../assets/js/ps-chart-math.js?v=cm1', '../assets/js/compare.js?v=et51'],
+  ['screener.html', 'assets/js/ps-chart-math.js?v=cm1', 'assets/js/screener-chart.js?v=cmp24'],
 ];
 for (const [page, shared, consumer] of pages) {
   const t = src(page);

@@ -241,5 +241,22 @@ chk('QQQ base rolled each year passes the 2028 guard', sp.pack_base_close_ok(700
 chk('QQQ base one roll behind passes the 2028 guard', sp.pack_base_close_ok(610.0, _s, '2028-01-03'))
 chk('QQQ base two rolls behind fails the 2028 guard (data error)', not sp.pack_base_close_ok(600.0, _s, '2028-01-03'))
 
+# Jan 2029: 31 Dec 2028 is a Sunday, so the pack base is the last
+# session on or before it (Fri 29 Dec 2028), not a missing session.
+chk('Jan 2029 pack base is 2028-12-29 (cmp_daily)',
+    cd.pack_base_date('TSLA', dt.date(2029, 1, 3)) == dt.date(2028, 12, 29))
+chk('Jan 2029 pack base is 2028-12-29 (stock_weekly)',
+    sw.pack_base_date('TSLA', dt.date(2029, 1, 3)) == dt.date(2028, 12, 29))
+_cl29 = {dt.date(2028, 12, 29): 111.0, dt.date(2029, 1, 2): 112.0}
+chk('Jan 2029 pack close matches the 2028-12-29 close',
+    cd.pack_close_matches('TSLA', _cl29, 111.0, dt.date(2029, 1, 3)))
+_s29 = {'basis': 'launch', 'baseDate': '2025-12-31', 'baseClose': 600.0,
+        'dates': ['2028-12-28', '2028-12-29', '2029-01-02'],
+        'closes': [110.0, 111.0, 112.0]}
+chk('Jan 2029 screener-pack guard accepts the 2028-12-29 base',
+    sp.pack_base_close_ok(111.0, _s29, '2029-01-03'))
+chk('Jan 2029 screener-pack guard rejects the 2028-12-28 close',
+    not sp.pack_base_close_ok(110.0, _s29, '2029-01-03'))
+
 print('YEAR ROLLOVER CHECKS', n, 'FAIL', f)
 sys.exit(1 if f else 0)

@@ -180,9 +180,10 @@ def main():
                    round(w['ma'], 2)] for w in ma_weeks],
     }
 
-    with open(a.out, 'w') as f:
+    with open(a.out + '.tmp', 'w') as f:
         json.dump(out, f, indent=1)
         f.write('\n')
+    os.replace(a.out + '.tmp', a.out)
     print('wrote %s (%d MA weeks, %s..%s)' %
           (a.out, len(ma_weeks), ma_weeks[0]['monday'], ma_weeks[-1]['monday']))
     print('MA now $%.2f  price vs MA %+.2f%%  (prev week $%.2f, %+.2f%%)' %
