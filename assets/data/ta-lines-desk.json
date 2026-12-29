@@ -325,7 +325,7 @@
  },
  "META": {
   "lastClose": 722.07,
-  "atr": 52.7,
+  "atr": 52.69,
   "weeks": 270,
   "levels": [
    {
@@ -1123,7 +1123,7 @@
   "asOf": "2026-12-29"
  },
  "GOLD": {
-  "lastClose": 3552.8,
+  "lastClose": 3553.4,
   "atr": 214.63,
   "weeks": 270,
   "levels": [
@@ -1210,10 +1210,10 @@
   ],
   "symbol": "GOLD",
   "name": "Gold",
-  "asOf": "29 Dec 2026, 4:31 PM ET"
+  "asOf": "29 Dec 2026, 4:36 PM ET"
  },
  "WTI": {
-  "lastClose": 78.73,
+  "lastClose": 78.74,
   "atr": 8.87,
   "weeks": 270,
   "levels": [
@@ -1296,7 +1296,7 @@
   ],
   "symbol": "WTI",
   "name": "WTI Crude",
-  "asOf": "29 Dec 2026, 4:31 PM ET"
+  "asOf": "29 Dec 2026, 4:36 PM ET"
  },
  "US10Y": {
   "lastClose": 5.064,
@@ -1667,7 +1667,7 @@
   "asOf": "29 Dec 2026, 4:16 PM ET"
  },
  "CADUSD": {
-  "lastClose": 0.6941,
+  "lastClose": 0.6939,
   "atr": 0.0072,
   "weeks": 270,
   "levels": [
@@ -1760,10 +1760,10 @@
   ],
   "symbol": "CADUSD",
   "name": "CAD/USD",
-  "asOf": "29 Dec 2026, 4:31 PM ET"
+  "asOf": "29 Dec 2026, 4:36 PM ET"
  },
  "DXY": {
-  "lastClose": 106.78,
+  "lastClose": 106.79,
   "atr": 1.08,
   "weeks": 270,
   "levels": [
@@ -1846,6 +1846,6 @@
   ],
   "symbol": "DXY",
   "name": "US Dollar Index",
-  "asOf": "29 Dec 2026, 4:31 PM ET"
+  "asOf": "29 Dec 2026, 4:36 PM ET"
  }
 }
