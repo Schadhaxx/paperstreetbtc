@@ -80,11 +80,11 @@
     },
     {
       "baseClose": null,
-      "dayChange": -0.31,
-      "dayChangePct": -0.29,
+      "dayChange": 0.34,
+      "dayChangePct": 0.32,
       "name": "US Dollar Index (DXY)",
-      "prevClose": 106.37,
-      "price": 106.06,
+      "prevClose": 106.06,
+      "price": 106.4,
       "symbol": "DXY",
       "unit": "points",
       "ytdPct": null
@@ -271,5 +271,5 @@
     }
   ],
   "sources": "28 Dec 2026 closes (latest completed session; prev close 24 Dec 2026). Stocks and QQQ from the site's comparison daily file (Yahoo unadjusted closes, ET dates). WTI/Gold/US10Y/VIX/DIA from the site's indicator daily files (Yahoo unadjusted closes). CAD/USD (USD per CAD) from Yahoo CADUSD=X and DXY from Yahoo DX-Y.NYB (unadjusted closes). Base closes are the tile-YTD bases rolled by the nightly pack step (the prior year-end close, or the listing close for a symbol listed after it). Regenerated 28 Dec 2026 by the recap job (was 28 Dec 2026 closes).",
-  "version": 46
+  "version": 47
 }
