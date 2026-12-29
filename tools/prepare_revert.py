@@ -183,9 +183,10 @@ def main(argv=None):
     lines = plan_lines(args.repo, args.pr, sha, args.reason, args.smoke_report)
     written = None
     if args.write_script:
-        with open(args.write_script, "w", encoding="utf-8") as f:
+        with open(args.write_script + ".tmp", "w", encoding="utf-8") as f:
             f.write(script_text(args.repo, args.pr, sha, args.reason,
                                 args.smoke_report))
+        os.replace(args.write_script + ".tmp", args.write_script)
         written = args.write_script
         lines += ["", "Gated script written (NOT executed): %s" % written,
                   "Run it only after Sunil approves: "

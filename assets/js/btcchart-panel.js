@@ -1965,8 +1965,7 @@ function getFloor(){
   floorP=fetch(U('../data/ta-floor.json'),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
     if(!j||!j.anchor||typeof j.slopePerWeek!=='number'||!Array.isArray(j.weeks)||!j.weeks.length)throw new Error('bad floor');
     FLOOR=j;return j;
-  });
-  floorP.catch(function(){FLOOR=null;floorP=null;floorFailAt=Date.now();});
+  }).catch(function(){FLOOR=null;floorP=null;floorFailAt=Date.now();return null;});
   return floorP;
 }
 /* Skunkworks floor, break rule (28 Nov 2026, Grok Bot test pack):
@@ -2107,8 +2106,7 @@ function getMA200(){
   ma200P=fetch(U('../data/ta-ma200.json'),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){
     if(!j||!Array.isArray(j.weeks)||!j.weeks.length||typeof j.maNow!=='number')throw new Error('bad ma200');
     MA200=j;return j;
-  });
-  ma200P.catch(function(){MA200=null;ma200P=null;ma200FailAt=Date.now();});
+  }).catch(function(){MA200=null;ma200P=null;ma200FailAt=Date.now();return null;});
   return ma200P;
 }
 /* Monday-start week key (YYYY-MM-DD) for a UTC date string. */

@@ -134,7 +134,7 @@ def apply_schedule(repo,schedule,rows,accession):
     if os.path.exists(p):
         vdir=os.path.join(repo,VERSIONS); os.makedirs(vdir,exist_ok=True)
         prior=os.path.join(vdir,f"prior-{accession or 'manual'}.csv")
-        if not os.path.exists(prior): open(prior,'w').write(open(p).read())
+        if not os.path.exists(prior): open(prior+'.tmp','w').write(open(p).read()); os.replace(prior+'.tmp',prior)
     tmp=p+'.tmp'; open(tmp,'w').write(sched_text(merged)); os.replace(tmp,p)
     return merged
 
@@ -167,7 +167,7 @@ def run(repo,year,month,mode='shadow',filing_file=None,accession=None,form='8-K'
     elif g=='red': decision='held_red'
     elif mode=='assisted':
         merged=dict(schedule); merged.update(rows_to_sched(rows))
-        p=os.path.join(repo,PROPOSED); os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w').write(sched_text(merged))
+        p=os.path.join(repo,PROPOSED); os.makedirs(os.path.dirname(p),exist_ok=True); open(p+'.tmp','w').write(sched_text(merged)); os.replace(p+'.tmp',p)
         if approve and g=='amber':
             apply_schedule(repo,schedule,rows,filing['accession']); applied=True; decision=f'approved_by:{approve}'
     elif mode=='auto':

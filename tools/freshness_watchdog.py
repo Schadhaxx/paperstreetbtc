@@ -508,8 +508,9 @@ def main(argv=None):
     else:
         print('FRESHNESS OK stale=0')
     if args.json_out:
-        with open(args.json_out, 'w') as fh:
+        with open(args.json_out + '.tmp', 'w') as fh:
             fh.write(json.dumps(report, indent=1, sort_keys=True) + '\n')
+        os.replace(args.json_out + '.tmp', args.json_out)
     return 1 if report['failures'] else 0
 
 

@@ -267,8 +267,9 @@ def build(key, out_dir, check_only):
             if check_only:
                 print(f'{key}: would refresh current week to {refreshed}')
                 return doc
-            with open(path, 'w') as f:
+            with open(path + '.tmp', 'w') as f:
                 json.dump(doc, f, indent=2); f.write('\n')
+            os.replace(path + '.tmp', path)
             print(f'{key}: refreshed current week -> {path}')
             return doc
         print(f'{key}: current week unchanged — file unchanged')
@@ -301,9 +302,10 @@ def build(key, out_dir, check_only):
     if check_only:
         print(f'{key}: would append {len(new_weeks)} week(s), last={new_weeks[-1]}, inProgress={in_progress}')
         return doc
-    with open(path, 'w') as f:
+    with open(path + '.tmp', 'w') as f:
         json.dump(doc, f, indent=2)
         f.write('\n')
+    os.replace(path + '.tmp', path)
     print(f'{key}: appended {len(new_weeks)} week(s) -> {path}, inProgress={in_progress}')
     return doc
 

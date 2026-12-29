@@ -251,7 +251,7 @@ def build_year_page(year, history_url):
         if sm2 != sm: writes['sitemap.xml'] = sm2
     for p, txt in writes.items():
         os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
-        open(p, 'w').write(txt)
+        open(p + '.tmp', 'w').write(txt); os.replace(p + '.tmp', p)
     print(f'Year {year} page built: {yfile} ({len(s)} bytes)')
     return list(writes)
 

@@ -79,6 +79,7 @@ Contributions file: JSON list of {"date": "2026-03-02", "amount": 1000}
 import argparse
 import ast
 import json
+import os
 import re
 import sys
 from datetime import date, timedelta
@@ -246,12 +247,14 @@ class Engine:
                 units[a] = amt * w / px
             buys.append((td, units, amt, d))
         # dividend timeline: STRC held at an ex-date includes contribution
-        # STRC bought at sessions <= that ex-date (dividend buys never
-        # buy STRC, so only contributions change the STRC holding).
+        # STRC bought at sessions < that ex-date (a buy on the ex-date
+        # itself, open or close, does not receive the dividend — the
+        # compare.js lump rule, ex > buy date; dividend buys never buy
+        # STRC, so only contributions change the STRC holding).
         def strc_held(ex):
             h = init.get("STRC") or 0
             for td, units, _amt, _d in buys:
-                if td <= ex:
+                if td < ex:
                     h += units.get("STRC") or 0
             return h
 
@@ -595,9 +598,10 @@ def main(argv=None):
 
     if args.out:
         try:
-            with open(args.out, "w") as f:
+            with open(args.out + ".tmp", "w") as f:
                 json.dump(result, f, indent=1, sort_keys=True)
                 f.write("\n")
+            os.replace(args.out + ".tmp", args.out)
         except OSError as e:
             return fail("cannot write output: %s" % e)
 

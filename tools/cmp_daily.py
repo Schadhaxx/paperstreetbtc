@@ -402,7 +402,7 @@ def expected_days(spec, first, last):
     return sw.expected_sessions(first, last)
 
 
-def pack_base_date(sym, cutoff):
+def pack_base_date(sym, cutoff, closes=None):
     """The date whose close the pack's baseClose must equal (the MUST
     in report §4): the last close of the prior year for the year of
     the latest session (cutoff), or the listing date for a symbol
@@ -415,8 +415,18 @@ def pack_base_date(sym, cutoff):
     year_base = dt.date(cutoff.year - 1, 12, 31)
     if spec['basis'] == 'listing':
         listing = dt.date.fromisoformat(spec['base'])
-        return max(year_base, listing)
-    return year_base
+        if listing > year_base:
+            return listing
+    # 31 Dec is not always a session (Sun 31 Dec 2028 -> the Jan 2029
+    # roll): the base is the last session on or before it.
+    if closes:
+        cand = [d for d in closes if d <= year_base]
+        if cand and (year_base - max(cand)).days <= 10:
+            return max(cand)
+    d = year_base
+    while not sw.is_session_day(d):
+        d -= dt.timedelta(days=1)
+    return d
 
 
 def pack_close_matches(sym, closes, pack_base, cutoff):
@@ -429,10 +439,10 @@ def pack_close_matches(sym, closes, pack_base, cutoff):
     loud (the MUST in report §4). `closes` maps date -> close and
     must include the launch-base close under the base date (the daily
     file keeps it in baseClose, not in the series)."""
-    pbd = pack_base_date(sym, cutoff)
+    pbd = pack_base_date(sym, cutoff, closes)
     if pbd in closes and abs(closes[pbd] - float(pack_base)) <= 0.01:
         return True
-    prev = pack_base_date(sym, dt.date(cutoff.year - 1, 1, 15))
+    prev = pack_base_date(sym, dt.date(cutoff.year - 1, 1, 15), closes)
     if prev != pbd and prev in closes and abs(closes[prev] - float(pack_base)) <= 0.01:
         return True
     return False
@@ -463,7 +473,7 @@ def build_symbol(sym, closes, now, pack_row):
         # daily file keeps in its own baseClose. One roll behind is
         # legitimate (the pack is rolled by write_pack later in this
         # run); anything else is a data error.
-        pbd = pack_base_date(sym, cutoff)
+        pbd = pack_base_date(sym, cutoff, closes)
         if pbd not in closes:
             raise RuntimeError(f'{sym}: missing pack base session {pbd} — not writing')
         if not pack_close_matches(sym, closes, pack_base, cutoff):
@@ -592,7 +602,7 @@ def validate_doc(doc, pack_rows, weekly_dir=None, require_all=False):
                 cd = {dt.date.fromisoformat(d): c for d, c in zip(dates, closes)}
                 cd[dt.date.fromisoformat(s['baseDate'])] = s['baseClose']
                 if not pack_close_matches(sym, cd, pb, dt.date.fromisoformat(doc['asOf'])):
-                    ybd = pack_base_date(sym, dt.date.fromisoformat(doc['asOf']))
+                    ybd = pack_base_date(sym, dt.date.fromisoformat(doc['asOf']), cd)
                     bad.append(f'{sym}: pack base {ybd} close {cd.get(ybd)} != pack {pb}')
         if weekly_dir and spec['kind'] == 'stock':
             path = os.path.join(weekly_dir, f'stock-weekly-{sym}.json')
@@ -711,7 +721,10 @@ def write_pack(pack_path, pack, built, as_of, validate=None):
         if sym not in built or sym not in by_sym:
             continue
         s = built[sym]
-        pbd = pack_base_date(sym, as_of_d)
+        _closes = {dt.date.fromisoformat(d): c for d, c in zip(s['dates'], s['closes'])}
+        if s.get('baseDate'):
+            _closes[dt.date.fromisoformat(s['baseDate'])] = s.get('baseClose')
+        pbd = pack_base_date(sym, as_of_d, _closes)
         # The pack base close: the launch base date's close lives in
         # the file's baseClose (the series starts at firstSession),
         # any later year base is a date in the series.

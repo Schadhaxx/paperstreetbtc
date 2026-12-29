@@ -575,10 +575,11 @@ def main(argv=None):
     }
 
     try:
-        with open(args.out_stats, "w") as f:
+        with open(args.out_stats + ".tmp", "w") as f:
             json.dump(stats, f, indent=1, sort_keys=True)
             f.write("\n")
-        with open(args.out_csv, "w", newline="") as f:
+        os.replace(args.out_stats + ".tmp", args.out_stats)
+        with open(args.out_csv + ".tmp", "w", newline="") as f:
             w = csv.writer(f)
             # Fixed column order (CSV_COLUMNS): date + the 9 closes in
             # history.json order — BTC, MSTR, STRC, TSLA, PLTR, SPY,
@@ -586,6 +587,7 @@ def main(argv=None):
             w.writerow(["date"] + CSV_COLUMNS)
             for d in dates:
                 w.writerow([d] + [closes[d].get(a, "") for a in CSV_COLUMNS])
+        os.replace(args.out_csv + ".tmp", args.out_csv)
     except OSError as e:
         return fail("cannot write output: %s" % e)
     print("stats: %d closes through %s; %d series, %d upcoming STRC "

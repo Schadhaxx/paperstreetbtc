@@ -377,8 +377,9 @@ def run(src=DEFAULT_SRC, out=DEFAULT_OUT):
     result = {'symbol': 'BTC', 'asOf': result['lastCompletedSunday'],
               'dataThrough': str(last_date), 'source': source,
               **result}
-    with open(out, 'w') as f:
+    with open(out + '.tmp', 'w') as f:
         json.dump(result, f, indent=1)
+    os.replace(out + '.tmp', out)
     print(f"weeks={n} {dates[0]}..{dates[-1]} "
           f"anchor {dates[result['anchor']['i']]} "
           f"${result['anchor']['low']:,.0f}")
