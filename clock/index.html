@@ -55,7 +55,7 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(rg
 .ticker{min-height:25px;overflow:hidden;border:1px solid #1e293b;border-radius:999px;margin-top:16px;background:rgba(15,23,42,.8);white-space:nowrap}
 .ticker div{display:inline-block;padding:9px 0;animation:scroll 30s linear infinite;font-weight:700;color:#cbd5e1}
 .ticker b{color:#22d3ee}@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.focus{min-height:512px;margin-top:18px;border:1px solid #1e293b;border-radius:24px;padding:22px;background:rgba(15,23,42,.85);min-height:230px;position:relative;overflow:hidden}
+.focus{min-height:512px;margin-top:18px;border:1px solid #1e293b;border-radius:24px;padding:22px;background:rgba(15,23,42,.85);position:relative;overflow:hidden}
 .focus h2{margin:0 0 4px;font-size:22px}.focus p{color:#94a3b8;line-height:1.55;margin:6px 0}
 .big{font-size:clamp(38px,9vw,64px);font-weight:950;letter-spacing:-.03em;margin:8px 0;font-variant-numeric:tabular-nums}
 .big span{color:#facc15}
@@ -158,6 +158,8 @@ html[data-theme="light"] body.ps-clock .bc-ct button.on{background:#22d3ee;color
 .wl-btn{background:transparent;color:#22d3ee;border:1px solid rgba(34,211,238,.5);border-radius:999px;padding:0 8px;line-height:13px;font-weight:900;font-size:11px;cursor:pointer;font-family:inherit;margin-left:4px;position:relative}.wl-btn::after{content:"";position:absolute;inset:-12px -6px}.wl-btn[aria-pressed="true"]{background:#22d3ee;color:#041018;border-color:#22d3ee}.wl-btn.wl-wait{border-style:dashed}.wl-btn[hidden]{display:none}
 html[data-theme="light"] body.ps-clock .wl-btn{color:#0e7490;border-color:#0e7490}html[data-theme="light"] body.ps-clock .wl-btn[aria-pressed="true"]{background:#22d3ee;color:#041018;border-color:#22d3ee}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:374px){.focus{min-height:530px}}
+@media (max-width:349px){.focus{min-height:555px}}
 @media (min-width:430px) and (max-width:639px){.focus{min-height:504px}}
 @media (min-width:640px){.focus{min-height:479px}}
 @media (min-width:1100px){.focus{min-height:454px}}

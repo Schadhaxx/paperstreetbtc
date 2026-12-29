@@ -31,6 +31,8 @@ ta_css = read('assets/css/btcchart-ta.css')
 clock_css = read('clock/clock-v4.css')
 light = read('light.css')
 indicator = read('assets/js/screener-indicator-chart.js')
+share = read('assets/js/ps-share-chart.js')
+pins = read('tests/test_pins.py')
 
 chk('desk favicons', 'href="favicon.ico"' in desk and 'href="favicon-32.png"' in desk
     and 'href="apple-touch-icon.png"' in desk)
@@ -64,6 +66,13 @@ chk('clock bc reserve stacked', 'min-height:304px' in clock_css)
 chk('clock bc reserve tablet', 'clamp(360px,100dvh - 420px,560px) + 84px' in clock_css)
 chk('clock focus reserve', '.focus{min-height:512px' in clock
     and '.focus{min-height:479px}' in clock)
+# Phone focus reserve must not be overridden by a later duplicate
+# min-height in the same rule (230px won, pane rotation shrank the card).
+focus_rule = clock[clock.index('.focus{min-height:'):clock.index('}', clock.index('.focus{min-height:'))]
+chk('clock focus no duplicate min-height', focus_rule.count('min-height:') == 1)
+chk('clock focus phone reserves',
+    '@media (max-width:374px){.focus{min-height:530px}}' in clock
+    and '@media (max-width:349px){.focus{min-height:555px}}' in clock)
 chk('clock tile reserve', '.tile{min-height:117px' in clock)
 chk('clock ticker reserve', '.ticker{min-height:25px' in clock)
 
@@ -87,7 +96,23 @@ chk('light brand contrast', 'html[data-theme="light"] .brand-btc' in light)
 chk('light hero contrast', 'html[data-theme="light"] .hero-sub' in light)
 chk('ta small contrast', 'nm small{font-size:10.5px;color:#94a3b8}' in ta_css)
 
-for pin in ('screener.js?v=scr24', 'desk-lazy-loader.js?v=dl14',
+chk('share dialog aria', "sheet.setAttribute('role', 'dialog')" in share
+    and "sheet.setAttribute('aria-modal', 'false')" in share
+    and "sheet.setAttribute('aria-labelledby', sheet.id + '-title')" in share
+    and "chip.setAttribute('aria-controls', sheet.id)" in share
+    and "chip.setAttribute('aria-haspopup', 'dialog')" in share)
+chk('share dialog escape+focus', "e.key !== 'Escape'" in share
+    and 'chip.focus()' in share and 'preventScroll: true' in share)
+chk('share pin sh5', 'ps-share-chart.js?v=sh5' in desk and 'ps-share-chart.js?v=sh5' in home
+    and 'ps-share-chart.js?v=sh4' not in desk + home + panel + indicator)
+chk('desk empty search state',
+    '<p class="empty-state" id="screener-empty" role="status" hidden></p>' in desk
+    and "getElementById('screener-empty')" in screener_js
+    and 'No matches for' in screener_js
+    and 'No stocks match the current filter.' in screener_js)
+chk('css pin-bump enforced', "'*.js', '*.css'" in pins)
+
+for pin in ('screener.js?v=scr25', 'desk-lazy-loader.js?v=dl14',
             'light.css?v=lm13'):
     chk('desk pin ' + pin, pin in desk)
 chk('clock pins', 'clock-v4.css?v=v4lf4' in clock and 'light.css?v=lm13' in clock

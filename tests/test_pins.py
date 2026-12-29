@@ -19,8 +19,8 @@ handback/, proposals/, worker/) and asserts:
    A pin pointing at a missing file is a broken reference, not a bump.
 4. Each *_V date-pin constant (CMP_V, DAILY_V, STOCK_V) is defined
    exactly once across the shipped JS (definitions, not uses).
-5. A changed JS file must not keep a pin already served on main: each
-   shipped .js file changed vs the merge-base with main must carry a
+5. A changed JS/CSS file must not keep a pin already served on main:
+   each shipped .js/.css file changed vs the merge-base with main must carry a
    different ?v= pin than the one it had on main (a new file with no
    pin on main passes). Skipped when there is no git repo / main ref
    (the synthetic PINS_ROOT trees the selftest builds).
@@ -132,10 +132,10 @@ for name in ('CMP_V', 'DAILY_V', 'STOCK_V'):
     found = defs.get(name, [])
     chk("%s defined exactly once" % name, len(found) == 1, found)
 
-# (5) a changed JS file must not keep a pin already served on main.
+# (5) a changed JS/CSS file must not keep a pin already served on main.
 # A file whose content changed vs main but whose ?v= pin is unchanged
 # would reach visitors under the old cached URL — the fix never lands.
-# For each shipped .js file changed vs the merge-base with main, compare
+# For each shipped .js/.css file changed vs the merge-base with main, compare
 # its current pin (from the scan above) with the pin it carried on main
 # (git grep on the merge-base tree). A changed file keeping its main pin
 # FAILS; a bumped pin, or a new file with no pin on main, passes.
@@ -172,10 +172,10 @@ _mb = _git_out('merge-base', 'HEAD', 'origin/main')
 if _mb is None:
     _mb = _git_out('merge-base', 'HEAD', 'main')
 if _mb is None:
-    print("SKIP changed-JS pin-bump check — no merge-base with main")
+    print("SKIP changed-JS/CSS pin-bump check — no merge-base with main")
 else:
     _mb = _mb.strip()
-    _changed = _git_out('diff', '--name-only', _mb, '--', '*.js') or ''
+    _changed = _git_out('diff', '--name-only', _mb, '--', '*.js', '*.css') or ''
     _changed_files = []
     for _f in _changed.splitlines():
         _f = _f.strip()

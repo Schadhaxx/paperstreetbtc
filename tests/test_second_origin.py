@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Second-origin fallback (20 Dec 2026): Desk prices.json + shipped packs.
 
-screener.js (scr23): prices.json primary is the raw.githubusercontent
+screener.js (scr25): prices.json primary is the raw.githubusercontent
 data branch; on any failure (network/HTTP/bad shape) the same file is
 fetched from api.github.com contents (raw media type) — same data
 branch, different origin. Both down -> null exactly as before (Worker

@@ -67,6 +67,7 @@ K = 3               # pivot lookback
 ATR_PERIOD = 14
 CLUSTER_TOL_ATR = 1.0   # merge pivots within ~1 ATR, in percent terms
 SLOPE_TOL_ATR = 0.5     # a pivot "touches" a sloped line within 0.5 ATR, in percent terms
+SLOPE_MIN_SPAN = 10     # anchor pivots at least this many candles apart (tools/ta_lines.py)
 LEVEL_MAX_DIST = 0.40   # drop levels more than 40% from the last close
 LEVEL_MAX_AGE = 52      # drop levels not touched in over 52 weeks
 LEVEL_MIN_TOUCHES = 2   # drop single-touch levels
@@ -277,9 +278,11 @@ def compute(weeks, sym=''):
         out = []
         pts = sorted(pivots)
         for a in range(len(pts)):
-            for b in range(a + 3, len(pts)):  # at least 3 candles apart
+            for b in range(a + 1, len(pts)):
                 i0, p0 = pts[a]
                 i1, p1 = pts[b]
+                if i1 - i0 < SLOPE_MIN_SPAN:
+                    continue
                 slope = (p1 - p0) / (i1 - i0)  # $ per week
                 # Sane slope: under 1.5 ATR per week, in percent terms
                 # (judged against the anchor price, not today's price).
@@ -307,8 +310,17 @@ def compute(weeks, sym=''):
                             'endPrice': end_price,
                         })
         out.sort(key=lambda l: (-l['touches'], l['anchor'][0]))
-        kept = []
+        # Collapse exact duplicates: different anchor pairs on the same
+        # geometric line are one line, not competing candidates.
+        seen, uniq = set(), []
         for ln in out:
+            key = (round(ln['slope'], 9), round(ln['endPrice'], 6))
+            if key in seen:
+                continue
+            seen.add(key)
+            uniq.append(ln)
+        kept = []
+        for ln in uniq:
             if any(abs(ln['slope'] - k['slope']) < 0.3 * atr_pct * k['anchor'][1] and
                    abs(ln['anchor'][1] - k['anchor'][1]) < 0.5 * atr_pct * k['anchor'][1]
                    for k in kept):

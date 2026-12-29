@@ -188,25 +188,23 @@
   "sloped": [
    {
     "type": "support",
-    "slope": -2.02,
+    "slope": -1.6,
     "anchor": [
-     217,
-     149.75
+     230,
+     116.4
     ],
     "anchor2": [
      247,
      89.21
     ],
-    "touches": 6,
+    "touches": 4,
     "touchIdx": [
-     165,
      175,
-     179,
      217,
      230,
      247
     ],
-    "endPrice": 44.81
+    "endPrice": 54.02
    }
   ],
   "symbol": "MSTR",
@@ -294,14 +292,14 @@
   "sloped": [
    {
     "type": "support",
-    "slope": 6.45,
+    "slope": 5.95,
     "anchor": [
      195,
      103.38
     ],
     "anchor2": [
-     264,
-     548.13
+     230,
+     311.49
     ],
     "touches": 4,
     "touchIdx": [
@@ -310,18 +308,18 @@
      230,
      264
     ],
-    "endPrice": 580.36
+    "endPrice": 543.38
    },
    {
     "type": "support",
-    "slope": 6.71,
+    "slope": 6.26,
     "anchor": [
      211,
      192.59
     ],
     "anchor2": [
-     264,
-     548.13
+     230,
+     311.49
     ],
     "touches": 3,
     "touchIdx": [
@@ -329,7 +327,7 @@
      230,
      264
     ],
-    "endPrice": 581.67
+    "endPrice": 555.55
    }
   ],
   "symbol": "MU",
@@ -838,14 +836,14 @@
   "sloped": [
    {
     "type": "resistance",
-    "slope": -0.61,
+    "slope": -0.58,
     "anchor": [
      191,
      134.12
     ],
     "anchor2": [
-     232,
-     108.95
+     207,
+     124.86
     ],
     "touches": 4,
     "touchIdx": [
@@ -854,7 +852,7 @@
      207,
      232
     ],
-    "endPrice": 86.24
+    "endPrice": 88.98
    },
    {
     "type": "resistance",
@@ -1005,6 +1003,28 @@
   ],
   "sloped": [
    {
+    "type": "resistance",
+    "slope": -0.07,
+    "anchor": [
+     196,
+     82.5
+    ],
+    "anchor2": [
+     208,
+     81.7
+    ],
+    "touches": 6,
+    "touchIdx": [
+     39,
+     65,
+     123,
+     196,
+     208,
+     235
+    ],
+    "endPrice": 77.63
+   },
+   {
     "type": "support",
     "slope": 0.01,
     "anchor": [
@@ -1025,27 +1045,6 @@
      229
     ],
     "endPrice": 56.26
-   },
-   {
-    "type": "resistance",
-    "slope": -0.03,
-    "anchor": [
-     39,
-     93.19
-    ],
-    "anchor2": [
-     251,
-     86.92
-    ],
-    "touches": 5,
-    "touchIdx": [
-     39,
-     65,
-     123,
-     251,
-     262
-    ],
-    "endPrice": 86.39
    }
   ],
   "symbol": "XYZ",
@@ -1088,7 +1087,27 @@
     "score": 1.04
    }
   ],
-  "sloped": [],
+  "sloped": [
+   {
+    "type": "resistance",
+    "slope": -2.19,
+    "anchor": [
+     237,
+     408.61
+    ],
+    "anchor2": [
+     248,
+     384.48
+    ],
+    "touches": 3,
+    "touchIdx": [
+     237,
+     248,
+     255
+    ],
+    "endPrice": 338.41
+   }
+  ],
   "symbol": "GOOGL",
   "name": "Alphabet",
   "asOf": "2026-12-28"

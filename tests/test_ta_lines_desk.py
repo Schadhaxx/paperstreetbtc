@@ -117,6 +117,19 @@ chk('atr: first-bar range excluded from the Wilder seed',
     TLD.compute([dict(w) for w in _wk2])['atr'])
 chk('atr: fewer than period+1 bars -> atr None, no levels',
     TLD.compute([dict(w) for w in _wk2[:10]])['atr'] is None)
+# Pivot-pair loop: anchor span is measured in candles, not pivot-list
+# positions. Three collinear swing highs (the only pivots) must form
+# one line; counting pivots (b >= a+3) could never pair them, and the
+# (10,30)/(30,50) anchor pairs are the same geometric line, not two.
+_wk3 = [{'monday': '2026-01-05', 'open': 100, 'high': 101, 'low': 99, 'close': 100}
+        for _ in range(70)]
+for _i, _p in ((10, 130), (30, 120), (50, 110)):
+    _wk3[_i] = dict(_wk3[_i], high=_p)
+_pair = TLD.compute([dict(w) for w in _wk3])['sloped']
+chk('pivot pairs: 3 collinear pivots form exactly one sloped line',
+    len(_pair) == 1 and _pair[0]['slope'] == -0.5
+    and _pair[0]['anchor'] == [10, 130] and _pair[0]['touches'] == 3
+    and _pair[0]['touchIdx'] == [10, 30, 50], _pair)
 
 with open(FIXTURE) as fh:
     fix = json.load(fh)
