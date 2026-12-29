@@ -84,7 +84,7 @@ html[data-theme="light"] .v4-stage .ta-menu .ta-md{background:#eef2f7}
 
 /* ---------- Floating TA panel ---------- */
 .v4-stage .ta-panel,.bc-w .ta-panel{
-  position:absolute;z-index:60;width:248px;box-sizing:border-box;padding:10px 12px 8px;border-radius:16px;
+  position:absolute;z-index:60;width:248px;max-width:calc(100% - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:10px 12px 8px;border-radius:16px;
   background:rgba(8,13,28,.97);border:1px solid rgba(34,211,238,.30);color:#e2e8f0;
   box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.02);
   font:500 12.5px/1.25 Inter,sans-serif;
@@ -122,7 +122,7 @@ html[data-theme="light"] .bc-w .ta-panel .ta-tl-status{color:#64748b}
 .v4-stage .ta-panel .ta-it .nm,.bc-w .ta-panel .ta-it .nm{display:flex;flex-direction:column;gap:2px;min-width:0}
 .v4-stage .ta-panel .ta-it .nm span,.bc-w .ta-panel .ta-it .nm span{font-weight:600;color:#e2e8f0;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .v4-stage .ta-panel .ta-it .nm span i,.bc-w .ta-panel .ta-it .nm span i{width:12px;height:3px;border-radius:2px;display:block;flex:0 0 auto}
-.v4-stage .ta-panel .ta-it .nm small,.bc-w .ta-panel .ta-it .nm small{font-size:10.5px;color:#64748b}
+.v4-stage .ta-panel .ta-it .nm small,.bc-w .ta-panel .ta-it .nm small{font-size:10.5px;color:#94a3b8}
 .v4-stage .ta-panel .ta-sw,.bc-w .ta-panel .ta-sw{flex:0 0 auto;width:38px;height:22px;border-radius:999px;background:#1e293b;position:relative;transition:background .15s;border:0;padding:0;cursor:pointer}
 .v4-stage .ta-panel .ta-sw::after,.bc-w .ta-panel .ta-sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#94a3b8;transition:left .15s}
 .v4-stage .ta-panel .ta-sw.on,.bc-w .ta-panel .ta-sw.on{background:#22d3ee}
@@ -259,7 +259,7 @@ body.ps-clock .v4-stage .bc-inline.ta-cmp-out-on .ta-rsi{grid-row:5}
 }
 
 @media (max-width:640px),(orientation:landscape) and (max-height:500px){
-  .bc-w .ta-panel{position:static;width:calc(100% - 76px);margin:8px 0 0 76px;box-shadow:none}
+  .bc-w .ta-panel{position:static;width:calc(100% - 76px);max-height:none;overflow-y:visible;margin:8px 0 0 76px;box-shadow:none}
 }
 
 @media (max-width:640px){

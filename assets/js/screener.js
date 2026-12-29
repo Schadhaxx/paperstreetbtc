@@ -625,6 +625,7 @@
   window.__psDeskPatch = { patchCards: patchCards };
 
   function render() {
+    if (!rows.length && !indRows.length) return;
     var body = document.getElementById('screener-body');
     if (body) {
       var list = visible();
@@ -663,7 +664,15 @@
       }));
       var count = document.getElementById('screener-count');
       if (count) count.textContent = list.length + ' of ' + rows.length + ' shown';
-      body.classList.remove('is-loading'); /* CLS fix: data rendered, reserved space no longer needed */
+      var empty = document.getElementById('screener-empty');
+      if (empty) {
+        var q = state.q.trim();
+        empty.hidden = list.length > 0 || !rows.length;
+        empty.textContent = empty.hidden ? ''
+          : (q ? 'No matches for \u201c' + q + '\u201d. Try another symbol or name.'
+               : 'No stocks match the current filter.');
+      }
+      body.classList.remove('is-loading'); body.removeAttribute('aria-busy');
     }
     var itbody = document.getElementById('indicators-body');
     if (itbody) {
@@ -679,7 +688,7 @@
           + '<span class="tile-chart" aria-hidden="true">' + CHART_ICON + '</span></div>';
         return { symbol: r.symbol, html: html };
       }));
-      itbody.classList.remove('is-loading'); /* CLS fix: data rendered, reserved space no longer needed */
+      itbody.classList.remove('is-loading'); itbody.removeAttribute('aria-busy');
     }
     updatePills();
     renderStatus();
@@ -935,9 +944,9 @@
       })
       .catch(function () {
         var b = document.getElementById('screener-body');
-        if (b) { b.innerHTML = '<p>Screener data could not be loaded.</p>'; b.classList.remove('is-loading'); /* CLS fix: failed load must not leave a tall empty box */ } /* Batch B finding 7: <tr> in a <div> is dropped by the browser */
+        if (b) { b.innerHTML = '<p>Screener data could not be loaded.</p>'; b.classList.remove('is-loading'); b.removeAttribute('aria-busy'); } /* Batch B finding 7: <tr> in a <div> is dropped by the browser */
         var ib = document.getElementById('indicators-body');
-        if (ib) { ib.innerHTML = '<p>Screener data could not be loaded.</p>'; ib.classList.remove('is-loading'); }
+        if (ib) { ib.innerHTML = '<p>Screener data could not be loaded.</p>'; ib.classList.remove('is-loading'); ib.removeAttribute('aria-busy'); }
       });
   }
   startDataLoad();

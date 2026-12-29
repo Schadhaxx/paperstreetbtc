@@ -481,3 +481,23 @@ html[data-theme="light"] .ps-theme-pill {
 html[data-theme="light"] .ps-theme-pill:hover { background: #67e8f9; }
 .ps-theme-pill{transition:opacity .25s,transform .25s}.ps-theme-pill.ps-pill-hide{opacity:0;transform:scale(.9);pointer-events:none;visibility:hidden}
 @media (prefers-reduced-motion:reduce){.ps-theme-pill{transition:none}}
+
+html[data-theme="light"] .brand-btc,
+html[data-theme="light"] .note a,
+html[data-theme="light"] .prd-btn {
+  color: #0e7490;
+}
+html[data-theme="light"] .prd-btn {
+  border-color: #0e7490;
+}
+html[data-theme="light"] .hero-sub {
+  color: #334155;
+}
+html[data-theme="light"] .vehicle-mode,
+html[data-theme="light"] .desk-chev {
+  color: #475569;
+}
+html[data-theme="light"] #articles .read-toggle {
+  background: #0e7490;
+  color: #ffffff;
+}

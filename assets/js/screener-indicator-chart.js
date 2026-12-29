@@ -1510,7 +1510,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var sub = el('ind-sub');
     if (sub) sub.textContent = (!switched && state.resolvedSub) ? state.resolvedSub : cfg.subBlurb;
     syncModalLabels();
+    if (!m.classList.contains('open')) state.lastFocus = document.activeElement;
     m.classList.add('open');
+    var closeBtn = el('ind-close');
+    if (closeBtn) { try { closeBtn.focus({ preventScroll: true }); } catch (e) { closeBtn.focus(); } }
     var dlg=m.querySelector('.ind-dialog'); if(dlg) dlg.scrollTop=0;
     m.setAttribute('aria-hidden', 'false');
     // Scroll lock (25 Nov 2026, Sunil): the modal used to leave the
@@ -1599,8 +1602,13 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (!m) return;
     stopPulse();
     stopDeskLiveTimer();
+    var wasOpen = m.classList.contains('open');
     m.classList.remove('open');
     m.setAttribute('aria-hidden', 'true');
+    if (wasOpen && state.lastFocus && document.contains(state.lastFocus)) {
+      try { state.lastFocus.focus({ preventScroll: true }); } catch (e) { state.lastFocus.focus(); }
+    }
+    state.lastFocus = null;
     var sh = m.querySelector('.ps-share-sheet');
     if (sh) sh.hidden = true;
     var sc = m.querySelector('.ps-share-chip');
@@ -2688,6 +2696,21 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       closeModal();
       return;
     }
+    if (e.key === 'Tab') {
+      var modalEl = el('ind-modal');
+      if (modalEl && modalEl.classList.contains('open')) {
+        var focusables = Array.prototype.filter.call(
+          modalEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+          function (n) { return !n.disabled && n.offsetParent !== null; });
+        if (focusables.length) {
+          var first = focusables[0], last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          else if (!modalEl.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+        }
+      }
+      return;
+    }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     var t = e.target;
     if (!t || !t.getAttribute || t.getAttribute('data-symbol') == null) return;
@@ -2990,7 +3013,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     };
     if (window.PSChartShare) { start(window.PSChartShare); return; }
     var sc = document.createElement('script');
-    sc.src = 'assets/js/ps-share-chart.js?v=sh4';
+    sc.src = 'assets/js/ps-share-chart.js?v=sh5';
     sc.onload = function () { start(window.PSChartShare); };
     sc.onerror = function () { shareInitDone = false; };
     document.head.appendChild(sc);
