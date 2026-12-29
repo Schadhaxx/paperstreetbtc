@@ -26,16 +26,26 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2, pinned
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
         with:
           python-version: '3.12'
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830   # v4.3.0, pinned
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-1.66.1
       - name: Install Playwright + Chromium
         run: |
-          python3 -m pip install playwright
-          python3 -m playwright install --with-deps chromium
+          python3 -m pip install playwright==1.66.1
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            python3 -m playwright install-deps chromium
+          else
+            python3 -m playwright install --with-deps chromium
+          fi
       - name: Live smoke (wait for Pages, retry propagation)
         run: |
           set -o pipefail
@@ -44,7 +54,7 @@ jobs:
             --json-out smoke.json --annotations | tee smoke.txt
       - name: Upload smoke report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2, pinned
         with:
           name: smoke-report
           path: |
@@ -56,6 +66,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          [ -f smoke.txt ] || echo "smoke.txt missing: the run failed before the live smoke step (see the run log)." > smoke.txt
           gh issue create --repo "${{ github.repository }}" \
             --title "SMOKE FAIL after ${{ github.sha }}" \
             --body-file smoke.txt

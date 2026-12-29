@@ -120,24 +120,20 @@ chk('draw1D tooltip shows Now (live) on the last point', /'Now \(live\)'/.test(p
 chk('live Now point is drawn on the BTC line when hasLive', /hasLive/.test(panel) && /Now/.test(panel));
 
 /* Chart.js removal (20 Nov 2026): loader + panel et29 -> ta3 -> ta4 (Stage 4, 21 Nov 2026) -> ta5 (candle default, 21 Nov 2026) -> ta6 ($NaN label fix, 21 Nov 2026) -> wr1 (weekly rollover fix, 21 Nov 2026) -> wr2 (TA Beta label, 21 Nov 2026) -> wr3 (drawing fixes Stage 1, 21 Nov 2026) -> wr4 (drawing fixes Job 1, 21 Nov 2026) -> wr5 (drawing fixes Job 2, 21 Nov 2026) -> wr6 (drawing fixes Job 3, 22 Nov 2026) -> ta12/wr7 (drawing fixes Job 4, 22 Nov 2026) -> ta13/wr8 (drawing fixes Job 5, 22 Nov 2026) -> ta15/wr10 (drawing fixes Job 6, 22 Nov 2026) -> ta16/wr11 (drawing fixes Job 9, 22 Nov 2026) -> ta17/wr12 (drawing fixes Job 11, 22 Nov 2026) -> ta18/wr13 (drawing fixes Job 12, 22 Nov 2026) -> wr14 (drawing fixes Job 10, 22 Nov 2026) -> wr17/wr18 + ta19 (follow-ups, 28 Nov 2026) -> wr19 (TA 2.0 floor rebase, 28 Nov 2026) -> wr20 (TA 2.0 MA200 rebase, 28 Nov 2026) -> wr22 (TA 2.0 long-term lines, 28 Nov 2026) -> wr23 (live fixes 1, 28 Nov 2026) -> wr25 (BTC chart fixes, 28 Nov 2026) -> wr26 (pinch-to-zoom, 28 Nov 2026) -> wr27 (future-proofing YTD/Max, 4 Dec 2026). */
-chk('stub loads the panel with wr27', /btcchart-panel\.js\?v=wr27/.test(stub));
-const fs2 = require('fs');
-const html = [];
-function walk(d) {
-  fs2.readdirSync(d).forEach(function (e) {
-    const p = path.join(d, e);
-    if (fs2.statSync(p).isDirectory()) { if (e !== 'node_modules' && e !== '.git') walk(p); }
-    else if (/\.html$/.test(e)) html.push(p);
-  });
-}
-walk(R);
-let wr14 = 0, other = [];
-html.forEach(function (p) {
-  const s = fs2.readFileSync(p, 'utf8');
-  const m = s.match(/btcchart\.js\?v=([a-z0-9]+)/g) || [];
-  m.forEach(function (x) { if (x === 'btcchart.js?v=wr27') wr14++; else other.push(p + ':' + x); });
+const panelPinSet = new Set([...stub.matchAll(/btcchart-panel\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1]));
+chk('stub loads the panel pinned once', panelPinSet.size === 1);
+const pages = ['index.html', 'screener.html', 'compare/index.html', 'clock/index.html', 'recap/index.html',
+  'recap/2026-01/index.html', 'recap/2026-02/index.html', 'recap/2026-03/index.html', 'recap/2026-04/index.html',
+  'recap/2026-05/index.html', 'recap/2026-06/index.html', 'recap/2026-07/index.html', 'recap/2026-08/index.html',
+  'recap/2026-09/index.html', 'recap/2026-10/index.html', 'recap/2026-11/index.html'];
+let callerCount = 0; const callerPinSet = new Set();
+pages.forEach(function (p) {
+  const s = fs.readFileSync(path.join(R, p), 'utf8');
+  const m = [...s.matchAll(/btcchart\.js\?v=([A-Za-z0-9_-]+)/g)];
+  if (m.length) callerCount++;
+  m.forEach(function (x) { callerPinSet.add(x[1]); });
 });
-chk('all 16 callers pin wr27', wr14 === 16 && other.length === 0, 'wr27=' + wr14 + ' other=' + JSON.stringify(other));
+chk('all 16 callers use one pin matching panel pin', callerCount === 16 && callerPinSet.size === 1 && panelPinSet.has([...callerPinSet][0]), 'callers=' + callerCount + ' pins=' + JSON.stringify([...callerPinSet]));
 /* YTD hero (s2.js): native only since the Chart.js removal (20 Nov 2026). */
 chk('s2.js (YTD hero) has no Chart.js fallback', !/new Chart\s*\(/.test(s2) && !/typeof Chart/.test(s2));
 

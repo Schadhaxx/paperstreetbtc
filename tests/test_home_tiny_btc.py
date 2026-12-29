@@ -3,7 +3,7 @@
 date only) instead of the full btc-daily.json, with fallback to the
 full file when the meta is missing/invalid. The btc_daily pipeline
 writes both in the same run; workflows stage/commit both."""
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 n = f = 0
 def chk(name, ok, extra=''):
@@ -20,7 +20,7 @@ chk('meta tiny vs daily', os.path.getsize(os.path.join(R, 'assets/data/btc-meta.
 book = src('assets/js/book.js')
 chk('book meta-first, daily fallback', "btcEndFrom('assets/data/btc-meta.json','meta')" in book
     and "btcEndFrom('assets/data/btc-daily.json','daily')" in book)
-chk('pin bk5', 'assets/js/book.js?v=bk7' in src('index.html'))
+chk('one book.js pin', len(set(re.findall(r'assets/js/book\.js\?v=([A-Za-z0-9_-]+)', src('index.html')))) == 1)
 tool = src('tools/btc_daily.py')
 chk('pipeline syncs meta same run (write + up-to-date self-heal)',
     tool.count('sync_meta(') >= 3 and "'btc-meta.json'" in tool)

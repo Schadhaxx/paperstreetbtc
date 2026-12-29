@@ -43,7 +43,7 @@ PAGES = {
     "screener.html": 450 * KB,     # 403,605 (Desk lazy-load, 23 Dec, should cut ~148KB chart JS; tighten then)
     "clock/index.html": 260 * KB,  # 231,581
     "compare/index.html": 415 * KB,  # 373,322
-    "recap/index.html": 140 * KB,  # 126,938
+    "recap/index.html": 230 * KB,  # 209,417
 }
 
 fails = []

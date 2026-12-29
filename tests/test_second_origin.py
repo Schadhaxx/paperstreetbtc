@@ -10,7 +10,7 @@ their raw main-branch copies with the ?v= pin stripped.
 Behaviour runs the extracted fetch functions in Node with mocked fetch.
 book.js history mirror behaviour is covered in test_book_hardening.py.
 """
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 n = f = 0
 def chk(name, ok, extra=''):
@@ -20,7 +20,7 @@ def chk(name, ok, extra=''):
 def src(p): return open(os.path.join(R, p)).read()
 
 scr = src('assets/js/screener.js'); page = src('screener.html')
-chk('pin scr25', 'assets/js/screener.js?v=scr25' in page)
+chk('one screener.js pin', len(set(re.findall(r'assets/js/screener\.js\?v=([A-Za-z0-9_-]+)', page))) == 1)
 chk('mirror constants', 'api.github.com/repos/Schadhaxx/paperstreetbtc/contents/prices.json?ref=data' in scr
     and "PACK_MIRROR_BASE = 'https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/main/'" in scr)
 

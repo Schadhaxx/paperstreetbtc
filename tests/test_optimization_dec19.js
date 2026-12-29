@@ -11,7 +11,7 @@ const src = (p) => fs.readFileSync(path.join(R, p), 'utf8');
 const idx = src('index.html'), cmp = src('compare/index.html'), clk = src('clock/index.html'), vid = src('video.html');
 chk('#5 no bare owl PNG in index (all picture/webp)', !/<img src="assets\/img\/owl-220\.png" alt="" width="30"/.test(idx.replace(/<picture>.*?<\/picture>/g, '')) && (idx.match(/owl-220\.webp/g) || []).length >= 3 && src('assets/articles.json').includes('owl-220.webp'));
 chk('#5 s1 modal owl webp', src('assets/js/s1.js').includes('owl-220.webp'));
-chk('#5 xfollow picture sizing + pin x3', src('assets/css/xfollow.css').includes('.xf-owl picture') && idx.includes('xfollow.css?v=x3') && cmp.includes('xfollow.css?v=x3'));
+chk('#5 xfollow picture sizing + consistent pin', src('assets/css/xfollow.css').includes('.xf-owl picture') && new Set([...(idx + cmp).matchAll(/xfollow\.css\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1])).size === 1);
 chk('#9 index preconnects raw+worker', idx.includes('preconnect" href="https://raw.githubusercontent.com"') && idx.includes('preconnect" href="https://paperstreet-quotes.schadha08.workers.dev"'));
 chk('#9 compare preconnects + font preloads', cmp.includes('preconnect" href="https://raw.githubusercontent.com"') && cmp.includes('preload" href="../assets/fonts/inter-normal-latin.woff2"') && cmp.includes('preload" href="../assets/fonts/outfit-normal-latin.woff2"'));
 chk('#9 clock preconnects + outfit preload', clk.includes('preconnect" href="https://mempool.space"') && clk.includes('preload" href="../assets/fonts/outfit-normal-latin.woff2"'));
@@ -23,6 +23,6 @@ chk('#10 screener scrolls passive+capture, tile cache invalidated', (scr.match(/
 chk('#11 clock tick/update/rotate hidden-paused + refresh on return', clk.includes('if(!document.hidden)tick()') && clk.includes("if(!document.hidden)update('interval')") && clk.includes('!paused&&!document.hidden'));
 chk('#11 hashrate 10min + hidden pause + copy', clk.includes('},600000)') && clk.includes('refreshes every 10 min') && !clk.includes('setInterval(fetchHash,60000)'));
 chk('hover rAF coalesce s2+compare', src('assets/js/s2.js').includes('queueHover') && src('assets/js/compare.js').includes('queueHover'));
-chk('fresh pins s1d/p22/s3b/scr25/et51', idx.includes('s1.js?v=s1d') && idx.includes('s2.js?v=p22') && idx.includes('s3.js?v=s3b') && src('screener.html').includes('screener.js?v=scr25') && cmp.includes('compare.js?v=et51'));
-chk('indicator chart lazy via dl7, engine pin deskta21 in loader', src('screener.html').includes('desk-lazy-loader.js?v=dl14') && !src('screener.html').includes('<script src="assets/js/screener-indicator-chart.js') && src('assets/js/desk-lazy-loader.js').includes('screener-indicator-chart.js?v=deskta28'));console.log(f ? `${f}/${n} FAILED` : `ALL ${n} PASS`);
+chk('page scripts each pinned once', [['s1.js', idx], ['s2.js', idx], ['s3.js', idx], ['screener.js', src('screener.html')], ['compare.js', cmp]].every(([name, text]) => new Set([...text.matchAll(new RegExp(name.replace('.', '\\.') + '\\?v=([A-Za-z0-9_-]+)', 'g'))].map(m => m[1])).size === 1));
+chk('indicator chart lazy via pinned loader, engine pinned in loader', /desk-lazy-loader\.js\?v=[A-Za-z0-9_-]+/.test(src('screener.html')) && !src('screener.html').includes('<script src="assets/js/screener-indicator-chart.js') && /screener-indicator-chart\.js\?v=[A-Za-z0-9_-]+/.test(src('assets/js/desk-lazy-loader.js')));console.log(f ? `${f}/${n} FAILED` : `ALL ${n} PASS`);
 process.exit(f ? 1 : 0);

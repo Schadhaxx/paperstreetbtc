@@ -54,16 +54,21 @@ for (const [file, names] of consumers) {
 /* screener keeps its maxTicks cmpNiceTicks (different semantics) */
 chk('screener cmpNiceTicks stays local', /function cmpNiceTicks\(min, max, maxTicks\)/.test(src('assets/js/screener-chart.js')));
 
-/* pages load shared file (cm1) before the consumer, consumer pin fresh */
 const pages = [
-  ['index.html', 'assets/js/ps-chart-math.js?v=cm1', 'assets/js/s2.js?v=p22'],
-  ['compare/index.html', '../assets/js/ps-chart-math.js?v=cm1', '../assets/js/compare.js?v=et51'],
-  ['screener.html', 'assets/js/ps-chart-math.js?v=cm1', 'assets/js/screener-chart.js?v=cmp24'],
+  ['index.html', 'assets/js/ps-chart-math.js', 'assets/js/s2.js'],
+  ['compare/index.html', '../assets/js/ps-chart-math.js', '../assets/js/compare.js'],
+  ['screener.html', 'assets/js/ps-chart-math.js', 'assets/js/screener-chart.js'],
 ];
+const pinOf = (t, name) => [...t.matchAll(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\?v=([A-Za-z0-9_-]+)', 'g'))].map(m => m[1]);
+const sharedPins = new Set();
 for (const [page, shared, consumer] of pages) {
   const t = src(page);
-  chk(page + ' loads ps-chart-math cm1 before consumer', t.indexOf(shared) !== -1 && t.indexOf(shared) < t.indexOf(consumer));
+  pinOf(t, shared).forEach(v => sharedPins.add(v));
+  chk(page + ' loads pinned ps-chart-math before pinned consumer',
+    pinOf(t, shared).length === 1 && pinOf(t, consumer).length === 1 &&
+    t.search(new RegExp(shared.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\?v=')) < t.search(new RegExp(consumer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\?v=')));
 }
+chk('ps-chart-math pin consistent across pages', sharedPins.size === 1, [...sharedPins]);
 
 console.log((f ? 'FAIL' : 'PASS') + ' chart_math_dedupe ' + (n - f) + '/' + n);
 process.exit(f ? 1 : 0);

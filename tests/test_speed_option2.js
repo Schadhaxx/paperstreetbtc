@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Lazy BTC panel split (7 Nov 2026, rebuilt from main c9340ef7): btcchart.js is the eager pill only;
-   the chart panel lives in btcchart-panel.js?v=wr54 and loads on first   open (or on page load on /clock/). Forked from btcchart.js et15 —
+   the chart panel lives in btcchart-panel.js and loads on first   open (or on page load on /clock/). Forked from btcchart.js et15 —
    live-feel, 1W 4H candles, FLIP morph, CAD and inline mount must survive.
    s2.js / the YTD chart are NOT part of this split (separate candidate). */
 const fs = require('fs');
@@ -28,7 +28,8 @@ chk('eager: no panel code (drawDaily/getData/build/CB4H/morph/mountInline)',
 chk('eager: no bare early return killing the clock (inline host path kept)',
   !/if\s*\(!pill\)\s*return;/.test(pill) && /INLINEHOST/.test(pill) &&
   /if\(!pill&&!INLINEHOST\)return;/.test(pill) && /if\(INLINE\)loadPanel/.test(pill));
-chk('eager: lazy-loads panel at wr49', /btcchart-panel\.js\?v=wr54/.test(pill));chk('eager: dedupes open while loading (pendingFrom + shared loadPanel)',
+const panelPinSet = new Set([...pill.matchAll(/btcchart-panel\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1]));
+chk('eager: lazy-loads panel pinned once', panelPinSet.size === 1);chk('eager: dedupes open while loading (pendingFrom + shared loadPanel)',
   /pendingFrom/.test(pill) && /loadPanel\(\)\.then/.test(pill) && /if\(P\.panelP\)return P\.panelP/.test(pill));
 chk('eager: accessible load error (role=alert, tabindex -1, focus, retry)',
   /setAttribute\('role','alert'\)/.test(pill) && /setAttribute\('tabindex','-1'\)/.test(pill) &&
@@ -83,15 +84,15 @@ const htmls = [];
     else if (e.name.endsWith('.html')) htmls.push(p);
   }
 })(R);
-let bad = 0, refs = 0;
+let bad = 0, refs = 0; const pagePinSet = new Set();
 for (const h of htmls) {
   const t = fs.readFileSync(h, 'utf8');
   if (!/btcchart\.js/.test(t)) continue;
   refs++;
-  if (!/btcchart\.js\?v=wr54/.test(t)) { bad++; console.log('FAIL stale btcchart pin', path.relative(R, h)); }
+  const pagePins = [...t.matchAll(/btcchart\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1]); if (!pagePins.length) { bad++; console.log('FAIL unpinned btcchart', path.relative(R, h)); } pagePins.forEach(v => pagePinSet.add(v));
   if (/btcchart\.js\?v=et15/.test(t)) { bad++; console.log('FAIL still et15', path.relative(R, h)); }
 }
-chk('all btcchart.html refs use ?v=wr54 (17 files)', bad === 0 && refs === 17);chk('no burned btcchart pins (et5/et6/et7/et8/et12/et13/et14/et15/et21/et22/et23) in new files',
+chk('all btcchart.html refs use one pin matching panel pin (17 files)', bad === 0 && refs === 17 && pagePinSet.size === 1 && panelPinSet.has([...pagePinSet][0]));chk('no burned btcchart pins (et5/et6/et7/et8/et12/et13/et14/et15/et21/et22/et23) in new files',
   !/btcchart(?:-panel)?\.js\?v=et(?:5|6|7|8|12|13|14|15|21|22|23)\b/.test(pill + panel));
 
 // --- no other Strategy preferreds ---

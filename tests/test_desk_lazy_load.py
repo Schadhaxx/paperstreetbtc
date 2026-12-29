@@ -10,7 +10,7 @@ close-while-loading + latest-symbol-wins, failed load -> Retry ->
 success, latest rows replayed into the engine (card line), and idle
 prefetch loading the engine with no tap at all.
 Run: python3 tests/test_desk_lazy_load.py"""
-import http.server, os, socketserver, threading, time
+import http.server, os, re, socketserver, threading, time
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,9 +23,9 @@ def ok(name, cond, detail=''):
 page = open(os.path.join(ROOT, 'screener.html')).read()
 loader = open(os.path.join(ROOT, 'assets/js/desk-lazy-loader.js')).read()
 engine = open(os.path.join(ROOT, 'assets/js/screener-indicator-chart.js')).read()
-ok('page loads loader dl7, not the engine', 'desk-lazy-loader.js?v=dl14' in page
+ok('page loads one pinned loader, not the engine', len(set(re.findall(r'desk-lazy-loader\.js\?v=([A-Za-z0-9_-]+)', page))) == 1
    and '<script src="assets/js/screener-indicator-chart.js' not in page)
-ok('loader points at engine deskta21', 'screener-indicator-chart.js?v=deskta28' in loader)
+ok('loader points at one pinned engine', len(set(re.findall(r'screener-indicator-chart\.js\?v=([A-Za-z0-9_-]+)', loader))) == 1)
 ok('reserved canvas height while loading', '.ind-modal.lazy-loading #ind-canvas { height:280px; }' in page)
 ok('engine inits when injected after DOMContentLoaded',
    "document.readyState === 'loading'" in engine and 'initModalBindings' in engine)

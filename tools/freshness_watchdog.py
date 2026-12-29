@@ -25,9 +25,11 @@ exception: it can only heal inside its final window (once per ET day),
 so its cap is DESK_ROLLING_MAX (2) dispatches over the last
 DESK_ROLLING_WEEKDAYS (3) ET weekdays -- still stale after two
 final-window heals = stop and alert. Malformed state entries are
-ignored, never fatal. Dispatch history lives in
-assets/data/freshness-watchdog-state.json (the ONLY file this tool
-writes; the workflow's scope guard refuses any other change). A
+ignored, never fatal. Dispatch history lives in the --state file (the
+ONLY file this tool writes; the workflow's scope guard refuses any
+other change). The default is assets/data/freshness-watchdog-state.json; the workflow
+passes --state data-branch/freshness-watchdog-state.json explicitly,
+moving state commits to the data branch (no Pages build, no push freeze). A
 "kill_switch": true in that file disables dispatching (report only).
 
 Stale rules (deliberately holiday-tolerant; a false dispatch is capped
@@ -479,7 +481,10 @@ def main(argv=None):
     ap.add_argument('--now')
     ap.add_argument('--data-dir', default='assets/data')
     ap.add_argument('--health', help='health.json from the data branch')
-    ap.add_argument('--state', default='assets/data/freshness-watchdog-state.json')
+    # Default matches the workflow on main; the jan-workflows patch
+    # passes --state data-branch/freshness-watchdog-state.json.
+    ap.add_argument('--state',
+                    default='assets/data/freshness-watchdog-state.json')
     ap.add_argument('--repo', default=os.environ.get('GITHUB_REPOSITORY',
                                                       'Schadhaxx/paperstreetbtc'))
     ap.add_argument('--json-out')

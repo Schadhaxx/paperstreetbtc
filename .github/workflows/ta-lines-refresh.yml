@@ -29,6 +29,7 @@ on:
   schedule:
     - cron: '45 2 * * *'   # 02:45 UTC = 9:45 PM EST / 10:45 PM EDT: after the 8:00-9:30 PM ET freeze (live fixes 1)
   push:
+    branches: [main]
     paths:
       - assets/data/btc-daily.json
   workflow_dispatch:
@@ -53,7 +54,11 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
           persist-credentials: true
+      - name: Freeze guard (8:00-9:30 PM ET)
+        id: freeze
+        run: python3 tools/weekend_freeze_guard.py
       - name: Regenerate ta-floor.json + ta-ma200.json from btc-daily.json
+        if: steps.freeze.outputs.ok == '1'
         run: |
           set -e
           python3 tools/ta_floor.py
@@ -62,11 +67,13 @@ jobs:
       # fields must be present and typed. A bad fixture fails the run
       # with no commit.
       - name: Validate fixtures
+        if: steps.freeze.outputs.ok == '1'
         run: |
           set -e
           python3 -c "import json; f=json.load(open('assets/data/ta-floor.json')); m=json.load(open('assets/data/ta-ma200.json')); assert f['v']==1 and m['v']==1; assert isinstance(f['broken'], bool); print('floor asOf', f['asOf'], 'broken', f['broken'], 'floorNow', f['floorNow']); print('ma200 asOf', m['asOf'], 'maNow', m['maNow'])"
       - name: Commit + push if changed (rebase + retry, never force)
         id: push
+        if: steps.freeze.outputs.ok == '1'
         run: |
           set -e
           git config user.name "github-actions[bot]"

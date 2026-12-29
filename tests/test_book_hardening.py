@@ -8,7 +8,7 @@ live load fails, and rejection exactly as before when no cache exists.
 Behaviour runs book.js in Node with mocked fetch/localStorage/timers;
 the timer mock records requested delays and fires them immediately, so
 the 8s/500/1500 values are asserted without waiting them out."""
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 n = f = 0
 def chk(name, ok, extra=''):
@@ -16,10 +16,11 @@ def chk(name, ok, extra=''):
     if not ok: f += 1; print('FAIL', name, extra)
     else: print('PASS', name)
 def src(p): return open(os.path.join(R, p)).read()
+def pin(text, name): return re.findall(re.escape(name) + r'\?v=([A-Za-z0-9_-]+)', text)
 
 book = src('assets/js/book.js'); s6 = src('assets/js/s6.js'); idx = src('index.html')
-chk('pin bk6 (second origin)', 'assets/js/book.js?v=bk7' in idx)
-chk('pin s6 p24 (stale label)', 'assets/js/s6.js?v=p24' in idx)
+chk('one book.js pin', len(set(pin(idx, 'assets/js/book.js'))) == 1, pin(idx, 'assets/js/book.js'))
+chk('one s6.js pin', len(set(pin(idx, 'assets/js/s6.js'))) == 1, pin(idx, 'assets/js/s6.js'))
 chk('cache key + timeout + attempts constants',
     "HISTORY_CACHE_KEY:'ps-history-last-good-v1'" in book
     and 'HISTORY_TIMEOUT_MS:8000' in book and 'HISTORY_ATTEMPTS:3' in book)

@@ -41,11 +41,11 @@ chk('8: render patch-renders both grids, no whole-grid innerHTML left',
   scr.indexOf('patchCards(itbody,') !== -1 &&
   scr.indexOf('body.innerHTML = list.map') === -1 &&
   scr.indexOf('itbody.innerHTML = indRows.map') === -1);
-chk('pins: screener scr22 + lazy loader dl7, engine deskta21 not eager (19 Dec Desk lazy-load)',
-  page.indexOf('assets/js/screener.js?v=scr25') !== -1 &&
-  page.indexOf('assets/js/desk-lazy-loader.js?v=dl14') !== -1 &&
+chk('pins: screener + lazy loader pinned once, engine pinned in loader, not eager',
+  new Set([...page.matchAll(/assets\/js\/screener\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1])).size === 1 &&
+  new Set([...page.matchAll(/assets\/js\/desk-lazy-loader\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1])).size === 1 &&
   page.indexOf('<script src="assets/js/screener-indicator-chart.js') === -1 &&
-  src('assets/js/desk-lazy-loader.js').indexOf('screener-indicator-chart.js?v=deskta28') !== -1);
+  new Set([...src('assets/js/desk-lazy-loader.js').matchAll(/screener-indicator-chart\.js\?v=([A-Za-z0-9_-]+)/g)].map(m => m[1])).size === 1);
 // --- (7) behavioural: fetchWeekly in a vm sandbox ---
 const fetchCalls = [];
 let failNext = false, emptyNext = false;

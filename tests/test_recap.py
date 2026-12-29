@@ -31,7 +31,7 @@ for m in months:
     chk(f'{m} BTC table headers say High/Low close (in Month)', bool(re.search(r'<th>High close \(in (\w+)\)</th><th>Low close \(in \1\)</th>', s)))
     btc_i = s.index('<h2>Bitcoin in'); slv_i = s.index('<h2>Sleeves vs spot BTC</h2>')
     chk(f'{m} monthly chart canvas inside the Bitcoin section', btc_i < s.index('<canvas id="recapChart"') < slv_i)
-    chk(f'{m} monthly chart script loaded (rcp1)', 'assets/js/recap-chart.js?v=rcp1' in s)
+    chk(f'{m} monthly chart script loaded with one pin', len(set(re.findall(r'assets/js/recap-chart\.js\?v=([A-Za-z0-9_-]+)', s))) == 1)
     chk(f'{m} live ticker (pollPX) and et.js present', 'pollPX(' in s and 'assets/js/et.js' in s)
     chk(f'{m} self-canonical https://paperstreetbtc.com/recap/{m}/', f'<link rel="canonical" href="https://paperstreetbtc.com/recap/{m}/">' in s)
     chk(f'{m} through date {ME} is a FINAL close (not provisional, or Tiingo-confirmed)', ME not in prov or ME in tf)

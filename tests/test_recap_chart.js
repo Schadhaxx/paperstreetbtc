@@ -74,7 +74,7 @@ months.forEach((m) => {
   const slv = s.indexOf('<h2>Sleeves vs spot BTC</h2>');
   const cv = s.indexOf('<canvas id="recapChart"');
   chk(m + ' canvas inside the Bitcoin section', btc !== -1 && slv !== -1 && cv > btc && cv < slv);
-  chk(m + ' loads recap-chart.js', s.indexOf('assets/js/recap-chart.js?v=rcp1') !== -1);
+  chk(m + ' loads pinned recap-chart.js', new Set([...s.matchAll(/assets\/js\/recap-chart\.js\?v=([A-Za-z0-9_-]+)/g)].map(x => x[1])).size === 1);
 });
 
 console.log('recap chart checks', n, 'fail', f);

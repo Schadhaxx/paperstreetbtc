@@ -51,7 +51,9 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(rg
 .hero.down{box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 70px rgba(239,68,68,.22)}
 .price{min-height:1em;font-size:clamp(52px,12vw,104px);font-weight:950;letter-spacing:-.04em;line-height:.95;margin:8px 0 6px;text-shadow:0 0 34px rgba(34,211,238,.25);font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none} /* Batch B bug 11: dragging the giant price must not select its text */
 .price span{color:#22d3ee}
-.chg{min-height:24px;font-size:19px;font-weight:900}.up{color:#22c55e}.down{color:#ef4444}
+.chg{min-height:24px;font-size:19px;font-weight:900}
+@media (max-width:480px) and (orientation:portrait){html:not(.v4-fs-on) body.ps-clock .v4-chg{flex-wrap:nowrap;height:24px}html:not(.v4-fs-on) body.ps-clock .v4-chg .chg{flex:0 0 auto;min-width:3.7em}}
+.up{color:#22c55e}.down{color:#ef4444}
 .ticker{min-height:25px;overflow:hidden;border:1px solid #1e293b;border-radius:999px;margin-top:16px;background:rgba(15,23,42,.8);white-space:nowrap}
 .ticker div{display:inline-block;padding:9px 0;animation:scroll 30s linear infinite;font-weight:700;color:#cbd5e1}
 .ticker b{color:#22d3ee}@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
@@ -166,9 +168,10 @@ html[data-theme="light"] body.ps-clock .wl-btn{color:#0e7490;border-color:#0e749
 @media (min-width:1280px){.focus{min-height:359px}}
 @media (max-width:639px){.top{min-height:47px}}
 @media (max-width:380px){.top{min-height:70px}}
-</style><link rel="stylesheet" href="clock-v4.css?v=v4lf4"></head><body class="ps-clock"><main class="wrap"><h1 class="sr-only">Live BTC Chart</h1>
+</style><link rel="stylesheet" href="clock-v4.css?v=v4lf5"></head><body class="ps-clock"><main class="wrap"><h1 class="sr-only">Live BTC Chart</h1>
 <a class="brand" href="../index.html"><picture><source type="image/webp" srcset="../assets/img/owl-220.webp"><img src="../assets/img/owl-220.png" alt="Paperstreet BTC" class="logo"></picture><span class="brand-text">Paperstreet <span>BTC</span></span><span class="brand-clock">· Live BTC Chart</span></a>
 <div class="top"><span class="lab">₿ Live BTC Chart</span><span class="live"><i></i>LIVE · AUTO<button type="button" class="wl-btn" id="wakeBtn" aria-pressed="false" title="Keep this screen from sleeping while the page is open" hidden>Keep screen on</button></span><span class="et" id="now">—</span></div>
+<script>(function(){var wl=navigator.wakeLock;if(wl&&typeof wl.request==='function')document.getElementById('wakeBtn').hidden=false;})();</script>
 
 <div class="hero merged v4-stage" id="hero">
 <div class="v4-fs-bar"><button type="button" class="v4-fs-tochart" aria-label="Switch to chart" title="Switch to chart">Switch to chart</button><button type="button" class="v4-fs-toprice" aria-label="Price clock" title="Switch to the price-only view">Price clock</button><button type="button" class="v4-fs-exit" aria-label="Exit full screen (Esc)" title="Exit full screen (Esc)"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Exit full screen</button></div>
