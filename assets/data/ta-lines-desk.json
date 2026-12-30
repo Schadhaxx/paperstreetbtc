@@ -1042,7 +1042,7 @@
  },
  "GOOGL": {
   "lastClose": 282.05,
-  "atr": 23.02,
+  "atr": 23.01,
   "weeks": 270,
   "levels": [
    {
@@ -1387,7 +1387,7 @@
   "asOf": "30 Dec 2026, 4:16 PM ET"
  },
  "VIX": {
-  "lastClose": 16.77,
+  "lastClose": 16.82,
   "atr": 6.67,
   "weeks": 270,
   "levels": [
@@ -1481,10 +1481,10 @@
   ],
   "symbol": "VIX",
   "name": "VIX",
-  "asOf": "30 Dec 2026, 4:25 PM ET"
+  "asOf": "30 Dec 2026, 4:31 PM ET"
  },
  "DIA": {
-  "lastClose": 498.82,
+  "lastClose": 498.8,
   "atr": 15.23,
   "weeks": 270,
   "levels": [
@@ -1575,7 +1575,7 @@
   ],
   "symbol": "DIA",
   "name": "Dow Jones ETF",
-  "asOf": "30 Dec 2026, 4:16 PM ET"
+  "asOf": "30 Dec 2026, 4:31 PM ET"
  },
  "QQQ": {
   "lastClose": 669.63,
@@ -1669,7 +1669,7 @@
   "asOf": "30 Dec 2026, 4:16 PM ET"
  },
  "CADUSD": {
-  "lastClose": 0.6931,
+  "lastClose": 0.6933,
   "atr": 0.0073,
   "weeks": 270,
   "levels": [
@@ -1762,10 +1762,10 @@
   ],
   "symbol": "CADUSD",
   "name": "CAD/USD",
-  "asOf": "30 Dec 2026, 4:25 PM ET"
+  "asOf": "30 Dec 2026, 4:31 PM ET"
  },
  "DXY": {
-  "lastClose": 106.99,
+  "lastClose": 106.98,
   "atr": 1.09,
   "weeks": 270,
   "levels": [
@@ -1848,6 +1848,6 @@
   ],
   "symbol": "DXY",
   "name": "US Dollar Index",
-  "asOf": "30 Dec 2026, 4:25 PM ET"
+  "asOf": "30 Dec 2026, 4:31 PM ET"
  }
 }
