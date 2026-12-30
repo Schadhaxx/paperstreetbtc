@@ -63,6 +63,9 @@ FILEMAP = {
 }
 
 NULL_RE = re.compile(r'null close on (\d{4}-\d{2}-\d{2})')
+# Mirrors screener_daily.FUTURES; a test pins the two together.
+FUTURES = {'WTI', 'GOLD'}
+FUTURES_GRACE_END_HM = (21, 30)
 # The alert line this tool prints (and the previous run's annotation
 # carries). The session date is part of the signature so a new session
 # failing the same way is a new alert, not a repeat.
@@ -269,6 +272,22 @@ def decide(failed, stale, log_path, data_dir, repo=None, run_id=None,
     else:
         # (b) Stay quiet when the published files already hold the session.
         missing = uncovered(failed, stale, session, data_dir)
+    keys = set(failed) | set(stale)
+    if keys and keys <= FUTURES and session is not None:
+        now_et = now
+        if now_et is None:
+            try:
+                import screener_daily as sd
+                now_et = dt.datetime.now(sd.ET)
+            except Exception:
+                now_et = None
+        if (now_et is not None and session == now_et.date()
+                and (now_et.hour, now_et.minute) < FUTURES_GRACE_END_HM):
+            return (0, '::warning::quiet: %s session %s not final from '
+                       'Yahoo yet (futures grace until 21:30 ET); '
+                       'failed: %s; stale: %s'
+                       % (','.join(sorted(keys)), session,
+                          ','.join(failed), ','.join(stale)))
     if not missing:
         return (0, 'quiet: published files already hold session %s '
                    '(failed: %s; stale: %s)'

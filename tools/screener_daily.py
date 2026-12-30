@@ -94,9 +94,13 @@ with a null close until it ticks (the 08:30 ET prices run failed on
 a null ^TNX close for 2026-12-07), and build_doc never ships an
 unfinal bar. A null on a finished bar, or on today's bar at or after
 18:00 ET, still fails loud (after the history/shipped fallback).
-With no --now (now=None) the old behaviour is kept. This does not
-cover the recurring WTI/GOLD nightly nulls, which land after
-18:00 ET on the just-finished UTC day and still fail hard by design.
+With no --now (now=None) the old behaviour is kept. WTI/GOLD
+(futures) today's bar is final only at/after 21:00 ET: Yahoo serves
+their daily close null or provisional through the evening (23 and
+29 Dec 2026: null at the 19:20 ET recap, landed 20:11/21:06 ET;
+28 Dec: provisional 19:01 ET, revised 21:06 ET), so an 18:00 ET
+finality shipped a moving price or failed the run. A futures null
+at/after 21:00 ET, or on a finished bar, still fails loud.
 
 Refresh route: the recap job in .github/workflows/prices.yml runs this
 tool on final closes (continue-on-error, never blocks recap or prices)
@@ -153,6 +157,8 @@ HOLIDAYS = {
 IND_HOLIDAYS = sw.HOLIDAYS
 FINAL_HM = (16, 15)
 IND_FINAL_HM = (18, 0)   # indicators: today's bar (ET) is final at/after 18:00 ET
+FUTURES = {'WTI', 'GOLD'}
+FUTURES_FINAL_HM = (21, 0)
 
 # key -> (yahoo symbol, decimals, unit, basis, first session, output file)
 STOCKS = {
@@ -359,7 +365,11 @@ def _fallback_value(key, day, history, shipped, nd):
     return None, None
 
 
-def _unfinal_indicator_null(day, now_dt):
+def _final_hm(key):
+    return FUTURES_FINAL_HM if key in FUTURES else IND_FINAL_HM
+
+
+def _unfinal_indicator_null(key, day, now_dt):
     """True when an indicator bar dated `day` (UTC) is not final at
     `now_dt` (ET): a future-dated bar, or today's bar before 18:00 ET
     (IND_FINAL_HM). A bar dated before today, or today's bar at/after
@@ -371,7 +381,7 @@ def _unfinal_indicator_null(day, now_dt):
     today = now_dt.date()
     if day > today:
         return True
-    if day == today and (now_dt.hour, now_dt.minute) < IND_FINAL_HM:
+    if day == today and (now_dt.hour, now_dt.minute) < _final_hm(key):
         return True
     return False
 
@@ -391,9 +401,10 @@ def closes_from_payload(key, payload, is_stock, history=None, shipped=None, fall
     not failed: Yahoo serves the in-progress bar with a null close
     until it ticks, and build_doc never ships an unfinal bar. A null
     on a finished bar, or on today's bar at/after 18:00 ET, still
-    fails loud (after the fallback). With `now` None the old
-    behaviour is kept: every null close on a trading day fails loud
-    unless a fallback fills it."""
+    fails loud (after the fallback). WTI/GOLD use 21:00 ET finality
+    (FUTURES_FINAL_HM). With `now` None the old behaviour is kept:
+    every null close on a trading day fails loud unless a fallback
+    fills it."""
     ysym, nd, unit, basis, first, _ = ALL[key]
     now_dt = parse_now(now) if now is not None else None
     try:
@@ -436,7 +447,7 @@ def closes_from_payload(key, payload, is_stock, history=None, shipped=None, fall
                 continue
             if day.weekday() >= 5 or day.isoformat() in IND_HOLIDAYS:
                 continue
-            if _unfinal_indicator_null(day, now_dt):
+            if _unfinal_indicator_null(key, day, now_dt):
                 # Not a missing close, just not final yet: Yahoo serves
                 # today's bar with a null close from the early session
                 # until it ticks (US10Y, 7 Dec 2026: the 08:30 ET
@@ -445,10 +456,7 @@ def closes_from_payload(key, payload, is_stock, history=None, shipped=None, fall
                 # next session. Skip it — build_doc never ships an
                 # unfinal bar. A null on a finished bar, or on today's
                 # bar at/after 18:00 ET, falls through to the fallback
-                # and fails loud with no source. This does not cover
-                # the recurring WTI/GOLD nightly nulls, which land
-                # after 18:00 ET on the just-finished UTC day and
-                # still fail hard by design.
+                # and fails loud with no source.
                 continue
             v, src = _fallback_value(key, day, history, shipped, nd)
             if v is None:
@@ -478,7 +486,7 @@ def closes_from_fixture_rows(key, rows):
     return out
 
 
-def build_doc(key, closes, now, weekly_weeks, weekly_asof=None):
+def build_doc(key, closes, now, weekly_weeks, weekly_asof=None, history=None, shipped=None, fallbacks=None):
     """Build the daily file doc. `weekly_weeks` is the shipped weekly file's
     weeks list (for the consistency check). `weekly_asof` is the weekly
     file's asOf (last completed session it covers); the consistency check
@@ -493,6 +501,13 @@ def build_doc(key, closes, now, weekly_weeks, weekly_asof=None):
         cutoff = cutoff_date(now)
         if first > cutoff:
             raise RuntimeError(f'{key}: no completed session yet (first {first}, cutoff {cutoff})')
+        for d in expected_sessions(first, cutoff):
+            if d not in closes:
+                v, src = _fallback_value(key, d, history, shipped, nd)
+                if v is not None:
+                    closes[d] = v
+                    if fallbacks is not None:
+                        fallbacks.append((key, d, v, src))
         missing = [d.isoformat() for d in expected_sessions(first, cutoff) if d not in closes]
         if missing:
             sample = ', '.join(missing[:12])
@@ -506,7 +521,7 @@ def build_doc(key, closes, now, weekly_weeks, weekly_asof=None):
         # No session calendar is enforced (they trade nearly every day);
         # a bar older than 10 days is stale and refuses.
         today = now.date()
-        done_today = (now.hour, now.minute) >= IND_FINAL_HM
+        done_today = (now.hour, now.minute) >= _final_hm(key)
         dated = sorted(d for d in closes if d < today or (d == today and done_today))
         if not dated:
             raise RuntimeError(f'{key}: no final daily bar on or before {today}')
@@ -801,6 +816,7 @@ def main(argv):
     for k in keys:
         try:
             weeks, wasof = load_weekly(weekly_dir, k)
+            shipped = None
             if fx is not None:
                 if k not in fx.get('symbols', {}):
                     raise RuntimeError(f'{k}: missing from fixture')
@@ -809,7 +825,9 @@ def main(argv):
                 payload = fetch_yahoo(ALL[k][0])
                 shipped = load_shipped_daily(weekly_dir, k)
                 closes = closes_from_payload(k, payload, k in STOCKS, history, shipped, fallbacks, parse_now(now))
-            docs[k], mism = build_doc(k, closes, now, weeks, wasof)
+            docs[k], mism = build_doc(k, closes, now, weeks, wasof,
+                                      history if fx is None else None,
+                                      shipped, fallbacks)
             if mism:
                 print(f'NOTE {k}: weekly-consistency notes (reported, not fatal): ' + '; '.join(mism))
         except Exception as e:
