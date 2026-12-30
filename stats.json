@@ -514,36 +514,36 @@
    }
   ]
  },
- "generated": "2026-12-30T02:30:34Z",
+ "generated": "2026-12-30T09:00:38Z",
  "history_first": "2025-12-31",
  "history_last": "2026-12-29",
  "history_sessions": 250,
- "history_sha256": "bbaf51c7c0f17f96b38e222a74760ab5606ba4f87bb308bdd41da6ba2dfb98a3",
+ "history_sha256": "88f0fa00cfdd69297b351037e41442e06d05a5d9ac4bd198cb7097dd9be7499a",
  "note": "Pre-computed by Python; the site displays these numbers, it does not re-derive them. Spot mode only.",
  "pulse": {
   "berkshire": {
-   "above_start": -19004.72,
+   "above_start": -19002.84,
    "above_start_pct": -19.0,
-   "below_peak": 22899.66,
+   "below_peak": 22897.78,
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
-   "value": 80995.28
+   "value": 80997.16
   },
   "hf": {
-   "above_start": -44643.27,
+   "above_start": -44640.84,
    "above_start_pct": -44.64,
-   "below_peak": 56997.84,
+   "below_peak": 56995.41,
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
-   "value": 55356.73
+   "value": 55359.16
   },
   "hodlr": {
-   "above_start": -42500.77,
+   "above_start": -42497.65,
    "above_start_pct": -42.5,
-   "below_peak": 53767.26,
+   "below_peak": 53764.14,
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
-   "value": 57499.23
+   "value": 57502.35
   },
   "saylor": {
    "above_start": -26107.64,
@@ -584,7 +584,7 @@
    "peak_date": "2026-01-14",
    "peak_value": 103894.94,
    "since_launch_pct": -19.0,
-   "value": 80995.28,
+   "value": 80997.16,
    "vol_ann_pct": 32.87,
    "worst_day": {
     "date": "2026-02-05",
@@ -652,10 +652,10 @@
     "2026-09": 6.37,
     "2026-10": -7.61,
     "2026-11": -22.88,
-    "2026-12": -19.33
+    "2026-12": -19.32
    },
    "mtd_month": "2026-12",
-   "mtd_pct": -19.33,
+   "mtd_pct": -19.32,
    "name": "Spot BTC",
    "peak_date": "2026-01-14",
    "peak_value": 110.77,
@@ -736,7 +736,7 @@
    "peak_date": "2026-01-14",
    "peak_value": 112354.57,
    "since_launch_pct": -44.64,
-   "value": 55356.73,
+   "value": 55359.16,
    "vol_ann_pct": 54.54,
    "worst_day": {
     "date": "2026-02-05",
@@ -774,7 +774,7 @@
    "peak_date": "2026-01-14",
    "peak_value": 111266.49,
    "since_launch_pct": -42.5,
-   "value": 57499.23,
+   "value": 57502.35,
    "vol_ann_pct": 49.29,
    "worst_day": {
     "date": "2026-02-05",
