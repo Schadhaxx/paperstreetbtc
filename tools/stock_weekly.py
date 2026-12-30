@@ -231,7 +231,7 @@ def bar_from_raw(sym, day, o, h, l, c, repair=False):
     b['low'] = min(b['low'], b['open'], b['close'])
     return b
 
-def bars_from_yahoo_payload(sym, payload, repair_from=None):
+def bars_from_yahoo_payload(sym, payload, repair_from=None, since=None):
     """Pure parser. `payload` is the chart.result[0] object. Dates are ET.
 
     `repair_from` (a Monday date) opts the current week's bars into
@@ -252,10 +252,14 @@ def bars_from_yahoo_payload(sym, payload, repair_from=None):
         pass  # present, deliberately unused
     out = {}
     null_days = []
+    seen_older = False
     for t, o, h, l, c in zip(ts, q['open'], q['high'], q['low'], q['close']):
         if t is None:
             raise RuntimeError(f'{sym}: null OHLC on ? — refusing to skip or fill')
         day = dt.datetime.fromtimestamp(int(t), NY).date()
+        if since is not None and day < since:
+            seen_older = True
+            continue
         if any(v is None for v in (o, h, l, c)):
             if repair_from is not None and week_monday(day) == repair_from:
                 null_days.append(day)
@@ -266,7 +270,7 @@ def bars_from_yahoo_payload(sym, payload, repair_from=None):
         repair = repair_from is not None and week_monday(day) == repair_from
         out[day] = bar_from_raw(sym, day, float(o), float(h), float(l), float(c), repair=repair)
     resolve_null_skips(sym, null_days, out, repair_from)
-    if not out:
+    if not out and not seen_older:
         raise RuntimeError(f'{sym}: Yahoo returned no daily bars')
     return out
 
