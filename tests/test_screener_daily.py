@@ -698,3 +698,49 @@ class TestSparkPack(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class TestFuturesFinalityAndAbsentBar(unittest.TestCase):
+    def test_futures_null_today_before_2100_skipped_after_fails(self):
+        # Dec 29 2026: GOLD/WTI null at 19:20 ET recap, landed 21:06 ET.
+        # Timestamps UTC midnights Dec 28, Dec 29 2026.
+        payload = {'timestamp': [1798416000, 1798502400],
+                   'indicators': {'quote': [{'close': [3603.1, None]}]}}
+        for key in ('GOLD', 'WTI'):
+            out = sd.closes_from_payload(key, payload, False, {}, {}, [],
+                                         '2026-12-29T19:20:00-05:00')
+            self.assertEqual(out, {dt.date(2026, 12, 28): 3603.1}, key)
+            with self.assertRaises(RuntimeError, msg=key):
+                sd.closes_from_payload(key, payload, False, {}, {}, [],
+                                       '2026-12-29T21:05:00-05:00')
+
+    def test_futures_today_bar_not_shipped_before_2100(self):
+        # Dec 28 2026: provisional GOLD close shipped 19:01 ET, revised
+        # 21:06 ET. build_doc must hold asOf at the prior day before 21:00.
+        closes = {dt.date(2026, 12, 28): 3616.9, dt.date(2026, 12, 29): 3564.2}
+        doc, _ = sd.build_doc('GOLD', dict(closes), '2026-12-29T19:20:00-05:00', [])
+        self.assertEqual(doc['asOf'], '2026-12-28')
+        doc, _ = sd.build_doc('GOLD', dict(closes), '2026-12-29T21:06:00-05:00', [])
+        self.assertEqual(doc['asOf'], '2026-12-29')
+
+    def test_stock_absent_bar_filled_from_shipped(self):
+        # Dec 28 2026: BRK.B/SPOT/XYZ failed the recap while their
+        # shipped files already held the Dec 24 session. An absent
+        # Yahoo bar must use the same shipped/history fallback as a
+        # null bar, logged; with no source it still fails loud.
+        closes = {}
+        d = dt.date(2026, 1, 2)
+        while d <= dt.date(2026, 12, 23):
+            if sd.is_session_day(d):
+                closes[d] = 100.0
+            d += dt.timedelta(days=1)
+        shipped = {dt.date(2026, 12, 24): 587.84}
+        fallbacks = []
+        doc, _ = sd.build_doc('BRK.B', dict(closes), '2026-12-28T03:55:00-05:00',
+                              [], None, None, shipped, fallbacks)
+        self.assertEqual(doc['asOf'], '2026-12-24')
+        self.assertEqual(doc['days'][-1], {'date': '2026-12-24', 'close': 587.84})
+        self.assertEqual(fallbacks, [('BRK.B', dt.date(2026, 12, 24), 587.84,
+                                      'shipped daily file')])
+        with self.assertRaises(RuntimeError):
+            sd.build_doc('BRK.B', dict(closes), '2026-12-28T03:55:00-05:00', [])

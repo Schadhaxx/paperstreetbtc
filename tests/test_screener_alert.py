@@ -686,3 +686,34 @@ class TestCmpAlerts(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)
+
+
+class TestFuturesGrace(unittest.TestCase):
+    def test_futures_keys_pinned_to_screener_daily(self):
+        self.assertEqual(sa.FUTURES, sd.FUTURES)
+
+    def test_gold_wti_stale_evening_quiet_next_morning_red(self):
+        log = ('screener-daily wrote 22 file(s) -> /tmp/screener-daily\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            p = write_log(tmp, log)
+            write_daily(tmp, 'GOLD', '2026-12-28')
+            write_daily(tmp, 'WTI', '2026-12-28')
+            evening = dt.datetime(2026, 12, 29, 19, 20, tzinfo=sd.ET)
+            code, msg = sa.decide('', 'GOLD, WTI', p, tmp, now=evening)
+            self.assertEqual(code, 0, msg)
+            morning = dt.datetime(2026, 12, 30, 8, 0, tzinfo=sd.ET)
+            code, msg = sa.decide('', 'GOLD, WTI', p, tmp, now=morning)
+            self.assertEqual(code, 1, msg)
+            late = dt.datetime(2026, 12, 29, 21, 35, tzinfo=sd.ET)
+            code, msg = sa.decide('GOLD, WTI', 'GOLD, WTI', p, tmp, now=late)
+            self.assertEqual(code, 1, msg)
+
+    def test_non_futures_stale_evening_still_red(self):
+        log = ('screener-daily wrote 22 file(s) -> /tmp/screener-daily\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            p = write_log(tmp, log)
+            write_daily(tmp, 'GOLD', '2026-12-28')
+            write_daily(tmp, 'DIA', '2026-12-28')
+            evening = dt.datetime(2026, 12, 29, 19, 20, tzinfo=sd.ET)
+            code, msg = sa.decide('', 'DIA, GOLD', p, tmp, now=evening)
+            self.assertEqual(code, 1, msg)
