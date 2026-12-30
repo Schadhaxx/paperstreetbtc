@@ -1610,8 +1610,97 @@ class TestReconcileLatestWeek(_rc_unittest.TestCase):
         self.assertEqual(newer, self.read(sym))
 
 
-_rc_result = _rc_unittest.TextTestRunner(verbosity=1).run(
-    _rc_unittest.defaultTestLoader.loadTestsFromTestCase(TestReconcileLatestWeek))
+
+class TestYahooLookbackFloor(_rc_unittest.TestCase):
+    def _parse_p1(self, url):
+        import urllib.parse as _up
+        qs = _up.parse_qs(_up.urlparse(url).query)
+        return int(qs['period1'][0]), int(qs['period2'][0])
+
+    def test_yahoo_url_enforces_minimum_lookback(self):
+        now_s = int(dt.datetime(2026, 12, 30, 19, 15, tzinfo=dt.timezone.utc).timestamp())
+        with _rc_mock.patch.object(D.time, 'time', return_value=float(now_s)):
+            for ysym in ('CL%3DF', 'GC%3DF', 'TSLA'):
+                p1, p2 = self._parse_p1(D.yahoo_url(ysym, dt.date(2026, 12, 28)))
+                self.assertLessEqual(p1, now_s - 35 * 86400)
+                self.assertEqual(p2, now_s + 2 * 86400)
+            old_since = dt.date(2026, 10, 1)
+            old_p1, _ = self._parse_p1(D.yahoo_url('GC%3DF', old_since))
+            expected_old = int(dt.datetime(2026, 10, 1, tzinfo=dt.timezone.utc).timestamp()) - 2 * 86400
+            self.assertEqual(old_p1, expected_old)
+
+    def test_year_rollover_lookback_crosses_2026_2027(self):
+        now_s = int(dt.datetime(2027, 1, 5, 15, 0, tzinfo=dt.timezone.utc).timestamp())
+        with _rc_mock.patch.object(D.time, 'time', return_value=float(now_s)):
+            p1, _ = self._parse_p1(D.yahoo_url('CL%3DF', dt.date(2027, 1, 4)))
+            self.assertLessEqual(p1, now_s - 35 * 86400)
+            self.assertEqual(dt.datetime.fromtimestamp(p1, dt.timezone.utc).year, 2026)
+
+    def test_indicator_since_skips_older_bars_but_stays_strict_from_since(self):
+        cur_mon = dt.date(2026, 12, 28)
+        t_old = int(dt.datetime(2026, 12, 10, 5, 0, tzinfo=dt.timezone.utc).timestamp())
+        t_cur = int(dt.datetime(2026, 12, 28, 5, 0, tzinfo=dt.timezone.utc).timestamp())
+        payload = {
+            'timestamp': [t_old, t_cur],
+            'indicators': {'quote': [{
+                'open': [None, 3659.7],
+                'high': [None, 3659.9],
+                'low': [None, 3594.1],
+                'close': [None, 3603.1],
+            }]},
+        }
+        bars = IW.bars_from_payload('GOLD', payload, repair_from=cur_mon, since=cur_mon)
+        self.assertEqual(list(bars.keys()), [cur_mon])
+        self.assertEqual(bars[cur_mon]['close'], 3603.1)
+
+        older_only = {
+            'timestamp': [t_old],
+            'indicators': {'quote': [{'open': [3600.0], 'high': [3610.0], 'low': [3590.0], 'close': [3605.0]}]},
+        }
+        self.assertEqual(IW.bars_from_payload('GOLD', older_only, repair_from=cur_mon, since=cur_mon), {})
+
+        empty = {'timestamp': [], 'indicators': {'quote': [{'open': [], 'high': [], 'low': [], 'close': []}]}}
+        with self.assertRaises(RuntimeError):
+            IW.bars_from_payload('GOLD', empty, repair_from=cur_mon, since=cur_mon)
+
+        zero_ohlc = {
+            'timestamp': [t_cur],
+            'indicators': {'quote': [{'open': [0.0], 'high': [0.0], 'low': [0.0], 'close': [3537.0]}]},
+        }
+        with self.assertRaises(RuntimeError):
+            IW.bars_from_payload('GOLD', zero_ohlc, repair_from=cur_mon, since=cur_mon)
+
+    def test_stock_since_skips_older_bars_but_stays_strict_from_since(self):
+        cur_mon = dt.date(2026, 12, 28)
+        t_old = int(dt.datetime(2026, 12, 10, 14, 30, tzinfo=dt.timezone.utc).timestamp())
+        t_cur = int(dt.datetime(2026, 12, 28, 14, 30, tzinfo=dt.timezone.utc).timestamp())
+        payload = {
+            'meta': {'currency': 'USD'},
+            'timestamp': [t_old, t_cur],
+            'indicators': {'quote': [{
+                'open': [None, 400.0],
+                'high': [None, 410.0],
+                'low': [None, 395.0],
+                'close': [None, 405.0],
+            }]},
+        }
+        bars = SW.bars_from_yahoo_payload('TSLA', payload, repair_from=cur_mon, since=cur_mon)
+        self.assertEqual(list(bars.keys()), [cur_mon])
+        self.assertEqual(bars[cur_mon]['close'], 405.0)
+
+        older_only = {
+            'meta': {'currency': 'USD'},
+            'timestamp': [t_old],
+            'indicators': {'quote': [{'open': [400.0], 'high': [410.0], 'low': [395.0], 'close': [405.0]}]},
+        }
+        self.assertEqual(SW.bars_from_yahoo_payload('TSLA', older_only, repair_from=cur_mon, since=cur_mon), {})
+
+
+_rc_suite = _rc_unittest.TestSuite([
+    _rc_unittest.defaultTestLoader.loadTestsFromTestCase(TestReconcileLatestWeek),
+    _rc_unittest.defaultTestLoader.loadTestsFromTestCase(TestYahooLookbackFloor),
+])
+_rc_result = _rc_unittest.TextTestRunner(verbosity=1).run(_rc_suite)
 n += _rc_result.testsRun
 f += len(_rc_result.failures) + len(_rc_result.errors)
 

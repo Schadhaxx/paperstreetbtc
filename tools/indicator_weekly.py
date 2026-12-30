@@ -139,7 +139,7 @@ def fetch_yahoo(ysym):
     return res[0]
 
 
-def bars_from_payload(key, payload, repair_from=None):
+def bars_from_payload(key, payload, repair_from=None, since=None):
     """Daily bars from a Yahoo payload, keyed by UTC date.
 
     `repair_from` (a Monday date) opts the current week's bars into
@@ -164,7 +164,11 @@ def bars_from_payload(key, payload, repair_from=None):
     HOLIDAYS = SW.HOLIDAYS | {'2025-12-25'}
     out = {}
     null_days = []
+    seen_older = False
     for t, o, h, l, c in zip(ts, q['open'], q['high'], q['low'], q['close']):
+        if t is not None and since is not None and dt.datetime.fromtimestamp(int(t), UTC).date() < since:
+            seen_older = True
+            continue
         if t is None or any(v is None for v in (o, h, l, c)):
             day = dt.datetime.fromtimestamp(t, UTC).date() if t else None
             if day is not None and (day.weekday() >= 5 or day.isoformat() in HOLIDAYS):
@@ -196,7 +200,7 @@ def bars_from_payload(key, payload, repair_from=None):
         b = {'open': o, 'high': max(h, o, c), 'low': min(l, o, c), 'close': c}
         out[day] = b
     SW.resolve_null_skips(key, null_days, out, repair_from)
-    if not out:
+    if not out and not seen_older:
         raise RuntimeError(f'{key}: Yahoo returned no daily bars')
     return out
 

@@ -145,6 +145,7 @@ MAX_SYMBOL_FAILURES = 3
 # fetch_yahoo_payload). One retry only; a blip costs ~10 s, a sustained
 # outage still aborts after two consecutive symbols (not attempts).
 FETCH_RETRY_BACKOFF_S = 10
+MIN_YAHOO_LOOKBACK_DAYS = 35
 
 # --- live current-week file (desk-live.json, option b) ---
 #
@@ -417,8 +418,10 @@ def yahoo_symbol(sym):
     return SW.YAHOO_MAP.get(sym, sym)
 
 def yahoo_url(ysym, since):
-    p1 = int(dt.datetime(since.year, since.month, since.day, tzinfo=UTC).timestamp()) - 2 * 86400
-    p2 = int(time.time()) + 2 * 86400
+    now_s = int(time.time())
+    since_p1 = int(dt.datetime(since.year, since.month, since.day, tzinfo=UTC).timestamp()) - 2 * 86400
+    p1 = min(since_p1, now_s - MIN_YAHOO_LOOKBACK_DAYS * 86400)
+    p2 = now_s + 2 * 86400
     return (f'https://query1.finance.yahoo.com/v8/finance/chart/{ysym}'
             f'?period1={p1}&period2={p2}&interval=1d')
 
@@ -672,7 +675,7 @@ def refresh_stock(sym, out_dir, now, fixture_bars, check_only):
         try:
             # Current-week bars may envelope-repair (logged); the
             # previous-week/gap bars in the same payload stay strict.
-            bars = SW.bars_from_yahoo_payload(yahoo_symbol(sym), payload, repair_from=cur_mon)
+            bars = SW.bars_from_yahoo_payload(yahoo_symbol(sym), payload, repair_from=cur_mon, since=fetch_since)
         except RuntimeError as e:
             # A null row for TODAY before the first trade is "no bar yet",
             # not a failure: the market has not printed today. Any other
@@ -827,7 +830,7 @@ def refresh_indicator(key, out_dir, now, fixture_bars, check_only):
         try:
             # Current-week bars may envelope-repair (logged); the
             # previous-week/gap bars in the same payload stay strict.
-            bars = IW.bars_from_payload(key, payload, repair_from=cur_mon)
+            bars = IW.bars_from_payload(key, payload, repair_from=cur_mon, since=fetch_since)
         except RuntimeError as e:
             # A null row for TODAY before the first trade is "no bar yet",
             # not a failure. Any other null row still fails closed.
