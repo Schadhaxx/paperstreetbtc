@@ -2531,7 +2531,7 @@ function loadShare(){
   if(shareP)return shareP;
   shareP=new Promise(function(ok,no){
     var sc=document.createElement('script');
-    sc.src=U('ps-share-chart.js?v=sh5');
+    sc.src=U('ps-share-chart.js?v=sh6');
     sc.onload=function(){ok(window.PSChartShare);};
     sc.onerror=function(){shareP=null;no(new Error('share'));};
     document.head.appendChild(sc);

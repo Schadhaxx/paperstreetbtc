@@ -101,7 +101,7 @@ chk('share dialog aria', "sheet.setAttribute('role', 'dialog')" in share
     and "chip.setAttribute('aria-haspopup', 'dialog')" in share)
 chk('share dialog escape+focus', "e.key !== 'Escape'" in share
     and 'chip.focus()' in share and 'preventScroll: true' in share)
-chk('share pin sh5', 'ps-share-chart.js?v=sh5' in desk and 'ps-share-chart.js?v=sh5' in home
+chk('share pin sh6', 'ps-share-chart.js?v=sh6' in desk and 'ps-share-chart.js?v=sh6' in home
     and 'ps-share-chart.js?v=sh4' not in desk + home + panel + indicator)
 chk('desk empty search state',
     '<p class="empty-state" id="screener-empty" role="status" hidden></p>' in desk
@@ -110,14 +110,14 @@ chk('desk empty search state',
     and 'No stocks match the current filter.' in screener_js)
 chk('css pin-bump enforced', "'*.js', '*.css'" in pins)
 
-for pin in ('screener.js?v=scr25', 'desk-lazy-loader.js?v=dl14',
+for pin in ('screener.js?v=scr25', 'desk-lazy-loader.js?v=dl15',
             'light.css?v=lm13'):
     chk('desk pin ' + pin, pin in desk)
 chk('clock pins', 'clock-v4.css?v=v4lf5' in clock and 'light.css?v=lm13' in clock
-    and 'btcchart.js?v=wr54' in clock)
+    and 'btcchart.js?v=wr55' in clock)
 chk('panel ta pins', 'btcchart-ta.js?v=ta38' in panel and 'btcchart-ta.css?v=ta25' in panel)
-chk('loader pin', 'btcchart-panel.js?v=wr54' in read('assets/js/btcchart.js'))
-chk('engine pin', 'screener-indicator-chart.js?v=deskta28'
+chk('loader pin', 'btcchart-panel.js?v=wr55' in read('assets/js/btcchart.js'))
+chk('engine pin', 'screener-indicator-chart.js?v=deskta29'
     in read('assets/js/desk-lazy-loader.js'))
 
 print('UX PERF %d checks, %d FAIL' % (n, len(fails)))

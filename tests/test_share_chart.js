@@ -27,5 +27,19 @@ chk('flag only 1', SH.flag({ log: '1' }, 'log') === true && SH.flag({ log: 'yes'
   && SH.flag({}, 'log') === false);
 chk('BRK.B symbol survives', SH.decode(SH.encode('desk', { sym: 'BRK.B' })).params.sym === 'BRK.B');
 
+chk('x text carries title, price, pills, link',
+  SH.xText({ title: 'BTC', price: '$87,123', pills: ['1Y', 'candles'] },
+    'https://paperstreetbtc.com/#share=btc&r=1Y') ===
+    'BTC \u2014 $87,123\n1Y \u00b7 candles\n\nMake your own chart: https://paperstreetbtc.com/#share=btc&r=1Y');
+chk('x text prefers sub over pills',
+  SH.xText({ title: 'The Desk \u2014 comparison', sub: 'note here', pills: ['YTD'] }, 'L')
+    .indexOf('note here') >= 0);
+chk('x text caps long detail, keeps link',
+  (() => { const x = SH.xText({ title: 'T', sub: 'y'.repeat(400) }, 'https://paperstreetbtc.com/#share=desk');
+    return x.length <= 280 && x.endsWith('https://paperstreetbtc.com/#share=desk'); })());
+chk('x text defaults title', SH.xText({}, 'L').indexOf('PaperStreet chart') === 0);
+chk('x intent url encodes',
+  SH.xIntentUrl('a b&c\nd') === 'https://x.com/intent/post?text=a%20b%26c%0Ad');
+
 console.log((f ? 'FAIL' : 'PASS') + ' share_chart ' + (n - f) + '/' + n);
 process.exit(f ? 1 : 0);
