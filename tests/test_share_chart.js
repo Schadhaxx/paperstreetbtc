@@ -27,5 +27,23 @@ chk('flag only 1', SH.flag({ log: '1' }, 'log') === true && SH.flag({ log: 'yes'
   && SH.flag({}, 'log') === false);
 chk('BRK.B symbol survives', SH.decode(SH.encode('desk', { sym: 'BRK.B' })).params.sym === 'BRK.B');
 
+const phone = SH.layout(1230, 1000, false);
+chk('phone chart uses rail layout', phone.mode === 'rail' && phone.rail.w >= 260, phone);
+chk('phone chart fills card height', phone.chart.h >= 590 && phone.chart.w >= 720, phone.chart);
+chk('phone chart area at least 2.5x old card', phone.chart.w * phone.chart.h >= 2.5 * 421 * 342,
+  phone.chart.w * phone.chart.h);
+const phoneRsi = SH.layout(1230, 1000, true);
+chk('rail RSI strip below main chart', phoneRsi.mode === 'rail' && phoneRsi.extra
+  && phoneRsi.extra.y > phoneRsi.chart.y && phoneRsi.extra.y + phoneRsi.extra.h <= 635, phoneRsi);
+const wide = SH.layout(2600, 1000, false);
+chk('wide chart fills card width', wide.mode === 'strip' && wide.chart.w === 1120, wide.chart);
+const wideRsi = SH.layout(2600, 1000, true);
+chk('strip RSI strip below main chart', wideRsi.mode === 'strip' && wideRsi.extra
+  && wideRsi.extra.y >= wideRsi.chart.y + wideRsi.chart.h, wideRsi);
+chk('no canvas falls back to strip', SH.layout(0, 0, false).mode === 'strip');
+chk('chart stays inside card', [phone, phoneRsi, wide, wideRsi].every((L) =>
+  L.chart.x >= 40 && L.chart.y >= 40 && L.chart.x + L.chart.w <= 1160
+  && L.chart.y + L.chart.h <= 635));
+
 console.log((f ? 'FAIL' : 'PASS') + ' share_chart ' + (n - f) + '/' + n);
 process.exit(f ? 1 : 0);
