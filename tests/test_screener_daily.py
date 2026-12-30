@@ -169,9 +169,9 @@ class TestIndicatorBuild(unittest.TestCase):
         self.assertEqual(doc['unit'], 'pct')
         self.assertTrue(all(abs(c['close'] - round(c['close'], 3)) < 1e-9 for c in doc['days']))
 
-    def test_indicator_in_progress_bar_is_dropped_until_1800_et(self):
+    def test_indicator_in_progress_bar_is_dropped_until_2100_et(self):
         # Yahoo serves today's bar while the session is still trading.
-        # It must not be written as a close until 18:00 ET (ET date).
+        # GOLD (futures) must not be written as a close until 21:00 ET.
         pairs = [('2026-11-09', 4114.5), ('2026-11-10', 4030.2), ('2026-11-11', 4062.0)]
         closes = sd.closes_from_fixture_rows('GOLD', rows(pairs))
         for now in ('2026-11-11T05:15:00-05:00', '2026-11-11T17:59:00-05:00',
@@ -179,7 +179,9 @@ class TestIndicatorBuild(unittest.TestCase):
             doc, _ = sd.build_doc('GOLD', closes, now, [])
             self.assertEqual(doc['asOf'], '2026-11-10', now)
             self.assertEqual(doc['days'][-1], {'date': '2026-11-10', 'close': 4030.2}, now)
-        doc, _ = sd.build_doc('GOLD', closes, '2026-11-11T18:00:00-05:00', [])
+        doc, _ = sd.build_doc('GOLD', closes, '2026-11-11T20:59:00-05:00', [])
+        self.assertEqual(doc['asOf'], '2026-11-10')
+        doc, _ = sd.build_doc('GOLD', closes, '2026-11-11T21:00:00-05:00', [])
         self.assertEqual(doc['asOf'], '2026-11-11')
         self.assertEqual(doc['days'][-1]['close'], 4062.0)
 
@@ -189,6 +191,8 @@ class TestIndicatorBuild(unittest.TestCase):
         pairs = [('2026-11-10', 86.04), ('2026-11-11', 86.91), ('2026-11-12', 87.30)]
         closes = sd.closes_from_fixture_rows('WTI', rows(pairs))
         doc, _ = sd.build_doc('WTI', closes, '2026-11-11T19:30:00-05:00', [])
+        self.assertEqual(doc['asOf'], '2026-11-10')
+        doc, _ = sd.build_doc('WTI', closes, '2026-11-11T21:00:00-05:00', [])
         self.assertEqual(doc['asOf'], '2026-11-11')
         self.assertEqual([r['date'] for r in doc['days']], ['2026-11-10', '2026-11-11'])
 
@@ -696,9 +700,6 @@ class TestSparkPack(unittest.TestCase):
             self.assertTrue(all(isinstance(c, (int, float)) and c > 0 for c in closes), k)
 
 
-if __name__ == '__main__':
-    unittest.main(verbosity=2)
-
 
 class TestFuturesFinalityAndAbsentBar(unittest.TestCase):
     def test_futures_null_today_before_2100_skipped_after_fails(self):
@@ -744,3 +745,6 @@ class TestFuturesFinalityAndAbsentBar(unittest.TestCase):
                                       'shipped daily file')])
         with self.assertRaises(RuntimeError):
             sd.build_doc('BRK.B', dict(closes), '2026-12-28T03:55:00-05:00', [])
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

@@ -684,9 +684,6 @@ class TestCmpAlerts(unittest.TestCase):
         self.assertIn('or cmp_lag', yml)
 
 
-if __name__ == '__main__':
-    unittest.main(verbosity=1)
-
 
 class TestFuturesGrace(unittest.TestCase):
     def test_futures_keys_pinned_to_screener_daily(self):
@@ -717,3 +714,6 @@ class TestFuturesGrace(unittest.TestCase):
             evening = dt.datetime(2026, 12, 29, 19, 20, tzinfo=sd.ET)
             code, msg = sa.decide('', 'DIA, GOLD', p, tmp, now=evening)
             self.assertEqual(code, 1, msg)
+
+if __name__ == '__main__':
+    unittest.main(verbosity=1)
