@@ -13,6 +13,8 @@ window.PSLEDGER = {
     saylor:    { w: { MSTR: .50, STRC: .50 },                      div: { MSTR: 1 } }
   },
   rebalances: [], /* none: buy-and-hold */
+  regimes: [{ sleeve: 'berkshire', effective: '2026-12-31', target: { BTC: .40, TSLA: .20, STRC: .20, META: .10, PLTR: .10 }, div: { BTC: 1 } }],
+  metaDivs: [],
   /* STRC declared dividends: [record, ex-date, scheduled pay date, $/share] (Strategy 8-Ks / strategy.com/strc) */
   strc: [
     ['2026-01-15', '2026-01-15', '2026-01-31', 0.916667],

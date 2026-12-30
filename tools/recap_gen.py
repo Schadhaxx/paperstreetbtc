@@ -18,7 +18,7 @@ usage: recap_gen.py [--history PATH_OR_URL] [--repo DIR] [--dry-run] [--allow-ye
 """
 import argparse, calendar, datetime as dt, glob, html as _html, json, os, re, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from recap_lib import SL, ledger as _ledger
+from recap_lib import SL, REGIMES, META_FROM, with_meta, meta_divs_from_ledger, ledger as _ledger
 
 HOL = {"2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25","2026-06-19","2026-07-03","2026-09-07","2026-11-26","2026-12-25",
        "2027-01-01","2027-01-18","2027-02-15","2027-03-26","2027-05-31","2027-06-18","2027-07-05","2027-09-06","2027-11-25","2027-12-24",
@@ -51,7 +51,25 @@ nice = lambda d: dt.date.fromisoformat(d).strftime('%b %-d')
 nicey = lambda d: dt.date.fromisoformat(d).strftime('%b %-d, %Y')
 pc = lambda a, b: (b / a - 1) * 100
 
-def ledger(C, D, strc): return _ledger(C, D, strc)
+def ledger(C, D, strc, meta_divs=None): return _ledger(C, D, strc, meta_divs)
+
+OLD_LOOP = (" const evs=L.strc.map(([ex,pay,amt])=>({ex:firstOn(ex),pay:firstOn(pay),payS:pay,amt})).filter(e=>e.ex&&e.ex<=LAST);\n"
+            " for(const d of D){for(const e of evs){if(e.ex===d){e.cash=h.STRC*e.amt;e.sh=h.STRC;rec.push(e)}}\n"
+            "  rec=rec.filter(e=>{if(e.pay&&e.pay===d){e.buys={};for(const a in s.div){const q=e.cash*s.div[a]/CL[d][a];h[a]=(h[a]||0)+q;e.buys[a]=q}EV.push({k,...e,payD:d});return false}return true});\n"
+            "  let t=rec.reduce((x,e)=>x+e.cash,0);for(const a in h)t+=h[a]*CL[d][a];v[d]=t}VAL[k]=v}")
+NEW_LOOP = (" const G=RG[k],evs=L.strc.map(([ex,pay,amt])=>({ex:firstOn(ex),pay:firstOn(pay),payS:pay,amt})).concat(G?MD.filter(m=>m.ex>G.effective).map(m=>({ex:firstOn(m.ex),pay:firstOn(m.pay),payS:m.pay,amt:m.amt,src:'META'})):[]).filter(e=>e.ex&&e.ex<=LAST);let dv=s.div;\n"
+            " for(const d of D){for(const e of evs){if(e.ex===d){e.sh=h[e.src||'STRC'];e.cash=e.sh*e.amt;rec.push(e)}}\n"
+            "  rec=rec.filter(e=>{if(e.pay&&e.pay===d){e.buys={};for(const a in dv){const q=e.cash*dv[a]/CL[d][a];h[a]=(h[a]||0)+q;e.buys[a]=q}if(!e.src)EV.push({k,...e,payD:d});return false}return true});\n"
+            "  let t=rec.reduce((x,e)=>x+e.cash,0);for(const a in h)t+=h[a]*CL[d][a];v[d]=t;\n"
+            "  if(G&&d===G.effective){let st=0;for(const a in h){st+=h[a]*CL[d][a];delete h[a]}for(const a in G.target)h[a]=st*G.target[a]/CL[d][a];dv=G.div}}VAL[k]=v}")
+
+def regime_loop(s, meta_divs):
+    md = [{'ex': ex, 'pay': pay, 'amt': amt} for ex, pay, amt in meta_divs]
+    decl = 'const RG=' + json.dumps(REGIMES, separators=(',', ':')) + ',MD=' + json.dumps(md, separators=(',', ':')) + ';\n'
+    if OLD_LOOP in s:
+        return s.replace(OLD_LOOP, NEW_LOOP, 1).replace('const VAL={},EV=[];\n', decl + 'const VAL={},EV=[];\n', 1)
+    if NEW_LOOP not in s: raise ValueError('recap ledger loop not found')
+    return sub1(s, r'const RG=\{.*?\},MD=\[.*?\];\n', decl)
 
 def sub1(s, pat, rep, flags=0):
     s2, n = re.subn(pat, lambda m: rep, s, count=1, flags=flags)
@@ -131,7 +149,12 @@ def build_year_page(year, history_url):
     C = {d: v for d, v in H['closes'].items() if d not in prov or d in tf}; D = sorted(C)
     ledjs = open('assets/js/ledger.js').read()
     strc = [(x, z, float(w)) for _, x, z, w in re.findall(r"\['(\d{4}-\d\d-\d\d)',\s*'(\d{4}-\d\d-\d\d)',\s*'(\d{4}-\d\d-\d\d)',\s*([\d.]+)\]", ledjs)]
-    VAL, EV = ledger(C, D, strc)
+    if year >= 2027:
+        C = with_meta(C, history_url)
+        VAL, EV = ledger(C, D, strc, meta_divs_from_ledger(ledjs))
+    else:
+        C = {d: v for d, v in C.items() if d <= f'{year}-12-31'}; D = sorted(C)
+        VAL, EV = ledger(C, D, strc)
     B = {k: v for k, v in json.load(open('assets/data/btc-daily.json'))['d']}
     for d in D:
         if d not in B: B[d] = C[d]['BTC']
@@ -312,7 +335,11 @@ def build(a, H, heal=False):
     strc = [(x, z, float(w)) for _, x, z, w in re.findall(r"\['(\d{4}-\d\d-\d\d)',\s*'(\d{4}-\d\d-\d\d)',\s*'(\d{4}-\d\d-\d\d)',\s*([\d.]+)\]", ledjs)]
     if not strc:  # fallback: page's own ledger constants
         strc = [(x, z, float(w)) for x, z, w in re.findall(r"\['(\d{4}-\d\d-\d\d)','(\d{4}-\d\d-\d\d)',([\d.]+)\]", src)]
-    VAL, EV = ledger(C, D, strc)
+    if y >= 2027:
+        C = with_meta(C, a.history); mdivs = meta_divs_from_ledger(ledjs)
+        VAL, EV = ledger(C, D, strc, mdivs)
+    else:
+        VAL, EV = ledger(C, D, strc)
     ME = LASTF; pm_cal = (dt.date(y, mo, 1) - dt.timedelta(days=1)).isoformat(); PM = max(d for d in D if d <= pm_cal)
     B = {k: v for k, v in json.load(open('assets/data/btc-daily.json'))['d']}
     BPROV = set(json.load(open('assets/data/btc-daily.json')).get('provisional') or [])   # v10: fallback-source dates, re-synced to Yahoo's final bar later
@@ -357,6 +384,10 @@ def build(a, H, heal=False):
     s = re.sub(r'<span>[A-Z][a-z]+(?: MTD)?</span>', f'<span>{full}{"" if final else " MTD"}</span>', s)
     s = sub1(s, r'through \d{4}-\d\d-\d\d; live BTC', f'through {ME}; live BTC')
     cl = {d: {k: C[d][k] for k in ['BTC', 'MSTR', 'STRC', 'TSLA', 'PLTR', 'GLD']} for d in D}
+    if y >= 2027:
+        for d in D:
+            if d >= META_FROM: cl[d]['META'] = C[d]['META']
+        s = regime_loop(s, mdivs)
     s = sub1(s, r'const CL=\{.*?\}\},', 'const CL=' + json.dumps(cl, separators=(',', ':')) + ',', re.S)
     s = sub1(s, r"const ME='[\d-]+',PM='[\d-]+';", f"const ME='{ME}',PM='{PM}';")
     if 'recap-chart.js' not in s:  # chart script loads after the inline CL script (enhancements 5); new months inherit it from the previous page

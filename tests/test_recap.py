@@ -3,13 +3,15 @@
 usage: python3 tests/test_recap.py [--history PATH_OR_URL] [--repo DIR]   exit 0 = all pass"""
 import argparse, json, os, re, sys, calendar, datetime as dt, shutil, subprocess, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
-from recap_lib import SL, ledger, strc_from_ledger, expected_months, page_dates, pc, fetch_json
+from recap_lib import SL, META_FROM, ledger, strc_from_ledger, expected_months, page_dates, pc, fetch_json, with_meta, meta_divs_from_ledger
 ap = argparse.ArgumentParser(); ap.add_argument('--history', default='https://raw.githubusercontent.com/Schadhaxx/paperstreetbtc/data/history.json'); ap.add_argument('--repo', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 a = ap.parse_args(); os.chdir(a.repo)
 H = fetch_json(a.history) if a.history.startswith('http') else json.load(open(a.history))
 C = H['closes']; D = sorted(C); prov = H.get('btc_provisional') or []
 tf = set(H.get('tiingo_final') or {})   # S2: a Tiingo-confirmed date counts as final (Yahoo's final bar pending)
-VAL, EV = ledger(C, D, strc_from_ledger(open('assets/js/ledger.js').read()))
+LEDJS = open('assets/js/ledger.js').read()
+if D[-1] > META_FROM: C = with_meta(C, a.history)
+VAL, EV = ledger(C, D, strc_from_ledger(LEDJS), meta_divs_from_ledger(LEDJS))
 BD = dict(json.load(open('assets/data/btc-daily.json'))['d']); BD_RAW = dict(BD)
 for d in D: BD.setdefault(d, C[d]['BTC'])
 num = lambda s: float(re.sub(r'[^\d.\-]', '', s.replace('−', '-')))
@@ -46,6 +48,10 @@ for m in months:
     cl = json.loads(re.search(r'const CL=(\{.*?\}\}),', s, re.S).group(1))
     bad = [d for d in D if d <= ME and (d not in cl or any(abs(cl[d][k] - C[d][k]) > 1e-6 for k in cl[d]))]
     chk(f'{m} embedded closes match history through {ME}', not bad, bad[:3])
+    if y >= 2027:
+        chk(f'{m} embeds META closes and the regime ledger', all('META' in cl[d] for d in cl if d >= META_FROM) and 'const RG=' in s)
+    else:
+        chk(f'{m} 2026 page carries no META closes', not any('META' in r for r in cl.values()))
     xb = [(d, cl[d]['BTC'], BD_RAW[d]) for d in cl if d in BD_RAW and d <= ME and abs(cl[d]['BTC'] - BD_RAW[d]) > 0.01]   # btc-daily is rounded to cents
     chk(f'{m} card BTC closes agree with the BTC table (btc-daily.json) (P5: one canonical value)', not xb, xb[:3])
     cells = re.search(r'<table class="btcm">.*?</tr><tr>(.*?)</tr>', s).group(1)

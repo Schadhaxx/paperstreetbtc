@@ -154,6 +154,7 @@ if [ -f tests/test_strc_filing_check.py ]; then run strc_filing_check python3 te
 run strc_automation python3 tests/test_strc_automation.py
 run alert_positive python3 tests/test_alert_positive.py
 run book_stats_reconcile python3 tests/test_book_stats_reconcile.py
+run berkshire_2027_regime python3 tests/test_berkshire_2027_regime.py
 run prices_workflow_steps python3 tests/test_prices_workflow_steps.py
 run stage2_step2 node tests/test_stage2_step2.js
 run stage2_step3 node tests/test_stage2_step3.js

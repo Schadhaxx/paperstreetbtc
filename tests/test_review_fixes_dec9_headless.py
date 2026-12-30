@@ -96,6 +96,9 @@ def make_route(H, PJ, BD):
     def route(r):
         u = r.request.url
         if 'history.json' in u: return r.fulfill(status=200, body=H, content_type='application/json')
+        if 'meta-closes.json' in u:
+            mc = {d: 700.0 for d in json.loads(H)['closes'] if d >= '2026-12-31'}
+            return r.fulfill(status=200, body=json.dumps({'closes': mc}), content_type='application/json')
         if 'prices.json' in u: return r.fulfill(status=200, body=PJ, content_type='application/json')
         if BD is not None and 'btc-meta.json' in u: return r.fulfill(status=200, body=json.dumps({'end': json.loads(BD)['end']}), content_type='application/json')  # meta is generated with daily, same end
         if BD is not None and 'btc-daily.json' in u: return r.fulfill(status=200, body=BD, content_type='application/json')
