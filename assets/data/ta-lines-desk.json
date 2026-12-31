@@ -1399,7 +1399,7 @@
   "asOf": "31 Dec 2026, 4:15 PM ET"
  },
  "VIX": {
-  "lastClose": 17.58,
+  "lastClose": 17.66,
   "atr": 6.81,
   "weeks": 270,
   "levels": [
@@ -1492,7 +1492,7 @@
   ],
   "symbol": "VIX",
   "name": "VIX",
-  "asOf": "31 Dec 2026, 4:21 PM ET"
+  "asOf": "31 Dec 2026, 4:25 PM ET"
  },
  "DIA": {
   "lastClose": 494.33,
@@ -1773,10 +1773,10 @@
   ],
   "symbol": "CADUSD",
   "name": "CAD/USD",
-  "asOf": "31 Dec 2026, 4:15 PM ET"
+  "asOf": "31 Dec 2026, 4:25 PM ET"
  },
  "DXY": {
-  "lastClose": 107.5,
+  "lastClose": 107.48,
   "atr": 1.13,
   "weeks": 270,
   "levels": [
@@ -1859,6 +1859,6 @@
   ],
   "symbol": "DXY",
   "name": "US Dollar Index",
-  "asOf": "31 Dec 2026, 4:21 PM ET"
+  "asOf": "31 Dec 2026, 4:25 PM ET"
  }
 }
