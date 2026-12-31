@@ -112,6 +112,8 @@ with sync_playwright() as p:
         && on('#cmp-bench button', 'data-cmp-bench') === 'SPY';
     }""", timeout=15000)
     pg.evaluate("() => { window.__psSamePage = 1; }")
+    # cmp chip + Desk indicator chip attach async; count only once both exist
+    pg.wait_for_function("() => document.querySelectorAll('.ps-share-chip').length >= 2", timeout=20000)
     chips_before = pg.evaluate("() => document.querySelectorAll('.ps-share-chip').length")
     pg.evaluate("() => { location.hash = '#share=cmp&r=1M&sym=MSTR&bench=BTC'; }")
     try:
