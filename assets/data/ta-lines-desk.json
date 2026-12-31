@@ -446,7 +446,7 @@
   "asOf": "2026-12-31"
  },
  "BRK.B": {
-  "lastClose": 586.94,
+  "lastClose": 587.01,
   "atr": 18.97,
   "weeks": 270,
   "levels": [
@@ -967,7 +967,7 @@
   "asOf": "2026-12-31"
  },
  "XYZ": {
-  "lastClose": 71.71,
+  "lastClose": 71.68,
   "atr": 6.48,
   "weeks": 270,
   "levels": [
@@ -1135,7 +1135,7 @@
   "asOf": "2026-12-31"
  },
  "GOLD": {
-  "lastClose": 3587.8,
+  "lastClose": 3584.8,
   "atr": 216.83,
   "weeks": 270,
   "levels": [
@@ -1222,10 +1222,10 @@
   ],
   "symbol": "GOLD",
   "name": "Gold",
-  "asOf": "31 Dec 2026, 4:15 PM ET"
+  "asOf": "31 Dec 2026, 4:21 PM ET"
  },
  "WTI": {
-  "lastClose": 80.7,
+  "lastClose": 80.63,
   "atr": 9.04,
   "weeks": 270,
   "levels": [
@@ -1263,6 +1263,28 @@
   "sloped": [
    {
     "type": "resistance",
+    "slope": -0.08,
+    "anchor": [
+     18,
+     130.5
+    ],
+    "anchor2": [
+     259,
+     110.48
+    ],
+    "touches": 6,
+    "touchIdx": [
+     18,
+     32,
+     227,
+     231,
+     254,
+     259
+    ],
+    "endPrice": 109.65
+   },
+   {
+    "type": "resistance",
     "slope": 0.04,
     "anchor": [
      43,
@@ -1282,33 +1304,11 @@
      259
     ],
     "endPrice": 107.4
-   },
-   {
-    "type": "resistance",
-    "slope": 0.15,
-    "anchor": [
-     127,
-     87.67
-    ],
-    "anchor2": [
-     254,
-     106.75
-    ],
-    "touches": 6,
-    "touchIdx": [
-     70,
-     75,
-     127,
-     139,
-     254,
-     259
-    ],
-    "endPrice": 109.0
    }
   ],
   "symbol": "WTI",
   "name": "WTI Crude",
-  "asOf": "31 Dec 2026, 4:15 PM ET"
+  "asOf": "31 Dec 2026, 4:21 PM ET"
  },
  "US10Y": {
   "lastClose": 5.2,
@@ -1399,7 +1399,7 @@
   "asOf": "31 Dec 2026, 4:15 PM ET"
  },
  "VIX": {
-  "lastClose": 17.7,
+  "lastClose": 17.58,
   "atr": 6.81,
   "weeks": 270,
   "levels": [
@@ -1492,10 +1492,10 @@
   ],
   "symbol": "VIX",
   "name": "VIX",
-  "asOf": "31 Dec 2026, 4:15 PM ET"
+  "asOf": "31 Dec 2026, 4:21 PM ET"
  },
  "DIA": {
-  "lastClose": 494.26,
+  "lastClose": 494.33,
   "atr": 15.68,
   "weeks": 270,
   "levels": [
@@ -1586,7 +1586,7 @@
   ],
   "symbol": "DIA",
   "name": "Dow Jones ETF",
-  "asOf": "31 Dec 2026, 4:15 PM ET"
+  "asOf": "31 Dec 2026, 4:21 PM ET"
  },
  "QQQ": {
   "lastClose": 662.52,
@@ -1776,7 +1776,7 @@
   "asOf": "31 Dec 2026, 4:15 PM ET"
  },
  "DXY": {
-  "lastClose": 107.49,
+  "lastClose": 107.5,
   "atr": 1.13,
   "weeks": 270,
   "levels": [
@@ -1859,6 +1859,6 @@
   ],
   "symbol": "DXY",
   "name": "US Dollar Index",
-  "asOf": "31 Dec 2026, 4:15 PM ET"
+  "asOf": "31 Dec 2026, 4:21 PM ET"
  }
 }
