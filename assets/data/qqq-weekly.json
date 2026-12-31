@@ -1,7 +1,7 @@
 {
   "source": "Yahoo QQQ (Invesco QQQ Trust), USD",
-  "asOf": "30 Dec 2026, 4:16 PM ET",
-  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. First week is partial: week starting Mon 29 Dec 2025. Weekly snapshot \u2014 the latest week is in progress until it closes. Latest week (28 Dec 2026 \u2013 3 Jan 2027) refreshed in progress as of 30 Dec 2026, 4:16 PM ET; its close is not a final close. Backfilled 19 Nov 2026: weekly history extended back to 1 Nov 2021; the 50 weeks from 2025-12-29 are unchanged from the shipped file.",
+  "asOf": "31 Dec 2026, 4:15 PM ET",
+  "note": "Weekly candles, UTC Monday-Sunday weeks, since launch. First week is partial: week starting Mon 29 Dec 2025. Weekly snapshot \u2014 the latest week is in progress until it closes. Latest week (28 Dec 2026 \u2013 3 Jan 2027) refreshed in progress as of 31 Dec 2026, 4:15 PM ET; its close is not a final close. Backfilled 19 Nov 2026: weekly history extended back to 1 Nov 2021; the 50 weeks from 2025-12-29 are unchanged from the shipped file.",
   "weeks": [
     {
       "monday": "2021-11-01",
@@ -2921,13 +2921,13 @@
       "monday": "2026-12-28",
       "sunday": "2027-01-03",
       "label": "28 Dec 2026 \u2013 3 Jan 2027",
-      "days": 3,
+      "days": 4,
       "open": 676.19,
       "high": 679.38,
-      "low": 665.42,
-      "close": 669.63,
-      "volume": 82038065
+      "low": 656.97,
+      "close": 662.52,
+      "volume": 116993281
     }
   ],
-  "inProgress": "in progress, as of 30 Dec 2026, 4:16 PM ET"
+  "inProgress": "in progress, as of 31 Dec 2026, 4:15 PM ET"
 }
