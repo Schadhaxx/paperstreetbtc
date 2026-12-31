@@ -401,7 +401,19 @@
           var btns = sheet.querySelector('.ps-share-btns');
           if (!btns) return;
           var r = btns.getBoundingClientRect();
-          if (r.bottom > window.innerHeight - 8 || r.top < 0) {
+          var topLimit = 0;
+          var dialog = sheet.closest ? sheet.closest('.ind-dialog') : null;
+          var head = dialog ? dialog.querySelector('.ind-head') : null;
+          if (head) {
+            var hr = head.getBoundingClientRect();
+            if (hr.bottom > 0 && hr.top < r.bottom) topLimit = hr.bottom;
+          }
+          if (r.top < topLimit || (topLimit === 0 && r.top < 0)) {
+            var margin = Math.max(96, Math.ceil(topLimit) + 8) + 'px';
+            sheet.style.scrollMarginTop = margin;
+            btns.style.scrollMarginTop = margin;
+            sheet.scrollIntoView({ block: 'start', inline: 'nearest' });
+          } else if (r.bottom > window.innerHeight - 8) {
             btns.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           }
         }, ms);

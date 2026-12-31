@@ -68,6 +68,13 @@ chk('strip domain on its own line', shareSrc.includes(
 chk('open sheet refreshes on outside click', shareSrc.includes('scheduleRefresh')
   && shareSrc.includes("document.addEventListener('click'")
   && shareSrc.includes("window.addEventListener('hashchange', scheduleRefresh)"));
+chk('refresh treats sticky Desk header bottom as top limit',
+  shareSrc.includes("sheet.closest('.ind-dialog')")
+  && shareSrc.includes("dialog.querySelector('.ind-head')")
+  && shareSrc.includes('topLimit = hr.bottom')
+  && shareSrc.includes('r.top < topLimit')
+  && shareSrc.includes('sheet.style.scrollMarginTop = margin')
+  && shareSrc.includes("sheet.scrollIntoView({ block: 'start'"));
 chk('sheet buttons not sticky, preview capped, dark button colors',
   !shareSrc.includes('.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;position:sticky')
   && shareSrc.includes('max-height:min(30vh,260px)')
