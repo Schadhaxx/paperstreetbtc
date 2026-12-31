@@ -10,7 +10,7 @@ var P=window.__BTCP;if(!P||P.panelReady)return;
 var $=P.$,U=P.U,RAW=P.RAW,pill=P.pill,menu=P.menu,live=P.live,fmt=P.fmt,curVal=P.curVal,curSym=P.curSym,cadTag=P.cadTag,CUR=P.CUR,mp=P.mp;
 var INLINEHOST=document.getElementById('bcInline');
 var INLINE=!!INLINEHOST;
-function axisBig(){return INLINE&&window.innerWidth>=900;}
+function axisBig(){return window.innerWidth>=900;}
 function axisFont(){return axisBig()?'13px Inter, sans-serif':'11px Inter, sans-serif';}
 function axisCol(){return axisBig()?psC('#cbd5e1','#334155'):psC('#9aa6bc','#475569');}
 function axisDimCol(){return axisBig()?psC('#94a3b8','#475569'):psC('#64748b','#475569');}
@@ -2535,7 +2535,7 @@ function loadShare(){
   if(shareP)return shareP;
   shareP=new Promise(function(ok,no){
     var sc=document.createElement('script');
-    sc.src=U('ps-share-chart.js?v=sh7');
+    sc.src=U('ps-share-chart.js?v=sh10');
     sc.onload=function(){ok(window.PSChartShare);};
     sc.onerror=function(){shareP=null;no(new Error('share'));};
     document.head.appendChild(sc);

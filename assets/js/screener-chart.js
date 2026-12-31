@@ -630,9 +630,11 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var ticks = cmpNiceTicks(vmin, vmax, 6);
     var tMin = ticks[0], tMax = ticks[ticks.length - 1];
     var phone = W < 520;
+    var axisFont = (W >= 760 ? '13px' : '11px') + ' -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+    var axisColor = W >= 760 ? psC('#cbd5e1', '#334155') : psC('#94a3b8', '#475569');
     // Plot area: left from the widest y-tick label, right 96 (8 on phone)
     // for the end labels, top 8, bottom room for the month ticks.
-    ctx.font = '11px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+    ctx.font = axisFont;
     var yW = 0;
     ticks.forEach(function (t) { yW = Math.max(yW, ctx.measureText(CmpMath.fmtPct(t)).width); });
     var padL = Math.ceil(yW) + 8, padR = phone ? 8 : 96, padT = 8, padB = 18;
@@ -663,14 +665,14 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       ctx.lineTo(x1, py);
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = axisColor;
       ctx.fillText(CmpMath.fmtPct(t), x0 - 6, py);
     });
     // X month ticks (autoSkip: every ceil(n/limit)-th label from index 0).
     var maxTicks = phone ? 4 : 7;
     var step = Math.max(1, Math.ceil(n / maxTicks));
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = axisColor;
     var lastMonth = null;
     for (var i = 0; i < n; i += step) {
       var lab = labels[i];
@@ -884,10 +886,10 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     });
     native.geom = { x0: x0, x1: x1, y0: y0, y1: y1, n: rows.length, slots: slots };
     // X tick labels along the bottom (no gridlines, as before).
-    ctx.font = '11px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+    ctx.font = (W >= 760 ? '13px' : '11px') + ' -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = W >= 760 ? psC('#cbd5e1', '#334155') : psC('#94a3b8', '#475569');
     ticks.forEach(function (t) { ctx.fillText(CmpMath.fmtPct(t), X(t), y1 + 10); });
     // Zero baseline (the old view drew no gridlines; a bare 1px zero line
     // keeps negative bars anchored without changing the look).

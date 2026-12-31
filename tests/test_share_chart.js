@@ -60,8 +60,30 @@ chk('x intent url encodes',
 
 const shareSrc = fs.readFileSync(path.join(__dirname, '..', 'assets/js/ps-share-chart.js'), 'utf8');
 chk('rail domain always on its own line', shareSrc.includes(
-  "ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 32);")
+  "ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 34);")
   && !shareSrc.includes('brandW + 12'));
+chk('strip domain on its own line', shareSrc.includes(
+  "ctx.fillText('paperstreetbtc.com', pad, 638);")
+  && !shareSrc.includes('pad + bw + 12'));
+chk('open sheet refreshes on outside click', shareSrc.includes('scheduleRefresh')
+  && shareSrc.includes("document.addEventListener('click'")
+  && shareSrc.includes("window.addEventListener('hashchange', scheduleRefresh)"));
+chk('refresh treats sticky Desk header bottom as top limit',
+  shareSrc.includes("sheet.closest('.ind-dialog')")
+  && shareSrc.includes("dialog.querySelector('.ind-head')")
+  && shareSrc.includes('topLimit = hr.bottom')
+  && shareSrc.includes('r.top < topLimit')
+  && shareSrc.includes('sheet.style.scrollMarginTop = margin')
+  && shareSrc.includes("sheet.scrollIntoView({ block: 'start'"));
+chk('sheet buttons not sticky, preview capped, dark button colors',
+  !shareSrc.includes('.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;position:sticky')
+  && shareSrc.includes('max-height:min(30vh,260px)')
+  && shareSrc.includes('background:#0b1224;color:#e8eef7')
+  && !shareSrc.includes('color-mix(in srgb,Canvas'));
+const indSrc = fs.readFileSync(path.join(__dirname, '..', 'assets/js/screener-indicator-chart.js'), 'utf8');
+chk('desk share sub carries range %', indSrc.includes('function shareSub()')
+  && indSrc.includes('row.ytdPct') && indSrc.includes('sub: shareSub')
+  && !indSrc.includes("state.cfg.symbol + ' \\u00b7 The Desk' : 'The Desk'"));
 
 chk('desktop paste hint stays in sheet', shareSrc.includes('ps-share-hint')
   && shareSrc.includes('paste (Ctrl/Cmd+V) to attach it, then hit Post'));

@@ -84,8 +84,8 @@
   }
   function pal() {
     return light()
-      ? { bg: '#f6f8fb', card: '#ffffff', ink: '#0f172a', mut: '#475569', line: '#cbd5e1', cyan: '#0891b2', orange: '#ea580c' }
-      : { bg: '#070b18', card: '#0b1224', ink: '#e8eef7', mut: '#94a3b8', line: '#263449', cyan: '#22d3ee', orange: '#f97316' };
+      ? { bg: '#f6f8fb', card: '#ffffff', ink: '#0f172a', mut: '#475569', foot: '#334155', line: '#cbd5e1', cyan: '#0891b2', orange: '#ea580c' }
+      : { bg: '#070b18', card: '#0b1224', ink: '#e8eef7', mut: '#94a3b8', foot: '#cbd5e1', line: '#263449', cyan: '#22d3ee', orange: '#f97316' };
   }
   var cssDone = false;
   function injectCss() {
@@ -99,11 +99,12 @@
       '.ps-share-row{display:flex;justify-content:flex-end;margin:0 0 6px}' +
       '#ind-share-host{margin-left:auto}' +
       '.ps-share-title{font:700 13px Inter,system-ui,sans-serif;margin:0 0 8px}' +
-      '.ps-share-sheet{margin-top:10px;border:1px dashed #22d3ee;border-radius:12px;padding:11px;text-align:left}' +
-      '.ps-share-sheet img{width:auto;max-width:100%;height:auto;max-height:min(34vh,300px);display:block;margin:0 auto;border-radius:8px}' +
-      '.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}' +
-      '.ps-share-btn{border-radius:9px;padding:9px 12px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid #334155;background:transparent;color:inherit}' +
-      '.ps-share-btn.primary{background:#22d3ee;border-color:#22d3ee;color:#06202b}' +
+      '.ps-share-sheet{margin-top:10px;border:1px dashed #22d3ee;border-radius:12px;padding:11px;text-align:left;scroll-margin-top:96px;scroll-margin-bottom:16px}' +
+      '.ps-share-sheet img{width:auto;max-width:100%;height:auto;max-height:min(30vh,260px);display:block;margin:0 auto;border-radius:8px}' +
+      '.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;padding:6px 0;scroll-margin-top:96px;scroll-margin-bottom:16px}' +
+      '.ps-share-btn{border-radius:9px;padding:9px 12px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid #334155;background:#0b1224;color:#e8eef7}' +
+      'html[data-theme="light"] .ps-share-btn{background:#ffffff;border-color:#cbd5e1;color:#0f172a}' +
+      '.ps-share-btn.primary,html[data-theme="light"] .ps-share-btn.primary{background:#22d3ee;border-color:#22d3ee;color:#06202b}' +
       '.ps-share-status{font-size:12.5px;margin-top:8px;min-height:1em;opacity:.85}' +
       '.ps-share-hint{font-size:12.5px;margin-top:8px;opacity:.85}' +
       '.ps-share-link{font-family:ui-monospace,monospace;font-size:11px;word-break:break-all;margin-top:8px;opacity:.75}';
@@ -122,7 +123,7 @@
     var W = 1200, H = 675, pad = 40, innerW = W - pad * 2;
     if (!mainW || !mainH) {
       return { mode: 'strip', W: W, H: H, pad: pad,
-        chart: { x: pad, y: 92, w: innerW, h: 452 }, extra: null, rail: null };
+        chart: { x: pad, y: 88, w: innerW, h: 432 }, extra: null, rail: null };
     }
     var aspect = mainW / mainH;
     if (aspect < 1.85) {
@@ -139,12 +140,12 @@
           : null,
         rail: { x: railX, w: W - pad - railX } };
     }
-    var boxH = hasExtra ? 356 : 452;
+    var boxH = hasExtra ? 332 : 432;
     var scale = Math.min(innerW / mainW, boxH / mainH);
     var sw = mainW * scale, sh = mainH * scale;
     return { mode: 'strip', W: W, H: H, pad: pad,
-      chart: { x: pad + (innerW - sw) / 2, y: 92 + (boxH - sh) / 2, w: sw, h: sh },
-      extra: hasExtra ? { x: pad, y: 454, w: innerW, h: 90 } : null,
+      chart: { x: pad + (innerW - sw) / 2, y: 88 + (boxH - sh) / 2, w: sw, h: sh },
+      extra: hasExtra ? { x: pad, y: 428, w: innerW, h: 90 } : null,
       rail: null };
   }
   function fitText(ctx, text, maxW) {
@@ -175,22 +176,22 @@
     return lines.map(function (l) { return fitText(ctx, l, maxW); });
   }
   function drawPills(ctx, p, pills, x, y, maxW, maxY) {
-    ctx.font = '700 17px Inter, system-ui, sans-serif';
+    ctx.font = '700 18px Inter, system-ui, sans-serif';
     var cx = x, cy = y;
     (pills || []).filter(Boolean).slice(0, 10).forEach(function (label) {
-      var w = ctx.measureText(label).width + 26;
-      if (cx + w > x + maxW) { cx = x; cy += 38; }
-      if (cy + 30 > maxY || w > maxW) return;
+      var w = ctx.measureText(label).width + 28;
+      if (cx + w > x + maxW) { cx = x; cy += 40; }
+      if (cy + 32 > maxY || w > maxW) return;
       ctx.fillStyle = light() ? '#e2e8f0' : '#1e293b';
-      roundRect(ctx, cx, cy, w, 30, 15); ctx.fill();
+      roundRect(ctx, cx, cy, w, 32, 16); ctx.fill();
       ctx.fillStyle = p.ink;
-      ctx.fillText(label, cx + 13, cy + 21);
+      ctx.fillText(label, cx + 14, cy + 22);
       cx += w + 8;
     });
-    return cy + 30;
+    return cy + 32;
   }
-  function drawBrand(ctx, p, x, y) {
-    ctx.font = '900 24px Outfit, Inter, system-ui, sans-serif';
+  function drawBrand(ctx, p, x, y, size) {
+    ctx.font = '900 ' + (size || 24) + 'px Outfit, Inter, system-ui, sans-serif';
     ctx.fillStyle = p.ink;
     ctx.fillText('Paper', x, y);
     var pw = ctx.measureText('Paper').width;
@@ -251,40 +252,40 @@
       ry += 16;
       ctx.strokeStyle = p.line;
       ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + rw, ry); ctx.stroke();
-      drawPills(ctx, p, pills, rx, ry + 18, rw, H - pad - 154);
-      var by = H - pad - 122;
-      ctx.font = '500 16px Inter, system-ui, sans-serif';
-      ctx.fillStyle = p.mut;
+      drawPills(ctx, p, pills, rx, ry + 18, rw, H - pad - 160);
+      var by = H - pad - 128;
+      ctx.font = '500 17px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.foot;
       wrapLines(ctx, asOf, rw, 2).forEach(function (line) {
         ctx.fillText(line, rx, by);
-        by += 21;
+        by += 22;
       });
-      drawBrand(ctx, p, rx, H - pad - 58);
-      ctx.font = '600 17px Inter, system-ui, sans-serif';
-      ctx.fillStyle = p.mut;
-      ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 32);
+      drawBrand(ctx, p, rx, H - pad - 62);
       ctx.font = '700 19px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.foot;
+      ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 34);
+      ctx.font = '700 20px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.cyan;
-      ctx.fillText(fitText(ctx, 'Make your own chart \u2192', rw), rx, H - pad - 2);
+      ctx.fillText(fitText(ctx, 'Make your own chart \u2192', rw), rx, H - pad - 4);
       return cv;
     }
     ctx.fillStyle = p.ink;
-    ctx.font = '800 34px Outfit, Inter, system-ui, sans-serif';
-    var title = fitText(ctx, spec.title || 'PaperStreet chart', spec.price ? 700 : 1120);
-    ctx.fillText(title, pad, 70);
+    ctx.font = '800 36px Outfit, Inter, system-ui, sans-serif';
+    var title = fitText(ctx, spec.title || 'PaperStreet chart', spec.price ? 680 : 1120);
+    ctx.fillText(title, pad, 68);
     var titleW = ctx.measureText(title).width;
     if (spec.price) {
-      ctx.font = '800 32px Inter, system-ui, sans-serif';
+      ctx.font = '800 34px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.cyan; ctx.textAlign = 'right';
-      ctx.fillText(fitText(ctx, spec.price, 340), W - pad, 70);
+      ctx.fillText(fitText(ctx, spec.price, 340), W - pad, 68);
       ctx.textAlign = 'left';
     }
     if (spec.sub) {
-      ctx.font = '500 19px Inter, system-ui, sans-serif';
-      ctx.fillStyle = p.mut;
+      ctx.font = '600 20px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.foot;
       var subMax = (spec.price ? W - pad - 360 : W - pad) - (pad + titleW + 18);
       if (subMax > 90) {
-        ctx.fillText(fitText(ctx, spec.sub, subMax), pad + titleW + 18, 70);
+        ctx.fillText(fitText(ctx, spec.sub, subMax), pad + titleW + 18, 68);
       }
     }
     if (main) {
@@ -295,25 +296,20 @@
       ctx.fillStyle = p.mut;
       ctx.fillText('Chart image unavailable', pad, 160);
     }
-    drawPills(ctx, p, pills, pad, 556, W - pad * 2, 592);
+    drawPills(ctx, p, pills, pad, 528, W - pad * 2, 564);
     ctx.strokeStyle = p.line;
-    ctx.beginPath(); ctx.moveTo(pad, 604); ctx.lineTo(W - pad, 604); ctx.stroke();
-    var bw = drawBrand(ctx, p, pad, 638);
-    ctx.font = '600 17px Inter, system-ui, sans-serif';
-    ctx.fillStyle = p.mut;
-    ctx.fillText('paperstreetbtc.com', pad + bw + 12, 638);
-    var domainW = ctx.measureText('paperstreetbtc.com').width;
-    ctx.font = '700 19px Inter, system-ui, sans-serif';
-    var cta = 'Make your own chart \u2192';
-    var ctaW = ctx.measureText(cta).width;
+    ctx.beginPath(); ctx.moveTo(pad, 576); ctx.lineTo(W - pad, 576); ctx.stroke();
+    drawBrand(ctx, p, pad, 608, 27);
+    ctx.font = '700 21px Inter, system-ui, sans-serif';
     ctx.fillStyle = p.cyan; ctx.textAlign = 'right';
-    ctx.fillText(cta, W - pad, 638);
+    ctx.fillText('Make your own chart \u2192', W - pad, 608);
+    ctx.font = '700 20px Inter, system-ui, sans-serif';
+    ctx.fillStyle = p.foot; ctx.textAlign = 'left';
+    ctx.fillText('paperstreetbtc.com', pad, 638);
+    ctx.font = '500 18px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(fitText(ctx, asOf, 620), W - pad, 638);
     ctx.textAlign = 'left';
-    ctx.font = '500 16px Inter, system-ui, sans-serif';
-    ctx.fillStyle = p.mut;
-    var asOfX = pad + bw + 12 + domainW + 24;
-    var asOfMax = W - pad - ctaW - 24 - asOfX;
-    if (asOfMax > 120) ctx.fillText(fitText(ctx, asOf, asOfMax), asOfX, 638);
     return cv;
   }
   function toBlob(cv, type, quality) {
@@ -367,6 +363,7 @@
     var shareBtn = sheet.querySelector('[data-act="share"]');
     var hintEl = sheet.querySelector('.ps-share-hint');
     var current = null;
+    var lastSig = '';
     function spec() {
       return {
         title: val(opts.title), price: val(opts.price), sub: val(opts.sub),
@@ -379,15 +376,58 @@
       hintEl.textContent = coarse
         ? 'Share for X opens your share sheet \u2014 choose X, then hit Post.'
         : 'Share for X copies the chart image and opens X compose \u2014 paste (Ctrl/Cmd+V) to attach it, then hit Post.';
-      current = composite(spec());
+      var sp = spec();
+      current = composite(sp);
       img.src = current.toDataURL('image/jpeg', 0.9);
       linkEl.textContent = val(opts.link) || '';
+      lastSig = [sp.title, sp.sub, (sp.pills || []).join(','), linkEl.textContent,
+        (sp.canvases || []).map(function (c) { return c.width + 'x' + c.height; }).join(',')].join('|');
       try {
         var probe = new File(['x'], 'paperstreet-chart.jpg', { type: 'image/jpeg' });
         shareBtn.hidden = !(navigator.share && navigator.canShare && navigator.canShare({ files: [probe] }));
       } catch (e) { shareBtn.hidden = true; }
     }
     function say(msg) { status.textContent = msg; }
+    var refreshTimers = [];
+    function scheduleRefresh() {
+      if (sheet.hidden) return;
+      refreshTimers.forEach(clearTimeout);
+      refreshTimers = [250, 900, 2000].map(function (ms) {
+        return setTimeout(function () {
+          if (sheet.hidden) return;
+          var before = lastSig;
+          try { refresh(); } catch (e) { return; }
+          if (lastSig === before) return;
+          var btns = sheet.querySelector('.ps-share-btns');
+          if (!btns) return;
+          var r = btns.getBoundingClientRect();
+          var topLimit = 0;
+          var dialog = sheet.closest ? sheet.closest('.ind-dialog') : null;
+          var head = dialog ? dialog.querySelector('.ind-head') : null;
+          if (head) {
+            var hr = head.getBoundingClientRect();
+            if (hr.bottom > 0 && hr.top < r.bottom) topLimit = hr.bottom;
+          }
+          if (r.top < topLimit || (topLimit === 0 && r.top < 0)) {
+            var margin = Math.max(96, Math.ceil(topLimit) + 8) + 'px';
+            sheet.style.scrollMarginTop = margin;
+            btns.style.scrollMarginTop = margin;
+            sheet.scrollIntoView({ block: 'start', inline: 'nearest' });
+          } else if (r.bottom > window.innerHeight - 8) {
+            btns.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }
+        }, ms);
+      });
+    }
+    document.addEventListener('click', function (e) {
+      if (sheet.hidden) return;
+      if (sheet.contains(e.target) || chip.contains(e.target)) return;
+      scheduleRefresh();
+    }, true);
+    document.addEventListener('change', function (e) {
+      if (!sheet.hidden && !sheet.contains(e.target)) scheduleRefresh();
+    }, true);
+    window.addEventListener('hashchange', scheduleRefresh);
     chip.addEventListener('click', function () {
       var open = sheet.hidden;
       sheet.hidden = !open;
