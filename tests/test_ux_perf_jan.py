@@ -101,8 +101,8 @@ chk('share dialog aria', "sheet.setAttribute('role', 'dialog')" in share
     and "chip.setAttribute('aria-haspopup', 'dialog')" in share)
 chk('share dialog escape+focus', "e.key !== 'Escape'" in share
     and 'chip.focus()' in share and 'preventScroll: true' in share)
-chk('share pin sh8', 'ps-share-chart.js?v=sh8' in desk and 'ps-share-chart.js?v=sh8' in home
-    and 'ps-share-chart.js?v=sh7' not in desk + home + panel + indicator)
+chk('share pin sh9', 'ps-share-chart.js?v=sh9' in desk and 'ps-share-chart.js?v=sh9' in home
+    and 'ps-share-chart.js?v=sh8' not in desk + home + panel + indicator)
 chk('desk empty search state',
     '<p class="empty-state" id="screener-empty" role="status" hidden></p>' in desk
     and "getElementById('screener-empty')" in screener_js

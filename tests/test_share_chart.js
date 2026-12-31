@@ -68,8 +68,11 @@ chk('strip domain on its own line', shareSrc.includes(
 chk('open sheet refreshes on outside click', shareSrc.includes('scheduleRefresh')
   && shareSrc.includes("document.addEventListener('click'")
   && shareSrc.includes("window.addEventListener('hashchange', scheduleRefresh)"));
-chk('sheet buttons sticky and preview capped', shareSrc.includes('position:sticky;bottom:8px')
-  && shareSrc.includes('max-height:min(30vh,260px)'));
+chk('sheet buttons not sticky, preview capped, dark button colors',
+  !shareSrc.includes('.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;position:sticky')
+  && shareSrc.includes('max-height:min(30vh,260px)')
+  && shareSrc.includes('background:#0b1224;color:#e8eef7')
+  && !shareSrc.includes('color-mix(in srgb,Canvas'));
 const indSrc = fs.readFileSync(path.join(__dirname, '..', 'assets/js/screener-indicator-chart.js'), 'utf8');
 chk('desk share sub carries range %', indSrc.includes('function shareSub()')
   && indSrc.includes('row.ytdPct') && indSrc.includes('sub: shareSub')

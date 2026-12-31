@@ -99,11 +99,12 @@
       '.ps-share-row{display:flex;justify-content:flex-end;margin:0 0 6px}' +
       '#ind-share-host{margin-left:auto}' +
       '.ps-share-title{font:700 13px Inter,system-ui,sans-serif;margin:0 0 8px}' +
-      '.ps-share-sheet{margin-top:10px;border:1px dashed #22d3ee;border-radius:12px;padding:11px;text-align:left}' +
+      '.ps-share-sheet{margin-top:10px;border:1px dashed #22d3ee;border-radius:12px;padding:11px;text-align:left;scroll-margin-top:96px;scroll-margin-bottom:16px}' +
       '.ps-share-sheet img{width:auto;max-width:100%;height:auto;max-height:min(30vh,260px);display:block;margin:0 auto;border-radius:8px}' +
-      '.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;position:sticky;bottom:8px;z-index:3;padding:6px 0}' +
-      '.ps-share-btn{border-radius:9px;padding:9px 12px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid #334155;background:color-mix(in srgb,Canvas 88%,transparent);color:inherit}' +
-      '.ps-share-btn.primary{background:#22d3ee;border-color:#22d3ee;color:#06202b}' +
+      '.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;padding:6px 0;scroll-margin-top:96px;scroll-margin-bottom:16px}' +
+      '.ps-share-btn{border-radius:9px;padding:9px 12px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid #334155;background:#0b1224;color:#e8eef7}' +
+      'html[data-theme="light"] .ps-share-btn{background:#ffffff;border-color:#cbd5e1;color:#0f172a}' +
+      '.ps-share-btn.primary,html[data-theme="light"] .ps-share-btn.primary{background:#22d3ee;border-color:#22d3ee;color:#06202b}' +
       '.ps-share-status{font-size:12.5px;margin-top:8px;min-height:1em;opacity:.85}' +
       '.ps-share-hint{font-size:12.5px;margin-top:8px;opacity:.85}' +
       '.ps-share-link{font-family:ui-monospace,monospace;font-size:11px;word-break:break-all;margin-top:8px;opacity:.75}';
@@ -401,7 +402,7 @@
           if (!btns) return;
           var r = btns.getBoundingClientRect();
           if (r.bottom > window.innerHeight - 8 || r.top < 0) {
-            btns.scrollIntoView({ block: 'end', inline: 'nearest' });
+            btns.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           }
         }, ms);
       });
