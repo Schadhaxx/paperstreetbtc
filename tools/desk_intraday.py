@@ -95,7 +95,7 @@ before it is written; an invalid document is never written. See
 LIVE_SCHEMA below for the format. --validate-live re-checks a file
 (exit 1 if invalid), for the workflow before it publishes.
 """
-import datetime as dt, json, math, os, re, sys, time, urllib.error, urllib.request
+import copy, datetime as dt, json, math, os, re, sys, time, urllib.error, urllib.request
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -425,7 +425,7 @@ def yahoo_url(ysym, since):
     return (f'https://query1.finance.yahoo.com/v8/finance/chart/{ysym}'
             f'?period1={p1}&period2={p2}&interval=1d')
 
-def fetch_yahoo_payload(ysym, since):
+def fetch_yahoo_payload(ysym, since, futures_intraday=False):
     """Fetch one symbol's Yahoo daily bars, with ONE retry on a transient failure.
 
     A transient failure (HTTP 429, HTTP 5xx, network error or timeout) is
@@ -438,6 +438,8 @@ def fetch_yahoo_payload(ysym, since):
     retried — retrying those cannot help.
     """
     url = yahoo_url(ysym, since)
+    if futures_intraday:
+        url = f'https://query1.finance.yahoo.com/v8/finance/chart/{ysym}?range=14d&interval=60m'
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 paperstreet-desk-intraday'})
     last_err = None
     for attempt in (1, 2):
@@ -791,6 +793,110 @@ def refresh_stock(sym, out_dir, now, fixture_bars, check_only):
     print(f'{sym}: {action} current week -> {path}')
     return action, True
 
+def _positive_price(v):
+    return not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+
+
+def rebuild_futures_daily(key, ysym, payload, now_et, cur_mon, fetch_since):
+    if not isinstance(payload, dict):
+        return payload
+    meta = payload.get('meta') or {}
+    if ysym not in ('CL%3DF', 'GC%3DF', 'CL=F', 'GC=F') and not (isinstance(meta, dict) and meta.get('isCMEFuture') is True):
+        return payload
+    try:
+        q = payload['indicators']['quote'][0]
+        ts = payload['timestamp']
+        fields = ('open', 'high', 'low', 'close')
+        if any(len(q[k]) != len(ts) for k in fields):
+            return payload
+    except (KeyError, IndexError, TypeError):
+        return payload
+
+    today = now_et.astimezone(NY).date()
+    candidates = []
+    for i, t in enumerate(ts):
+        if t is None:
+            continue
+        day = dt.datetime.fromtimestamp(int(t), UTC).date()
+        if day < max(cur_mon, fetch_since) or day > today or day.weekday() >= 5:
+            continue
+        vals = [q[k][i] for k in ('open', 'high', 'low')]
+        if _positive_price(q['close'][i]) and any(
+                not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v <= 0
+                for v in vals):
+            candidates.append((i, day))
+    if not candidates:
+        return payload
+
+    intraday = fetch_yahoo_payload(ysym, fetch_since, futures_intraday=True)
+    result = copy.deepcopy(payload)
+    rq = result['indicators']['quote'][0]
+    try:
+        im = intraday.get('meta') or {}
+        if im.get('dataGranularity') not in ('1h', '60m'):
+            raise ValueError(f"unexpected intraday granularity {im.get('dataGranularity')!r}")
+        expected_symbol = ysym.replace('%3D', '=')
+        if im.get('symbol') not in (None, expected_symbol):
+            raise ValueError(f"intraday symbol {im.get('symbol')!r} does not match {expected_symbol}")
+        it = intraday['timestamp']
+        iq = intraday['indicators']['quote'][0]
+        if not it or any(len(iq[k]) != len(it) for k in ('open', 'high', 'low', 'close')):
+            raise ValueError('intraday bars are missing or ragged')
+    except (KeyError, IndexError, TypeError, AttributeError, ValueError) as e:
+        raise RuntimeError(f'{key}: cannot rebuild futures daily bar ({e}) — keeping last good file')
+
+    for i, day in candidates:
+        # CME futures session: https://www.cmegroup.com/trading-hours.html
+        start = dt.datetime.combine(day - dt.timedelta(days=1), dt.time(18), tzinfo=NY).timestamp()
+        end = dt.datetime.combine(day, dt.time(17), tzinfo=NY).timestamp()
+        cutoff = min(end, now_et.timestamp() + 1)
+        rows = []
+        try:
+            previous = None
+            for j, t in enumerate(it):
+                if t is None or isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t):
+                    raise ValueError(f'invalid intraday timestamp {t!r}')
+                if not (start <= t < cutoff):
+                    continue
+                vals = [iq[k][j] for k in ('open', 'high', 'low', 'close')]
+                if not all(_positive_price(v) for v in vals):
+                    raise ValueError(f'invalid intraday OHLC {vals!r}')
+                o, h, l, c = (IW.rnd(v, IW.SPECS[key][1]) for v in vals)
+                if h < max(o, c) or l > min(o, c) or l > h:
+                    raise ValueError(f'inconsistent intraday OHLC {vals!r}')
+                if previous is not None and t <= previous:
+                    raise ValueError('intraday timestamps are not increasing')
+                if previous is not None and t - previous > 3600:
+                    raise ValueError('gap in intraday bars')
+                previous = t
+                rows.append((t, o, h, l, c))
+            if not rows:
+                raise ValueError('no intraday bars for the futures session')
+            prev_day = day - dt.timedelta(days=1)
+            if rows[0][0] > start and prev_day.isoformat() not in SW.HOLIDAYS:
+                raise ValueError('intraday bars do not cover the futures session open')
+            close = q['close'][i]
+            high = max(r[2] for r in rows)
+            low = min(r[3] for r in rows)
+            rc = IW.rnd(close, IW.SPECS[key][1])
+            deviation = max(rc - high, low - rc, 0)
+            if deviation > 0:
+                if deviation > SW.REPAIR_MAX_FRAC * rc:
+                    raise ValueError(f'daily close {rc} is outside intraday range {low}-{high}')
+                high = max(high, rc)
+                low = min(low, rc)
+        except (ValueError, TypeError, KeyError, IndexError) as e:
+            raise RuntimeError(f'{key}: cannot rebuild futures daily bar on {day} ({e}) — keeping last good file')
+        rq['open'][i] = rows[0][1]
+        rq['high'][i] = high
+        rq['low'][i] = low
+        rq['close'][i] = close
+        SW.FALLBACKS.append(key)
+        print(f'FALLBACK {key}: {day} daily bar rebuilt from {len(rows)} intraday bars '
+              f'(o={rq["open"][i]} h={high} l={low} c={rc})')
+    return result
+
+
 def refresh_indicator(key, out_dir, now, fixture_bars, check_only):
     """Returns (status, changed). Same contract as refresh_stock."""
     now_et = SW.parse_now(now)
@@ -827,6 +933,7 @@ def refresh_indicator(key, out_dir, now, fixture_bars, check_only):
     else:
         ysym = IW.SPECS[key][0]
         payload = fetch_yahoo_payload(ysym, fetch_since)
+        payload = rebuild_futures_daily(key, ysym, payload, now_et, cur_mon, fetch_since)
         try:
             # Current-week bars may envelope-repair (logged); the
             # previous-week/gap bars in the same payload stay strict.
