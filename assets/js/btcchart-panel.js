@@ -10,6 +10,10 @@ var P=window.__BTCP;if(!P||P.panelReady)return;
 var $=P.$,U=P.U,RAW=P.RAW,pill=P.pill,menu=P.menu,live=P.live,fmt=P.fmt,curVal=P.curVal,curSym=P.curSym,cadTag=P.cadTag,CUR=P.CUR,mp=P.mp;
 var INLINEHOST=document.getElementById('bcInline');
 var INLINE=!!INLINEHOST;
+function axisBig(){return INLINE&&window.innerWidth>=900;}
+function axisFont(){return axisBig()?'13px Inter, sans-serif':'11px Inter, sans-serif';}
+function axisCol(){return axisBig()?psC('#cbd5e1','#334155'):psC('#9aa6bc','#475569');}
+function axisDimCol(){return axisBig()?psC('#94a3b8','#475569'):psC('#64748b','#475569');}
 /* ===== BTC chart price line (13 Dec 2026) =====
    A horizontal marker at the pointer's exact Y (mouse hover) or at a
    tapped price, with an opaque right-edge chip reading the exact price
@@ -773,7 +777,7 @@ function drawCandles1D(candles,label,per){
   /* Item 10: softer grid — the candle gridlines were darker than the line
      views' (.08/.10); now they match the line views (.05/.08) and read as
      guides, not a border. */
-  ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');ctx.font='11px Inter, sans-serif';ctx.textAlign='right';
+  ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=axisCol();ctx.font=axisFont();ctx.textAlign='right';
   ticks.forEach(function(v){var y=Y(v);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();var s=yTickDaily(v,false,false);if(s!=null)ctx.fillText(s,L-6,y+4);});
   /* 200W MA below-week shading (daily/weekly buckets only — see the
      ltl block above), under the candles, over the grid. A run of
@@ -812,8 +816,8 @@ function drawCandles1D(candles,label,per){
     var prev=candles[i-1],dayChange=!prev||new Date(prev.t).toLocaleDateString('en-US',{timeZone:'America/New_York'})!==new Date(k.t).toLocaleDateString('en-US',{timeZone:'America/New_York'});
     if(dayChange){
       var dx=Math.max(L+30,Math.min(W-R-30,x));
-      ctx.fillStyle=psC('#64748b','#475569');ctx.fillText(new Date(k.t).toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric'}),dx,H-24);
-      ctx.fillStyle=psC('#9aa6bc','#475569');
+      ctx.fillStyle=axisDimCol();ctx.fillText(new Date(k.t).toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric'}),dx,H-24);
+      ctx.fillStyle=axisCol();
     }
   }
   /* selected / hovered candle: white outline + glow + vertical guide, drawn last so it sits on top */
@@ -1065,7 +1069,7 @@ function rangeLabelIndices(n,iw){
      horizontal tick for flat/doji candles, and a faint top-light gradient.
    - drawCandleWick (item 5): 1px hairline wick at 70% opacity. */
 function plotLeftMargin(ctx,labels){
-  ctx.font='11px Inter, sans-serif';
+  ctx.font=axisFont();
   var maxLabW=0;
   labels.forEach(function(s){if(s!=null)maxLabW=Math.max(maxLabW,ctx.measureText(s).width);});
   return Math.max(62,Math.ceil(maxLabW)+12);
@@ -1205,7 +1209,7 @@ function drawCandlesRange(){
   /* Item 10: softer grid — the candle gridlines were darker than the line
      views' (.08/.10); now they match the line views (.05/.08) and read as
      guides, not a border. */
-  ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');ctx.font='11px Inter, sans-serif';ctx.textAlign='right';
+  ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=axisCol();ctx.font=axisFont();ctx.textAlign='right';
   ticks.forEach(function(v){var y=Y(v);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();var s=yTickDaily(v,false,false);if(s!=null)ctx.fillText(s,L-6,y+4);});
   /* 200W MA below-week shading (daily/weekly buckets only — see the
      ltl block above), under the candles, over the grid. A run of
@@ -1245,7 +1249,7 @@ function drawCandlesRange(){
       var md=new Date(k.t).toLocaleDateString('en-US',_long?{timeZone:'UTC',month:'short',day:'numeric',year:'2-digit'}:{timeZone:'UTC',month:'short',day:'numeric'});
       var dx=Math.max(24,Math.min(W-24,x));
       if(md!==lastMd){var nr=evenLabelGuard(ctx,lastRight==null?-1e9:lastRight,dx,md);
-      if(nr>=0){ctx.fillStyle=psC('#64748b','#475569');ctx.fillText(md,dx,H-24);ctx.fillStyle=psC('#9aa6bc','#475569');lastRight=nr;lastMd=md;}}
+      if(nr>=0){ctx.fillStyle=axisDimCol();ctx.fillText(md,dx,H-24);ctx.fillStyle=axisCol();lastRight=nr;lastMd=md;}}
     }
   }
   /* Long-term lines over the candles (under the live tag + price
@@ -2531,7 +2535,7 @@ function loadShare(){
   if(shareP)return shareP;
   shareP=new Promise(function(ok,no){
     var sc=document.createElement('script');
-    sc.src=U('ps-share-chart.js?v=sh6');
+    sc.src=U('ps-share-chart.js?v=sh7');
     sc.onload=function(){ok(window.PSChartShare);};
     sc.onerror=function(){shareP=null;no(new Error('share'));};
     document.head.appendChild(sc);
@@ -2624,7 +2628,7 @@ function initShare(){
       label:'Share this BTC chart',
       title:function(){return 'Bitcoin · BTC/'+CUR.code;},
       price:function(){return live.usd!=null?fmt(live.usd):'';},
-      sub:function(){return rng+' · '+(typeof live.chg==='number'?((live.chg>=0?'+':'')+live.chg.toFixed(1)+'% 24h'):'');},
+      sub:function(){var rr=$('bcRr'),m=rr&&rr.textContent.match(/BTC ([+-][\d,.]+%)/);if(m)return rng+' \u00b7 BTC '+m[1];if(rng==='1D'&&typeof live.chg==='number')return '1D \u00b7 BTC '+((live.chg>=0?'+':'')+live.chg.toFixed(1)+'% 24h');try{var d=series();if(d.length>1&&d[0][1]>0){var pc=(d[d.length-1][1]/d[0][1]-1)*100;return rng+' \u00b7 BTC '+((pc>=0?'+':'')+pc.toFixed(2)+'%');}}catch(e){}return rng;},
       pills:sharePills,
       canvases:function(){
         var out=[$('bcC')];
@@ -3311,8 +3315,8 @@ function draw1DNative(pts,cmp){
        the whole series. */
     TAGEOM={kind:'1d-line',xs:pts.map(function(p,i){return X(i-v0);}),yFor:Y,log:false,closes:pts.map(function(p){return p.v;}),highs:pts.map(function(p){return p.v;}),lows:pts.map(function(p){return p.v;}),times:pts.map(function(p){return p.t;}),n:pts.length,W:W,H:H,pad:{l:L,r:R,t:T,b:B},plotW:iw,plotH:ih};
     /* Y gridlines + labels (same format as the Chart.js yTick callback). */
-    ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');
-    ctx.font='11px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineWidth=1;
+    ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=axisCol();
+    ctx.font=axisFont();ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineWidth=1;
     var prevLab=null; /* Must-fix (27 Nov 2026): never draw the same %-label twice in a row. */
     ticks.forEach(function(v){
       var y=Y(v);
@@ -3334,7 +3338,7 @@ function draw1DNative(pts,cmp){
       var x=X(i);
       ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ih);ctx.stroke();
     });
-    ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=psC('#9aa6bc','#475569');
+    ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=axisCol();
     nativeXLabels(ctx,xIdx.map(function(i){return lab[i];}),xIdx.map(function(i){return X(i);}),L,R,W,T+ih+6);
     /* Fill under the line, then the line (tension .15, same as Chart.js).
        Job 10: no fill when comparing (same as drawDailyNative); the
@@ -3637,8 +3641,8 @@ function drawDailyNative(d,cmp){
        19 the 1/2/5 set would draw), and for a compare log view the 1/2/5
        set. (Linear ticks always get a label, so this changes nothing
        there.) The drawn ticks are what the layout hook reports. */
-    ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=psC('#9aa6bc','#475569');
-    ctx.font='11px Inter, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineWidth=1;
+    ctx.strokeStyle=psC('rgba(255,255,255,.05)','rgba(15,23,42,.08)');ctx.fillStyle=axisCol();
+    ctx.font=axisFont();ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineWidth=1;
     var drawnY=[];
     var prevLab=null; /* Must-fix (27 Nov 2026): never draw the same label twice in a row. */
     yTicks.forEach(function(v){
@@ -3681,7 +3685,7 @@ function drawDailyNative(d,cmp){
       var x=X(v0+i); /* Pinch-to-zoom: xIdx is visible-window relative. */
       ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ih);ctx.stroke();
     });
-    ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=psC('#9aa6bc','#475569');
+    ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=axisCol();
     /* Job 12: dedupe consecutive identical year labels — a safety net
        now that xIdx is the first point of each year (it used to blank
        the duplicate 2024 on 5Y). A duplicate is blanked (its gridline

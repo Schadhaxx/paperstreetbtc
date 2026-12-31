@@ -114,8 +114,8 @@ else:
 # wr33. Synthetic PINS_ROOT trees (the selftest) use their own pins and
 # are exempt, like the changed-JS check below.
 if not os.environ.get('PINS_ROOT'):
-    chk("btcchart wr pin is wr39 (desk pill charts + tlCandleIndices must-fix, 16 Dec 2026) -> wr40 (BTC 4h forming, 23 Dec 2026) -> wr41 (TA S2-5 on BTC 4h, 23 Dec 2026) -> wr50 (share polish fixes, 25 Dec 2026) -> wr51 (TA chips+hover, no squeeze, 26 Dec 2026) -> wr54 (#141 must-fixes, 26 Dec 2026) -> wr55 (share-for-X pin, 30 Dec 2026)",
-        set(wr) == {'wr55'} and set(wrp) == {'wr55'},        (sorted(wr), sorted(wrp)))
+    chk("btcchart wr pin is wr39 (desk pill charts + tlCandleIndices must-fix, 16 Dec 2026) -> wr40 (BTC 4h forming, 23 Dec 2026) -> wr41 (TA S2-5 on BTC 4h, 23 Dec 2026) -> wr50 (share polish fixes, 25 Dec 2026) -> wr51 (TA chips+hover, no squeeze, 26 Dec 2026) -> wr54 (#141 must-fixes, 26 Dec 2026) -> wr55 (share-chart redevelop, 30 Dec 2026) -> wr56 (share-for-X stacked on redevelop, 30 Dec 2026)",
+        set(wr) == {'wr56'} and set(wrp) == {'wr56'},        (sorted(wr), sorted(wrp)))
 
 # (4) each *_V constant defined exactly once across shipped JS
 defs = {}
