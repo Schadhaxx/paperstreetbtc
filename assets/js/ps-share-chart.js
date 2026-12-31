@@ -52,6 +52,24 @@
   function linkFor(surface, params) {
     return location.origin + location.pathname + encode(surface, params);
   }
+  function xText(spec, link) {
+    spec = spec || {};
+    var title = String(spec.title || 'PaperStreet chart').trim().slice(0, 80);
+    var head = title + (spec.price ? ' \u2014 ' + String(spec.price).trim() : '');
+    var detail = String(spec.sub || '').trim() ||
+      (spec.pills || []).filter(Boolean).join(' \u00b7 ');
+    var tail = '\n\nMake your own chart: ' + String(link || '');
+    var text = head + (detail ? '\n' + detail : '') + tail;
+    if (text.length > 260 && detail) {
+      var room = 260 - head.length - tail.length - 2;
+      detail = room > 0 ? detail.slice(0, room).trim() + '\u2026' : '';
+      text = head + (detail ? '\n' + detail : '') + tail;
+    }
+    return text.slice(0, 280);
+  }
+  function xIntentUrl(text) {
+    return 'https://x.com/intent/post?text=' + encodeURIComponent(String(text || ''));
+  }
   function etNow() {
     try {
       return new Intl.DateTimeFormat('en-US', {
@@ -87,6 +105,7 @@
       '.ps-share-btn{border-radius:9px;padding:9px 12px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid #334155;background:transparent;color:inherit}' +
       '.ps-share-btn.primary{background:#22d3ee;border-color:#22d3ee;color:#06202b}' +
       '.ps-share-status{font-size:12.5px;margin-top:8px;min-height:1em;opacity:.85}' +
+      '.ps-share-hint{font-size:12.5px;margin-top:8px;opacity:.85}' +
       '.ps-share-link{font-family:ui-monospace,monospace;font-size:11px;word-break:break-all;margin-top:8px;opacity:.75}';
     document.head.appendChild(s);
   }
@@ -327,8 +346,10 @@
     sheet.innerHTML =
       '<div class="ps-share-title" id="' + sheet.id + '-title"></div>' +
       '<img alt="Preview of the chart image to share">' +
+      '<div class="ps-share-hint"></div>' +
       '<div class="ps-share-btns">' +
-      '<button type="button" class="ps-share-btn primary" data-act="copy">Copy image (PNG)</button>' +
+      '<button type="button" class="ps-share-btn primary" data-act="x">Share for X</button>' +
+      '<button type="button" class="ps-share-btn" data-act="copy">Copy image (PNG)</button>' +
       '<button type="button" class="ps-share-btn" data-act="jpeg">Download JPEG</button>' +
       '<button type="button" class="ps-share-btn" data-act="share" hidden>Share\u2026</button>' +
       '<button type="button" class="ps-share-btn" data-act="link">Copy link</button>' +
@@ -344,6 +365,7 @@
     var status = sheet.querySelector('.ps-share-status');
     var linkEl = sheet.querySelector('.ps-share-link');
     var shareBtn = sheet.querySelector('[data-act="share"]');
+    var hintEl = sheet.querySelector('.ps-share-hint');
     var current = null;
     function spec() {
       return {
@@ -353,6 +375,10 @@
       };
     }
     function refresh() {
+      var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      hintEl.textContent = coarse
+        ? 'Share for X opens your share sheet \u2014 choose X, then hit Post.'
+        : 'Share for X copies the chart image and opens X compose \u2014 paste (Ctrl/Cmd+V) to attach it, then hit Post.';
       current = composite(spec());
       img.src = current.toDataURL('image/jpeg', 0.9);
       linkEl.textContent = val(opts.link) || '';
@@ -369,7 +395,7 @@
       if (open) {
         say('');
         try { refresh(); } catch (e) { say('Could not build the image.'); }
-        var first = sheet.querySelector('[data-act="copy"]');
+        var first = sheet.querySelector('[data-act="x"]');
         if (first) { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
         var reveal = function () { if (!sheet.hidden) sheet.scrollIntoView({ block: 'end', inline: 'nearest' }); };
         if (img.complete) reveal();
@@ -388,7 +414,54 @@
       if (!btn) return;
       var act = btn.getAttribute('data-act');
       try { refresh(); } catch (err) { say('Could not build the image.'); return; }
-      if (act === 'copy') {
+      if (act === 'x') {
+        var xLink = val(opts.link) || location.href;
+        var xBody = xText(spec(), xLink);
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        var canFileShare = false;
+        try {
+          var probeFile = new File(['x'], 'paperstreet-chart.jpg', { type: 'image/jpeg' });
+          canFileShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [probeFile] }));
+        } catch (e) { canFileShare = false; }
+        if (coarse && canFileShare) {
+          say('Choose X in the share sheet, then hit Post.');
+          toBlob(current, 'image/jpeg', 0.92).then(function (blob) {
+            var file = new File([blob], 'paperstreet-chart.jpg', { type: 'image/jpeg' });
+            return navigator.share({ files: [file], text: xBody, title: val(opts.title) || 'PaperStreet chart' });
+          }).then(function () { say('Shared \u2014 if you chose X, hit Post there.'); }, function (err) {
+            if (err && err.name === 'AbortError') say('Choose X in the share sheet, then hit Post.');
+            else say('Share failed \u2014 use Copy image, then paste into X.');
+          });
+          return;
+        }
+        say('Opening X compose \u2014 paste (Ctrl/Cmd+V) to attach the chart image, then hit Post.');
+        var copied = null;
+        if (navigator.clipboard && window.ClipboardItem) {
+          try {
+            copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': toBlob(current, 'image/png') })]);
+          } catch (e) {
+            copied = toBlob(current, 'image/png').then(function (blob) {
+              return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            });
+          }
+        }
+        var win = window.open(xIntentUrl(xBody), '_blank');
+        if (win) { try { win.opener = null; } catch (e) {} }
+        var report = function (ok) {
+          if (win) {
+            say(ok
+              ? 'X compose opened with the text filled in \u2014 paste (Ctrl/Cmd+V) to attach the chart image, then hit Post.'
+              : 'X compose opened with the text filled in \u2014 attach the chart with Download JPEG, then hit Post.');
+          } else {
+            say(ok
+              ? 'Popup blocked \u2014 image copied. Open X, start a post, paste the image, and add: ' + xLink
+              : 'Popup blocked \u2014 use Download JPEG, then attach it to a new X post with: ' + xLink);
+          }
+          status.scrollIntoView({ block: 'nearest' });
+        };
+        if (copied) copied.then(function () { report(true); }, function () { report(false); });
+        else report(false);
+      } else if (act === 'copy') {
         if (!navigator.clipboard || !window.ClipboardItem) {
           say('Copying an image is not supported in this browser \u2014 use Download JPEG.');
           return;
@@ -717,7 +790,8 @@
   }
   var api = {
     encode: encode, decode: decode, pick: pick, pickList: pickList, flag: flag,
-    linkFor: linkFor, attach: attach, composite: composite, layout: layout, auto: auto, etNow: etNow
+    linkFor: linkFor, xText: xText, xIntentUrl: xIntentUrl,
+    attach: attach, composite: composite, layout: layout, auto: auto, etNow: etNow
   };
   if (typeof window !== 'undefined') {
     window.PSChartShare = api;

@@ -2535,7 +2535,7 @@ function loadShare(){
   if(shareP)return shareP;
   shareP=new Promise(function(ok,no){
     var sc=document.createElement('script');
-    sc.src=U('ps-share-chart.js?v=sh6');
+    sc.src=U('ps-share-chart.js?v=sh7');
     sc.onload=function(){ok(window.PSChartShare);};
     sc.onerror=function(){shareP=null;no(new Error('share'));};
     document.head.appendChild(sc);
@@ -2628,7 +2628,7 @@ function initShare(){
       label:'Share this BTC chart',
       title:function(){return 'Bitcoin · BTC/'+CUR.code;},
       price:function(){return live.usd!=null?fmt(live.usd):'';},
-      sub:function(){return rng+' · '+(typeof live.chg==='number'?((live.chg>=0?'+':'')+live.chg.toFixed(1)+'% 24h'):'');},
+      sub:function(){var rr=$('bcRr'),m=rr&&rr.textContent.match(/BTC ([+-][\d,.]+%)/);if(m)return rng+' \u00b7 BTC '+m[1];if(rng==='1D'&&typeof live.chg==='number')return '1D \u00b7 BTC '+((live.chg>=0?'+':'')+live.chg.toFixed(1)+'% 24h');try{var d=series();if(d.length>1&&d[0][1]>0){var pc=(d[d.length-1][1]/d[0][1]-1)*100;return rng+' \u00b7 BTC '+((pc>=0?'+':'')+pc.toFixed(2)+'%');}}catch(e){}return rng;},
       pills:sharePills,
       canvases:function(){
         var out=[$('bcC')];

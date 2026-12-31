@@ -46,10 +46,30 @@ chk('chart stays inside card', [phone, phoneRsi, wide, wideRsi].every((L) =>
   L.chart.x >= 40 && L.chart.y >= 40 && L.chart.x + L.chart.w <= 1160
   && L.chart.y + L.chart.h <= 635));
 
+chk('x text carries title, price, sub, link',
+  SH.xText({ title: 'Bitcoin \u00b7 BTC/USD', price: '$87,123', sub: '1Y \u00b7 BTC -12.34%' },
+    'https://paperstreetbtc.com/#share=btc&r=1Y') ===
+    'Bitcoin \u00b7 BTC/USD \u2014 $87,123\n1Y \u00b7 BTC -12.34%\n\nMake your own chart: https://paperstreetbtc.com/#share=btc&r=1Y');
+chk('x text falls back to pills', SH.xText({ title: 'BTC', pills: ['1Y', 'candles'] }, 'L')
+  .indexOf('1Y \u00b7 candles') >= 0);
+chk('x text caps long detail, keeps link',
+  (() => { const x = SH.xText({ title: 'T', sub: 'y'.repeat(400) }, 'https://paperstreetbtc.com/#share=desk');
+    return x.length <= 280 && x.endsWith('https://paperstreetbtc.com/#share=desk'); })());
+chk('x intent url encodes',
+  SH.xIntentUrl('a b&c\nd') === 'https://x.com/intent/post?text=a%20b%26c%0Ad');
+
 const shareSrc = fs.readFileSync(path.join(__dirname, '..', 'assets/js/ps-share-chart.js'), 'utf8');
 chk('rail domain always on its own line', shareSrc.includes(
   "ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 32);")
   && !shareSrc.includes('brandW + 12'));
+
+chk('desktop paste hint stays in sheet', shareSrc.includes('ps-share-hint')
+  && shareSrc.includes('paste (Ctrl/Cmd+V) to attach it, then hit Post'));
+chk('phone prompt says choose X', shareSrc.includes('choose X, then hit Post')
+  && shareSrc.includes("say('Choose X in the share sheet, then hit Post.')"));
+const panelSrc = fs.readFileSync(path.join(__dirname, '..', 'assets/js/btcchart-panel.js'), 'utf8');
+chk('share sub uses selected range % not 24h', panelSrc.includes("rr.textContent.match(/BTC ([+-][\\d,.]+%)/)")
+  && !panelSrc.includes("live.chg.toFixed(1)+'% 24h'):'')"));
 
 console.log((f ? 'FAIL' : 'PASS') + ' share_chart ' + (n - f) + '/' + n);
 process.exit(f ? 1 : 0);
