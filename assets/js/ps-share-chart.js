@@ -232,20 +232,18 @@
       ry += 16;
       ctx.strokeStyle = p.line;
       ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + rw, ry); ctx.stroke();
-      drawPills(ctx, p, pills, rx, ry + 18, rw, H - pad - 128);
-      var by = H - pad - 96;
+      drawPills(ctx, p, pills, rx, ry + 18, rw, H - pad - 154);
+      var by = H - pad - 122;
       ctx.font = '500 16px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.mut;
       wrapLines(ctx, asOf, rw, 2).forEach(function (line) {
         ctx.fillText(line, rx, by);
         by += 21;
       });
-      var brandW = drawBrand(ctx, p, rx, H - pad - 30);
+      drawBrand(ctx, p, rx, H - pad - 58);
       ctx.font = '600 17px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.mut;
-      if (brandW + 12 + ctx.measureText('paperstreetbtc.com').width <= rw) {
-        ctx.fillText('paperstreetbtc.com', rx + brandW + 12, H - pad - 30);
-      }
+      ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 32);
       ctx.font = '700 19px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.cyan;
       ctx.fillText(fitText(ctx, 'Make your own chart \u2192', rw), rx, H - pad - 2);

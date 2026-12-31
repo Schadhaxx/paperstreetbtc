@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const path = require('path');
+const fs = require('fs');
 const SH = require(path.join(__dirname, '..', 'assets/js/ps-share-chart.js'));
 let n = 0, f = 0;
 const chk = (name, ok, info) => { n++; if (!ok) { f++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
@@ -44,6 +45,11 @@ chk('no canvas falls back to strip', SH.layout(0, 0, false).mode === 'strip');
 chk('chart stays inside card', [phone, phoneRsi, wide, wideRsi].every((L) =>
   L.chart.x >= 40 && L.chart.y >= 40 && L.chart.x + L.chart.w <= 1160
   && L.chart.y + L.chart.h <= 635));
+
+const shareSrc = fs.readFileSync(path.join(__dirname, '..', 'assets/js/ps-share-chart.js'), 'utf8');
+chk('rail domain always on its own line', shareSrc.includes(
+  "ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 32);")
+  && !shareSrc.includes('brandW + 12'));
 
 console.log((f ? 'FAIL' : 'PASS') + ' share_chart ' + (n - f) + '/' + n);
 process.exit(f ? 1 : 0);
