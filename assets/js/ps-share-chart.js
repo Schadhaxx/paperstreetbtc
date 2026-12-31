@@ -99,75 +99,202 @@
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
   }
+  function layout(mainW, mainH, hasExtra) {
+    var W = 1200, H = 675, pad = 40, innerW = W - pad * 2;
+    if (!mainW || !mainH) {
+      return { mode: 'strip', W: W, H: H, pad: pad,
+        chart: { x: pad, y: 92, w: innerW, h: 452 }, extra: null, rail: null };
+    }
+    var aspect = mainW / mainH;
+    if (aspect < 1.85) {
+      var colH = H - pad * 2;
+      var mainBoxH = hasExtra ? Math.round(colH * 0.8) : colH;
+      var cw = Math.min(aspect * mainBoxH, 832);
+      var ch = cw / aspect;
+      var chartY = pad + (colH - (hasExtra ? colH : ch)) / 2;
+      var railX = pad + cw + 28;
+      return { mode: 'rail', W: W, H: H, pad: pad,
+        chart: { x: pad, y: chartY, w: cw, h: ch },
+        extra: hasExtra
+          ? { x: pad, y: chartY + mainBoxH + 6, w: cw, h: colH - mainBoxH - 6 }
+          : null,
+        rail: { x: railX, w: W - pad - railX } };
+    }
+    var boxH = hasExtra ? 356 : 452;
+    var scale = Math.min(innerW / mainW, boxH / mainH);
+    var sw = mainW * scale, sh = mainH * scale;
+    return { mode: 'strip', W: W, H: H, pad: pad,
+      chart: { x: pad + (innerW - sw) / 2, y: 92 + (boxH - sh) / 2, w: sw, h: sh },
+      extra: hasExtra ? { x: pad, y: 454, w: innerW, h: 90 } : null,
+      rail: null };
+  }
+  function fitText(ctx, text, maxW) {
+    var t = String(text || '');
+    if (ctx.measureText(t).width <= maxW) return t;
+    while (t.length > 1 && ctx.measureText(t + '\u2026').width > maxW) {
+      t = t.slice(0, -1);
+    }
+    return t + '\u2026';
+  }
+  function wrapLines(ctx, text, maxW, maxLines) {
+    var words = String(text || '').split(/\s+/).filter(Boolean);
+    var lines = [], line = '';
+    words.forEach(function (word) {
+      var next = line ? line + ' ' + word : word;
+      if (ctx.measureText(next).width <= maxW || !line) {
+        line = next;
+      } else {
+        lines.push(line);
+        line = word;
+      }
+    });
+    if (line) lines.push(line);
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = fitText(ctx, lines[maxLines - 1] + ' \u2026', maxW);
+    }
+    return lines.map(function (l) { return fitText(ctx, l, maxW); });
+  }
+  function drawPills(ctx, p, pills, x, y, maxW, maxY) {
+    ctx.font = '700 17px Inter, system-ui, sans-serif';
+    var cx = x, cy = y;
+    (pills || []).filter(Boolean).slice(0, 10).forEach(function (label) {
+      var w = ctx.measureText(label).width + 26;
+      if (cx + w > x + maxW) { cx = x; cy += 38; }
+      if (cy + 30 > maxY || w > maxW) return;
+      ctx.fillStyle = light() ? '#e2e8f0' : '#1e293b';
+      roundRect(ctx, cx, cy, w, 30, 15); ctx.fill();
+      ctx.fillStyle = p.ink;
+      ctx.fillText(label, cx + 13, cy + 21);
+      cx += w + 8;
+    });
+    return cy + 30;
+  }
+  function drawBrand(ctx, p, x, y) {
+    ctx.font = '900 24px Outfit, Inter, system-ui, sans-serif';
+    ctx.fillStyle = p.ink;
+    ctx.fillText('Paper', x, y);
+    var pw = ctx.measureText('Paper').width;
+    ctx.fillStyle = p.orange;
+    ctx.fillText('Street', x + pw, y);
+    return pw + ctx.measureText('Street').width;
+  }
   function composite(spec) {
-    var W = 1200, H = 675, p = pal();
+    var canvases = (spec.canvases || []).filter(function (c) {
+      return c && c.width > 0 && c.height > 0;
+    });
+    var main = canvases[0], extra = canvases[1];
+    var L = layout(main ? main.width : 0, main ? main.height : 0, !!extra);
+    var W = L.W, H = L.H, pad = L.pad, p = pal();
     var cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = p.bg; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = p.card; roundRect(ctx, 28, 28, W - 56, H - 56, 20); ctx.fill();
-    ctx.strokeStyle = p.line; ctx.lineWidth = 1.5; roundRect(ctx, 28, 28, W - 56, H - 56, 20); ctx.stroke();
-    ctx.fillStyle = p.ink; ctx.textBaseline = 'alphabetic';
-    ctx.font = '800 40px Outfit, Inter, system-ui, sans-serif';
-    ctx.fillText(String(spec.title || 'PaperStreet chart'), 64, 96, 760);
+    ctx.fillStyle = p.card; roundRect(ctx, 16, 16, W - 32, H - 32, 20); ctx.fill();
+    ctx.strokeStyle = p.line; ctx.lineWidth = 1.5;
+    roundRect(ctx, 16, 16, W - 32, H - 32, 20); ctx.stroke();
+    ctx.textBaseline = 'alphabetic';
+    var pills = (spec.pills || []).filter(Boolean).slice(0, 10);
+    var asOf = 'As of ' + (spec.asOf || etNow());
+    var drawInto = function (src, box) {
+      var scale = Math.min(box.w / src.width, box.h / src.height);
+      var w = src.width * scale, h = src.height * scale;
+      ctx.drawImage(src, box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h);
+    };
+    if (L.mode === 'rail') {
+      drawInto(main, L.chart);
+      if (extra && L.extra) drawInto(extra, L.extra);
+      var rx = L.rail.x, rw = L.rail.w, ry = pad + 34;
+      ctx.fillStyle = p.ink;
+      ctx.font = '800 32px Outfit, Inter, system-ui, sans-serif';
+      wrapLines(ctx, spec.title || 'PaperStreet chart', rw, 3).forEach(function (line) {
+        ctx.fillText(line, rx, ry);
+        ry += 38;
+      });
+      if (spec.price) {
+        ry += 8;
+        ctx.font = '800 36px Inter, system-ui, sans-serif';
+        ctx.fillStyle = p.cyan;
+        ctx.fillText(fitText(ctx, spec.price, rw), rx, ry + 12);
+        ry += 52;
+      }
+      if (spec.sub) {
+        ry += 6;
+        ctx.font = '500 20px Inter, system-ui, sans-serif';
+        ctx.fillStyle = p.mut;
+        wrapLines(ctx, spec.sub, rw, 3).forEach(function (line) {
+          ctx.fillText(line, rx, ry + 8);
+          ry += 27;
+        });
+      }
+      ry += 16;
+      ctx.strokeStyle = p.line;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + rw, ry); ctx.stroke();
+      drawPills(ctx, p, pills, rx, ry + 18, rw, H - pad - 154);
+      var by = H - pad - 122;
+      ctx.font = '500 16px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.mut;
+      wrapLines(ctx, asOf, rw, 2).forEach(function (line) {
+        ctx.fillText(line, rx, by);
+        by += 21;
+      });
+      drawBrand(ctx, p, rx, H - pad - 58);
+      ctx.font = '600 17px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.mut;
+      ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 32);
+      ctx.font = '700 19px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.cyan;
+      ctx.fillText(fitText(ctx, 'Make your own chart \u2192', rw), rx, H - pad - 2);
+      return cv;
+    }
+    ctx.fillStyle = p.ink;
+    ctx.font = '800 34px Outfit, Inter, system-ui, sans-serif';
+    var title = fitText(ctx, spec.title || 'PaperStreet chart', spec.price ? 700 : 1120);
+    ctx.fillText(title, pad, 70);
+    var titleW = ctx.measureText(title).width;
     if (spec.price) {
-      ctx.font = '800 34px Inter, system-ui, sans-serif';
+      ctx.font = '800 32px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.cyan; ctx.textAlign = 'right';
-      ctx.fillText(String(spec.price), W - 64, 96, 340);
+      ctx.fillText(fitText(ctx, spec.price, 340), W - pad, 70);
       ctx.textAlign = 'left';
     }
     if (spec.sub) {
-      ctx.font = '500 22px Inter, system-ui, sans-serif';
+      ctx.font = '500 19px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.mut;
-      ctx.fillText(String(spec.sub), 64, 130, W - 128);
+      var subMax = (spec.price ? W - pad - 360 : W - pad) - (pad + titleW + 18);
+      if (subMax > 90) {
+        ctx.fillText(fitText(ctx, spec.sub, subMax), pad + titleW + 18, 70);
+      }
     }
-    var top = spec.sub ? 148 : 118, bottom = H - 185;
-    var canvases = (spec.canvases || []).filter(function (c) { return c && c.width > 0 && c.height > 0; });
-    if (canvases.length) {
-      var main = canvases[0], extra = canvases[1];
-      var mainH = extra ? (bottom - top) * 0.8 : bottom - top;
-      var drawInto = function (src, y, h) {
-        var scale = Math.min((W - 128) / src.width, h / src.height);
-        var w = src.width * scale, hh = src.height * scale;
-        ctx.drawImage(src, 64 + (W - 128 - w) / 2, y + (h - hh) / 2, w, hh);
-      };
-      drawInto(main, top, mainH);
-      if (extra) drawInto(extra, top + mainH + 6, bottom - top - mainH - 6);
+    if (main) {
+      drawInto(main, L.chart);
+      if (extra && L.extra) drawInto(extra, L.extra);
     } else {
       ctx.font = '600 24px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.mut;
-      ctx.fillText('Chart image unavailable', 64, top + 60);
+      ctx.fillText('Chart image unavailable', pad, 160);
     }
-    var pills = (spec.pills || []).filter(Boolean).slice(0, 10);
-    var x = 64, y = H - 140;
-    ctx.font = '700 19px Inter, system-ui, sans-serif';
-    pills.forEach(function (label) {
-      var w = ctx.measureText(label).width + 30;
-      if (x + w > W - 64) return;
-      ctx.fillStyle = light() ? '#e2e8f0' : '#1e293b';
-      roundRect(ctx, x, y - 24, w, 34, 17); ctx.fill();
-      ctx.fillStyle = p.ink;
-      ctx.fillText(label, x + 15, y);
-      x += w + 10;
-    });
+    drawPills(ctx, p, pills, pad, 556, W - pad * 2, 592);
     ctx.strokeStyle = p.line;
-    ctx.beginPath(); ctx.moveTo(64, H - 76); ctx.lineTo(W - 64, H - 76); ctx.stroke();
-    ctx.font = '900 26px Outfit, Inter, system-ui, sans-serif';
-    ctx.fillStyle = p.ink;
-    ctx.fillText('Paper', 64, H - 40);
-    var pw = ctx.measureText('Paper').width;
-    ctx.fillStyle = p.orange;
-    ctx.fillText('Street', 64 + pw, H - 40);
-    ctx.font = '600 21px Inter, system-ui, sans-serif';
+    ctx.beginPath(); ctx.moveTo(pad, 604); ctx.lineTo(W - pad, 604); ctx.stroke();
+    var bw = drawBrand(ctx, p, pad, 638);
+    ctx.font = '600 17px Inter, system-ui, sans-serif';
     ctx.fillStyle = p.mut;
-    ctx.fillText('paperstreetbtc.com', 64 + pw + ctx.measureText('Street').width + 16, H - 40);
-    ctx.font = '700 21px Inter, system-ui, sans-serif';
+    ctx.fillText('paperstreetbtc.com', pad + bw + 12, 638);
+    var domainW = ctx.measureText('paperstreetbtc.com').width;
+    ctx.font = '700 19px Inter, system-ui, sans-serif';
+    var cta = 'Make your own chart \u2192';
+    var ctaW = ctx.measureText(cta).width;
     ctx.fillStyle = p.cyan; ctx.textAlign = 'right';
-    ctx.fillText('Make your own chart \u2192', W - 64, H - 40);
+    ctx.fillText(cta, W - pad, 638);
     ctx.textAlign = 'left';
-    ctx.font = '500 17px Inter, system-ui, sans-serif';
+    ctx.font = '500 16px Inter, system-ui, sans-serif';
     ctx.fillStyle = p.mut;
-    ctx.fillText('As of ' + (spec.asOf || etNow()), 64, H - 96, 700);
+    var asOfX = pad + bw + 12 + domainW + 24;
+    var asOfMax = W - pad - ctaW - 24 - asOfX;
+    if (asOfMax > 120) ctx.fillText(fitText(ctx, asOf, asOfMax), asOfX, 638);
     return cv;
   }
   function toBlob(cv, type, quality) {
@@ -590,7 +717,7 @@
   }
   var api = {
     encode: encode, decode: decode, pick: pick, pickList: pickList, flag: flag,
-    linkFor: linkFor, attach: attach, composite: composite, auto: auto, etNow: etNow
+    linkFor: linkFor, attach: attach, composite: composite, layout: layout, auto: auto, etNow: etNow
   };
   if (typeof window !== 'undefined') {
     window.PSChartShare = api;
