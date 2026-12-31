@@ -60,8 +60,20 @@ chk('x intent url encodes',
 
 const shareSrc = fs.readFileSync(path.join(__dirname, '..', 'assets/js/ps-share-chart.js'), 'utf8');
 chk('rail domain always on its own line', shareSrc.includes(
-  "ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 32);")
+  "ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 34);")
   && !shareSrc.includes('brandW + 12'));
+chk('strip domain on its own line', shareSrc.includes(
+  "ctx.fillText('paperstreetbtc.com', pad, 638);")
+  && !shareSrc.includes('pad + bw + 12'));
+chk('open sheet refreshes on outside click', shareSrc.includes('scheduleRefresh')
+  && shareSrc.includes("document.addEventListener('click'")
+  && shareSrc.includes("window.addEventListener('hashchange', scheduleRefresh)"));
+chk('sheet buttons sticky and preview capped', shareSrc.includes('position:sticky;bottom:8px')
+  && shareSrc.includes('max-height:min(30vh,260px)'));
+const indSrc = fs.readFileSync(path.join(__dirname, '..', 'assets/js/screener-indicator-chart.js'), 'utf8');
+chk('desk share sub carries range %', indSrc.includes('function shareSub()')
+  && indSrc.includes('row.ytdPct') && indSrc.includes('sub: shareSub')
+  && !indSrc.includes("state.cfg.symbol + ' \\u00b7 The Desk' : 'The Desk'"));
 
 chk('desktop paste hint stays in sheet', shareSrc.includes('ps-share-hint')
   && shareSrc.includes('paste (Ctrl/Cmd+V) to attach it, then hit Post'));

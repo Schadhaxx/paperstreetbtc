@@ -884,6 +884,14 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
   // modal/canvas labels are built from this, so switching type
   // renames the chart instead of leaving it "weekly candles".
   function chartNoun() { return chartType === 'line' ? 'line' : 'candles'; }
+  function axisFont(px) {
+    var big = typeof window !== 'undefined' && window.innerWidth >= 900;
+    return (big ? px + 2 : px) + 'px -apple-system, system-ui, sans-serif';
+  }
+  function axisColor() {
+    var big = typeof window !== 'undefined' && window.innerWidth >= 900;
+    return big ? psC('#cbd5e1', '#334155') : psC('#94a3b8', '#475569');
+  }
   function rangeLabel() {
     if (rangeWeeks === 'ytd') return 'YTD';
     if (rangeWeeks === 26) return '6M';
@@ -1954,14 +1962,14 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     lo -= span * 0.05; hi += span * 0.05;
     var fmt = state.cfg.format;
     if (state.cfg && state.cfg.stock) {
-      ctx.font = '11px -apple-system, system-ui, sans-serif';
+      ctx.font = axisFont(11);
       var axisW = Math.max(ctx.measureText(fmt(lo)).width, ctx.measureText(fmt(hi)).width);
       padL = Math.max(62, Math.ceil(axisW) + 8);
       plotW = cssW - padL - padR;
     }
     function y(v) { return padT + (hi - v) / (hi - lo) * plotH; }
-    ctx.font = '11px -apple-system, system-ui, sans-serif';
-    ctx.fillStyle = psC('#94a3b8','#475569');
+    ctx.font = axisFont(11);
+    ctx.fillStyle = axisColor();
     ctx.strokeStyle = psC('rgba(255,255,255,0.08)','rgba(15,23,42,.10)');
     for (var g = 0; g <= 4; g++) {
       var v = lo + (hi - lo) * g / 4;
@@ -2062,7 +2070,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     var longRange = rangeWeeks >= 104;
     var tickLabs = null;
     if (longRange) {
-      ctx.font = '10px -apple-system, system-ui, sans-serif';
+      ctx.font = axisFont(10);
       var monNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       var starts = [];
       var lastKey = null;
@@ -2100,8 +2108,8 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
       var thu = new Date(w.monday.getTime() + 3 * 86400000);
       var mkey = thu.getUTCFullYear() + '-' + thu.getUTCMonth();
       var monName = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][thu.getUTCMonth()];
-      ctx.fillStyle = psC('#94a3b8','#475569');
-      ctx.font = '10px -apple-system, system-ui, sans-serif';
+      ctx.fillStyle = axisColor();
+      ctx.font = axisFont(10);
       if (longRange) {
         var tl = tickLabs[i];
         if (!tl) return;
@@ -2109,10 +2117,11 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         axisLabs.push(tl);
       } else if (!seenMonths[mkey]) {
         seenMonths[mkey] = true;
-        var lx2 = Math.max(padL, Math.min(cx - 9, cssW - padR - 22));
-        if (lx2 >= lastLabX + 24) { ctx.fillText(monName, lx2, cssH - 10); lastLabX = lx2; axisLabs.push({ text: monName, x: lx2, w: ctx.measureText(monName).width }); }
+        var labW = ctx.measureText(monName).width;
+        var lx2 = Math.max(padL, Math.min(cx - labW / 2, cssW - padR - labW));
+        if (lx2 >= lastLabX + labW + 6) { ctx.fillText(monName, lx2, cssH - 10); lastLabX = lx2; axisLabs.push({ text: monName, x: lx2, w: labW }); }
       }
-      ctx.font = '11px -apple-system, system-ui, sans-serif';
+      ctx.font = axisFont(11);
     });
     state.axisLabels = axisLabs;
     // Enhancements, drawn over the candles: Bollinger bands (mockup 3).
@@ -2961,6 +2970,43 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     if (ENH.rsi) out.push('RSI 14');
     return out;
   }
+  function shareSub() {
+    if (!state.cfg) return 'The Desk';
+    var label = rangeWeeks === 'ytd'
+      ? (modalYear() ? modalYear() + ' YTD' : 'YTD')
+      : rangeLabel();
+    var move = '';
+    if (rangeWeeks === 'ytd' && state.cfg.stock) {
+      var row = null;
+      (state.rows || []).forEach(function (r) { if (r.symbol === state.cfg.symbol) row = r; });
+      if (row && typeof row.ytdPct === 'number' && isFinite(row.ytdPct)) move = cardPct(row.ytdPct);
+    }
+    if (!move && state.weeks && state.weeks.length) {
+      var lastW = state.weeks[state.weeks.length - 1];
+      var end = (state.liveOn && typeof state.livePrice === 'number' && isFinite(state.livePrice))
+        ? state.livePrice : lastW.close;
+      var start = null;
+      if (rangeWeeks === 'ytd' && state.base && typeof state.base.value === 'number') {
+        start = state.base.value;
+      } else if (state.maPrefix && state.maPrefix.length) {
+        start = state.maPrefix[state.maPrefix.length - 1].close;
+      } else {
+        start = state.weeks[0].open;
+      }
+      if (typeof end === 'number' && isFinite(end) && typeof start === 'number' && isFinite(start) && start !== 0) {
+        if (state.cfg.ppChange) {
+          var pp = end - start;
+          move = (pp >= 0 ? '+' : '') + pp.toFixed(3) + ' pp';
+        } else if (state.cfg.ptsChange) {
+          var pts = end - start;
+          move = (pts >= 0 ? '+' : '') + pts.toFixed(2) + ' pts';
+        } else if (start > 0 && end > 0) {
+          move = cardPct((end / start - 1) * 100);
+        }
+      }
+    }
+    return state.cfg.symbol + ' \u00b7 The Desk \u00b7 ' + label + (move ? ' ' + move : '');
+  }
   function applyShareView(SH, params) {
     var sym = params.sym;
     var cfg = CONFIGS[sym] || STOCKS[sym];
@@ -2999,7 +3045,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
         label: 'Share this Desk chart',
         title: function () { return el('ind-title') ? el('ind-title').textContent.trim() : 'The Desk'; },
         price: function () { return el('ind-liveprice') ? el('ind-liveprice').textContent.trim() : ''; },
-        sub: function () { return state.cfg ? state.cfg.symbol + ' · The Desk' : 'The Desk'; },
+        sub: shareSub,
         pills: sharePills,
         canvases: function () { return [el('ind-canvas')]; },
         link: function () { return SH.linkFor('desk', shareParams()); }
@@ -3013,7 +3059,7 @@ window.psC=window.psC||function(d,l){return document.documentElement.getAttribut
     };
     if (window.PSChartShare) { start(window.PSChartShare); return; }
     var sc = document.createElement('script');
-    sc.src = 'assets/js/ps-share-chart.js?v=sh7';
+    sc.src = 'assets/js/ps-share-chart.js?v=sh8';
     sc.onload = function () { start(window.PSChartShare); };
     sc.onerror = function () { shareInitDone = false; };
     document.head.appendChild(sc);
