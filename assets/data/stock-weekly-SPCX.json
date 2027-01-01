@@ -8,8 +8,8 @@
   "baseSession": "2026-06-12",
   "baseLabel": "Listing close",
   "lastSession": "2026-12-31",
-  "inProgress": "in progress, through last completed session 31 Dec 2026 \u2014 week not finished",
-  "note": "Weekly candles since listing, UTC Monday-Sunday weeks. First week is partial: 1 trading day (12 Jun 2026), week starting Mon 8 Jun 2026. Nothing before listing is included. The baseline is the first trading close, not an IPO print. The first candle open is the first trade and is not that baseline. Latest week is in progress as of 31 Dec 2026, 4:15 PM ET; its close is not a final close. Dated snapshot shipped with the screener \u2014 not a live quote.",
+  "inProgress": null,
+  "note": "Weekly candles since listing, UTC Monday-Sunday weeks. First week is partial: 1 trading day (12 Jun 2026), week starting Mon 8 Jun 2026. Nothing before listing is included. The baseline is the first trading close, not an IPO print. The first candle open is the first trade and is not that baseline. Latest week is a final close through 31 Dec 2026. Dated snapshot shipped with the screener \u2014 not a live quote.",
   "weeks": [
     {
       "monday": "2026-06-08",
@@ -339,7 +339,7 @@
       "high": 159.05,
       "low": 148.19,
       "close": 152.34,
-      "volume": 297443958
+      "volume": 297994900
     }
   ]
 }
