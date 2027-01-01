@@ -164,7 +164,7 @@ def main(a):
     pp = arg(a, '--prices')
     if pp and os.path.isfile(pp):
         quote = (json.load(open(pp)).get('stocks') or {}).get('META')
-    if update(M, sessions, fetch, check, declared, quote):
+    if update(M, sessions, fetch, check, declared, quote) or (not os.path.isfile(f) and M.get('closes')):
         bad = validate(M, sessions)
         if bad:
             for b in bad:
