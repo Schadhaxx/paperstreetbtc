@@ -21,7 +21,7 @@ const chk = (name, ok, info) => { n++; if (!ok) { f++; console.log('FAIL', name,
 
 /* ---------- 1: s2.js ---------- */
 const s2 = fs.readFileSync(path.join(R, 'assets/js/s2.js'), 'utf8');
-chk('s2: liveYear prefers dataYear over curYear', /function liveYear\(B\)\{ return B\.dataYear \? B\.dataYear\(\) : \(B\.curYear/.test(s2));
+chk('s2: liveYear uses the last sleeve session year (curYear), as the cards and /compare/ do', /function liveYear\(B\)\{ return B\.curYear && B\.last \? B\.curYear\(\) : /.test(s2));
 chk('s2: buildFromBook defaults to liveYear', /dispYear = year \|\| liveYear\(B\)/.test(s2));
 chk('s2: no curYear() default left in buildFromBook', !/dispYear = year \|\| B\.curYear\(\)/.test(s2));
 chk('s2: psdatayear listener registered', /addEventListener\('psdatayear'/.test(s2));
@@ -45,8 +45,8 @@ const c2 = vm.createContext(sb);
 vm.runInContext(fs.readFileSync(path.join(R, 'assets/js/ps-chart-math.js'), 'utf8'), c2); /* page loads shared chart math before s2.js */
 vm.runInContext(s2, c2);
 chk('s2: psdatayear handler attached at load', (winEvents.psdatayear || []).length === 1);
-chk('s2: liveYear(dataYear 2027, curYear 2026) is 2027',
-  vm.runInContext("liveYear({dataYear:()=>2027,curYear:()=>2026,last:'2026-12-31'})", c2) === 2027);
+chk('s2: liveYear(dataYear 2027, curYear 2026) stays 2026 until the first 2027 session',
+  vm.runInContext("liveYear({dataYear:()=>2027,curYear:()=>2026,last:'2026-12-31'})", c2) === 2026);
 chk('s2: liveYear falls back to curYear without dataYear',
   vm.runInContext("liveYear({curYear:()=>2026,last:'2026-12-31'})", c2) === 2026);
 sb.__T_L = ['31 Dec'];

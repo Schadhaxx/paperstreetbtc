@@ -190,6 +190,7 @@ echo '["2026-10-22"]' > "$WORK/btc-heal-once.json"   # R-s: the one-time heal li
 run recap_gen bash -c "cd '$WORK/stage' && python3 tools/btc_daily.py assets/data/btc-daily.json '$WORK/history.json' --heal-list '$WORK/btc-heal-once.json' || true; python3 tools/recap_gen.py --history '$WORK/history.json' --repo ."
 run test_recap bash -c "cd '$WORK/stage' && python3 tests/test_recap.py --history '$WORK/history.json' --repo ."
 run recap_chart node tests/test_recap_chart.js                              # monthly recap chart (enhancements 5): series slice, draw, shipped pages
+run bk_cutover_polish python3 tests/test_bk_cutover_polish.py
 # v7 (GB v6-2): own server only, PID alive, and /assets/js/et.js must match the staged file.
 # Port (Desk review, 17 Dec 2026): an explicit $PORT is used exactly
 # (busy = refuse, so parallel reviewers never steal each other's

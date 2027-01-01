@@ -82,8 +82,10 @@ def static_list(mj):
     this is the no-JS fallback; the inline script replaces it with the
     richer BTC/sleeve cards when JS is on."""
     ents = re.findall(r"\{slug:'([^']+)',title:'([^']*)',blurb:'([^']*)'", mj)
-    return '\n'.join('<a class="rc" href="%s/index.html"><h2>%s</h2><p>%s</p></a>' % (
-        slug, _html.escape(title), _html.escape(blurb)) for slug, title, blurb in ents)
+    years = [e for e in ents if len(e[0]) == 4]
+    months = [e for e in ents if len(e[0]) != 4]
+    return '\n'.join('<a class="rc%s" href="%s/index.html"><h2>%s</h2><p>%s</p></a>' % (
+        ' rc-year' if len(slug) == 4 else '', slug, _html.escape(title), _html.escape(blurb)) for slug, title, blurb in years + months)
 
 def sitemap_update(cur, month, me, archive_changed):
     """Keep sitemap.xml in sync when a month is added or refreshed (21 Nov 2026):
@@ -177,7 +179,9 @@ def build_year_page(year, history_url):
         if not mes: continue
         me_m = mes[-1]; pm_cal = (dt.date(year, mo, 1) - dt.timedelta(days=1)).isoformat()
         pm_m = max(d for d in D if d <= pm_cal)
-        btc_m = pc(B[pm_m], B[me_m])
+        me_cal = max(d for d in B if d <= f'{year}-{mo:02d}-{calendar.monthrange(year, mo)[1]:02d}')
+        pm_btc = max(d for d in B if d <= pm_cal)
+        btc_m = pc(B[pm_btc], B[me_cal])
         sl_m = [(n, pc(VAL[k][pm_m], VAL[k][me_m])) for k, (n, _, _) in SL.items()]
         months.append((calendar.month_name[mo], me_m, btc_m, sl_m, max(sl_m, key=lambda x: x[1])))
     # STRC dividends paid in the year (lump-sum rule: one lump per
@@ -244,6 +248,7 @@ def build_year_page(year, history_url):
     if s2 == s: print(f'WARNING: year {year}: monthly script block not replaced (template drift)'); return []
     s = s2
     if 'const CL=' in s or 'recap-chart.js' in s or 'id="cards"' in s: print(f'WARNING: year {year}: monthly machinery left in page'); return []
+    s = sub1(s, '</style>', '@media (min-width:641px) and (max-width:1100px){.ticker .c{min-height:67px}}@media (max-width:640px){a[style*="position:fixed"][style*="bottom:18px"]{position:static!important;display:inline-block;margin:16px 8px 8px 18px}}\n</style>')
     # validate
     err = []
     if f'<title>{year} in Review · Paperstreet BTC</title>' not in s: err.append('title')
