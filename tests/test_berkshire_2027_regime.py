@@ -63,14 +63,18 @@ def book(lp, hp, mp='', vp=''):
 
 BL = json.load(open(P('tests/fixtures/berkshire-2026-baseline.json')))
 D0 = BL['dates']
+D0_PRE = [d for d in D0 if d < EFF]
 C0 = {d: dict(zip(BL['assets'], row)) for d, row in zip(D0, BL['closes'])}
 h0 = dump('base/history.json', {'closes': C0, 'divs': BL['divs']})
-navs0, _, _ = S.build_sleeve_navs(D0, C0, base, start, sleeves, strc)
-b0 = book(LEDGER, h0)
+h0_pre = dump('base/history-pre.json', {'closes': {d: C0[d] for d in D0_PRE}, 'divs': BL['divs']})
+C0M = S.merge_meta_closes(C0, sleeves, P('assets/data/meta-closes.json'))
+navs0, _, _ = S.build_sleeve_navs(D0, C0M, base, start, sleeves, strc)
+b0 = book(LEDGER, h0, P('assets/data/meta-closes.json'))
+b0_pre = book(LEDGER, h0_pre)
 for k, want in BL['navs'].items():
     chk(f'{k}: 2026 stats.py NAVs identical to baseline', [navs0[k][d] for d in D0] == want)
     chk(f'{k}: 2026 book.js NAVs identical to baseline', [b0['nav'][k][d] for d in D0] == want)
-chk('2026-only history never fetches meta-closes', b0['calls'] == [] and b0['reset'] is None)
+chk('pre-Dec-31 2026 history never fetches meta-closes', b0_pre['calls'] == [] and b0_pre['reset'] is None)
 chk('META required only from 2026-12-31', 'META' not in b0['req26'] and 'META' in b0['req27'])
 sj = BL['stats_json']
 for k, want in sj['series'].items():
@@ -79,7 +83,7 @@ for k, want in sj['series'].items():
         chk(f'{k}: 2026 stats.json values identical', all(got[x] == want[x] for x in got), [x for x in got if got[x] != want[x]])
 for p, hsh in BL['recap_sha256'].items():
     chk(f'{p} SHA-256 unchanged', hashlib.sha256(open(P(p), 'rb').read()).hexdigest() == hsh)
-chk('recap guard covers 2026-01..2026-11', len(BL['recap_sha256']) == 11)
+chk('recap guard covers 2026-01..2026-12 and recap/2026', len(BL['recap_sha256']) == 13)
 dec = src('recap/2026-12/index.html')
 chk('recap/2026-12 keeps the 2026 ledger', '"META"' not in dec and 'const RG=' not in dec)
 
@@ -89,7 +93,7 @@ def sessions(a, b):
         if RG.trading(d): out.append(d.isoformat())
         d += dt.timedelta(days=1)
     return out
-C = copy.deepcopy(C0); M = {}
+C = copy.deepcopy(C0); M = {EFF: json.load(open(P('assets/data/meta-closes.json')))['closes'][EFF]}
 last = C0[D0[-1]]
 nxt = (dt.date.fromisoformat(D0[-1]) + dt.timedelta(days=1)).isoformat()
 for i, d in enumerate(sessions(nxt, '2027-04-02')):
@@ -264,7 +268,7 @@ with contextlib.redirect_stdout(buf):
 chk('meta_closes writes regime sessions only', ch and min(doc['closes']) == EFF and doc['end'] == D[-1] and not MC.validate(doc, D))
 chk('meta_closes cross-check and ex-date warnings', 'cross-check' in buf.getvalue() and 'META ex-date 2027-02-01' in buf.getvalue(), buf.getvalue())
 with contextlib.redirect_stdout(io.StringIO()):
-    chk('meta_closes idle before 2026-12-31', not MC.update(MC.seed(), D0, lambda s: 1 / 0, lambda a, b: {}, []))
+    chk('meta_closes idle before 2026-12-31', not MC.update(MC.seed(), D0_PRE, lambda s: 1 / 0, lambda a, b: {}, []))
 Y = src('.github/workflows/prices.yml')
 chk('prices.yml refreshes meta-closes before stats', Y.index('tools/meta_closes.py') < Y.index('tools/stats.py') and 'backtest-report.json meta-closes.json' in Y and 'assets/data/meta-closes.json assets/data/stock-daily' in Y)
 
