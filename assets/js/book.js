@@ -41,24 +41,39 @@
      vehicle return. Dividend buys follow the same rule: STRC cash buys the
      selected vehicle at the pay session's vehicle close in ETF mode
      (locked 29 Oct 2026), spot at the spot close in spot mode. */
+  var RG={};(L.regimes||[]).forEach(function(g){RG[g.sleeve]=g;});
+  function nextDay(d){return new Date(Date.parse(d+'T00:00:00Z')+864e5).toISOString().slice(0,10);}
   function buildTimeline(priceAt){
     var tl={};
     B.KEYS.forEach(function(k){var s=L.sleeves[k],init={},hist=[],evs=[];
       Object.keys(s.w).forEach(function(a){init[a]=L.start*s.w[a]/priceAt(a,L.base);});
-      var cur=JSON.parse(JSON.stringify(init));
+      var cur=JSON.parse(JSON.stringify(init)),g=RG[k],rs=null;
       function heldOn(d){var x=init;hist.forEach(function(st){if(st.d<=d)x=st.h;});return x;}
+      function reset(){if(rs||!g||B.last<g.effective)return;var d=g.effective,t=0,nx={};
+        Object.keys(cur).forEach(function(a){t+=cur[a]*priceAt(a,d);});
+        Object.keys(g.target).forEach(function(a){nx[a]=t*g.target[a]/priceAt(a,d);});
+        rs={d:d,settled:t,before:cur,after:nx,btcDelta:(nx.BTC||0)-(cur.BTC||0)};
+        cur=JSON.parse(JSON.stringify(nx));hist.push({d:nextDay(d),h:JSON.parse(JSON.stringify(cur))});}
+      var list=B.ev.slice();
+      if(g)(B.mev||[]).forEach(function(e){if(e.ex>g.effective)list.push(e);});
       /* events in pay order; STRC shares counted at the ex-date (STRC is never traded, computed generally anyway) */
-      B.ev.slice().sort(function(x,y){return (x.payTd||'9')<(y.payTd||'9')?-1:1;}).forEach(function(e){
-        var r={record:e.record,ex:e.ex,pay:e.pay,payTd:e.payTd,dps:e.dps,strc:heldOn(e.ex).STRC||0};r.cash=r.strc*e.dps;
-        if(e.payTd){r.buy={};Object.keys(s.div).forEach(function(a){var px=priceAt(a,e.payTd),n=r.cash*s.div[a]/px;cur[a]=(cur[a]||0)+n;r.buy[a]={units:n,px:px};});
+      list.sort(function(x,y){return (x.payTd||'9')<(y.payTd||'9')?-1:1;}).forEach(function(e){
+        if(g&&(!e.payTd||e.payTd>g.effective))reset();
+        var on=g&&e.record<=g.effective&&e.ex>g.effective?g.effective:(g&&e.record>g.effective&&e.ex<=g.effective?nextDay(g.effective):e.ex),r;
+        if(e.src){r={record:e.record,ex:e.ex,pay:e.pay,payTd:e.payTd,dps:e.dps,src:'META',meta:heldOn(e.ex).META||0};r.cash=r.meta*e.dps;}
+        else{r={record:e.record,ex:e.ex,pay:e.pay,payTd:e.payTd,dps:e.dps,strc:heldOn(on).STRC||0};r.cash=r.strc*e.dps;}
+        var dv=rs?g.div:s.div;
+        if(e.payTd){r.buy={};Object.keys(dv).forEach(function(a){var px=priceAt(a,e.payTd),n=r.cash*dv[a]/px;cur[a]=(cur[a]||0)+n;r.buy[a]={units:n,px:px};});
           hist.push({d:e.payTd,h:JSON.parse(JSON.stringify(cur))});}
         evs.push(r);});
-      tl[k]={init:init,hist:hist,evs:evs};});
+      reset();
+      tl[k]={init:init,hist:hist,evs:evs};if(rs)tl[k].reset=rs;});
     return tl;
   }
   function build(){
     var C=B.H.closes; B.dates=Object.keys(C).sort(); B.last=B.dates[B.dates.length-1];
     B.ev=L.strc.filter(function(e){return e[1]>L.base;}).map(function(e){return {record:e[0],ex:e[1],pay:e[2],dps:e[3],payTd:sessOnOrAfter(e[2])};});
+    B.mev=(L.metaDivs||[]).map(function(e){return {record:e.record||e.ex,ex:e.ex,pay:e.pay,dps:e.amt,payTd:sessOnOrAfter(e.pay),src:'META'};});
     B.tl=buildTimeline(function(a,d){return C[d][a];});
     B.tlV={SPOT:B.tl}; B.vehicleMaps={}; B.vehicleDates={};
   }
@@ -113,6 +128,13 @@
     for(var i=0;i<ds.length;i++){if(ds[i]<=d)out=B.vehicleMaps[v][ds[i]];else break;}return out;};
   function atFrom(t,k,d){var x=t[k],h=x.init;x.hist.forEach(function(st){if(st.d<=d)h=st.h;});var cash=0;
     x.evs.forEach(function(e){if(e.ex<=d&&(!e.payTd||d<e.payTd))cash+=e.cash;});return {h:h,cash:cash};}
+  B.btcStack=function(k,d,vehicle){vehicle=vehicle||'SPOT';var t=vehicle==='SPOT'?B.tl:B.tlV[vehicle];if(!t)throw new Error('vehicle not loaded: '+vehicle);
+    var x=t[k],sb=0,mb=0;d=d||B.last;
+    x.evs.forEach(function(e){if(e.payTd&&e.payTd<=d&&e.buy&&e.buy.BTC){if(e.src)mb+=e.buy.BTC.units;else sb+=e.buy.BTC.units;}});
+    return {initial_btc:x.init.BTC||0,strc_div_btc:sb,meta_div_btc:mb,dividend_stacked_btc:sb+mb,
+      rebalance_btc_delta:x.reset&&d>x.reset.d?x.reset.btcDelta:0,total_btc_held:atFrom(t,k,d).h.BTC||0};};
+  B.regimeOn=function(k,d){var g=RG[k];return g&&d>g.effective&&B.last>=g.effective?g:null;};
+  B.targetOn=function(k,d){var g=B.regimeOn(k,d);return g?g.target:L.sleeves[k].w;};
   function valueFrom(t,k,d,px){var s=atFrom(t,k,d),v=s.cash;Object.keys(s.h).forEach(function(a){v+=s.h[a]*px(a);});return v;}
   /* holdings + receivable cash as of date d (ISO). Events whose pay session is not in history yet stay receivable. */
   B.at=function(k,d){return atFrom(B.tl,k,d);};
@@ -190,11 +212,14 @@
     if(outY[outY.length-1]!==lastInYear)outY.push(lastInYear);
     return outY;};
   /* ---- history.json load: timeout + retry + validate + last-good cache ---- */
-  function requiredAssets(){var seen={},out=[];
+  var META_FROM=(L.regimes||[]).filter(function(g){return g.target.META;}).map(function(g){return g.effective;}).sort()[0]||null;
+  function requiredAssets(d){var seen={},out=[];
     B.KEYS.forEach(function(k){var s=L.sleeves[k]||{};
       [s.w||{},s.div||{}].forEach(function(m){Object.keys(m).forEach(function(a){if(!seen[a]){seen[a]=1;out.push(a);}});});});
     Object.keys(BM).forEach(function(k){var a=BM[k];if(!seen[a]){seen[a]=1;out.push(a);}});
+    if(d&&META_FROM&&d>=META_FROM&&!seen.META)out.push('META');
     return out;}
+  B.requiredAssets=requiredAssets;
   function validISODate(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return false;
     var p=d.split('-'),x=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));
     return x.getUTCFullYear()===+p[0]&&x.getUTCMonth()===+p[1]-1&&x.getUTCDate()===+p[2];}
@@ -211,8 +236,8 @@
     var dates=Object.keys(C).sort();
     if(!dates.length)bad('closes empty');
     if(!C[L.base])bad('base session '+L.base+' missing');
-    var req=requiredAssets();
-    for(var i=0;i<dates.length;i++){var d=dates[i],row=C[d];
+    var req0=requiredAssets(),req1=META_FROM?requiredAssets(META_FROM):req0;
+    for(var i=0;i<dates.length;i++){var d=dates[i],row=C[d],req=META_FROM&&d>=META_FROM?req1:req0;
       if(!validISODate(d))bad('bad session date '+d);
       if(!row||typeof row!=='object'||Array.isArray(row))bad('bad row '+d);
       for(var j=0;j<req.length;j++){var v=row[req[j]];
@@ -236,6 +261,20 @@
       validateHistory(rec.history);
       return {history:rec.history,savedAt:(typeof rec.savedAt==='string'&&!isNaN(Date.parse(rec.savedAt)))?rec.savedAt:null};
     }catch(e){return null;}}
+  function withMeta(h){
+    var C=h&&h.closes,need=META_FROM&&C&&typeof C==='object'?Object.keys(C).filter(function(d){return d>=META_FROM;}):[];
+    if(!need.length){validateHistory(h);return h;}
+    function get(u,hd){return fetch(u,{cache:'no-store',headers:hd}).then(function(r){if(!r.ok)throw new Error('meta-closes '+r.status);return r.json();})
+      .then(function(j){var m=j&&j.closes;if(!m||need.some(function(d){return !(m[d]>0);}))throw new Error('meta-closes incomplete');return j;});}
+    var urls=[[DATA+'meta-closes.json?t='+Date.now()]];
+    if(DATA===RAW)urls.push([MIRROR.replace('history.json','meta-closes.json'),{'Accept':'application/vnd.github.raw+json'}]);
+    urls.push(['assets/data/meta-closes.json']);
+    var p=Promise.reject();urls.forEach(function(u){p=p.catch(function(){return get(u[0],u[1]);});});
+    return p.catch(function(){return {closes:{}};}).then(function(j){var m=j.closes||{};
+      need.forEach(function(d){if(C[d]&&typeof C[d]==='object'&&m[d]!=null)C[d].META=m[d];});
+      B.metaWarnings=Object.keys(j.vendorDivs||{}).filter(function(x){return x>META_FROM&&!(L.metaDivs||[]).some(function(e){return Math.abs(Date.parse(e.ex)-Date.parse(x))<=3*864e5;});});
+      if(B.metaWarnings.length&&window.console)console.warn('Unscheduled META ex-date',B.metaWarnings);
+      validateHistory(h);return h;});}
   function adopt(h,source,cachedAt){B.H=h;build();
     B.stale=(source==='cache');B.historySource=source;B.cachedAt=cachedAt||null;B.asOf=B.last;
     B.asOfLabel=B.stale?('Live history unavailable — showing last saved closes as of '+B.last)
@@ -251,7 +290,7 @@
     return fetch(DATA+'history.json?t='+Date.now(),{cache:'no-store',signal:c?c.signal:undefined})
       .then(function(r){if(!r.ok){var e=new Error('history '+r.status);e.status=r.status;e.retryable=(r.status>=500);throw e;}
         return r.json();})
-      .then(function(h){done();validateHistory(h);return h;})
+      .then(function(h){done();return withMeta(h);})
       .catch(function(e){done();
         if(timedOut){var te=new Error('history timeout after '+B.HISTORY_TIMEOUT_MS+'ms');te.timeout=true;te.retryable=true;throw te;}
         /* Network failures reject as TypeError (and aborts as
@@ -275,7 +314,7 @@
         headers:{'Accept':'application/vnd.github.raw+json'}})
       .then(function(r){if(!r.ok){var e=new Error('history mirror '+r.status);e.status=r.status;throw e;}
         return r.json();})
-      .then(function(h){done();validateHistory(h);return h;})
+      .then(function(h){done();return withMeta(h);})
       .catch(function(e){done();
         if(timedOut){var te=new Error('history mirror timeout after '+B.HISTORY_TIMEOUT_MS+'ms');te.timeout=true;throw te;}
         throw e;});}

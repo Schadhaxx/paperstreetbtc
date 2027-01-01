@@ -95,6 +95,79 @@ def fail(msg):
     return 1
 
 
+META_FILE = "meta-closes.json"
+
+
+def _weights(txt):
+    return {a: float(v) for a, v in re.findall(r"([A-Z.]+):\s*([0-9.]+)", txt)}
+
+
+def parse_regimes(text):
+    out = []
+    for m in re.finditer(
+            r"\{\s*sleeve:\s*'(\w+)',\s*effective:\s*'([\d-]+)',\s*"
+            r"target:\s*\{([^}]*)\},\s*div:\s*\{([^}]*)\}\s*\}", text):
+        out.append({"sleeve": m.group(1), "effective": m.group(2),
+                    "target": _weights(m.group(3)), "div": _weights(m.group(4))})
+    return out
+
+
+def parse_meta_divs(text):
+    m = re.search(r"metaDivs:\s*\[(.*?)\]", text, re.S)
+    if not m:
+        return []
+    rows = []
+    for body in re.findall(r"\{([^}]*)\}", m.group(1)):
+        f = dict(re.findall(r"(\w+):\s*'?([\d.\-]+)'?", body))
+        rows.append({"record": f.get("record", f["ex"]), "ex": f["ex"],
+                     "pay": f["pay"], "dps": float(f["amt"])})
+    return rows
+
+
+def next_day(d):
+    from datetime import date, timedelta
+    return (date.fromisoformat(d) + timedelta(days=1)).isoformat()
+
+
+def meta_from(sleeves):
+    ds = [s["regime"]["effective"] for s in sleeves.values()
+          if s.get("regime") and "META" in s["regime"]["target"]]
+    return min(ds) if ds else None
+
+
+def find_meta_closes(history_path, ledger_path=None, explicit=None):
+    cands = [explicit] if explicit else [
+        os.path.join(os.path.dirname(os.path.abspath(history_path)), META_FILE)]
+    if ledger_path and not explicit:
+        cands.append(os.path.join(os.path.dirname(os.path.abspath(ledger_path)),
+                                  "..", "data", META_FILE))
+    if not explicit:
+        cands.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                  "assets", "data", META_FILE))
+    for c in cands:
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+def merge_meta_closes(closes, sleeves, path):
+    start = meta_from(sleeves)
+    need = [d for d in closes if start and d >= start]
+    if not need:
+        return closes
+    meta = {}
+    if path:
+        with open(path) as f:
+            meta = json.load(f).get("closes") or {}
+    out = dict(closes)
+    for d in need:
+        v = meta.get(d)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not (v > 0) or not math.isfinite(v):
+            raise ValueError("META close missing on %s (%s)" % (d, path or META_FILE))
+        out[d] = dict(closes[d], META=v)
+    return out
+
+
 def parse_ledger(text):
     """Parse the book out of assets/js/ledger.js.
 
@@ -145,6 +218,10 @@ def parse_ledger(text):
     raw = text[j:k + 1]
     raw = re.sub(r"/\*.*?\*/", "", raw, flags=re.S)  # JS block comments
     strc = ast.literal_eval(raw)
+    meta_divs = parse_meta_divs(text)
+    for g in parse_regimes(text):
+        if g["sleeve"] in sleeves:
+            sleeves[g["sleeve"]]["regime"] = dict(g, meta_divs=meta_divs)
     return base, start, sleeves, strc
 
 
@@ -173,7 +250,7 @@ def year_base_for(dates):
     return out
 
 
-def build_sleeve_navs(dates, closes, base, start, sleeves, strc):
+def build_sleeve_navs(dates, closes, base, start, sleeves, strc, detail=None):
     """Daily NAV per sleeve, replicating assets/js/book.js.
 
     Returns {key: {date: nav}} on the $start scale. Events are STRC
@@ -199,26 +276,77 @@ def build_sleeve_navs(dates, closes, base, start, sleeves, strc):
         # holdings snapshot after each pay session
         hist = []  # [(pay_td, holdings dict)]
         ev_recs = []
-        for e in evs:
+        g = s.get("regime")
+        eff = g["effective"] if g else None
+        state = {"reset": None}
+        meta_recs = []
+
+        def reset():
+            if not g or state["reset"] or dates[-1] < eff:
+                return
+            settled = 0
+            for a, u in cur.items():
+                settled += u * closes[eff][a]
+            after = {a: settled * w / closes[eff][a] for a, w in g["target"].items()}
+            state["reset"] = {"date": eff, "settled": settled, "before": dict(cur),
+                              "after": dict(after),
+                              "btc_delta": after.get("BTC", 0) - cur.get("BTC", 0)}
+            cur.clear()
+            cur.update(after)
+            hist.append((next_day(eff), dict(cur)))
+
+        seq = evs
+        if g:
+            extra = [dict(m, pay_td=sess_on_or_after(dates, m["pay"]), src="META")
+                     for m in g.get("meta_divs") or [] if m["ex"] > eff]
+            if extra:
+                seq = sorted(evs + extra, key=lambda e: e["pay_td"] or "9999-99-99")
+        for e in seq:
+            if g and (not e["pay_td"] or e["pay_td"] > eff):
+                reset()
             # STRC shares held at the ex-date (holdings as of then).
             # STRC is never traded and no dividend route buys it, so this
             # is the initial holding — but it is read from the timeline,
             # not assumed, so a future route change stays correct.
+            on = e["ex"]
+            if g and e["record"] <= eff < on:
+                on = eff
+            elif g and e["record"] > eff >= on:
+                on = next_day(eff)
             h = init
             for pay_td, snap in hist:
-                if pay_td <= e["ex"]:
+                if pay_td <= on:
                     h = snap
-            cash = (h.get("STRC") or 0) * e["dps"]
+            src = e.get("src") or "STRC"
+            cash = (h.get(src) or 0) * e["dps"]
             e2 = dict(e)
             e2["cash"] = cash
-            e2["strc_shares"] = h.get("STRC") or 0
-            ev_recs.append(e2)
+            if src == "META":
+                e2["meta_shares"] = h.get("META") or 0
+                meta_recs.append(e2)
+            else:
+                e2["strc_shares"] = h.get("STRC") or 0
+                ev_recs.append(e2)
+            route = g["div"] if state["reset"] else s["div"]
             if e["pay_td"]:
-                for a, share in s["div"].items():
+                for a, share in route.items():
                     px = closes[e["pay_td"]][a]
                     cur[a] = (cur.get(a) or 0) + cash * share / px
+                    if a == "BTC" and detail is not None:
+                        e2["btc_units"] = cash * share / px
                 hist.append((e["pay_td"], dict(cur)))
+        reset()
         sleeve_events[key] = ev_recs
+        if detail is not None:
+            sb = sum(x.get("btc_units", 0) for x in ev_recs)
+            mb = sum(x.get("btc_units", 0) for x in meta_recs)
+            rs = state["reset"]
+            detail[key] = {"init": init, "hist": hist, "reset": rs, "meta_events": meta_recs,
+                           "btc_stack": {"initial_btc": init.get("BTC", 0), "strc_div_btc": sb,
+                                         "meta_div_btc": mb, "dividend_stacked_btc": sb + mb,
+                                         "rebalance_btc_delta": rs["btc_delta"] if rs and dates[-1] > eff else 0,
+                                         "total_btc_held": (rs["before"] if rs and dates[-1] <= eff else cur).get("BTC", 0)}}
+        recv_evs = ev_recs + meta_recs if meta_recs else ev_recs
         # value each session: holdings as of then + receivable cash
         series = {}
         for d in dates:
@@ -226,7 +354,7 @@ def build_sleeve_navs(dates, closes, base, start, sleeves, strc):
             for pay_td, snap in hist:
                 if pay_td <= d:
                     h = snap
-            cash = sum(e["cash"] for e in ev_recs
+            cash = sum(e["cash"] for e in recv_evs
                        if e["ex"] <= d and (not e["pay_td"] or d < e["pay_td"]))
             v = cash
             for a, units in h.items():
@@ -351,7 +479,15 @@ def parse_schedule_csv(path):
     return rows
 
 
-def build_calendar(dates, sleeves, evs, sleeve_events, schedule=None):
+def _sched_shares(key, record, latest, resets):
+    r = (resets or {}).get(key)
+    if not r:
+        return latest[key]
+    side = r["before"] if record <= r["date"] else r["after"]
+    return side.get("STRC", 0.0)
+
+
+def build_calendar(dates, sleeves, evs, sleeve_events, schedule=None, resets=None):
     """Upcoming STRC dividend calendar (STRC only).
 
     Upcoming = pay session after the last close, or pay date after the
@@ -389,7 +525,7 @@ def build_calendar(dates, sleeves, evs, sleeve_events, schedule=None):
         cal_evs.append({
             "record": s["record"], "ex": s["ex"], "pay": s["pay"],
             "pay_td": sess_on_or_after(dates, s["pay"]), "dps": s["dps"],
-            "cash": {key: latest_shares[key] * s["dps"] for key in sleeves},
+            "cash": {key: _sched_shares(key, s["record"], latest_shares, resets) * s["dps"] for key in sleeves},
         })
     cal_evs.sort(key=lambda e: (e["pay_td"] or "9999-99-99", e["pay"], e["record"]))
     upcoming = []
@@ -468,6 +604,7 @@ def main(argv=None):
     ap.add_argument("--out-stats", required=True)
     ap.add_argument("--out-csv", required=True)
     ap.add_argument("--now", default=None)
+    ap.add_argument("--meta-closes", default=None)
     args = ap.parse_args(argv)
 
     try:
@@ -492,8 +629,15 @@ def main(argv=None):
     dates = sorted(closes.keys())
     divs = hist.get("divs") or {}
 
+    try:
+        closes = merge_meta_closes(closes, sleeves,
+                                   find_meta_closes(args.history, args.ledger, args.meta_closes))
+    except (OSError, ValueError) as e:
+        return fail(str(e))
+    detail = {}
     navs, evs, sleeve_events = build_sleeve_navs(
-        dates, closes, base, start, sleeves, strc)
+        dates, closes, base, start, sleeves, strc, detail=detail)
+    resets = {k: v["reset"] for k, v in detail.items() if v["reset"]}
     benches = build_benchmarks(dates, closes, divs, base)
 
     names = {"berkshire": "Berkshire Killer", "hodlr": "Hodler Jam Sandwich",
@@ -541,7 +685,7 @@ def main(argv=None):
         except (OSError, ValueError) as e:
             print("stats: warning: cannot read schedule CSV (%s); using ledger only" % e, file=sys.stderr)
             schedule = None
-    calendar = build_calendar(dates, sleeves, evs, sleeve_events, schedule=schedule)
+    calendar = build_calendar(dates, sleeves, evs, sleeve_events, schedule=schedule, resets=resets)
     badges = build_badges(dates, closes, navs)
 
     now = args.now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -573,6 +717,11 @@ def main(argv=None):
         "badges": badges,
         "csv": "history.csv",
     }
+
+    if resets:
+        stats["regimes"] = {k: {"effective": r["date"], "settled": round(r["settled"], 2),
+                                "target": sleeves[k]["regime"]["target"],
+                                "btc_stack": detail[k]["btc_stack"]} for k, r in resets.items()}
 
     try:
         with open(args.out_stats + ".tmp", "w") as f:

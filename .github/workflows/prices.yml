@@ -44,12 +44,13 @@ jobs:
           SRC="${RUNNER_TEMP:-/tmp}/src"
           mkdir -p "$SRC/tools"
           git -C work fetch -q --depth 1 origin main
-          for f in validate.py tiingo_unstall.py stats.py anomaly.py live_fallback.py stall_alert.py backtest.py stock_weekly.py; do
+          for f in validate.py tiingo_unstall.py stats.py anomaly.py live_fallback.py stall_alert.py backtest.py stock_weekly.py meta_closes.py; do
             git -C work show FETCH_HEAD:tools/"$f" > "$SRC/tools/$f"
           done
           git -C work show FETCH_HEAD:assets/js/ledger.js > "$SRC/ledger.js"
           git -C work show FETCH_HEAD:assets/data/opens.json > "$SRC/opens.json"
           git -C work show FETCH_HEAD:assets/data/strc_declared_schedule.csv > "$SRC/strc_declared_schedule.csv"
+          git -C work show FETCH_HEAD:assets/data/meta-closes.json > "$SRC/meta-closes.json"
           echo "SRC=$SRC" >> "$GITHUB_ENV"
       - name: Stage isolated candidate from published HEAD
         if: success() && steps.gate.outputs.run == '1'
@@ -715,6 +716,22 @@ jobs:
           print('final_close=' + flag)
           import sys; print(f'newest final close: before {old or "-"}, now {new or "-"}; recap lagging: {lag}; btc-daily end {bd_end} lagging: {bd_lag}; stock-daily lagging: {sd_lag}; ind-daily lagging: {ind_lag}; final_close={flag}', file=sys.stderr)
           PY
+      - name: META closes sidecar (Yahoo + cross-check, from 2026-12-31)
+        id: meta
+        if: success() && steps.gate.outputs.run == '1'
+        env:
+          TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}
+        run: |
+          [ -f work/history.json ] || exit 0
+          before=$(sha256sum work/meta-closes.json 2>/dev/null | cut -d' ' -f1 || true)
+          python3 "$SRC/tools/meta_closes.py" work/meta-closes.json \
+            --history work/history.json \
+            --ledger "$SRC/ledger.js" \
+            --seed "$SRC/meta-closes.json" \
+            --prices work/prices.json \
+            || echo "::warning::meta-closes refresh failed"
+          after=$(sha256sum work/meta-closes.json 2>/dev/null | cut -d' ' -f1 || true)
+          if [ "$before" != "$after" ]; then echo "META_CHANGED=1" >> "$GITHUB_ENV"; fi
       - name: Stats + CSV (only when validated history changed, or stats is stale vs published history)
         id: stats
         if: success() && steps.gate.outputs.run == '1'
@@ -740,6 +757,7 @@ jobs:
             cur_sha=$(sha256sum work/history.json | cut -d' ' -f1)
             [ -n "$prev_sha" ] && [ "$prev_sha" != "$cur_sha" ] && stale=1
           fi
+          [ "${META_CHANGED:-0}" = 1 ] && stale=1
           if [ "$stale" = 0 ] && [ -f "$PREV/history.json" ] && cmp -s "$PREV/history.json" work/history.json; then
             echo "hist_changed=0" >> "$GITHUB_OUTPUT"
             echo "validated history unchanged; skipping stats + CSV"
@@ -797,7 +815,7 @@ jobs:
             git checkout -- history.json prices.json
             exit 1
           fi
-          for f in health.json runlog.jsonl stats.json history.csv anomaly-report.json backtest-report.json; do
+          for f in health.json runlog.jsonl stats.json history.csv anomaly-report.json backtest-report.json meta-closes.json; do
             [ -e "$f" ] && git add -- "$f"
           done
           if git diff --cached --quiet; then
@@ -890,6 +908,19 @@ jobs:
             exit 1
           fi
           if ! git diff --quiet -- assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv recap/; then echo "updated strc lists"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
+      - name: META closes sidecar copy (from the data branch)
+        id: metacopy
+        run: |
+          for wait in 0 5 15; do sleep $wait; git fetch -q origin data && break; echo "fetch failed, retrying"; done
+          rm -f /tmp/meta-closes.json
+          if git show FETCH_HEAD:meta-closes.json > /tmp/meta-closes.json 2>/dev/null && [ -s /tmp/meta-closes.json ]; then
+            if ! cmp -s /tmp/meta-closes.json assets/data/meta-closes.json; then
+              cp /tmp/meta-closes.json assets/data/meta-closes.json.tmp && mv assets/data/meta-closes.json.tmp assets/data/meta-closes.json
+              echo "changed=1" >> $GITHUB_OUTPUT
+            fi
+          else
+            rm -f /tmp/meta-closes.json
+          fi
       - name: Build in a staging copy, validate and test, then move into place
         id: gen
         run: |
@@ -1057,13 +1088,14 @@ jobs:
           if ! cmp -s /tmp/screener-pack.json assets/data/screener-pack.json; then cp /tmp/screener-pack.json assets/data/screener-pack.json.tmp && mv assets/data/screener-pack.json.tmp assets/data/screener-pack.json; echo "updated screener-pack.json"; echo "changed=1" >> $GITHUB_OUTPUT; else echo "changed=0" >> $GITHUB_OUTPUT; fi
       - name: Commit and push (fast-forward only, retries)
         id: push
-        if: steps.gen.outputs.changed == '1' || steps.opens.outputs.changed == '1' || steps.vehicle.outputs.changed == '1' || steps.screener_daily.outputs.changed == '1' || steps.cmp_daily.outputs.changed == '1' || steps.screener_pack.outputs.changed == '1' || steps.strc_autoadd.outputs.changed == '1' || steps.reconcile_weekly.outputs.changed == '1'
+        if: steps.gen.outputs.changed == '1' || steps.opens.outputs.changed == '1' || steps.vehicle.outputs.changed == '1' || steps.screener_daily.outputs.changed == '1' || steps.cmp_daily.outputs.changed == '1' || steps.screener_pack.outputs.changed == '1' || steps.strc_autoadd.outputs.changed == '1' || steps.reconcile_weekly.outputs.changed == '1' || steps.metacopy.outputs.changed == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- recap/ sitemap.xml assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv assets/data/btc-daily.json assets/data/btc-meta.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/stock-daily-*.json assets/data/stock-weekly-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
+          git add -- recap/ sitemap.xml assets/js/ledger.js assets/js/compare.js assets/data/strc_dividends_applied.csv assets/data/btc-daily.json assets/data/btc-meta.json assets/data/opens.json assets/data/vehicle-daily.json assets/data/meta-closes.json assets/data/stock-daily-*.json assets/data/stock-weekly-*.json assets/data/ind-daily-*.json assets/data/cmp-daily.json assets/data/spark-pack.json assets/data/screener-pack.json
           msg=""; [ "${{ steps.gen.outputs.changed }}" = 1 ] && msg="recap/btc-daily"; [ "${{ steps.opens.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }opens"
           [ "${{ steps.vehicle.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }vehicle"
+          [ "${{ steps.metacopy.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }meta-closes"
           [ "${{ steps.reconcile_weekly.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }stock-weekly"
           [ "${{ steps.screener_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }screener-daily"
           [ "${{ steps.cmp_daily.outputs.changed }}" = 1 ] && msg="${msg:+$msg + }cmp-daily"

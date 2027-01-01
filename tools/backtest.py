@@ -84,6 +84,9 @@ import re
 import sys
 from datetime import date, timedelta
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stats as stats_mod
+
 OPEN_SANITY = 0.25  # an open >25% from the close falls back to the close
 
 
@@ -134,6 +137,10 @@ def parse_ledger(text):
     raw = text[j:k + 1]
     raw = re.sub(r"/\*.*?\*/", "", raw, flags=re.S)
     strc = ast.literal_eval(raw)
+    meta_divs = stats_mod.parse_meta_divs(text)
+    for g in stats_mod.parse_regimes(text):
+        if g["sleeve"] in sleeves:
+            sleeves[g["sleeve"]]["regime"] = dict(g, meta_divs=meta_divs)
     return base, start, sleeves, strc
 
 
@@ -223,6 +230,9 @@ class Engine:
         and what was skipped.
         """
         s = self.sleeves[key]
+        g = s.get("regime")
+        if g and self.dates[-1] >= g["effective"]:
+            return self._run_regime(s, g, contributions)
         # initial units at the base close (re-based in vehicle units when
         # price_at is a vehicle series — exactly as book.js does).
         init = {a: self.start * w / self.price_at(a, self.base)
@@ -290,6 +300,64 @@ class Engine:
             series[d] = v
         bought = [{"target_date": t, "buy_session": td, "amount": amt}
                   for td, _u, amt, t in buys]
+        return series, {"bought": bought, "skipped": skipped,
+                        "contributed": sum(b["amount"] for b in bought)}
+
+
+    def _run_regime(self, s, g, contributions):
+        eff = g["effective"]
+        h = {a: self.start * w / self.price_at(a, self.base) for a, w in s["w"].items()}
+        buys, skipped = {}, []
+        bought = []
+        for c in contributions:
+            d, amt = c["date"], float(c["amount"])
+            if d <= self.base:
+                skipped.append({"date": d, "amount": amt, "reason": "on or before base"})
+                continue
+            td = sess_on_or_after(self.dates, d)
+            if td is None:
+                skipped.append({"date": d, "amount": amt, "reason": "after last close"})
+                continue
+            w = g["target"] if td > eff else s["w"]
+            units = {a: amt * x / self.buy_price(a, td) for a, x in w.items()}
+            buys.setdefault(td, []).append(units)
+            bought.append({"target_date": d, "buy_session": td, "amount": amt})
+        evs = [dict(e, src="STRC") for e in self.evs]
+        evs += [dict(m, pay_td=sess_on_or_after(self.dates, m["pay"]), src="META")
+                for m in g.get("meta_divs") or [] if m["ex"] > eff]
+        for e in evs:
+            e["on"] = sess_on_or_after(self.dates, e["ex"])
+        evs = [e for e in evs if e["on"]]
+        rec, series, pre = [], {}, None
+        for d in self.dates:
+            for e in evs:
+                if e["on"] != d:
+                    continue
+                src = e["src"]
+                held = h.get(src) or 0
+                if src == "STRC" and pre is not None and e["record"] <= eff:
+                    held = pre
+                rec.append(dict(e, cash=held * e["dps"]))
+            for units in buys.get(d, []):
+                for a, u in units.items():
+                    h[a] = (h.get(a) or 0) + u
+            route = g["div"] if d > eff else s["div"]
+            keep = []
+            for e in rec:
+                if e["pay_td"] == d:
+                    for a, share in route.items():
+                        h[a] = (h.get(a) or 0) + e["cash"] * share / self.price_at(a, d)
+                else:
+                    keep.append(e)
+            rec = keep
+            v = sum(e["cash"] for e in rec)
+            settled = 0
+            for a, u in h.items():
+                settled += u * self.price_at(a, d)
+            series[d] = v + settled
+            if d == eff:
+                pre = h.get("STRC") or 0
+                h = {a: settled * w / self.price_at(a, d) for a, w in g["target"].items()}
         return series, {"bought": bought, "skipped": skipped,
                         "contributed": sum(b["amount"] for b in bought)}
 
@@ -475,6 +543,7 @@ def main(argv=None):
     ap.add_argument("--as-of", default=None)
     ap.add_argument("--compare", action="store_true")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--meta-closes", default=None)
     args = ap.parse_args(argv)
 
     if args.contributions and args.dca:
@@ -517,6 +586,11 @@ def main(argv=None):
     if not closes or base not in closes:
         return fail("history.json has no closes for base %s" % base)
     dates = sorted(closes.keys())
+    try:
+        closes = stats_mod.merge_meta_closes(
+            closes, sleeves, stats_mod.find_meta_closes(args.history, args.ledger, args.meta_closes))
+    except (OSError, ValueError) as e:
+        return fail(str(e))
     as_of = args.as_of or dates[-1]
     if as_of not in closes:
         return fail("--as-of %s is not a session" % as_of)

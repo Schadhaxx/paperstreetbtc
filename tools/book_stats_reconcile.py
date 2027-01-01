@@ -21,14 +21,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOL = 0.011
 NODE_HARNESS = r"""
 const fs = require('fs');
-const [ledgerPath, bookPath, historyPath] = process.argv.slice(1);
+const [ledgerPath, bookPath, historyPath, metaPath] = process.argv.slice(1);
 const history = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
+const meta = metaPath ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : null;
 global.window = globalThis;
 global.location = {search: ''};
 global.fetch = (url) => {
   if (String(url).includes('history.json')) {
     return Promise.resolve({ok: true, status: 200,
                             json: () => Promise.resolve(history)});
+  }
+  if (meta && String(url).includes('meta-closes.json')) {
+    return Promise.resolve({ok: true, status: 200,
+                            json: () => Promise.resolve(meta)});
   }
   return Promise.resolve({ok: false, status: 404,
                           json: () => Promise.reject(new Error('404'))});
@@ -48,14 +53,16 @@ window.PSBook.ready.then((B) => {
   process.stdout.write(JSON.stringify({
     dates: B.dates, last: B.last,
     base: window.PSLEDGER.base, start: window.PSLEDGER.start,
-    sleeves, benches}));
+    sleeves, benches,
+    stacks: Object.fromEntries(B.KEYS.map((k) => [k, B.btcStack ? B.btcStack(k, B.last) : null]))}));
 }).catch((e) => { console.error(String(e && e.stack || e)); process.exit(1); });
 """
 
 
-def book_series(ledger, book, history, node="node"):
+def book_series(ledger, book, history, node="node", meta=None):
+    meta = stats_mod.find_meta_closes(history, ledger, meta)
     proc = subprocess.run(
-        [node, "-e", NODE_HARNESS, ledger, book, history],
+        [node, "-e", NODE_HARNESS, ledger, book, history, meta or ""],
         capture_output=True, text=True, timeout=120)
     if proc.returncode != 0:
         raise RuntimeError("book.js harness failed: %s"
@@ -71,13 +78,13 @@ def compare(label, got, want, problems):
         problems.append("%s: stats=%r book=%r" % (label, got, want))
 
 
-def reconcile(history_path, stats_path, ledger_path, book_path, node="node"):
+def reconcile(history_path, stats_path, ledger_path, book_path, node="node", meta=None):
     problems = []
     with open(history_path, "rb") as f:
         hist_bytes = f.read()
     with open(stats_path) as f:
         published = json.load(f)
-    book = book_series(ledger_path, book_path, history_path, node=node)
+    book = book_series(ledger_path, book_path, history_path, node=node, meta=meta)
     dates = book["dates"]
     sha = hashlib.sha256(hist_bytes).hexdigest()
     compare("history_sha256", published.get("history_sha256"), sha, problems)
@@ -137,6 +144,13 @@ def reconcile(history_path, stats_path, ledger_path, book_path, node="node"):
                 want["peak_value"], problems)
         compare("pulse.%s.peak_date" % key, got.get("peak_date"),
                 want["peak_date"], problems)
+    for key, reg in (published.get("regimes") or {}).items():
+        got, want = reg.get("btc_stack") or {}, (book.get("stacks") or {}).get(key) or {}
+        for field in ("initial_btc", "strc_div_btc", "meta_div_btc", "dividend_stacked_btc",
+                      "rebalance_btc_delta", "total_btc_held"):
+            a, b = got.get(field), want.get(field)
+            if a is None or b is None or abs(a - b) > 1e-9:
+                problems.append("%s.btc_stack.%s: stats=%r book=%r" % (key, field, a, b))
     return problems, book
 
 
@@ -147,10 +161,11 @@ def main(argv=None):
     ap.add_argument("--ledger", default=os.path.join(ROOT, "assets/js/ledger.js"))
     ap.add_argument("--book", default=os.path.join(ROOT, "assets/js/book.js"))
     ap.add_argument("--node", default="node")
+    ap.add_argument("--meta-closes", default=None)
     args = ap.parse_args(argv)
     try:
         problems, book = reconcile(args.history, args.stats, args.ledger,
-                                   args.book, node=args.node)
+                                   args.book, node=args.node, meta=args.meta_closes)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as e:
         print("RECONCILE FAIL unreadable: %s" % e)
         return 1

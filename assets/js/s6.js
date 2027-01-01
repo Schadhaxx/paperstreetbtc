@@ -85,7 +85,7 @@
     fetch(JSONURL+'?t='+Date.now(),{cache:'no-store',signal:c?c.signal:undefined})
     .then(function(r){clearTimeout(t);if(!r.ok)throw new Error(r.status);return r.json();})
     .then(function(d){var u=Date.parse(d&&d.updated);if(u>0)cacheUpd=u;var S=(d&&d.stocks)||{};
-      ['MSTR','STRC','TSLA','PLTR','SPY','QQQ','BRK.B','GLD'].forEach(function(T){var q=S[T];if(!q||typeof q.c!=='number'||!(q.c>0))return;
+      ['MSTR','STRC','TSLA','PLTR','SPY','QQQ','BRK.B','GLD'].concat(CLOSE.META?['META']:[]).forEach(function(T){var q=S[T];if(!q||typeof q.c!=='number'||!(q.c>0))return;
         var qt=q.t?q.t*1000:Date.now();if(qt>Date.now())qt=Date.now();/* stock quote times must not set lastTs: it labels the BTC tick */
         live[T]=q.c;prev[T]=(typeof q.pc==='number'&&q.pc>0)?q.pc:null;
         /* Slice 5: a quote is stale when its own timestamp is >30 min old
@@ -172,12 +172,14 @@
     PF.forEach(function(p,i){
       var v=compute(p).v, q=held(p), rows='';
       var ow={};p.start.split(' / ').forEach(function(x){var q=x.match(/\$(\d+)k (\w+)/);if(q)ow[q[2]]=+q[1];});
+      var hd=mode==='me'?ME_D:todayET(),rg=BK.regimeOn&&BK.regimeOn(p.key,hd);
+      if(rg){ow={};Object.keys(rg.target).forEach(function(a){ow[a]=Math.round(rg.target[a]*100);});}
       Object.keys(q.h).forEach(function(a){var u=q.h[a],val=u*px(a),an=(a==='BTC'&&vehicle!=='SPOT'&&vehLoaded)?'BTC ('+vehicle+')':a;
         rows+='<tr><td>'+an+'</td><td>'+mp(px(a))+' <em>'+lbl(a)+'</em>'+'</td><td>'+m(val)+'</td><td>'+(ow[a]!=null?ow[a]+'%':'')+'</td><td>'+(val/v*100).toFixed(1)+'%</td></tr>';});
-      rows+='<tr><td>STRC div receivable (cash)</td><td></td><td>'+m(q.cash)+'</td><td></td><td>'+(q.cash/v*100).toFixed(1)+'%</td></tr>';
+      rows+='<tr><td>'+(rg?'Dividend receivable (cash)':'STRC div receivable (cash)')+'</td><td></td><td>'+m(q.cash)+'</td><td></td><td>'+(q.cash/v*100).toFixed(1)+'%</td></tr>';
       html+='<div class="pf-card'+(open[i]?' open':'')+'" data-i="'+i+'" role="button" tabindex="0" aria-expanded="'+(open[i]?'true':'false')+'"><div class="pf-head"><span class="pf-name">'+p.name+'</span><span class="pf-val">'+m(v)+'</span>'+
         '<span class="pf-sub"><i class="pf-segs"><i class="pf-seg">'+chgLabel()+'&nbsp;'+pct(v/navPrior(p)-1)+'</i> <i class="pf-seg">'+ytdLabel().replace(/ /g,'&nbsp;')+'&nbsp;'+pct(v/navYearBase(p)-1)+'</i> <i class="pf-seg">Since&nbsp;launch&nbsp;'+pct(v/navLaunch(p)-1)+'</i></i></span></div>'+
-        '<div class="pf-tbl-wrap"><table class="pf-tbl"><tr><th>Asset</th><th>Price</th><th>Value</th><th>Original</th><th>Live</th></tr>'+rows+'</table></div><p class="pf-start">Launched January 2026 with $100,000 (priced at the 31 Dec 2025 close): '+p.start+'.</p><span class="pf-toggle" aria-hidden="true"><svg class="pf-chev" viewBox="0 0 16 16" width="16" height="16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div>';
+        '<div class="pf-tbl-wrap"><table class="pf-tbl"><tr><th>Asset</th><th>Price</th><th>Value</th><th>'+(rg?'2027 target':'Original')+'</th><th>Live</th></tr>'+rows+'</table></div><p class="pf-start">Launched January 2026 with $100,000 (priced at the 31 Dec 2025 close): '+p.start+'.</p><span class="pf-toggle" aria-hidden="true"><svg class="pf-chev" viewBox="0 0 16 16" width="16" height="16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div>';
     });
     patch(root.querySelector('.pf-grid'),html,'.pf-card','i',['.pf-val','.pf-sub','.pf-tbl-wrap','.pf-start']);
     var ytdNote=dispYear()+' YTD vs the 31 Dec '+(dispYear()-1)+' close.';

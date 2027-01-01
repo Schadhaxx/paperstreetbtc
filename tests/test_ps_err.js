@@ -117,6 +117,8 @@ const hasSecretHex = (rel, txt) => {
     txt = txt.replace(/"hash"\s*:\s*"[0-9a-f]{64}"/g, '"hash":"<sha256>"');
   } else if (rel === 'assets/data/strc_audit_log.jsonl') {
     txt = txt.replace(/"source_hash"\s*:\s*"[0-9a-f]{64}"/g, '"source_hash":"<sha256>"');
+  } else if (rel === 'tests/fixtures/berkshire-2026-baseline.json') {
+    txt = txt.replace(/"(?:history_sha256|recap\/2026(?:-\d\d)?\/index\.html)"\s*:\s*"[0-9a-f]{64}"/g, '"<hash>":"<sha256>"');
   }
   return /[0-9a-f]{64}/.test(txt);
 };

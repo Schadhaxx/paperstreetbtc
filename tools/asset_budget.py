@@ -39,7 +39,7 @@ OG_CARD_MAX = 200 * KB          # assets/og-card.png now: 160,589
 WEBP_SIBLING_OVER = 20 * KB
 PAGES = {
     # page: budget bytes (measured 19 Dec 2026 in the comment)
-    "index.html": 440 * KB,        # 395,284 incl. ps-prefetch.js
+    "index.html": 450 * KB,        # 454,667 incl. Share fixes + 2027 regime
     "screener.html": 450 * KB,     # 403,605 (Desk lazy-load, 23 Dec, should cut ~148KB chart JS; tighten then)
     "clock/index.html": 260 * KB,  # 231,581
     "compare/index.html": 415 * KB,  # 373,322
