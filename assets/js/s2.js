@@ -339,7 +339,7 @@ function drawNativeYTD(lbls, datasets){
     var mk = rg ? mkDates.indexOf(rg.effective) : -1;
     if (mk >= 0 && mk < n){
       var mx = xs[mk], mc = s2C('#22d3ee', '#0e7490');
-      var mtext = '2027 allocation: 40% BTC / 20% TSLA / 20% STRC / 10% META / 10% PLTR';
+      var mtext = W - padL - padR < 500 ? '2027 allocation' : '2027 allocation: 40% BTC / 20% TSLA / 20% STRC / 10% META / 10% PLTR';
       ctx.save();
       ctx.strokeStyle = mc; ctx.lineWidth = 1.5;
       if (ctx.setLineDash) ctx.setLineDash([4, 4]);
@@ -353,13 +353,15 @@ function drawNativeYTD(lbls, datasets){
       });
       if (cur) ml.push(cur);
       var mw = Math.max.apply(null, ml.map(function(l){ return ctx.measureText(l).width; })) + 10;
-      var bx = mx - mw - 6 >= padL ? mx - mw - 6 : Math.max(padL, Math.min(mx + 6, W - padR - mw));
-      ctx.fillStyle = s2C('rgba(7,11,24,.82)', 'rgba(255,255,255,.88)');
-      ctx.fillRect(bx, padT + 4, mw, ml.length * 14 + 6);
+      var mh = ml.length * 14 + 6;
+      var mp = window.PSChartMath.markerLabelPos(datasets, xs, ysByDs, n, plot, mx, mw, mh, false);
+      var bx = mp.x, by = mp.y;
+      ctx.fillStyle = s2C('rgba(7,11,24,.2)', 'rgba(255,255,255,.2)');
+      ctx.fillRect(bx, by, mw, mh);
       ctx.fillStyle = mc;
-      ml.forEach(function(l, i){ ctx.fillText(l, bx + 5, padT + 8 + i * 14); });
+      ml.forEach(function(l, i){ ctx.fillText(l, bx + 5, by + 4 + i * 14); });
       ctx.restore();
-      window.__S2_REGIME_MARKER = { d: rg.effective, text: mtext, x: mx };
+      window.__S2_REGIME_MARKER = { d: rg.effective, text: mtext, x: mx, box: [bx, by, mw, mh] };
     } else window.__S2_REGIME_MARKER = null;
     /* hover (index mode): guide line + enlarged points + one tooltip with
        every visible line at that month, like Chart.js interaction
