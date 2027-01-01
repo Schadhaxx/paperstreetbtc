@@ -52,6 +52,24 @@
   function linkFor(surface, params) {
     return location.origin + location.pathname + encode(surface, params);
   }
+  function xText(spec, link) {
+    spec = spec || {};
+    var title = String(spec.title || 'PaperStreet chart').trim().slice(0, 80);
+    var head = title + (spec.price ? ' \u2014 ' + String(spec.price).trim() : '');
+    var detail = String(spec.sub || '').trim() ||
+      (spec.pills || []).filter(Boolean).join(' \u00b7 ');
+    var tail = '\n\nMake your own chart: ' + String(link || '');
+    var text = head + (detail ? '\n' + detail : '') + tail;
+    if (text.length > 260 && detail) {
+      var room = 260 - head.length - tail.length - 2;
+      detail = room > 0 ? detail.slice(0, room).trim() + '\u2026' : '';
+      text = head + (detail ? '\n' + detail : '') + tail;
+    }
+    return text.slice(0, 280);
+  }
+  function xIntentUrl(text) {
+    return 'https://x.com/intent/post?text=' + encodeURIComponent(String(text || ''));
+  }
   function etNow() {
     try {
       return new Intl.DateTimeFormat('en-US', {
@@ -66,8 +84,8 @@
   }
   function pal() {
     return light()
-      ? { bg: '#f6f8fb', card: '#ffffff', ink: '#0f172a', mut: '#475569', line: '#cbd5e1', cyan: '#0891b2', orange: '#ea580c' }
-      : { bg: '#070b18', card: '#0b1224', ink: '#e8eef7', mut: '#94a3b8', line: '#263449', cyan: '#22d3ee', orange: '#f97316' };
+      ? { bg: '#f6f8fb', card: '#ffffff', ink: '#0f172a', mut: '#475569', foot: '#334155', line: '#cbd5e1', cyan: '#0891b2', orange: '#ea580c' }
+      : { bg: '#070b18', card: '#0b1224', ink: '#e8eef7', mut: '#94a3b8', foot: '#cbd5e1', line: '#263449', cyan: '#22d3ee', orange: '#f97316' };
   }
   var cssDone = false;
   function injectCss() {
@@ -81,12 +99,14 @@
       '.ps-share-row{display:flex;justify-content:flex-end;margin:0 0 6px}' +
       '#ind-share-host{margin-left:auto}' +
       '.ps-share-title{font:700 13px Inter,system-ui,sans-serif;margin:0 0 8px}' +
-      '.ps-share-sheet{margin-top:10px;border:1px dashed #22d3ee;border-radius:12px;padding:11px;text-align:left}' +
-      '.ps-share-sheet img{width:auto;max-width:100%;height:auto;max-height:min(34vh,300px);display:block;margin:0 auto;border-radius:8px}' +
-      '.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}' +
-      '.ps-share-btn{border-radius:9px;padding:9px 12px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid #334155;background:transparent;color:inherit}' +
-      '.ps-share-btn.primary{background:#22d3ee;border-color:#22d3ee;color:#06202b}' +
+      '.ps-share-sheet{margin-top:10px;border:1px dashed #22d3ee;border-radius:12px;padding:11px;text-align:left;scroll-margin-top:96px;scroll-margin-bottom:16px}' +
+      '.ps-share-sheet img{width:auto;max-width:100%;height:auto;max-height:min(30vh,260px);display:block;margin:0 auto;border-radius:8px}' +
+      '.ps-share-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;padding:6px 0;scroll-margin-top:96px;scroll-margin-bottom:16px}' +
+      '.ps-share-btn{border-radius:9px;padding:9px 12px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid #334155;background:#0b1224;color:#e8eef7}' +
+      'html[data-theme="light"] .ps-share-btn{background:#ffffff;border-color:#cbd5e1;color:#0f172a}' +
+      '.ps-share-btn.primary,html[data-theme="light"] .ps-share-btn.primary{background:#22d3ee;border-color:#22d3ee;color:#06202b}' +
       '.ps-share-status{font-size:12.5px;margin-top:8px;min-height:1em;opacity:.85}' +
+      '.ps-share-hint{font-size:12.5px;margin-top:8px;opacity:.85}' +
       '.ps-share-link{font-family:ui-monospace,monospace;font-size:11px;word-break:break-all;margin-top:8px;opacity:.75}';
     document.head.appendChild(s);
   }
@@ -99,75 +119,197 @@
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
   }
+  function layout(mainW, mainH, hasExtra) {
+    var W = 1200, H = 675, pad = 40, innerW = W - pad * 2;
+    if (!mainW || !mainH) {
+      return { mode: 'strip', W: W, H: H, pad: pad,
+        chart: { x: pad, y: 88, w: innerW, h: 432 }, extra: null, rail: null };
+    }
+    var aspect = mainW / mainH;
+    if (aspect < 1.85) {
+      var colH = H - pad * 2;
+      var mainBoxH = hasExtra ? Math.round(colH * 0.8) : colH;
+      var cw = Math.min(aspect * mainBoxH, 832);
+      var ch = cw / aspect;
+      var chartY = pad + (colH - (hasExtra ? colH : ch)) / 2;
+      var railX = pad + cw + 28;
+      return { mode: 'rail', W: W, H: H, pad: pad,
+        chart: { x: pad, y: chartY, w: cw, h: ch },
+        extra: hasExtra
+          ? { x: pad, y: chartY + mainBoxH + 6, w: cw, h: colH - mainBoxH - 6 }
+          : null,
+        rail: { x: railX, w: W - pad - railX } };
+    }
+    var boxH = hasExtra ? 332 : 432;
+    var scale = Math.min(innerW / mainW, boxH / mainH);
+    var sw = mainW * scale, sh = mainH * scale;
+    return { mode: 'strip', W: W, H: H, pad: pad,
+      chart: { x: pad + (innerW - sw) / 2, y: 88 + (boxH - sh) / 2, w: sw, h: sh },
+      extra: hasExtra ? { x: pad, y: 428, w: innerW, h: 90 } : null,
+      rail: null };
+  }
+  function fitText(ctx, text, maxW) {
+    var t = String(text || '');
+    if (ctx.measureText(t).width <= maxW) return t;
+    while (t.length > 1 && ctx.measureText(t + '\u2026').width > maxW) {
+      t = t.slice(0, -1);
+    }
+    return t + '\u2026';
+  }
+  function wrapLines(ctx, text, maxW, maxLines) {
+    var words = String(text || '').split(/\s+/).filter(Boolean);
+    var lines = [], line = '';
+    words.forEach(function (word) {
+      var next = line ? line + ' ' + word : word;
+      if (ctx.measureText(next).width <= maxW || !line) {
+        line = next;
+      } else {
+        lines.push(line);
+        line = word;
+      }
+    });
+    if (line) lines.push(line);
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = fitText(ctx, lines[maxLines - 1] + ' \u2026', maxW);
+    }
+    return lines.map(function (l) { return fitText(ctx, l, maxW); });
+  }
+  function drawPills(ctx, p, pills, x, y, maxW, maxY) {
+    ctx.font = '700 18px Inter, system-ui, sans-serif';
+    var cx = x, cy = y;
+    (pills || []).filter(Boolean).slice(0, 10).forEach(function (label) {
+      var w = ctx.measureText(label).width + 28;
+      if (cx + w > x + maxW) { cx = x; cy += 40; }
+      if (cy + 32 > maxY || w > maxW) return;
+      ctx.fillStyle = light() ? '#e2e8f0' : '#1e293b';
+      roundRect(ctx, cx, cy, w, 32, 16); ctx.fill();
+      ctx.fillStyle = p.ink;
+      ctx.fillText(label, cx + 14, cy + 22);
+      cx += w + 8;
+    });
+    return cy + 32;
+  }
+  function drawBrand(ctx, p, x, y, size) {
+    ctx.font = '900 ' + (size || 24) + 'px Outfit, Inter, system-ui, sans-serif';
+    ctx.fillStyle = p.ink;
+    ctx.fillText('Paper', x, y);
+    var pw = ctx.measureText('Paper').width;
+    ctx.fillStyle = p.orange;
+    ctx.fillText('Street', x + pw, y);
+    return pw + ctx.measureText('Street').width;
+  }
   function composite(spec) {
-    var W = 1200, H = 675, p = pal();
+    var canvases = (spec.canvases || []).filter(function (c) {
+      return c && c.width > 0 && c.height > 0;
+    });
+    var main = canvases[0], extra = canvases[1];
+    var L = layout(main ? main.width : 0, main ? main.height : 0, !!extra);
+    var W = L.W, H = L.H, pad = L.pad, p = pal();
     var cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = p.bg; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = p.card; roundRect(ctx, 28, 28, W - 56, H - 56, 20); ctx.fill();
-    ctx.strokeStyle = p.line; ctx.lineWidth = 1.5; roundRect(ctx, 28, 28, W - 56, H - 56, 20); ctx.stroke();
-    ctx.fillStyle = p.ink; ctx.textBaseline = 'alphabetic';
-    ctx.font = '800 40px Outfit, Inter, system-ui, sans-serif';
-    ctx.fillText(String(spec.title || 'PaperStreet chart'), 64, 96, 760);
+    ctx.fillStyle = p.card; roundRect(ctx, 16, 16, W - 32, H - 32, 20); ctx.fill();
+    ctx.strokeStyle = p.line; ctx.lineWidth = 1.5;
+    roundRect(ctx, 16, 16, W - 32, H - 32, 20); ctx.stroke();
+    ctx.textBaseline = 'alphabetic';
+    var pills = (spec.pills || []).filter(Boolean).slice(0, 10);
+    var asOf = 'As of ' + (spec.asOf || etNow());
+    var drawInto = function (src, box) {
+      var scale = Math.min(box.w / src.width, box.h / src.height);
+      var w = src.width * scale, h = src.height * scale;
+      ctx.drawImage(src, box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h);
+    };
+    if (L.mode === 'rail') {
+      drawInto(main, L.chart);
+      if (extra && L.extra) drawInto(extra, L.extra);
+      var rx = L.rail.x, rw = L.rail.w, ry = pad + 34;
+      ctx.fillStyle = p.ink;
+      ctx.font = '800 32px Outfit, Inter, system-ui, sans-serif';
+      wrapLines(ctx, spec.title || 'PaperStreet chart', rw, 3).forEach(function (line) {
+        ctx.fillText(line, rx, ry);
+        ry += 38;
+      });
+      if (spec.price) {
+        ry += 8;
+        ctx.font = '800 36px Inter, system-ui, sans-serif';
+        ctx.fillStyle = p.cyan;
+        ctx.fillText(fitText(ctx, spec.price, rw), rx, ry + 12);
+        ry += 52;
+      }
+      if (spec.sub) {
+        ry += 6;
+        ctx.font = '500 20px Inter, system-ui, sans-serif';
+        ctx.fillStyle = p.mut;
+        wrapLines(ctx, spec.sub, rw, 3).forEach(function (line) {
+          ctx.fillText(line, rx, ry + 8);
+          ry += 27;
+        });
+      }
+      ry += 16;
+      ctx.strokeStyle = p.line;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + rw, ry); ctx.stroke();
+      drawPills(ctx, p, pills, rx, ry + 18, rw, H - pad - 160);
+      var by = H - pad - 128;
+      ctx.font = '500 17px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.foot;
+      wrapLines(ctx, asOf, rw, 2).forEach(function (line) {
+        ctx.fillText(line, rx, by);
+        by += 22;
+      });
+      drawBrand(ctx, p, rx, H - pad - 62);
+      ctx.font = '700 19px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.foot;
+      ctx.fillText(fitText(ctx, 'paperstreetbtc.com', rw), rx, H - pad - 34);
+      ctx.font = '700 20px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.cyan;
+      ctx.fillText(fitText(ctx, 'Make your own chart \u2192', rw), rx, H - pad - 4);
+      return cv;
+    }
+    ctx.fillStyle = p.ink;
+    ctx.font = '800 36px Outfit, Inter, system-ui, sans-serif';
+    var title = fitText(ctx, spec.title || 'PaperStreet chart', spec.price ? 680 : 1120);
+    ctx.fillText(title, pad, 68);
+    var titleW = ctx.measureText(title).width;
     if (spec.price) {
       ctx.font = '800 34px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.cyan; ctx.textAlign = 'right';
-      ctx.fillText(String(spec.price), W - 64, 96, 340);
+      ctx.fillText(fitText(ctx, spec.price, 340), W - pad, 68);
       ctx.textAlign = 'left';
     }
     if (spec.sub) {
-      ctx.font = '500 22px Inter, system-ui, sans-serif';
-      ctx.fillStyle = p.mut;
-      ctx.fillText(String(spec.sub), 64, 130, W - 128);
+      ctx.font = '600 20px Inter, system-ui, sans-serif';
+      ctx.fillStyle = p.foot;
+      var subMax = (spec.price ? W - pad - 360 : W - pad) - (pad + titleW + 18);
+      if (subMax > 90) {
+        ctx.fillText(fitText(ctx, spec.sub, subMax), pad + titleW + 18, 68);
+      }
     }
-    var top = spec.sub ? 148 : 118, bottom = H - 185;
-    var canvases = (spec.canvases || []).filter(function (c) { return c && c.width > 0 && c.height > 0; });
-    if (canvases.length) {
-      var main = canvases[0], extra = canvases[1];
-      var mainH = extra ? (bottom - top) * 0.8 : bottom - top;
-      var drawInto = function (src, y, h) {
-        var scale = Math.min((W - 128) / src.width, h / src.height);
-        var w = src.width * scale, hh = src.height * scale;
-        ctx.drawImage(src, 64 + (W - 128 - w) / 2, y + (h - hh) / 2, w, hh);
-      };
-      drawInto(main, top, mainH);
-      if (extra) drawInto(extra, top + mainH + 6, bottom - top - mainH - 6);
+    if (main) {
+      drawInto(main, L.chart);
+      if (extra && L.extra) drawInto(extra, L.extra);
     } else {
       ctx.font = '600 24px Inter, system-ui, sans-serif';
       ctx.fillStyle = p.mut;
-      ctx.fillText('Chart image unavailable', 64, top + 60);
+      ctx.fillText('Chart image unavailable', pad, 160);
     }
-    var pills = (spec.pills || []).filter(Boolean).slice(0, 10);
-    var x = 64, y = H - 140;
-    ctx.font = '700 19px Inter, system-ui, sans-serif';
-    pills.forEach(function (label) {
-      var w = ctx.measureText(label).width + 30;
-      if (x + w > W - 64) return;
-      ctx.fillStyle = light() ? '#e2e8f0' : '#1e293b';
-      roundRect(ctx, x, y - 24, w, 34, 17); ctx.fill();
-      ctx.fillStyle = p.ink;
-      ctx.fillText(label, x + 15, y);
-      x += w + 10;
-    });
+    drawPills(ctx, p, pills, pad, 528, W - pad * 2, 564);
     ctx.strokeStyle = p.line;
-    ctx.beginPath(); ctx.moveTo(64, H - 76); ctx.lineTo(W - 64, H - 76); ctx.stroke();
-    ctx.font = '900 26px Outfit, Inter, system-ui, sans-serif';
-    ctx.fillStyle = p.ink;
-    ctx.fillText('Paper', 64, H - 40);
-    var pw = ctx.measureText('Paper').width;
-    ctx.fillStyle = p.orange;
-    ctx.fillText('Street', 64 + pw, H - 40);
-    ctx.font = '600 21px Inter, system-ui, sans-serif';
-    ctx.fillStyle = p.mut;
-    ctx.fillText('paperstreetbtc.com', 64 + pw + ctx.measureText('Street').width + 16, H - 40);
+    ctx.beginPath(); ctx.moveTo(pad, 576); ctx.lineTo(W - pad, 576); ctx.stroke();
+    drawBrand(ctx, p, pad, 608, 27);
     ctx.font = '700 21px Inter, system-ui, sans-serif';
     ctx.fillStyle = p.cyan; ctx.textAlign = 'right';
-    ctx.fillText('Make your own chart \u2192', W - 64, H - 40);
+    ctx.fillText('Make your own chart \u2192', W - pad, 608);
+    ctx.font = '700 20px Inter, system-ui, sans-serif';
+    ctx.fillStyle = p.foot; ctx.textAlign = 'left';
+    ctx.fillText('paperstreetbtc.com', pad, 638);
+    ctx.font = '500 18px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(fitText(ctx, asOf, 620), W - pad, 638);
     ctx.textAlign = 'left';
-    ctx.font = '500 17px Inter, system-ui, sans-serif';
-    ctx.fillStyle = p.mut;
-    ctx.fillText('As of ' + (spec.asOf || etNow()), 64, H - 96, 700);
     return cv;
   }
   function toBlob(cv, type, quality) {
@@ -200,8 +342,10 @@
     sheet.innerHTML =
       '<div class="ps-share-title" id="' + sheet.id + '-title"></div>' +
       '<img alt="Preview of the chart image to share">' +
+      '<div class="ps-share-hint"></div>' +
       '<div class="ps-share-btns">' +
-      '<button type="button" class="ps-share-btn primary" data-act="copy">Copy image (PNG)</button>' +
+      '<button type="button" class="ps-share-btn primary" data-act="x">Share for X</button>' +
+      '<button type="button" class="ps-share-btn" data-act="copy">Copy image (PNG)</button>' +
       '<button type="button" class="ps-share-btn" data-act="jpeg">Download JPEG</button>' +
       '<button type="button" class="ps-share-btn" data-act="share" hidden>Share\u2026</button>' +
       '<button type="button" class="ps-share-btn" data-act="link">Copy link</button>' +
@@ -217,7 +361,9 @@
     var status = sheet.querySelector('.ps-share-status');
     var linkEl = sheet.querySelector('.ps-share-link');
     var shareBtn = sheet.querySelector('[data-act="share"]');
+    var hintEl = sheet.querySelector('.ps-share-hint');
     var current = null;
+    var lastSig = '';
     function spec() {
       return {
         title: val(opts.title), price: val(opts.price), sub: val(opts.sub),
@@ -226,15 +372,62 @@
       };
     }
     function refresh() {
-      current = composite(spec());
+      var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      hintEl.textContent = coarse
+        ? 'Share for X opens your share sheet \u2014 choose X, then hit Post.'
+        : 'Share for X copies the chart image and opens X compose \u2014 paste (Ctrl/Cmd+V) to attach it, then hit Post.';
+      var sp = spec();
+      current = composite(sp);
       img.src = current.toDataURL('image/jpeg', 0.9);
       linkEl.textContent = val(opts.link) || '';
+      lastSig = [sp.title, sp.sub, (sp.pills || []).join(','), linkEl.textContent,
+        (sp.canvases || []).map(function (c) { return c.width + 'x' + c.height; }).join(',')].join('|');
       try {
         var probe = new File(['x'], 'paperstreet-chart.jpg', { type: 'image/jpeg' });
         shareBtn.hidden = !(navigator.share && navigator.canShare && navigator.canShare({ files: [probe] }));
       } catch (e) { shareBtn.hidden = true; }
     }
     function say(msg) { status.textContent = msg; }
+    var refreshTimers = [];
+    function scheduleRefresh() {
+      if (sheet.hidden) return;
+      refreshTimers.forEach(clearTimeout);
+      refreshTimers = [250, 900, 2000].map(function (ms) {
+        return setTimeout(function () {
+          if (sheet.hidden) return;
+          var before = lastSig;
+          try { refresh(); } catch (e) { return; }
+          if (lastSig === before) return;
+          var btns = sheet.querySelector('.ps-share-btns');
+          if (!btns) return;
+          var r = btns.getBoundingClientRect();
+          var topLimit = 0;
+          var dialog = sheet.closest ? sheet.closest('.ind-dialog') : null;
+          var head = dialog ? dialog.querySelector('.ind-head') : null;
+          if (head) {
+            var hr = head.getBoundingClientRect();
+            if (hr.bottom > 0 && hr.top < r.bottom) topLimit = hr.bottom;
+          }
+          if (r.top < topLimit || (topLimit === 0 && r.top < 0)) {
+            var margin = Math.max(96, Math.ceil(topLimit) + 8) + 'px';
+            sheet.style.scrollMarginTop = margin;
+            btns.style.scrollMarginTop = margin;
+            sheet.scrollIntoView({ block: 'start', inline: 'nearest' });
+          } else if (r.bottom > window.innerHeight - 8) {
+            btns.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }
+        }, ms);
+      });
+    }
+    document.addEventListener('click', function (e) {
+      if (sheet.hidden) return;
+      if (sheet.contains(e.target) || chip.contains(e.target)) return;
+      scheduleRefresh();
+    }, true);
+    document.addEventListener('change', function (e) {
+      if (!sheet.hidden && !sheet.contains(e.target)) scheduleRefresh();
+    }, true);
+    window.addEventListener('hashchange', scheduleRefresh);
     chip.addEventListener('click', function () {
       var open = sheet.hidden;
       sheet.hidden = !open;
@@ -242,7 +435,7 @@
       if (open) {
         say('');
         try { refresh(); } catch (e) { say('Could not build the image.'); }
-        var first = sheet.querySelector('[data-act="copy"]');
+        var first = sheet.querySelector('[data-act="x"]');
         if (first) { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
         var reveal = function () { if (!sheet.hidden) sheet.scrollIntoView({ block: 'end', inline: 'nearest' }); };
         if (img.complete) reveal();
@@ -261,7 +454,54 @@
       if (!btn) return;
       var act = btn.getAttribute('data-act');
       try { refresh(); } catch (err) { say('Could not build the image.'); return; }
-      if (act === 'copy') {
+      if (act === 'x') {
+        var xLink = val(opts.link) || location.href;
+        var xBody = xText(spec(), xLink);
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        var canFileShare = false;
+        try {
+          var probeFile = new File(['x'], 'paperstreet-chart.jpg', { type: 'image/jpeg' });
+          canFileShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [probeFile] }));
+        } catch (e) { canFileShare = false; }
+        if (coarse && canFileShare) {
+          say('Choose X in the share sheet, then hit Post.');
+          toBlob(current, 'image/jpeg', 0.92).then(function (blob) {
+            var file = new File([blob], 'paperstreet-chart.jpg', { type: 'image/jpeg' });
+            return navigator.share({ files: [file], text: xBody, title: val(opts.title) || 'PaperStreet chart' });
+          }).then(function () { say('Shared \u2014 if you chose X, hit Post there.'); }, function (err) {
+            if (err && err.name === 'AbortError') say('Choose X in the share sheet, then hit Post.');
+            else say('Share failed \u2014 use Copy image, then paste into X.');
+          });
+          return;
+        }
+        say('Opening X compose \u2014 paste (Ctrl/Cmd+V) to attach the chart image, then hit Post.');
+        var copied = null;
+        if (navigator.clipboard && window.ClipboardItem) {
+          try {
+            copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': toBlob(current, 'image/png') })]);
+          } catch (e) {
+            copied = toBlob(current, 'image/png').then(function (blob) {
+              return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            });
+          }
+        }
+        var win = window.open(xIntentUrl(xBody), '_blank');
+        if (win) { try { win.opener = null; } catch (e) {} }
+        var report = function (ok) {
+          if (win) {
+            say(ok
+              ? 'X compose opened with the text filled in \u2014 paste (Ctrl/Cmd+V) to attach the chart image, then hit Post.'
+              : 'X compose opened with the text filled in \u2014 attach the chart with Download JPEG, then hit Post.');
+          } else {
+            say(ok
+              ? 'Popup blocked \u2014 image copied. Open X, start a post, paste the image, and add: ' + xLink
+              : 'Popup blocked \u2014 use Download JPEG, then attach it to a new X post with: ' + xLink);
+          }
+          status.scrollIntoView({ block: 'nearest' });
+        };
+        if (copied) copied.then(function () { report(true); }, function () { report(false); });
+        else report(false);
+      } else if (act === 'copy') {
         if (!navigator.clipboard || !window.ClipboardItem) {
           say('Copying an image is not supported in this browser \u2014 use Download JPEG.');
           return;
@@ -590,7 +830,8 @@
   }
   var api = {
     encode: encode, decode: decode, pick: pick, pickList: pickList, flag: flag,
-    linkFor: linkFor, attach: attach, composite: composite, auto: auto, etNow: etNow
+    linkFor: linkFor, xText: xText, xIntentUrl: xIntentUrl,
+    attach: attach, composite: composite, layout: layout, auto: auto, etNow: etNow
   };
   if (typeof window !== 'undefined') {
     window.PSChartShare = api;

@@ -321,5 +321,131 @@ with test_tmpdir() as td:
     code, out, err = run_cli(['--validate', badp])
     chk('CLI: --validate fails on a corrupt file', code == 1, (code, out, err))
 
+import io, copy, urllib.parse
+from unittest import mock
+
+def combine_sessions(days):
+    out = {'timestamp': [], 'indicators': {'quote': [{k: [] for k in ('open', 'high', 'low', 'close')}]}}
+    for day, mode in days:
+        p = session_payload(3500.0 + len(out['timestamp']) % 50, day=day)
+        start = dt.datetime.fromisoformat(day).date()
+        shifted = [int(dt.datetime.combine(start, dt.datetime.fromtimestamp(t, ZoneInfo('Etc/GMT+5')).time(), tzinfo=NY).timestamp()) for t in p['timestamp']]
+        out['timestamp'].extend(shifted)
+        for k in out['indicators']['quote'][0]:
+            vals = p['indicators']['quote'][0][k]
+            if mode == 'null':
+                vals = [None] * len(vals)
+            elif mode == 'old-invalid':
+                vals = [None if i % 2 else -1 for i in range(len(vals))]
+            out['indicators']['quote'][0][k].extend(vals)
+    return out
+
+def yahoo_window_stub(stored):
+    requests = []
+    def open_url(req, timeout=30):
+        u = urllib.parse.urlparse(req.full_url)
+        sym = urllib.parse.unquote(u.path.rsplit('/', 1)[-1])
+        qs = urllib.parse.parse_qs(u.query)
+        requests.append((sym, qs))
+        rg = qs.get('range', [''])[0]
+        span = {'1d': 1, '2d': 2, '5d': 5, '7d': 7, '10d': 10, '14d': 14, '1mo': 30}.get(rg)
+        if span is None or (sym == 'GC=F' and span < 7) or span > 60:
+            result = {'meta': {'dataGranularity': '15m'}, 'indicators': {'quote': [{}]}}
+        else:
+            result = copy.deepcopy(stored)
+            if sym != 'GC=F':
+                rq = result['indicators']['quote'][0]
+                keep = []
+                for i, t in enumerate(result['timestamp']):
+                    d, m = C._et_parts(t * 1000)
+                    day = dt.date.fromisoformat(d)
+                    if day.weekday() < 5 and d not in SW.HOLIDAYS and C.OPEN_MIN <= m <= C.CLOSE_MIN:
+                        if all(rq[k][i] is not None and rq[k][i] > 0 for k in rq):
+                            keep.append(i)
+                result['timestamp'] = [result['timestamp'][i] for i in keep]
+                for k in rq:
+                    rq[k] = [rq[k][i] for i in keep]
+            if qs.get('interval') != ['15m']:
+                result = {'meta': {'dataGranularity': '1d'}, 'indicators': {'quote': [{}]}}
+        return io.BytesIO(json.dumps({'chart': {'result': [result], 'error': None}}).encode())
+    return open_url, requests
+
+cases = [
+    ('Monday open', '2026-12-28T09:30:00-05:00', '2026-12-28',
+     [('2026-12-18', 'old-invalid'), ('2026-12-23', 'ok'), ('2026-12-24', 'ok'), ('2026-12-27', 'null'), ('2026-12-28', 'ok')]),
+    ('Monday pre-open after Christmas', '2026-12-28T09:00:00-05:00', '2026-12-24',
+     [('2026-12-18', 'old-invalid'), ('2026-12-24', 'ok'), ('2026-12-25', 'null'), ('2026-12-27', 'null')]),
+    ('early close', '2026-12-24T13:15:00-05:00', '2026-12-24',
+     [('2026-12-18', 'old-invalid'), ('2026-12-23', 'ok'), ('2026-12-24', 'ok')]),
+    ('Dec 31', '2026-12-31T16:15:00-05:00', '2026-12-31',
+     [('2026-12-24', 'old-invalid'), ('2026-12-29', 'ok'), ('2026-12-30', 'ok'), ('2026-12-31', 'ok')]),
+    ('Jan 1 holiday', '2027-01-01T12:00:00-05:00', '2026-12-31',
+     [('2026-12-24', 'old-invalid'), ('2026-12-30', 'ok'), ('2026-12-31', 'ok'), ('2027-01-01', 'null')]),
+    ('Jan 4 pre-open', '2027-01-04T09:00:00-05:00', '2026-12-31',
+     [('2026-12-24', 'old-invalid'), ('2026-12-31', 'ok'), ('2027-01-01', 'null'), ('2027-01-03', 'null')]),
+    ('Jan 4 open', '2027-01-04T09:45:00-05:00', '2027-01-04',
+     [('2026-12-24', 'old-invalid'), ('2026-12-31', 'ok'), ('2027-01-01', 'null'), ('2027-01-03', 'null'), ('2027-01-04', 'ok')]),
+    ('DST Monday', '2027-03-15T16:15:00-04:00', '2027-03-15',
+     [('2027-03-11', 'old-invalid'), ('2027-03-12', 'ok'), ('2027-03-14', 'null'), ('2027-03-15', 'ok')]),
+]
+for name, clock, expected, days in cases:
+    when = SW.parse_now(clock)
+    stored = combine_sessions(days)
+    early = name == 'early close' or expected == '2026-12-24'
+    partial = name in ('Monday open', 'Jan 4 open')
+    if early or partial:
+        q0 = stored['indicators']['quote'][0]
+        keep = []
+        for i, t in enumerate(stored['timestamp']):
+            d, m = C._et_parts(t * 1000)
+            if d == expected and ((early and m > 780) or (partial and t > when.timestamp())):
+                continue
+            keep.append(i)
+        stored['timestamp'] = [stored['timestamp'][i] for i in keep]
+        for k in q0:
+            q0[k] = [q0[k][i] for i in keep]
+    stub, requests = yahoo_window_stub(stored)
+    try:
+        with mock.patch.object(C.urllib.request, 'urlopen', side_effect=stub):
+            payload = C.fetch_yahoo_payload('GC=F')
+            results = {key: C.bars_from_payload(sym, C.fetch_yahoo_payload(sym), when) for key, sym in C.SYMBOLS.items()}
+        doc = C.build_cmp_doc(when, results)
+        want = []
+        q0 = stored['indicators']['quote'][0]
+        for i, t in enumerate(stored['timestamp']):
+            d, m = C._et_parts(t * 1000)
+            if d == expected and C.OPEN_MIN <= m <= C.CLOSE_MIN:
+                want.append([t * 1000] + [q0[k][i] for k in ('open', 'high', 'low', 'close')])
+        count = 1 if name == 'Monday open' else 2 if name == 'Jan 4 open' else 15 if early else 27
+        chk('wider futures window: ' + name,
+            doc['session'] == expected and doc['failed'] == [] and not C.validate_cmp_doc(doc)
+            and len(want) == count and all(doc['symbols'][k]['bars'] == want for k in C.SYMBOLS),
+            (doc, len(want)))
+    except Exception as e:
+        chk('wider futures window: ' + name, False, repr(e))
+
+for sym in ('^GSPC', 'MSTR'):
+    qs = urllib.parse.parse_qs(urllib.parse.urlparse(C.yahoo_url(sym)).query)
+    chk(sym + ' keeps range=2d and 15m interval', qs == {'range': ['2d'], 'interval': ['15m']}, qs)
+qs = urllib.parse.parse_qs(urllib.parse.urlparse(C.yahoo_url('GC=F')).query)
+chk('GC=F requests 14d of 15m bars', qs == {'range': ['14d'], 'interval': ['15m']}, qs)
+
+when = SW.parse_now('2027-01-04T10:00:00-05:00')
+bad_cases = {
+    'empty response': {'indicators': {'quote': [{}]}},
+    'stale sessions only': combine_sessions([('2026-12-31', 'ok'), ('2027-01-03', 'null')]),
+}
+null_current = combine_sessions([('2026-12-31', 'ok'), ('2027-01-03', 'null'), ('2027-01-04', 'ok')])
+for i, t in enumerate(null_current['timestamp']):
+    if C._et_parts(t * 1000) == ('2027-01-04', C.OPEN_MIN):
+        null_current['indicators']['quote'][0]['close'][i] = None
+bad_cases['null bar in current session'] = null_current
+for name, payload in bad_cases.items():
+    try:
+        C.bars_from_payload('GC=F', payload, when)
+        chk('futures fail closed: ' + name, False, 'no error')
+    except RuntimeError:
+        chk('futures fail closed: ' + name, True)
+
 print(f'\n{n} checks, {f} failures')
 sys.exit(1 if f else 0)

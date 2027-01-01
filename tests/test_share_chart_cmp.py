@@ -24,11 +24,23 @@ def chk(name, ok, info=""):
     else:
         print("PASS", name)
 
+
+def wait_state(pg, range_on, syms_on, bench_on, timeout=20000):
+    pg.wait_for_function("""(want) => {
+      const on = (sel, attr) => [...document.querySelectorAll(sel)]
+        .filter(b => b.getAttribute('aria-pressed') === 'true')
+        .map(b => b.getAttribute(attr)).sort().join(',');
+      return on('#cmp-ranges button', 'data-cmp-range') === want[0]
+        && on('#cmp-symbols button', 'data-cmp-symbol') === want[1]
+        && on('#cmp-bench button', 'data-cmp-bench') === want[2];
+    }""", arg=[range_on, syms_on, bench_on], timeout=timeout)
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 1280, "height": 900})
     pg.goto(f"http://127.0.0.1:{port}/screener.html", wait_until="load")
     pg.wait_for_selector('.ps-share-chip[aria-label="Share the Desk comparison chart"]', timeout=15000)
+    wait_state(pg, 'ytd', 'IBIT,MSTR', '')
     state = pg.evaluate("""() => ({
       rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
       rangeFalse: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'false').map(b => b.dataset.cmpRange),
@@ -36,7 +48,10 @@ with sync_playwright() as p:
       benchOn: [...document.querySelectorAll('#cmp-bench button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpBench)
     })""")
     pg.click('.ps-share-chip[aria-label="Share the Desk comparison chart"]')
-    pg.wait_for_timeout(500)
+    pg.wait_for_function("""() => {
+      const open = [...document.querySelectorAll('.ps-share-sheet')].find(s => !s.hidden);
+      return !!open && open.querySelector('.ps-share-link').textContent.includes('share=cmp');
+    }""", timeout=15000)
     link = pg.evaluate("""() => {
       const chip = document.querySelector('.ps-share-chip[aria-label="Share the Desk comparison chart"]');
       const sheets = [...document.querySelectorAll('.ps-share-sheet')];
@@ -50,7 +65,7 @@ with sync_playwright() as p:
     chk('comparison link does not serialize inactive benches', 'bench=' not in link, link)
     pg.goto("about:blank")
     pg.goto(f"http://127.0.0.1:{port}/screener.html#share=cmp&r=1M&sym=TSLA", wait_until="load")
-    pg.wait_for_timeout(8000)
+    wait_state(pg, '1M', 'TSLA', '')
     restored = pg.evaluate("""() => ({
       rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
       symsOn: [...document.querySelectorAll('#cmp-symbols button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpSymbol)
@@ -60,7 +75,7 @@ with sync_playwright() as p:
 
     pg.goto("about:blank")
     pg.goto(f"http://127.0.0.1:{port}/screener.html#share=cmp&r=3M&sym=TSLA,NVDA&bench=SPY", wait_until="load")
-    pg.wait_for_timeout(8000)
+    wait_state(pg, '3M', 'NVDA,TSLA', 'SPY')
     bench = pg.evaluate("""() => ({
       rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
       symsOn: [...document.querySelectorAll('#cmp-symbols button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpSymbol).sort(),
@@ -72,7 +87,10 @@ with sync_playwright() as p:
     pg.evaluate("() => localStorage.clear()")
     pg.goto("about:blank")
     pg.goto(f"http://127.0.0.1:{port}/screener.html#share=cmp", wait_until="load")
-    pg.wait_for_timeout(4000)
+    wait_state(pg, 'ytd', 'IBIT,MSTR', '')
+    pg.wait_for_function("""() => (document.getElementById('cmp-note') || {}).textContent.includes('closes through')
+      || (document.getElementById('cmp-summary') || {}).textContent.includes('closes through')""", timeout=20000)
+    wait_state(pg, 'ytd', 'IBIT,MSTR', '')
     default_shared = pg.evaluate("""() => ({
       rangeOn: [...document.querySelectorAll('#cmp-ranges button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpRange),
       symsOn: [...document.querySelectorAll('#cmp-symbols button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.cmpSymbol).sort(),
@@ -92,6 +110,7 @@ with sync_playwright() as p:
         && on('#cmp-bench button', 'data-cmp-bench') === 'SPY';
     }""", timeout=15000)
     pg.evaluate("() => { window.__psSamePage = 1; }")
+    pg.wait_for_function("() => document.querySelectorAll('.ps-share-chip').length >= 2", timeout=20000)
     chips_before = pg.evaluate("() => document.querySelectorAll('.ps-share-chip').length")
     pg.evaluate("() => { location.hash = '#share=cmp&r=1M&sym=MSTR&bench=BTC'; }")
     try:
@@ -117,6 +136,8 @@ with sync_playwright() as p:
     chk('same-page hashchange restores bench BTC', hashed['benchOn'] == ['BTC'], hashed)
     chk('same-page hashchange does not duplicate share chips', hashed['chips'] == chips_before, {'before': chips_before, 'after': hashed['chips']})
 
+    pg.wait_for_function("""() => (document.getElementById('cmp-note') || {}).textContent.includes('closes through')
+      || (document.getElementById('cmp-summary') || {}).textContent.includes('closes through')""", timeout=20000)
     labels = pg.evaluate("""() => ({
       aria: document.getElementById('screener-chart').getAttribute('aria-label') || '',
       note: (document.getElementById('cmp-note') || {}).textContent || '',

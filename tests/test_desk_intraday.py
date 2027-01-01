@@ -1696,9 +1696,236 @@ class TestYahooLookbackFloor(_rc_unittest.TestCase):
         self.assertEqual(SW.bars_from_yahoo_payload('TSLA', older_only, repair_from=cur_mon, since=cur_mon), {})
 
 
+class TestFuturesDailyRebuild(_rc_unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        D.LIVE.clear()
+        SW.FALLBACKS.clear()
+        self.addCleanup(D.LIVE.clear)
+        self.addCleanup(SW.FALLBACKS.clear)
+
+    def stamp(self, value):
+        return int(dt.datetime.fromisoformat(value).replace(tzinfo=D.NY).timestamp())
+
+    def payload(self, rows, granularity='1d', symbol=None, futures=False):
+        return {
+            'meta': {'dataGranularity': granularity, 'symbol': symbol, 'isCMEFuture': futures,
+                     'currency': 'USD'},
+            'timestamp': [self.stamp(t) for t, _ in rows],
+            'indicators': {'quote': [{k: [v[i] for _, v in rows]
+                                      for i, k in enumerate(('open', 'high', 'low', 'close'))}]}
+        }
+
+    def hourly(self, day, price=100.0):
+        day = dt.date.fromisoformat(day)
+        start = dt.datetime.combine(day - dt.timedelta(days=1), dt.time(18))
+        rows = []
+        t = start
+        while t.date() < day or (t.date() == day and t.time() < dt.time(17)):
+            rows.append((t.isoformat(), [price, price + 2, price - 2, price + 1]))
+            t += dt.timedelta(hours=1)
+        return rows
+
+    def prepare(self, key, previous_monday=None):
+        monday = previous_monday or '2026-12-28'
+        m = dt.date.fromisoformat(monday)
+        doc = {
+            'weeks': [{'monday': monday, 'sunday': (m + dt.timedelta(days=6)).isoformat(),
+                       'label': 'previous', 'days': 1, 'open': 99.0, 'high': 101.0,
+                       'low': 98.0, 'close': 100.0}],
+            'inProgress': 'in progress', 'note': ''
+        }
+        path = os.path.join(self.tmp.name, IW.FILES[key])
+        with open(path, 'w') as fh:
+            json.dump(doc, fh)
+        return path
+
+    def run_refresh(self, key, daily, intraday, now, check_only=False):
+        self.urls = []
+        def urlopen(req, timeout=30):
+            self.urls.append(req.full_url)
+            body = intraday if 'interval=60m' in req.full_url else daily
+            if isinstance(body, Exception):
+                raise body
+            return io.BytesIO(json.dumps({'chart': {'result': [body], 'error': None}}).encode())
+        with _rc_mock.patch.object(D.urllib.request, 'urlopen', side_effect=urlopen), \
+             _rc_mock.patch.object(D.time, 'sleep'), \
+             _rc_contextlib.redirect_stdout(io.StringIO()):
+            return D.refresh_indicator(key, self.tmp.name, now, None, check_only)
+
+    def intraday_calls(self):
+        return [u for u in self.urls if 'interval=60m' in u]
+
+    def test_rebuilds_gold_and_wti_for_live_and_final_runs_then_uses_final_daily(self):
+        for key in ('GOLD', 'WTI'):
+            for clock in ('2026-12-31T10:05:00-05:00', '2026-12-31T16:20:00-05:00'):
+                with self.subTest(key=key, clock=clock):
+                    path = self.prepare(key)
+                    sym = IW.SPECS[key][0].replace('%3D', '=')
+                    daily = self.payload([
+                        ('2026-12-30T00:00:00', [90.0, 95.0, 89.0, 94.0]),
+                        ('2026-12-31T00:00:00', [0.0, 0.0, 0.0, 104.0])
+                    ], symbol=sym, futures=True)
+                    rows = [('2026-12-30T16:00:00', [50.0, 500.0, 40.0, 50.0])]
+                    rows += [
+                        ('2026-12-30T18:00:00', [100.0, 102.0, 99.0, 101.0]),
+                        ('2026-12-30T19:00:00', [101.0, 105.0, 100.0, 103.0]),
+                    ]
+                    t = dt.datetime(2026, 12, 30, 20)
+                    while t <= dt.datetime(2026, 12, 31, 10):
+                        rows.append((t.isoformat(), [103.0, 104.0, 98.0, 103.0]))
+                        t += dt.timedelta(hours=1)
+                    rows += [
+                        ('2026-12-31T17:00:00', [50.0, 500.0, 40.0, 50.0]),
+                        ('2026-12-31T18:00:00', [50.0, 500.0, 40.0, 50.0]),
+                    ]
+                    intraday = self.payload(rows, '1h', sym, True)
+                    original = copy.deepcopy(daily)
+                    self.run_refresh(key, daily, intraday, clock, check_only=clock[11:13] == '10')
+                    live = D.LIVE[('indicator', key)]
+                    self.assertEqual((live['open'], live['high'], live['low'], live['close'], live['days']),
+                                     (90.0, 105.0, 89.0, 104.0, 2))
+                    self.assertEqual(daily, original)
+                    self.assertEqual(len(self.intraday_calls()), 1)
+                    self.assertIn('range=14d&interval=60m', self.intraday_calls()[0])
+                    self.assertIn('/' + IW.SPECS[key][0] + '?', self.intraday_calls()[0])
+
+                    final = copy.deepcopy(daily)
+                    for k, v in zip(('open', 'high', 'low', 'close'), (101.0, 106.0, 97.0, 105.0)):
+                        final['indicators']['quote'][0][k][1] = v
+                    self.run_refresh(key, final, AssertionError('intraday should not be fetched'),
+                                     '2026-12-31T21:20:00-05:00')
+                    with open(path) as fh:
+                        week = json.load(fh)['weeks'][-1]
+                    self.assertEqual((week['open'], week['high'], week['low'], week['close']),
+                                     (90.0, 106.0, 89.0, 105.0))
+                    self.assertEqual(self.intraday_calls(), [])
+
+    def test_session_boundaries_across_monday_holiday_and_dst(self):
+        for day in ('2026-12-28', '2026-11-27', '2027-01-01', '2027-01-04', '2027-03-15'):
+            with self.subTest(day=day):
+                d = dt.date.fromisoformat(day)
+                rows = self.hourly(day)
+                if day == '2026-11-27':
+                    rows = [r for r in rows if r[0] >= '2026-11-27T09:00:00' and r[0] < '2026-11-27T14:00:00']
+                rows[0][1][0] = 99.0
+                daily = self.payload([(day + 'T00:00:00', [100.0, 0.0, -1.0, 101.5])], symbol='GC=F', futures=True)
+                intraday = self.payload(rows, '1h', 'GC=F', True)
+                monday = D.SW.week_monday(d)
+                now = SW.parse_now(dt.datetime.combine(d, dt.time(18), tzinfo=D.NY))
+                with _rc_mock.patch.object(D, 'fetch_yahoo_payload', return_value=intraday), \
+                     _rc_contextlib.redirect_stdout(io.StringIO()):
+                    out = D.rebuild_futures_daily('GOLD', 'GC%3DF', daily, now, monday, monday)
+                q = out['indicators']['quote'][0]
+                self.assertEqual([q[k][0] for k in ('open', 'high', 'low', 'close')], [99.0, 102.0, 98.0, 101.5])
+
+    def test_unusable_intraday_fails_closed_and_keeps_file(self):
+        rows = self.hourly('2026-12-31')
+        variants = {
+            'empty': {'meta': {'dataGranularity': '1h'}, 'indicators': {'quote': [{}]}},
+            'network': urllib.error.URLError('unavailable'),
+            'wrong interval': self.payload(rows, '1d', 'GC=F', True),
+            'wrong symbol': self.payload(rows, '1h', 'CL=F', True),
+            'missing open': self.payload(rows[2:], '1h', 'GC=F', True),
+            'gap': self.payload(rows[:2] + rows[4:], '1h', 'GC=F', True),
+            'other session only': self.payload(self.hourly('2026-12-30'), '1h', 'GC=F', True),
+        }
+        for name, bad in (
+            ('zero', 0.0), ('negative', -1.0), ('null', None), ('inconsistent', 1000.0)
+        ):
+            changed = copy.deepcopy(rows)
+            changed[1][1][2] = bad
+            variants[name] = self.payload(changed, '1h', 'GC=F', True)
+        daily = self.payload([('2026-12-31T00:00:00', [0.0, 0.0, 0.0, 101.0])], symbol='GC=F', futures=True)
+        for name, intraday in variants.items():
+            with self.subTest(name=name):
+                path = self.prepare('GOLD')
+                with open(path, 'rb') as fh:
+                    before = fh.read()
+                with self.assertRaises((RuntimeError, ValueError)):
+                    self.run_refresh('GOLD', daily, intraday, '2026-12-31T16:20:00-05:00')
+                with open(path, 'rb') as fh:
+                    self.assertEqual(fh.read(), before)
+                self.assertNotIn(('indicator', 'GOLD'), D.LIVE)
+
+    def test_other_symbols_and_invalid_closes_are_unchanged(self):
+        cases = [
+            ('QQQ', [0.0, 0.0, 0.0, 101.0], False),
+            ('VIX', [100.0, 100.0, -1.0, 101.0], False),
+            ('GOLD', [0.0, 0.0, 0.0, 0.0], True),
+            ('GOLD', [0.0, 0.0, 0.0, -2.0], True),
+            ('WTI', [100.0, 90.0, 80.0, 101.0], True),
+        ]
+        for key, vals, futures in cases:
+            with self.subTest(key=key, vals=vals):
+                path = self.prepare(key)
+                with open(path, 'rb') as fh:
+                    before = fh.read()
+                daily = self.payload([('2026-12-31T00:00:00', vals)], futures=futures)
+                try:
+                    status, _ = self.run_refresh(key, daily, AssertionError('intraday should not be fetched'),
+                                                 '2026-12-31T16:20:00-05:00')
+                except (RuntimeError, ValueError):
+                    status = 'failed'
+                self.assertEqual(status, 'failed')
+                self.assertEqual(self.intraday_calls(), [])
+                with open(path, 'rb') as fh:
+                    self.assertEqual(fh.read(), before)
+
+    def test_metadata_identifies_futures_and_symbols_work_without_metadata(self):
+        daily = self.payload([('2026-12-31T00:00:00', [100.0, 102.0, 0.0, 101.0])])
+        intraday = self.payload(self.hourly('2026-12-31'), '1h')
+        now = SW.parse_now('2026-12-31T16:20:00-05:00')
+        monday = dt.date(2026, 12, 28)
+        for ysym, flag in (('CL%3DF', False), ('GC%3DF', False), ('SI%3DF', True)):
+            with self.subTest(ysym=ysym):
+                p = copy.deepcopy(daily)
+                p['meta']['isCMEFuture'] = flag
+                with _rc_mock.patch.object(D, 'fetch_yahoo_payload', return_value=intraday), \
+                     _rc_contextlib.redirect_stdout(io.StringIO()):
+                    out = D.rebuild_futures_daily('GOLD', ysym, p, now, monday, monday)
+                self.assertEqual(out['indicators']['quote'][0]['low'], [98.0])
+
+    def test_next_year_rollover_finalizes_previous_week_with_real_daily_bar(self):
+        path = self.prepare('GOLD', '2026-12-28')
+        intraday = self.payload(self.hourly('2026-12-31'), '1h', 'GC=F', True)
+        daily = self.payload([('2026-12-31T00:00:00', [0.0, 0.0, 0.0, 101.0])], symbol='GC=F', futures=True)
+        self.run_refresh('GOLD', daily, intraday, '2026-12-31T16:20:00-05:00')
+        self.assertEqual(len(self.intraday_calls()), 1)
+
+        next_daily = self.payload([
+            ('2026-12-31T00:00:00', [101.0, 110.0, 96.0, 108.0]),
+            ('2027-01-04T00:00:00', [0.0, 0.0, 0.0, 111.0]),
+        ], symbol='GC=F', futures=True)
+        next_intraday = self.payload(self.hourly('2027-01-04', 110.0), '1h', 'GC=F', True)
+        self.run_refresh('GOLD', next_daily, next_intraday, '2027-01-04T10:05:00-05:00')
+        with open(path) as fh:
+            weeks = json.load(fh)['weeks']
+        self.assertEqual(weeks[0]['monday'], '2026-12-28')
+        self.assertEqual([weeks[0][k] for k in ('open', 'high', 'low', 'close')], [101.0, 110.0, 96.0, 108.0])
+        self.assertEqual(weeks[1]['monday'], '2027-01-04')
+        self.assertEqual([weeks[1][k] for k in ('open', 'high', 'low', 'close')], [110.0, 112.0, 108.0, 111.0])
+
+        self.prepare('GOLD', '2026-12-28')
+        previous_zero = copy.deepcopy(next_daily)
+        for k in ('open', 'high', 'low'):
+            previous_zero['indicators']['quote'][0][k][0] = 0.0
+        with self.assertRaises(RuntimeError):
+            self.run_refresh('GOLD', previous_zero, next_intraday, '2027-01-04T10:05:00-05:00')
+
+    def test_intraday_rate_limit_propagates(self):
+        daily = self.payload([('2026-12-31T00:00:00', [0.0, 0.0, 0.0, 101.0])], symbol='GC=F', futures=True)
+        self.prepare('GOLD')
+        err = urllib.error.HTTPError('https://example.invalid', 429, 'rate limited', {}, None)
+        with self.assertRaises(D.YahooRateLimited):
+            self.run_refresh('GOLD', daily, err, '2026-12-31T16:20:00-05:00')
+
+
 _rc_suite = _rc_unittest.TestSuite([
     _rc_unittest.defaultTestLoader.loadTestsFromTestCase(TestReconcileLatestWeek),
     _rc_unittest.defaultTestLoader.loadTestsFromTestCase(TestYahooLookbackFloor),
+    _rc_unittest.defaultTestLoader.loadTestsFromTestCase(TestFuturesDailyRebuild),
 ])
 _rc_result = _rc_unittest.TextTestRunner(verbosity=1).run(_rc_suite)
 n += _rc_result.testsRun

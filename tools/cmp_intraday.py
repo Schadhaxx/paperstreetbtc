@@ -184,9 +184,10 @@ def in_window(now_et):
 # --- Yahoo fetch (15-minute bars, range=2d) ---
 
 def yahoo_url(ysym):
+    window = '14d' if ysym == 'GC=F' else '2d'
     return ('https://query1.finance.yahoo.com/v8/finance/chart/'
             + urllib.parse.quote(ysym, safe='')
-            + '?range=2d&interval=15m')
+            + '?range=' + window + '&interval=15m')
 
 
 def fetch_yahoo_payload(ysym):
@@ -256,6 +257,9 @@ def bars_from_payload(ysym, payload, now_et):
         t_ms = int(t) * 1000
         d_iso, mins = _et_parts(t_ms)
         if OPEN_MIN <= mins <= CLOSE_MIN:
+            if (ysym == 'GC=F' and o is None and h is None and l is None and c is None
+                    and (dt.date.fromisoformat(d_iso).weekday() >= 5 or d_iso in SW.HOLIDAYS)):
+                continue
             by_date.setdefault(d_iso, []).append((t_ms, o, h, l, c))
     if not by_date:
         raise RuntimeError(f'{ysym}: no 15-minute bars in the 9:30 AM-4 PM ET window')

@@ -73,14 +73,27 @@ yp_root = os.path.abspath('.')
 def yp_stage(final):
     d = tempfile.mkdtemp(prefix='year-page-gate-')
     shutil.copytree(yp_root, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.git'))
+    shutil.rmtree(os.path.join(d, 'recap', '2026'), ignore_errors=True)
+    mjf = os.path.join(d, 'recap', 'months.js')
+    open(mjf, 'w').write(open(mjf).read().split('\n\n// Year summaries')[0] + '\n')
+    smf = os.path.join(d, 'sitemap.xml')
+    open(smf, 'w').write(re.sub(r'\s*<url>\s*<loc>[^<]*/recap/2026/</loc>.*?</url>', '', open(smf).read(), flags=re.S))
     dec = os.path.join(d, 'recap', '2026-12', 'index.html')
+    t = open(dec).read()
+    head, sep, tail = t.partition('</title>')
     if final:
-        t = open(dec).read()
-        head, sep, tail = t.partition('</title>')
         open(dec, 'w').write(head.replace('month to date, ', '') + sep + tail)
+    else:
+        head = re.sub(r'<title>December 2026(?: \(month to date[^)]*\))? Recap',
+                      '<title>December 2026 (month to date, through Dec 30, 2026) Recap', head)
+        open(dec, 'w').write(head + sep + tail)
+        mh = dict(H, closes={x: v for x, v in H['closes'].items() if x <= '2026-12-30'})
+        for k in ('btc_provisional', 'tiingo_final'):
+            if isinstance(mh.get(k), list): mh[k] = [x for x in mh[k] if x <= '2026-12-30']
+        json.dump(mh, open(os.path.join(d, '.yp-history.json'), 'w'))
     return d
-def yp_run(d, *extra):
-    return subprocess.run([sys.executable, os.path.join(yp_root, 'tools', 'recap_gen.py'), '--history', yp_hist, '--repo', d, *extra], capture_output=True, text=True)
+def yp_run(d, *extra, hist=None):
+    return subprocess.run([sys.executable, os.path.join(yp_root, 'tools', 'recap_gen.py'), '--history', hist or yp_hist, '--repo', d, *extra], capture_output=True, text=True)
 def yp_snap(d):
     out = {}
     for base in ('recap', 'sitemap.xml'):
@@ -109,7 +122,7 @@ if os.path.exists('recap/2026-12/index.html'):
       chk('year page gate: --allow-year-page builds recap/2026/index.html', os.path.exists(yp) and '<title>2026 in Review · Paperstreet BTC</title>' in open(yp).read(), p1.stdout)
       chk('year page gate: approved build leaves the December page unchanged', open(os.path.join(d, 'recap', '2026-12', 'index.html'), 'rb').read() == before['recap/2026-12/index.html'])
       d2 = yp_stage(False); yp_dirs.append(d2)
-      p2 = yp_run(d2)
+      p2 = yp_run(d2, hist=os.path.join(d2, '.yp-history.json'))
       chk('year page gate: December still month to date writes no year page and logs no hold', p2.returncode == 0 and not os.path.exists(os.path.join(d2, 'recap', '2026', 'index.html')) and 'held pending' not in p2.stdout, (p2.returncode, p2.stdout))
     finally:
         for d in yp_dirs: shutil.rmtree(d, ignore_errors=True)
