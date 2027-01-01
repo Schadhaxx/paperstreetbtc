@@ -11,6 +11,17 @@ window.PSStats = (function () {
   var NAMES = {berkshire: 'Berkshire Killer', hodlr: 'Hodler Jam Sandwich',
     hf: 'Hedge Fund Killer', saylor: 'Saylor Moon', btc: 'Spot BTC',
     spy: 'S&P 500', qqq: 'QQQ', brk: 'Berkshire', mstr: 'MSTR', gold: 'Gold'};
+  function monthInProgress(asOf) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(asOf || '')) return false;
+    var d = new Date(asOf + 'T12:00:00Z');
+    do {
+      d.setUTCDate(d.getUTCDate() + 1);
+      var iso = d.toISOString().slice(0, 10);
+      var wd = d.getUTCDay();
+      var hol = (window.ET && ET.holiday) ? ET.holiday(iso) : false;
+    } while (wd === 0 || wd === 6 || hol);
+    return d.toISOString().slice(0, 7) === asOf.slice(0, 7);
+  }
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -98,12 +109,13 @@ window.PSStats = (function () {
       'drawdown (vs the peak) and vol (annualised daily volatility) cover every close since launch, not just ' + esc(yr || 'this year') + '. Benchmarks are indexed to 100.</p>';
     // monthly returns, sleeves only
     var months = Object.keys(S.series.berkshire.monthly || {}).sort();
+    var mtdOpen = monthInProgress(S.as_of);
     if (months.length) {
       h += '<div class="pv-stats-scroll"><table class="pv-stats"><thead><tr>' +
         '<th>Month</th><th>Berkshire</th><th>Hodler</th><th>HF</th>' +
         '<th>Saylor</th></tr></thead><tbody>';
       months.forEach(function (mo) {
-        var isMtd = mo === S.as_of.slice(0, 7);
+        var isMtd = mtdOpen && mo === S.as_of.slice(0, 7);
         h += '<tr><td>' + esc(monShort(mo)) + (isMtd ? ' *' : '') + '</td>';
         ['berkshire', 'hodlr', 'hf', 'saylor'].forEach(function (k) {
           var v = S.series[k] && S.series[k].monthly[mo];
@@ -112,7 +124,7 @@ window.PSStats = (function () {
         h += '</tr>';
       });
       h += '</tbody></table></div>';
-      h += '<p class="note">* ' + esc(monShort(S.as_of.slice(0, 7))) +
+      if (mtdOpen) h += '<p class="note">* ' + esc(monShort(S.as_of.slice(0, 7))) +
         ' is month-to-date through ' + esc(mon(S.as_of)) + '.</p>';
     }
     // Pulse context, per sleeve

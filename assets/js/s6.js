@@ -27,7 +27,7 @@
   /* Year view (§2): the displayed year is the latest session's year in
      live mode, the month-end's year in month-end mode. The card's YTD is
      the value vs the NAV at that year's base (not vs the $100k start). */
-  function dispYear(){return mode==='me'?+ME_D.slice(0,4):(BK.dataYear?BK.dataYear():+ASOF.slice(0,4));} /* live: the BTC panel's dataYear rule (last shipped close, book.js dataYear) */
+  function dispYear(){return mode==='me'?+ME_D.slice(0,4):+ASOF.slice(0,4);}
   function navYearBase(p){var yb=BK.yearBase(dispYear());return (vehicle!=='SPOT'&&vehLoaded)?BK.navV(p.key,yb,vehicle):BK.nav(p.key,yb);}
   /* Since launch (§2 item 10): the NAV at the launch base (31 Dec
      2025, $100,000). The pf-sub keeps the full story once the year

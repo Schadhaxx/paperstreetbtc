@@ -46,7 +46,7 @@ let dispYear = null;
    the cards say the new one. With the new year the chart is a single
    point (the year base) until the first close — B.points() returns
    [yearBase] and the chart/stat code handles one point. */
-function liveYear(B){ return B.dataYear ? B.dataYear() : (B.curYear ? B.curYear() : +String(B.last).slice(0, 4)); }
+function liveYear(B){ return B.curYear && B.last ? B.curYear() : (B.dataYear ? B.dataYear() : +String(B.last).slice(0, 4)); }
 function buildFromBook(B, year){
   dispYear = year || liveYear(B);
   const yb = B.yearBase ? B.yearBase(dispYear) : (window.PSLEDGER && PSLEDGER.base);
@@ -334,6 +334,33 @@ function drawNativeYTD(lbls, datasets){
         }
       }
     });
+    var rg = window.PSLEDGER && PSLEDGER.regimes && PSLEDGER.regimes.filter(function(g){ return g.sleeve === 'berkshire'; })[0];
+    var mkDates = meView && !meView.extra ? ISO.slice(0, meView.n) : ISO;
+    var mk = rg ? mkDates.indexOf(rg.effective) : -1;
+    if (mk >= 0 && mk < n){
+      var mx = xs[mk], mc = s2C('#22d3ee', '#0e7490');
+      var mtext = '2027 allocation: 40% BTC / 20% TSLA / 20% STRC / 10% META / 10% PLTR';
+      ctx.save();
+      ctx.strokeStyle = mc; ctx.lineWidth = 1.5;
+      if (ctx.setLineDash) ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(mx, padT); ctx.lineTo(mx, padB); ctx.stroke();
+      if (ctx.setLineDash) ctx.setLineDash([]);
+      ctx.font = TFONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      var ml = [], cur = '';
+      mtext.split(' ').forEach(function(wd){
+        var nx = cur ? cur + ' ' + wd : wd;
+        if (cur && ctx.measureText(nx).width > Math.min(260, W - padL - padR - 8)){ ml.push(cur); cur = wd; } else cur = nx;
+      });
+      if (cur) ml.push(cur);
+      var mw = Math.max.apply(null, ml.map(function(l){ return ctx.measureText(l).width; })) + 10;
+      var bx = mx - mw - 6 >= padL ? mx - mw - 6 : Math.max(padL, Math.min(mx + 6, W - padR - mw));
+      ctx.fillStyle = s2C('rgba(7,11,24,.82)', 'rgba(255,255,255,.88)');
+      ctx.fillRect(bx, padT + 4, mw, ml.length * 14 + 6);
+      ctx.fillStyle = mc;
+      ml.forEach(function(l, i){ ctx.fillText(l, bx + 5, padT + 8 + i * 14); });
+      ctx.restore();
+      window.__S2_REGIME_MARKER = { d: rg.effective, text: mtext, x: mx };
+    } else window.__S2_REGIME_MARKER = null;
     /* hover (index mode): guide line + enlarged points + one tooltip with
        every visible line at that month, like Chart.js interaction
        mode 'index', intersect false. */
