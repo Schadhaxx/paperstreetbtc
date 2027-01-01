@@ -75,5 +75,89 @@
     for (var v = t0; v <= t1 + step * 0.01; v += step) out.push(Math.round(v * 1000) / 1000);
     return out;
   }
-  window.PSChartMath = { clamp: clamp, spline: spline, traceLine: traceLine, roundRect: roundRect, niceNum: niceNum, niceTicks: niceTicks };
+  function markerLabelPos(datasets, xs, ysByDs, n, plot, mx, mw, mh, split) {
+    var segs = [];
+    datasets.forEach(function(ds, di){
+      var ys = ysByDs[di], px = [], py = [], last = null;
+      var pad = Math.max(5, (ds.pointRadius || 0) + 2);
+      function add(x, y){
+        segs.push([last ? last[0] : x, last ? last[1] : y, x, y]);
+        last = [x, y];
+        segs[segs.length - 1].push(pad);
+      }
+      var rec = {
+        moveTo: function(x, y){ last = null; add(x, y); },
+        lineTo: add,
+        bezierCurveTo: function(a, b, c, d, x, y){
+          var x0 = last[0], y0 = last[1];
+          var count = Math.max(2, Math.min(32, Math.ceil(Math.abs(x - x0) / 6)));
+          for (var k = 1; k <= count; k++){
+            var t = k / count, u = 1 - t;
+            add(u*u*u*x0 + 3*u*u*t*a + 3*u*t*t*c + t*t*t*x,
+                u*u*u*y0 + 3*u*u*t*b + 3*u*t*t*d + t*t*t*y);
+          }
+        }
+      };
+      function flush(){
+        if (px.length) { last = null; traceLine(rec, px, py, ds.tension || 0, plot); }
+        px = []; py = [];
+      }
+      for (var j = 0; j < n; j++){
+        if (ys[j] != null){ px.push(xs[j]); py.push(ys[j]); }
+        else if (split) flush();
+      }
+      flush();
+    });
+
+    var x0s = [], left = mx - mw - 6, right = mx + 6;
+    function addX(x){
+      x = Math.max(plot.l, Math.min(plot.r - mw, x));
+      if (x0s.indexOf(x) < 0) x0s.push(x);
+    }
+    addX(left >= plot.l ? left : right);
+    addX(left); addX(right); addX(plot.l); addX(plot.r - mw);
+    var step = Math.max(8, (plot.r - plot.l - mw) / 40);
+    for (var x = plot.l; x <= plot.r - mw; x += step) addX(x);
+
+    var best = null, bestScore = Infinity;
+    var minY = plot.t + 2, maxY = Math.max(minY, plot.b - mh - 2);
+    x0s.forEach(function(bx){
+      if (bx < mx + 3 && bx + mw > mx - 3) return;
+      var occ = [];
+      segs.forEach(function(g){
+        var pad = g[4], L = bx - pad, R = bx + mw + pad;
+        var ax = g[0], ay = g[1], ex = g[2], ey = g[3];
+        if (Math.max(ax, ex) < L || Math.min(ax, ex) > R) return;
+        var ya = ay, ye = ey;
+        if (ax !== ex){
+          var t1 = Math.max(0, Math.min(1, (L - ax) / (ex - ax)));
+          var t2 = Math.max(0, Math.min(1, (R - ax) / (ex - ax)));
+          ya = ay + (ey - ay) * t1; ye = ay + (ey - ay) * t2;
+        }
+        occ.push([Math.min(ya, ye) - pad, Math.max(ya, ye) + pad]);
+      });
+      occ.sort(function(a, b){ return a[0] - b[0]; });
+      var merged = [];
+      occ.forEach(function(o){
+        var m = merged[merged.length - 1];
+        if (m && o[0] <= m[1]) m[1] = Math.max(m[1], o[1]);
+        else merged.push(o.slice());
+      });
+      var hd = bx + mw <= mx ? mx - (bx + mw) : bx - mx;
+      function consider(by){
+        by = Math.max(minY, Math.min(maxY, by));
+        var overlap = 0;
+        merged.forEach(function(o){
+          overlap += Math.max(0, Math.min(by + mh, o[1]) - Math.max(by, o[0]));
+        });
+        var score = hd * 2 + Math.abs(by - (plot.t + 4)) * 0.6 + (bx >= mx ? 12 : 0) + (overlap > 0 ? 10000 + overlap * 100 : 0);
+        if (score < bestScore){ bestScore = score; best = { x: bx, y: by }; }
+      }
+      consider(plot.t + 4);
+      consider(maxY);
+      merged.forEach(function(o){ consider(o[1]); consider(o[0] - mh); });
+    });
+    return best || { x: left >= plot.l ? left : Math.max(plot.l, Math.min(right, plot.r - mw)), y: plot.t + 4 };
+  }
+  window.PSChartMath = { markerLabelPos: markerLabelPos, clamp: clamp, spline: spline, traceLine: traceLine, roundRect: roundRect, niceNum: niceNum, niceTicks: niceTicks };
 })();

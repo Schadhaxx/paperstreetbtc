@@ -234,17 +234,19 @@ function drawNativeCmp(lbls, datasets){
       if (ctx.setLineDash) ctx.setLineDash([]);
       ctx.font = TFONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       var ml = [], cur = '';
-      cmpMarker.text.split(' ').forEach(function(wd){
+      (W - padL - padR < 500 ? '2027 allocation' : cmpMarker.text).split(' ').forEach(function(wd){
         var nx = cur ? cur + ' ' + wd : wd;
         if (cur && ctx.measureText(nx).width > Math.min(260, W - padL - padR - 8)){ ml.push(cur); cur = wd; } else cur = nx;
       });
       if (cur) ml.push(cur);
       var mw = Math.max.apply(null, ml.map(function(l){ return ctx.measureText(l).width; })) + 10;
-      var bx = mx - mw - 6 >= padL ? mx - mw - 6 : Math.max(padL, Math.min(mx + 6, W - padR - mw));
-      ctx.fillStyle = psC('rgba(7,11,24,.82)', 'rgba(255,255,255,.88)');
-      ctx.fillRect(bx, padT + 4, mw, ml.length * 14 + 6);
+      var mh = ml.length * 14 + 6;
+      var mp = window.PSChartMath.markerLabelPos(datasets, xs, ysByDs, n, plot, mx, mw, mh, true);
+      var bx = mp.x, by = mp.y;
+      ctx.fillStyle = psC('rgba(7,11,24,.2)', 'rgba(255,255,255,.2)');
+      ctx.fillRect(bx, by, mw, mh);
       ctx.fillStyle = mc;
-      ml.forEach(function(l, i){ ctx.fillText(l, bx + 5, padT + 8 + i * 14); });
+      ml.forEach(function(l, i){ ctx.fillText(l, bx + 5, by + 4 + i * 14); });
       ctx.restore();
     }
     /* hover (index mode): guide line + enlarged points + one tooltip with
