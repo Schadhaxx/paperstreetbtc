@@ -2,9 +2,16 @@
  "v": 1,
  "symbol": "META",
  "start": "2026-12-31",
- "end": null,
+ "end": "2026-12-31",
  "source": "Yahoo Finance META daily close (unadjusted, ET dates)",
- "closes": {},
+ "closes": {
+  "2026-12-31": 703.130005
+ },
  "vendorDivs": {},
- "checks": {}
+ "checks": {
+  "2026-12-31": {
+   "ref": 703.13,
+   "diff_pct": 0.0
+  }
+ }
 }
