@@ -13,3 +13,8 @@ window.RECAP_MONTHS=[
   {slug:'2026-02',title:'February 2026',blurb:'Saylor Moon led with -5.71% for the month; sleeves vs spot BTC, STRC dividends.',btc:{open:78621.12,close:66995.86,chg:-14.79,hi:78688.77,hid:'2026-02-02',lo:62702.10,lod:'2026-02-05'},sl:[{n:'Berkshire Killer',m:-10.84,y:-14.73},{n:'Hodler Jam Sandwich',m:-17.58,y:-19.96},{n:'Hedge Fund Killer',m:-16.35,y:-18.47},{n:'Saylor Moon',m:-5.71,y:-5.87}]},
   {slug:'2026-01',title:'January 2026',blurb:'Saylor Moon led with -0.17% for the month; sleeves vs spot BTC, STRC dividends.',btc:{open:87508.83,close:78621.12,chg:-10.16,hi:96929.33,hid:'2026-01-14',lo:78621.12,lod:'2026-01-31'},sl:[{n:'Berkshire Killer',m:-4.36,y:-4.36},{n:'Hodler Jam Sandwich',m:-2.89,y:-2.89},{n:'Hedge Fund Killer',m:-2.53,y:-2.53},{n:'Saylor Moon',m:-0.17,y:-0.17}]}
 ];
+
+// Year summaries: one entry per completed year, newest first.
+window.RECAP_YEARS=[
+  {slug:'2026',title:'2026 in Review',blurb:'Berkshire Killer led the year at -17.77%; sleeves vs spot BTC, STRC dividends.',btc:{open:87508.83,close:49323.19,chg:-43.64,hi:96929.33,hid:'2026-01-14',lo:43018.34,lod:'2026-12-05'},sl:[{n:'Berkshire Killer',y:-17.77,v:82231},{n:'Hodler Jam Sandwich',y:-41.20,v:58804},{n:'Hedge Fund Killer',y:-43.42,v:56584},{n:'Saylor Moon',y:-25.28,v:74718}]}
+];
